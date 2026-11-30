@@ -1,0 +1,159 @@
+import type { Action, Block, Condition, Project, Slide, Trigger } from '../schema/types';
+import { SELF_TARGET } from '../schema/types';
+import { blockDisplayName } from '../shared/blockName';
+import { variableLabel } from '../shared/variableLabel';
+
+// One plain sentence for a trigger, for the Triggers panel and anywhere else
+// a trigger is listed:
+//   "Show layer Feedback when Submit is clicked, if Score is at least 80."
+// Names only, never ids. A target that is missing reads as "(not chosen)" or
+// "(deleted ...)", so a broken trigger still reads as a sentence. Pure and
+// framework-free; no em dashes, since authors read this text.
+
+const KEY_NAMES: Record<string, string> = {
+  ' ': 'Space', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow',
+  ArrowDown: 'Down arrow', Enter: 'Enter', Escape: 'Escape'
+};
+
+function walk(blocks: Block[]): Block[] {
+  return blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]));
+}
+
+function quote(v: unknown): string {
+  return typeof v === 'string' ? `"${v}"` : String(v);
+}
+
+function list(parts: string[], joiner: string): string {
+  if (parts.length <= 1) return parts.join('');
+  if (parts.length === 2) return `${parts[0]} ${joiner} ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')} ${joiner} ${parts[parts.length - 1]}`;
+}
+
+export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
+  const blocks = new Map(slide.layers.flatMap((l) => walk(l.blocks)).map((b) => [b.id, b] as const));
+  const blockName = (id: string | undefined): string => {
+    if (!id) return '(no block chosen)';
+    if (id === SELF_TARGET) return 'this block';
+    const b = blocks.get(id);
+    return b ? blockDisplayName(b) : '(deleted block)';
+  };
+  const layerName = (id: string | undefined): string => {
+    if (!id) return '(no layer chosen)';
+    const l = slide.layers.find((x) => x.id === id);
+    return l ? l.name : '(deleted layer)';
+  };
+  const slideName = (id: string | undefined): string => {
+    if (!id) return '(no slide chosen)';
+    const i = project.slides.findIndex((s) => s.id === id);
+    return i < 0 ? '(deleted slide)' : `slide ${i + 1}, ${project.slides[i].name}`;
+  };
+  const varName = (id: string | undefined): string => {
+    if (!id) return '(no variable chosen)';
+    const v = project.variables.find((x) => x.id === id);
+    return v ? variableLabel(project, v) : '(deleted variable)';
+  };
+
+  const action = (a: Action): string => {
+    switch (a.type) {
+      case 'showLayer': return `show layer ${layerName(a.layerId)}`;
+      case 'hideLayer': return `hide layer ${layerName(a.layerId)}`;
+      case 'showBlock': return `show ${blockName(a.blockId)}`;
+      case 'hideBlock': return `hide ${blockName(a.blockId)}`;
+      case 'toggleBlock': return `show or hide ${blockName(a.blockId)}`;
+      case 'setState': return `change the state of ${blockName(a.blockId)} to ${a.state}`;
+      case 'resetBlock': return `reset ${blockName(a.blockId)}`;
+      case 'pulseBlock': return `emphasize ${blockName(a.blockId)} (${a.emphasis})`;
+      case 'playMotion': return `play the motion path of ${blockName(a.blockId)}`;
+      case 'goToSlide': return `go to ${slideName(a.slideId)}`;
+      case 'nextSlide': return 'go to the next slide';
+      case 'prevSlide': return 'go to the previous slide';
+      case 'restartSlide': return 'restart this slide';
+      case 'openLightbox': return `open ${slideName(a.slideId)} as a lightbox`;
+      case 'closeLightbox': return 'close the lightbox';
+      case 'openUrl': return a.url ? `open ${a.url}` : 'open a link (no address set)';
+      case 'completeCourse': return 'complete the course';
+      case 'exitCourse': return 'exit the course';
+      case 'resetQuiz': return 'reset the quiz answers and score';
+      case 'markCorrect': return "mark this slide's question correct";
+      case 'markIncorrect': return "mark this slide's question incorrect";
+      case 'setVariable': return `set ${varName(a.variableId)} to ${quote(a.value)}`;
+      case 'adjustVariable': return a.delta < 0 ? `subtract ${-a.delta} from ${varName(a.variableId)}` : `add ${a.delta} to ${varName(a.variableId)}`;
+      case 'resetVariable': return `reset ${varName(a.variableId)}`;
+      case 'setScore': return `set the score to ${a.score}`;
+      case 'playAudio': return `play ${blockName(a.blockId)}`;
+      case 'pauseAudio': return `pause ${blockName(a.blockId)}`;
+      case 'pauseTimeline': return 'pause the timeline';
+      case 'resumeTimeline': return 'resume the timeline';
+      case 'seekTimeline': return `jump the timeline to ${a.seconds}s`;
+      case 'restartTimeline': return 'restart the timeline';
+      case 'setPlayerButton': return `${a.enabled ? 'enable' : 'disable'} the ${a.button === 'next' ? 'Next' : a.button === 'back' ? 'Back' : 'Submit'} button`;
+      case 'executeJs': return 'run JavaScript';
+      default: return String((a as { type: string }).type);
+    }
+  };
+
+  const when = (): string => {
+    const t = trigger;
+    const src = blockName(t.sourceBlockId);
+    switch (t.event) {
+      case 'onClick': return `when ${src} is clicked`;
+      case 'onDoubleClick': return `when ${src} is double-clicked`;
+      case 'onHover': return `when the pointer moves over ${src}`;
+      case 'onMouseLeave': return `when the pointer leaves ${src}`;
+      case 'onBlockEnters': return `when ${src} enters on the timeline`;
+      case 'onAnimationComplete': return `when ${src} finishes animating in`;
+      case 'onSlideLoad': return 'when the slide loads';
+      case 'onTimelineStart': return 'when the timeline starts';
+      case 'onTimelineEnd': return 'when the timeline ends';
+      case 'onSubmit': return 'when Submit is pressed';
+      case 'onNext': return 'when Next is pressed';
+      case 'onBack': return 'when Back is pressed';
+      case 'onKeyPress': return t.key ? `when the ${KEY_NAMES[t.key] ?? t.key.toUpperCase()} key is pressed` : 'when a key is pressed (no key chosen)';
+      case 'onLayerShown': return `when layer ${layerName(t.layerId)} is shown`;
+      case 'onCuePoint': {
+        const cue = (slide.timeline?.cues ?? []).find((c) => c.id === t.cueId)
+          ?? slide.layers.flatMap((l) => l.timeline?.cues ?? []).find((c) => c.id === t.cueId);
+        return cue ? `when the timeline reaches cue ${cue.name}` : `when the timeline reaches a cue ${t.cueId ? '(deleted cue)' : '(no cue chosen)'}`;
+      }
+      case 'onVariableChange': return t.watchVariableId ? `when ${varName(t.watchVariableId)} changes` : 'when any variable changes';
+      case 'onStateAll': {
+        const ids = t.watchBlockIds ?? [];
+        const names = ids.length ? list(ids.map(blockName), 'and') : '(no blocks chosen)';
+        return `when ${names} ${ids.length === 1 ? 'is' : 'are all'} ${t.watchState ?? 'selected'}`;
+      }
+      default: return `on ${String(t.event)}`;
+    }
+  };
+
+  const condition = (c: Condition): string => {
+    const value = c.value ?? c.equals;
+    if (c.blockId) {
+      return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
+    }
+    const subject = c.score ? 'the score' : varName(c.variableId);
+    switch (c.operator ?? 'eq') {
+      case 'eq': return `${subject} is ${quote(value)}`;
+      case 'ne': return `${subject} is not ${quote(value)}`;
+      case 'gt': return `${subject} is more than ${quote(value)}`;
+      case 'lt': return `${subject} is less than ${quote(value)}`;
+      case 'gte': return `${subject} is at least ${quote(value)}`;
+      case 'lte': return `${subject} is at most ${quote(value)}`;
+      case 'contains': return `${subject} contains ${quote(value)}`;
+      case 'notContains': return `${subject} does not contain ${quote(value)}`;
+      case 'startsWith': return `${subject} starts with ${quote(value)}`;
+      case 'endsWith': return `${subject} ends with ${quote(value)}`;
+      case 'between': return `${subject} is between ${quote(value)} and ${quote(c.value2)}`;
+      case 'isEmpty': return `${subject} is empty`;
+      case 'notEmpty': return `${subject} is not empty`;
+      default: return `${subject} ${String(c.operator)} ${quote(value)}`;
+    }
+  };
+
+  const actions = trigger.actions.length ? list(trigger.actions.map(action), 'and') : 'do nothing (no action chosen)';
+  const conds = trigger.conditions.length
+    ? `, if ${list(trigger.conditions.map(condition), trigger.conditionLogic === 'or' ? 'or' : 'and')}`
+    : '';
+  const sentence = `${actions} ${when()}${conds}.`;
+  const text = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  return trigger.enabled === false ? `Off: ${text}` : text;
+}

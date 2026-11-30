@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../state/projectStore';
-import { useUiStore } from '../state/uiStore';
+import { type SaveState, useUiStore } from '../state/uiStore';
 import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
 import { Ribbon } from './Ribbon';
 import { SlidesPanel } from './SlidesPanel';
@@ -70,7 +70,7 @@ export function App() {
   const setPreviewOpen = useUiStore((s) => s.setPreviewOpen);
 
   const [booted, setBooted] = useState(false);
-  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
+  const [saveState, setSaveState] = useState<SaveState>('saved');
   const saveTimer = useRef<number>();
 
   // Boot: restore the last autosave if there is one, and the last session's
@@ -95,7 +95,7 @@ export function App() {
     saveTimer.current = window.setTimeout(() => {
       saveProject(useProjectStore.getState().project)
         .then(() => setSaveState('saved'))
-        .catch(() => setSaveState('saved'));
+        .catch(() => setSaveState('error'));
     }, 800);
     return () => window.clearTimeout(saveTimer.current);
   }, [dirty, booted]);
@@ -195,7 +195,7 @@ export function App() {
   );
 }
 
-function StatusBar({ saveState }: { saveState: 'saved' | 'saving' }) {
+function StatusBar({ saveState }: { saveState: SaveState }) {
   const project = useProjectStore((s) => s.project);
   const selection = useProjectStore((s) => s.selection);
   const slideIdx = project.slides.findIndex((sl) => sl.id === selection.slideId);

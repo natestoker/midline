@@ -1997,3 +1997,26 @@ a developer tool. The dark theme is unchanged and still there.
 - Midline is now under the Mozilla Public License 2.0. See `LICENSE`,
   `CONTRIBUTING.md` and `THIRD_PARTY_NOTICES.md` (which lists five open
   questions about bundled third-party material).
+
+# v6.47
+
+## Problems show while you work, and triggers read as sentences
+- **Issues pill.** Next to the save status, a pill counts what needs fixing:
+  broken triggers and the accessibility checks (images with no alt text,
+  videos with no captions, clickable objects with no name). It is the Publish
+  dialog's own list, shown early. It hides at zero and turns red when
+  something would block publishing. Each row jumps to the slide, object or
+  trigger.
+- **Mark as decorative.** An image with no alt text can be left out for
+  screen readers in one click from the list, when it is only decoration.
+- **Each trigger shows one plain sentence** when opened, and as the tooltip
+  on its row: "Show layer Feedback when Submit is clicked, if Score is at
+  least 80." It updates as the trigger is edited, uses names (never ids), and
+  turns red with the reason under it when the trigger points at something
+  that was deleted. `describeTrigger` in `src/engine/` is the one place that
+  wording lives.
+- **Save status in words.** "Saving", then "All changes saved", as quiet
+  text. If the browser refuses the autosave (a private window, a full disk)
+  it now says "Not saved" in red instead of claiming it saved.
+- Tests: `describe-trigger` unit tests and an `issues-and-sentence` browser
+  suite that runs in both themes.

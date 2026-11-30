@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useUiStore, RibbonTab } from '../state/uiStore';
+import { type SaveState, useUiStore, RibbonTab } from '../state/uiStore';
 import { Toolbar } from './Toolbar';
 import { Lucide } from './lucide';
 import { RibbonInsert } from './ribbon/RibbonInsert';
@@ -14,7 +14,7 @@ const TABS: { id: RibbonTab; label: string }[] = [
   { id: 'view', label: 'View' }
 ];
 
-export function Ribbon({ saveState }: { saveState: 'saved' | 'saving' }) {
+export function Ribbon({ saveState }: { saveState: SaveState }) {
   const activeTab = useUiStore((s) => s.ribbonTab);
   const setTab = useUiStore((s) => s.setRibbonTab);
   const collapsed = useUiStore((s) => s.ribbonCollapsed);

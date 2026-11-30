@@ -10,6 +10,9 @@ export type RightTab = 'inspect' | 'triggers' | 'variables';
 
 export type CourseSettingsSection = 'theme' | 'player' | 'resources' | 'glossary' | 'banks';
 
+// Autosave status shown in the toolbar. 'error' means the browser refused
+// the save (private window, full disk), so the author should save a file.
+export type SaveState = 'saved' | 'saving' | 'error';
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const THEME_KEY = 'midline.theme';
 

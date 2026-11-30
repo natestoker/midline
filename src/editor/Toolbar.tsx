@@ -13,6 +13,8 @@ import { importPptx } from '../publish/pptxImport';
 import { importStory } from '../publish/storyImport';
 
 import { Lucide } from './lucide';
+import { IssuesPill } from './IssuesPill';
+import type { SaveState } from '../state/uiStore';
 // Toolbar layout principle: the bar itself holds only the always-on editing
 // actions (Insert, Undo/Redo); everything project-level lives in two menus -
 // File (open/save/import) and Run (preview/publish/export) - so new targets
@@ -63,7 +65,7 @@ function ToolbarMenu({ label, title, accent, align = 'left', menuClass, children
   );
 }
 
-export function Toolbar({ saveState }: { saveState: 'saved' | 'saving' }) {
+export function Toolbar({ saveState }: { saveState: SaveState }) {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const setProject = useProjectStore((s) => s.setProject);
@@ -146,7 +148,8 @@ export function Toolbar({ saveState }: { saveState: 'saved' | 'saving' }) {
           onChange={(e) => mutate((p) => { p.title = e.target.value; }, false)}
           onBlur={() => useProjectStore.getState().record()}
         />
-        <span className={`save-state ${saveState}`} role="status" title="Your work is saved in this browser automatically">{saveState === 'saving' ? 'Saving…' : 'Saved'}</span>
+        <span className={`save-state ${saveState}`} role="status" title={saveState === 'error' ? 'This browser could not autosave. Use File > Save to keep a copy of your project.' : 'Your work is saved in this browser automatically'}>{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'All changes saved'}</span>
+        <IssuesPill />
       </div>
 
       <div className="toolbar-group">

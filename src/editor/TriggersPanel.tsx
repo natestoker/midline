@@ -9,6 +9,7 @@ import { useUiStore } from '../state/uiStore';
 import { uid } from '../schema/factory';
 import { SELF_TARGET } from '../schema/types';
 import { slideTriggerIssues } from '../engine/validate';
+import { describeTrigger } from '../engine/describeTrigger';
 import { SelectInput } from './fields';
 import { variableLabel } from '../shared/variableLabel';
 import { Lucide } from './lucide';
@@ -828,7 +829,7 @@ export function TriggersPanel() {
           const extra = t.actions.length > 1 ? `  +${t.actions.length - 1}` : '';
           return (
             <div key={t.id} className={`tp-card${err ? ' err' : ''}${ex ? ' open' : ''}`}>
-              <button type="button" className="tp-summary" aria-expanded={ex} onClick={() => { setExpanded(ex ? null : t.id); setOpen(null); }}>
+              <button type="button" className="tp-summary" aria-expanded={ex} title={describeTrigger(t, slide, project)} onClick={() => { setExpanded(ex ? null : t.id); setOpen(null); }}>
                 <Lucide name={err ? 'triangle-alert' : ev.icon} size={15} className={`tp-sum-icon${err ? ' err' : enabled ? ' on' : ''}`} />
                 <span className={`tp-sum-text${enabled ? '' : ' off'}`}>
                   <strong>{subj.name}</strong> {ev.short} → {actionSummary(t, a0)}{extra}
@@ -841,6 +842,10 @@ export function TriggersPanel() {
 
               {ex && (
                 <div className="tp-body">
+                  <p className={`tp-sentence${err ? ' err' : ''}`} aria-live="polite">
+                    {describeTrigger(t, slide, project)}
+                    {err && <span className="tp-sentence-why">{myIssues.map((x) => x.message).join(' ')}</span>}
+                  </p>
                   <div className="tp-row">
                     <span className="tp-word">WHEN</span>
                     <div className="tp-chips">
