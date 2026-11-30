@@ -95,6 +95,19 @@ backdrop that does take pointer events and makes the layers under it `inert`.
 the block is a click-trigger source; native controls (button, input, video...)
 inside any block re-enable themselves.
 
+## License
+Midline is licensed under the [Mozilla Public License 2.0](LICENSE).
+Copyright (c) 2026 Nathan Stoker and contributors.
+
+In short: you can use, change and ship Midline, including inside a commercial
+product. If you change Midline's own files and distribute the result, those
+files stay under MPL-2.0 and their source must be available. Code of your own
+that only sits alongside Midline can carry any license.
+
+Contributions are welcome and are accepted under the same license; see
+[CONTRIBUTING.md](CONTRIBUTING.md). Licenses of the libraries Midline uses are
+in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Other docs
 - [CHANGELOG.md](CHANGELOG.md) - every release
 - [ROADMAP.md](ROADMAP.md) - planned work, starting with opening and saving Storyline `.story` files
