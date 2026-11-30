@@ -245,18 +245,29 @@ function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSli
   const [snapshot] = useState(() => structuredClone(useProjectStore.getState().project));
   const phone = useUiStore((s) => s.previewPhone);
   const setPhone = useUiStore((s) => s.setPreviewPhone);
+  // Tablet is a local choice: a portrait tablet frame around the same player.
+  const [tablet, setTablet] = useState(false);
+  const device = phone ? 'phone' : tablet ? 'tablet' : 'desktop';
+  const pick = (d: 'desktop' | 'tablet' | 'phone') => { setPhone(d === 'phone'); setTablet(d === 'tablet'); };
+  const player = <Player project={snapshot} startSlideId={startSlideId ?? undefined} debug />;
   return (
     <div className="preview-overlay dark-scope" style={deriveAccent(snapshot.theme?.accent) as unknown as CSSProperties}>
       <div className="preview-chrome">
-        <span>Preview{phone ? ' · phone (390 × 780)' : ''}</span>
+        <span>Preview{phone ? ' · phone (390 × 780)' : tablet ? ' · tablet (820 × 1180)' : ''}</span>
         <span className="preview-actions">
-          <button className="btn btn-ghost" aria-pressed={phone} onClick={() => setPhone(!phone)}>{phone ? 'Desktop' : 'Phone'}</button>
+          <span className="preview-devices" role="group" aria-label="Preview size">
+            {(['desktop', 'tablet', 'phone'] as const).map((d) => (
+              <button key={d} className="btn btn-ghost" aria-pressed={device === d} onClick={() => pick(d)}>{d === 'desktop' ? 'Desktop' : d === 'tablet' ? 'Tablet' : 'Phone'}</button>
+            ))}
+          </span>
           <button className="btn btn-ghost" onClick={onClose}>Close (Esc)</button>
         </span>
       </div>
       {phone
-        ? <div className="preview-phone"><div className="preview-phone-frame"><Player project={snapshot} startSlideId={startSlideId ?? undefined} debug /></div></div>
-        : <Player project={snapshot} startSlideId={startSlideId ?? undefined} debug />}
+        ? <div className="preview-phone"><div className="preview-phone-frame">{player}</div></div>
+        : tablet
+        ? <div className="preview-phone"><div className="preview-phone-frame tablet">{player}</div></div>
+        : player}
     </div>
   );
 }

@@ -36,6 +36,15 @@ export function StoryImportReport() {
         )}
         <div className="story-report-foot">
           <button className="btn" onClick={() => { void navigator.clipboard?.writeText(report.warnings.join('\n')); }}>Copy list</button>
+          <button className="btn" title="Save this report as a Markdown file to keep with the course" onClick={() => {
+            const md = `# ${report.saved ? 'Saved' : 'Opened'} ${report.fileName}\n\n${report.slides} ${report.slides === 1 ? 'slide' : 'slides'}. ${report.warnings.length} ${report.warnings.length === 1 ? 'note' : 'notes'}.\n\n` +
+              [...bySlide].map(([slide, notes]) => `## ${slide}\n\n${notes.map((n) => `- ${n}`).join('\n')}\n`).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+            a.download = `${report.fileName.replace(/\.[^.]+$/, '')}-report.md`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          }}>Save report</button>
           <button className="btn btn-accent" onClick={close}>Done</button>
         </div>
       </div>

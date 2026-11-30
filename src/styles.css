@@ -4398,3 +4398,6 @@ label.cs-line { cursor: default; }
 .tr-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
 .tr-result { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); font-size: var(--fs-sm); border: 1px solid var(--success-border); background: var(--success-surface); color: var(--success); }
 .tr-result.err { border-color: var(--error-border); background: var(--error-surface); color: var(--error); }
+.preview-devices { display: inline-flex; gap: 2px; margin-right: var(--sp-2); }
+.preview-devices .btn[aria-pressed="true"] { background: var(--accent-dim); color: var(--accent); }
+.preview-phone-frame.tablet { width: min(820px, 100%); height: min(1180px, 100%); }

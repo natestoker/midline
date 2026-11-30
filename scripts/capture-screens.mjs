@@ -11,7 +11,10 @@ import { tmpdir } from 'node:os';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
 const dist = join(root, 'dist');
-const out = join(root, 'docs/design/screens');
+// SCREENS_THEME=light writes the light editor theme to docs/design/screens-light.
+// The default is the dark theme, into docs/design/screens.
+const THEME = process.env.SCREENS_THEME === 'light' ? 'light' : 'dark';
+const out = join(root, THEME === 'light' ? 'docs/design/screens-light' : 'docs/design/screens');
 mkdirSync(out, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -48,7 +51,7 @@ const tryDo = async (label, fn) => { try { await fn(); } catch (e) { console.log
 
 // ------------------------------------------------------------------ editor
 {
-  const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, colorScheme: THEME });
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   await page.goto(`${BASE}/index.html`); await page.waitForTimeout(1500);
   await shot(page, 'ed-00-welcome', 'First-run welcome dialog');

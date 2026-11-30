@@ -2047,3 +2047,12 @@ Three things the other authoring tools in the review had and Midline did not.
   text; find and replace and translation both use it.
 - Tests: `course-text` unit tests and a `command-search-find-translate`
   browser suite.
+
+# v6.49
+
+## Tablet preview, and a report you can keep
+- **Preview has Desktop, Tablet and Phone.** Tablet shows the course in an
+  820 by 1180 portrait frame.
+- **Save report** on the Storyline open and save report writes it as a
+  Markdown file to keep with the course.
+- ROADMAP: what is left from the review against two other authoring tools.

@@ -76,3 +76,68 @@ The pen tool edits one path at a time. Union, subtract, intersect and exclude ne
 
 Smaller follow-up:
 - Video compression runs in real time (a 3-minute video takes about 3 minutes). A faster encoder would need a WebAssembly build of ffmpeg, which is large.
+
+## From the November 2026 review against Xogogy and CourseForge
+
+A side-by-side look at two other authoring tools, through four personas (a
+Storyline veteran, a first-time author, a developer-designer and an
+accessibility reviewer). Shipped from it in v6.46 to v6.49: the light theme,
+Inter and sentence-case labels, the issues pill, plain-sentence triggers,
+command search, find and replace, translation export and import, and a tablet
+preview size. What is left, roughly in the order we would pick it up:
+
+**Inspector rework.** An Object / Slide / Course switcher at the top, the
+object's name with "type, layer" under it, sub-tabs with counts (Design,
+Animation, States, Interactions), and collapsible sections. Needs a layout
+decision before any code, because every block's Properties panel sits inside
+it.
+
+**A Format tab that appears with a selection**, the way PowerPoint and
+Storyline do it, plus an optional compact ribbon density for people who want
+more on screen.
+
+**Device toggles on the stage.** Desktop, Tablet and Phone as a mode on the
+canvas toolbar, so phone layout is something you switch into and edit, not one
+dropdown in the slide inspector. The reflow engine is already there
+(`src/runtime/phoneLayout.ts`); this is the authoring side of it.
+
+**More one-click accessibility fixes.** "Mark as decorative" is in. Next:
+a contrast check on slide text with a suggested color, and a missing slide
+title fix. A checker entry should only get a fix button when the fix is
+certain.
+
+**High-contrast editor theme.** A third token set beside light and dark. The
+token work in v6.46 makes this a values-only change, plus an axe pass.
+
+**cmi5 and AICC publishing.** cmi5 is xAPI plus a launch handshake and a
+`cmi5.xml` course structure; the xAPI adapter in `src/tracking/` is most of the
+way there. It is not done until it has run in a real cmi5 LMS, the same bar
+SCORM and xAPI were held to. AICC is old and rarely asked for; do it only on a
+real request.
+
+**Translation, second pass.** Player button labels, captions (VTT) and
+glossary entries in the export; right-to-left text; and one package with a
+language picker. Today's import replaces the text in the open project.
+
+**Sections in the Slides panel** (Storyline scenes, kept as a grouping on
+import), with slide counts and durations on the thumbnails.
+
+**Agent access over MCP.** Xogogy lets Claude Desktop or Claude Code edit a
+course through a local MCP server, with every change undoable. Midline runs in
+a browser tab, so the shape is different: a small local bridge, or a command
+line that opens a project file, applies validated edits and saves it. The
+store's `mutate` gate and `validate.ts` are the right foundation. Worth a
+design note before any code.
+
+**Question types.** Midline has six graded types; CourseForge lists twenty.
+The useful gaps are true/false as its own type, hotspot question, word bank,
+Likert and numeric entry. Each needs its three renderers, grading, resume
+data and a Storyline mapping.
+
+**Not planned from the review:** 360 and 3D media, an equation editor and
+charts. Large, and outside what Midline is for right now.
+
+**Export side note.** Xogogy has said `.story` export is coming to their tool,
+so writing `.story` files will not stay unique to Midline. Running in the
+browser on any OS, being open source, and round-tripping `.story` are the
+three together that set it apart.

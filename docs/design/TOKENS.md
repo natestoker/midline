@@ -38,3 +38,24 @@ Warning and success colors don't exist as tokens: the Publish dialog invents `#f
 4. **Elevation / z-index layers** with names (dropdown, popover, dialog, toast), not 27 numbers.
 5. **Semantic colors**: success, warning, error, info, each with a text and a surface variant that clear AA on `--panel`.
 6. **Course content colors** kept apart from chrome colors. Quiz and drag-and-drop styling (`.mc-*`, `.dd-*`, ...) is part of what a course author's learners see, and should be themeable per course; it isn't chrome.
+
+## Light theme (v6.46)
+
+The editor has two themes. `data-theme` on `<html>` is `dark` or `light`; the
+View tab sets it to System (the default, follows the OS), Light or Dark. The
+light values live in `:root[data-theme="light"]` in `src/styles.css`. Rules:
+
+- Chrome rules never use a literal color. If a rule needs a new one, add a
+  token with a value in both themes. Tokens added for this: `--well` (inset
+  surfaces such as toolbars and menus), `--text-soft`, `--border-hover`,
+  `--stage-shadow`, `--pasteboard-stripe`.
+- `--accent` is set at runtime by `shared/accent.ts`. In the light theme the
+  course accent is darkened to 6.3:1 on white, so it also passes on the tinted
+  selection background.
+- Preview and the Course settings player preview carry the class `dark-scope`,
+  which repeats the dark tokens on that element. The player must look the way
+  it publishes, whatever the editor theme.
+- Inter is bundled for the editor only (`src/editor/editor-font.css`) under
+  the family name `Midline UI`. The player build does not include it.
+- Screenshots: `node scripts/capture-screens.mjs` writes the dark theme to
+  `docs/design/screens`; `SCREENS_THEME=light` writes `docs/design/screens-light`.
