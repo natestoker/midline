@@ -18,6 +18,9 @@ export interface Check {
   detail?: string;
   // Where the Fix button takes the author.
   fix?: { label: string; slideId: string; blockId?: string; triggerId?: string };
+  // When one check covers several objects, each of them, so a list can show
+  // and fix them one at a time. `label` is the object's name for people.
+  items?: { slideId: string; blockId: string; label: string }[];
   // A "Compress" button: the project path of the media file to shrink.
   compress?: { path: (string | number)[]; mime: string };
 }
@@ -163,7 +166,8 @@ export function runChecks(project: Project, target: string): Check[] {
       sev: 'warn',
       title: `${noAlt.length} image${noAlt.length === 1 ? '' : 's'} missing alt text`,
       detail: noAlt.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + (noAlt.length > 3 ? ` and ${noAlt.length - 3} more` : '') + '. Mark purely decorative images as excluded from screen readers.',
-      fix: { label: 'Add alt text', slideId: noAlt[0].slide.id, blockId: noAlt[0].block.id }
+      fix: { label: 'Add alt text', slideId: noAlt[0].slide.id, blockId: noAlt[0].block.id },
+      items: noAlt.map((x) => ({ slideId: x.slide.id, blockId: x.block.id, label: `Slide ${slideNo(x.slide.id)}: ${x.block.name?.trim() || 'Image'}` }))
     });
   } else if (project.slides.some((s) => slideBlocks(s).some((b) => b.type === 'image'))) {
     out.push({ sev: 'pass', title: 'All images have alt text' });

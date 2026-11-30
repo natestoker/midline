@@ -58,19 +58,42 @@ export function IssuesPill() {
     else setRightTab('inspect');
     setOpen(false);
   };
-  // One-click fix for an image that is only decoration: leave it out for
-  // screen readers. Offered beside "Add alt text", never applied on its own.
-  const isImage = (c: Check) => {
-    if (!c.fix?.blockId) return false;
-    const slide = project.slides.find((s) => s.id === c.fix!.slideId);
-    const b = slide && findBlock(slide.layers.flatMap((l) => l.blocks), c.fix.blockId);
-    return !!b && b.type === 'image' && /alt text/i.test(c.title);
+  // Checks that cover several objects (images with no alt text) list each
+  // one with its picture. Show selects it on its slide and flashes it on the
+  // stage, and the list stays open so the author can work down it.
+  const find = (slideId: string, blockId: string) => {
+    const slide = project.slides.find((s) => s.id === slideId);
+    if (!slide) return null;
+    for (const layer of slide.layers) {
+      const block = findBlock(layer.blocks, blockId);
+      if (block) return { slide, layer, block };
+    }
+    return null;
   };
-  const markDecorative = (c: Check) => {
-    const slide = project.slides.find((s) => s.id === c.fix!.slideId);
-    if (!slide) return;
-    select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: c.fix!.blockId!, blockIds: [c.fix!.blockId!] });
-    updateBlock(c.fix!.blockId!, (b) => { b.aria = 'exclude'; });
+  const show = (slideId: string, blockId: string) => {
+    const hit = find(slideId, blockId);
+    if (!hit) return;
+    select({ slideId, layerId: hit.layer.id, blockId, blockIds: [blockId] });
+    setRightTab('inspect');
+    // Flash the block once the stage has drawn the selection.
+    window.setTimeout(() => {
+      const el = document.querySelector('.stage-block.selected');
+      if (!el) return;
+      el.classList.remove('issue-flash');
+      void (el as HTMLElement).offsetWidth;
+      el.classList.add('issue-flash');
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      window.setTimeout(() => el.classList.remove('issue-flash'), 1800);
+    }, 80);
+  };
+  const markDecorative = (slideId: string, blockId: string) => {
+    show(slideId, blockId);
+    updateBlock(blockId, (b) => { b.aria = 'exclude'; });
+  };
+  const saveAlt = (slideId: string, blockId: string, alt: string) => {
+    if (!alt.trim()) return;
+    show(slideId, blockId);
+    updateBlock(blockId, (b) => { (b.props as { alt?: string }).alt = alt.trim(); });
   };
 
   const label = `${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`;
@@ -88,7 +111,7 @@ export function IssuesPill() {
         <span>{label}</span>
       </button>
       {open && (
-        <div className="issues-pop" role="dialog" aria-label="Issues in this course">
+        <div className={`issues-pop${issues.some((c) => c.items) ? ' docked' : ''}`} role="dialog" aria-label="Issues in this course">
           <div className="issues-head">
             <strong>{label}</strong>
             <span>{errors ? `${errors} will block publishing` : 'None of these block publishing'}</span>
@@ -100,10 +123,31 @@ export function IssuesPill() {
                 <div className="issues-text">
                   <span className="issues-title">{c.title}</span>
                   {c.detail && <span className="issues-detail">{c.detail}</span>}
-                  {(c.fix || isImage(c)) && (
+                  {c.items ? (
+                    <ul className="issues-sub" aria-label={c.title}>
+                      {c.items.map((it) => {
+                        const hit = find(it.slideId, it.blockId);
+                        const src = hit ? String((hit.block.props as { src?: string }).src ?? '') : '';
+                        return (
+                          <li key={it.blockId} className="issues-sub-item">
+                            <button type="button" className="issues-thumb" title="Show this image on its slide" aria-label={`Show ${it.label} on its slide`} onClick={() => show(it.slideId, it.blockId)}>
+                              {src ? <img src={src} alt="" /> : <Lucide name="image" size={18} />}
+                            </button>
+                            <div className="issues-sub-body">
+                              <span className="issues-sub-name">{it.label}</span>
+                              <form className="issues-alt" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget.elements.namedItem('alt') as HTMLInputElement; saveAlt(it.slideId, it.blockId, f.value); }}>
+                                <input className="input" name="alt" aria-label={`Alt text for ${it.label}`} placeholder="Alt text" onFocus={() => show(it.slideId, it.blockId)} />
+                                <button type="submit" className="btn">Save</button>
+                                <button type="button" className="btn btn-ghost" title="This image adds nothing a screen reader user needs. Leave it out for them." onClick={() => markDecorative(it.slideId, it.blockId)}>Decorative</button>
+                              </form>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : c.fix && (
                     <span className="issues-actions">
-                      {c.fix && <button type="button" className="btn" onClick={() => go(c)}>{c.fix.label}</button>}
-                      {isImage(c) && <button type="button" className="btn btn-ghost" title="This image adds nothing a screen reader user needs. Leave it out for them." onClick={() => markDecorative(c)}>Mark as decorative</button>}
+                      <button type="button" className="btn" onClick={() => go(c)}>{c.fix.label}</button>
                     </span>
                   )}
                 </div>

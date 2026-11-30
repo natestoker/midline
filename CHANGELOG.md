@@ -2056,3 +2056,18 @@ Three things the other authoring tools in the review had and Midline did not.
 - **Save report** on the Storyline open and save report writes it as a
   Markdown file to keep with the course.
 - ROADMAP: what is left from the review against two other authoring tools.
+
+# v6.50
+
+## The issues list shows which image
+- **One row per image.** "41 images missing alt text" was one row with one
+  pair of buttons, and nothing said which image they acted on. Each image now
+  has its own row with its picture, its slide and its name.
+- **Click the picture** to go to that image: its slide opens, the image is
+  selected and it flashes on the stage. The list stays open so you can work
+  down it.
+- **Type the alt text in the row** and press Enter, or choose **Decorative**
+  to leave that image out for screen readers. Either way the row disappears
+  and the count drops.
+- While it lists images, the list sits over the inspector on the right, so
+  the stage and the flashing image stay in view.
