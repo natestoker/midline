@@ -18,6 +18,9 @@ import { TimelinePanel } from './TimelinePanel';
 import { Splitter } from './Splitter';
 import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
+import { FindReplaceDialog } from './FindReplaceDialog';
+import { TranslateDialog } from './TranslateDialog';
+import { CommandPalette } from './CommandPalette';
 import { Toast } from './Toast';
 import { Lucide } from './lucide';
 import { ensureFont, ensureEmbeddedFonts } from '../shared/fonts';
@@ -116,6 +119,15 @@ export function App() {
         else void exportProjectJson(project);
         return;
       }
+      // Ctrl+K: command search. Ctrl+H: find and replace. Both work while
+      // typing in a field, and both replace a browser shortcut.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'h')) {
+        e.preventDefault();
+        const ui = useUiStore.getState();
+        const want = e.key.toLowerCase() === 'k' ? 'palette' : 'find';
+        ui.setTool(ui.tool === want ? null : want);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
         if (e.shiftKey) useProjectStore.getState().redo();
@@ -188,6 +200,9 @@ export function App() {
       {previewOpen && <PreviewModal startSlideId={previewStartSlideId} onClose={() => setPreviewOpen(false)} />}
       <PenEditor />
       <CourseSettingsDialog />
+      <FindReplaceDialog />
+      <TranslateDialog />
+      <CommandPalette />
       <StoryImportReport />
       <Toast />
       <DesktopGate />

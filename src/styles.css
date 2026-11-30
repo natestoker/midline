@@ -4361,3 +4361,40 @@ label.cs-line { cursor: default; }
 .issues-title { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
 .issues-detail { font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; }
 .issues-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
+
+/* ---------- v6.48: command search, find and replace, translate ---------- */
+.cmdk-open { display: inline-flex; align-items: center; gap: var(--sp-2); height: 30px; padding: 0 var(--sp-2) 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-deep); color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
+.cmdk-open:hover { border-color: var(--border-hover); color: var(--text); }
+.cmdk-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cmdk-open kbd, .cmdk kbd { font: 500 var(--fs-micro)/1 var(--mono); padding: 3px 5px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel-2); color: var(--muted); }
+@media (max-width: 1180px) { .cmdk-open span, .cmdk-open kbd { display: none; } .cmdk-open { padding: 0 var(--sp-2); } }
+.cmdk-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: var(--z-dialog); }
+.cmdk { width: min(600px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-3); overflow: hidden; display: flex; flex-direction: column; max-height: 70vh; }
+.cmdk-input-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border-soft); color: var(--muted); }
+.cmdk-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-lg); }
+.cmdk-input::placeholder { color: var(--faint); }
+.cmdk-list { list-style: none; margin: 0; padding: var(--sp-2); overflow-y: auto; }
+.cmdk-item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); cursor: pointer; color: var(--text); font-size: var(--fs-md); }
+.cmdk-item.on { background: var(--accent-dim); }
+.cmdk-label em { font-style: normal; color: var(--muted); margin-left: var(--sp-2); font-size: var(--fs-sm); }
+.cmdk-group { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.cmdk-empty { padding: var(--sp-4); color: var(--muted); text-align: center; }
+
+.fr, .tr { display: flex; flex-direction: column; gap: var(--sp-3); }
+.fr .field { margin-bottom: 0; }
+.fr-opts { display: flex; gap: var(--sp-4); }
+.fr-count, .tr-lead { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.fr-list { list-style: none; margin: 0; padding: 0; max-height: 38vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-deep); }
+.fr-item { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border-soft); }
+.fr-item:last-child { border-bottom: 0; }
+.fr-go { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fr-go:hover:not(:disabled) { background: var(--panel-2); }
+.fr-go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fr-where { font-size: var(--fs-sm); color: var(--muted); }
+.fr-snippet { font-size: var(--fs-md); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.tr-steps { margin: 0; padding-left: var(--sp-5); list-style: decimal; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-md); line-height: 1.5; color: var(--text-soft); }
+.tr-steps strong { color: var(--text); }
+.tr-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.tr-result { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); font-size: var(--fs-sm); border: 1px solid var(--success-border); background: var(--success-surface); color: var(--success); }
+.tr-result.err { border-color: var(--error-border); background: var(--error-surface); color: var(--error); }

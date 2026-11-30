@@ -16,7 +16,13 @@ export type SaveState = 'saved' | 'saving' | 'error';
 export type ThemeChoice = 'system' | 'light' | 'dark';
 const THEME_KEY = 'midline.theme';
 
+// Dialogs opened from the keyboard or the command search: find and replace
+// (Ctrl+H), translate, and the command search itself (Ctrl+K).
+export type Tool = 'find' | 'translate' | 'palette';
+
 interface UiStore {
+  tool: Tool | null;
+  setTool: (t: Tool | null) => void;
   // Editor color theme. 'system' follows the operating system. An editor
   // setting only: it is never saved in the project or published.
   theme: ThemeChoice;
@@ -87,6 +93,8 @@ interface UiStore {
 }
 
 export const useUiStore = create<UiStore>((set) => ({
+  tool: null,
+  setTool: (t) => set({ tool: t }),
   theme: (() => {
     try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'system'; }
     catch { return 'system' as ThemeChoice; }

@@ -1,0 +1,142 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useProjectStore } from '../state/projectStore';
+import { useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
+import { BLOCKS } from '../blocks/registry';
+import type { BlockType } from '../schema/types';
+import { exportProjectJson } from '../state/persistence';
+import { useFocusTrap } from '../shared/useFocusTrap';
+import { Lucide } from './lucide';
+
+// Ctrl+K: type what you want to do. Lists the editor's commands by name so
+// nobody has to know which tab something lives on.
+interface Command { id: string; label: string; group: string; hint?: string; keys?: string; words?: string; run: () => void }
+
+// Other names people use for a block, searched but not shown.
+const ALSO: Partial<Record<BlockType, string>> = {
+  multipleChoice: 'quiz question multiple choice true false', dragDrop: 'drag and drop sort', matching: 'match pairs',
+  fillBlank: 'fill in the blank cloze', textEntry: 'text entry input field', tabs: 'tabs accordion', varDisplay: 'score variable value',
+  labeledGraphic: 'labeled graphic markers hotspots', scenario: 'scenario branching conversation', statement: 'statement callout quote',
+  image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps'
+};
+
+function buildCommands(): Command[] {
+  const ps = useProjectStore.getState();
+  const ui = useUiStore.getState();
+  const out: Command[] = [];
+  const add = (group: string, label: string, run: () => void, extra: Partial<Command> = {}) =>
+    out.push({ id: `${group}:${label}`, label, group, run, ...extra });
+
+  (Object.keys(BLOCKS) as BlockType[]).filter((t) => t !== 'group').forEach((t) =>
+    add('Insert', `Insert ${BLOCKS[t].label.toLowerCase()}`, () => { ui.setRibbonTab('insert'); ps.addBlock(t); }, { words: ALSO[t] }));
+
+  add('Slides', 'Add a slide', () => ps.addSlide());
+  add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
+  ps.project.slides.forEach((s, i) =>
+    add('Go to slide', `Slide ${i + 1}: ${s.name || 'Untitled'}`, () => ps.select({ slideId: s.id, layerId: s.layers[0].id, blockId: null, blockIds: [] })));
+
+  add('Edit', 'Undo', () => ps.undo(), { keys: 'Ctrl+Z' });
+  add('Edit', 'Redo', () => ps.redo(), { keys: 'Ctrl+Shift+Z' });
+  add('Edit', 'Find and replace', () => ui.setTool('find'), { keys: 'Ctrl+H' });
+  add('Edit', 'Copy selected blocks', () => ps.copyBlocks());
+  add('Edit', 'Paste blocks', () => ps.pasteBlocks());
+  add('Edit', 'Duplicate selected blocks', () => ps.duplicateBlocks());
+  add('Edit', 'Group selected blocks', () => ps.groupBlocks(), { keys: 'Ctrl+G' });
+  add('Edit', 'Ungroup', () => ps.ungroupBlocks(), { keys: 'Ctrl+Shift+G' });
+
+  add('Arrange', 'Bring to front', () => ps.selection.blockId && ps.moveBlockZ(ps.selection.blockId, 'front'));
+  add('Arrange', 'Send to back', () => ps.selection.blockId && ps.moveBlockZ(ps.selection.blockId, 'back'));
+  ([['left', 'Align left'], ['hcenter', 'Align center'], ['right', 'Align right'], ['top', 'Align top'], ['vcenter', 'Align middle'], ['bottom', 'Align bottom']] as const)
+    .forEach(([edge, label]) => add('Arrange', `${label} on the slide`, () => ps.alignBlocks(edge, 'stage')));
+
+  add('Course', 'Preview the course', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true); });
+  add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
+  add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
+  add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
+  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as CSV or XLIFF' });
+  add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
+  add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
+  ([['theme', 'Course theme and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])
+    .forEach(([sec, label]) => add('Course settings', label, () => ui.setCourseSettings(sec)));
+
+  ([['insert', 'Insert tab'], ['arrange', 'Arrange tab'], ['animate', 'Animate tab'], ['view', 'View tab']] as [RibbonTab, string][])
+    .forEach(([tab, label]) => add('Show', label, () => ui.setRibbonTab(tab)));
+  ([['inspect', 'Inspector'], ['triggers', 'Triggers for this slide'], ['variables', 'Variables']] as [RightTab, string][])
+    .forEach(([tab, label]) => add('Show', label, () => ui.setRightTab(tab)));
+  add('Show', ui.showGrid ? 'Hide the layout grid' : 'Show the layout grid', () => ui.toggleShowGrid());
+  add('Show', ui.snapEnabled ? 'Turn off snap to grid' : 'Turn on snap to grid', () => ui.setSnapEnabled(!ui.snapEnabled));
+  add('Show', 'Welcome and quick tour', () => ui.setWelcomeOpen(true));
+  ([['system', 'Editor theme: follow the system'], ['light', 'Editor theme: light'], ['dark', 'Editor theme: dark']] as [ThemeChoice, string][])
+    .forEach(([t, label]) => add('Show', label, () => ui.setTheme(t)));
+  return out;
+}
+
+// Every word typed must appear; matches at the start of a word rank first.
+function score(cmd: Command, words: string[]): number {
+  const hay = `${cmd.label} ${cmd.group} ${cmd.hint ?? ''} ${cmd.words ?? ''}`.toLowerCase();
+  let s = 0;
+  for (const w of words) {
+    const i = hay.indexOf(w);
+    if (i < 0) return -1;
+    s += i === 0 ? 3 : hay[i - 1] === ' ' ? 2 : 1;
+    if (cmd.label.toLowerCase().includes(w)) s += 1;
+  }
+  return s;
+}
+
+export function CommandPalette() {
+  const open = useUiStore((s) => s.tool === 'palette');
+  if (!open) return null;
+  return <Inner />;
+}
+
+function Inner() {
+  const close = () => useUiStore.getState().setTool(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useFocusTrap(ref);
+  const commands = useMemo(buildCommands, []);
+  const [q, setQ] = useState('');
+  const [active, setActive] = useState(0);
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return commands.filter((c) => c.group !== 'Insert' && c.group !== 'Go to slide').slice(0, 12);
+    return commands.map((c) => ({ c, s: score(c, words) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 30).map((x) => x.c);
+  }, [q, commands]);
+  useEffect(() => { setActive(0); }, [q]);
+  useEffect(() => { listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
+
+  const run = (c: Command | undefined) => { if (!c) return; close(); c.run(); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(shown.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); run(shown[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+
+  return (
+    <div className="cmdk-backdrop" onPointerDown={close}>
+      <div className="cmdk" ref={ref} role="dialog" aria-modal="true" aria-label="Search commands" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="cmdk-input-row">
+          <Lucide name="search" size={16} />
+          <input
+            className="cmdk-input" autoFocus value={q} placeholder="What do you want to do?"
+            role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list"
+            aria-activedescendant={shown[active] ? `cmdk-${active}` : undefined} aria-label="Search commands"
+            onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
+          />
+          <kbd>Esc</kbd>
+        </div>
+        <ul className="cmdk-list" id="cmdk-list" role="listbox" aria-label="Commands" ref={listRef}>
+          {shown.map((c, i) => (
+            <li key={c.id} id={`cmdk-${i}`} role="option" aria-selected={i === active} className={`cmdk-item${i === active ? ' on' : ''}`}
+              onPointerMove={() => setActive(i)} onClick={() => run(c)}>
+              <span className="cmdk-label">{c.label}{c.hint && <em>{c.hint}</em>}</span>
+              <span className="cmdk-group">{c.keys ? <kbd>{c.keys}</kbd> : c.group}</span>
+            </li>
+          ))}
+          {!shown.length && <li className="cmdk-empty" role="option" aria-selected="false" aria-disabled="true">No command matches "{q}"</li>}
+        </ul>
+      </div>
+    </div>
+  );
+}

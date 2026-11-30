@@ -2020,3 +2020,30 @@ a developer tool. The dark theme is unchanged and still there.
   it now says "Not saved" in red instead of claiming it saved.
 - Tests: `describe-trigger` unit tests and an `issues-and-sentence` browser
   suite that runs in both themes.
+
+# v6.48
+
+## Command search, find and replace, translation
+Three things the other authoring tools in the review had and Midline did not.
+- **Search commands (Ctrl+K).** Type what you want to do: insert any block
+  ("quiz" finds multiple choice), go to a slide by number or name, preview,
+  publish, open a Course settings section, switch tabs, align, change the
+  editor theme. Arrow keys and Enter, or click. There is a button for it in
+  the top bar.
+- **Find and replace (Ctrl+H, or File menu).** Searches slide text, buttons,
+  questions, choices, feedback, alt text, slide names and notes across the
+  whole course, with Match case and Whole words only. Each match jumps to its
+  object. Replace one place or all of them; Replace all is one undo step.
+  Rich text keeps its formatting, and code blocks, links and variable names
+  are never touched.
+- **Translate (File menu).** Export every piece of course text as CSV (for a
+  spreadsheet) or XLIFF 1.2 (for translation tools), fill in the
+  translations, and import the file to swap the text in place. Rows left
+  blank are skipped, text whose slide or object has since been deleted is
+  reported, and the import is one undo step. Not covered yet: player button
+  labels (set them in Course settings), captions, and one package with a
+  language picker.
+- `src/publish/courseText.ts` is the single list of what counts as course
+  text; find and replace and translation both use it.
+- Tests: `course-text` unit tests and a `command-search-find-translate`
+  browser suite.

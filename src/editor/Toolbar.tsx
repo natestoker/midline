@@ -80,6 +80,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   const [publishOpen, setPublishOpen] = useState(false);
   const pptxRef = useRef<HTMLInputElement>(null);
   const storyRef = useRef<HTMLInputElement>(null);
+  // The command search asks for the Publish dialog with an event, since the
+  // dialog's open state lives here.
+  useEffect(() => {
+    const on = () => setPublishOpen(true);
+    window.addEventListener('midline:publish', on);
+    return () => window.removeEventListener('midline:publish', on);
+  }, []);
 
   const onPptx = async (file: File) => {
     try {
@@ -153,6 +160,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       </div>
 
       <div className="toolbar-group">
+        <button className="cmdk-open" onClick={() => useUiStore.getState().setTool('palette')} title="Search every command (Ctrl+K)" aria-label="Search commands">
+          <Lucide name="search" size={14} /><span>Search commands</span><kbd>Ctrl K</kbd>
+        </button>
         <button className="iconbtn" disabled={!canUndo} onClick={undo} title={canUndo ? 'Undo (Ctrl+Z)' : 'Nothing to undo'} aria-label="Undo"><Lucide name="undo-2" size={18} /></button>
         <button className="iconbtn" disabled={!canRedo} onClick={redo} title={canRedo ? 'Redo (Ctrl+Shift+Z)' : 'Nothing to redo'} aria-label="Redo"><Lucide name="redo-2" size={18} /></button>
       </div>
@@ -233,6 +243,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               </button>
               <button className="menu-item" onClick={() => { close(); void saveStory(); }}>
                 <Lucide name="package" size={15} /> Save as Storyline (.story)
+              </button>
+              <div className="menu-sep" />
+              <button className="menu-item" title="Find and replace text across the course (Ctrl+H)" onClick={() => { close(); useUiStore.getState().setTool('find'); }}>
+                <Lucide name="search" size={15} /> Find and replace
+              </button>
+              <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
+                <Lucide name="globe" size={15} /> Translate
               </button>
             </>
           )}
