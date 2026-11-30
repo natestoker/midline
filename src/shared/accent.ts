@@ -40,8 +40,9 @@ export interface AccentVars {
   '--c-accent-text': string;
 }
 
-export function deriveAccent(hex: string | undefined, surface: string = SURFACE): AccentVars {
+export function deriveAccent(hex: string | undefined, surface: string = SURFACE, theme: 'dark' | 'light' = 'dark'): AccentVars {
   const base = parseHex(hex ?? '') ?? parseHex(DEFAULT_ACCENT)!;
+  if (theme === 'light') return deriveLightAccent(base);
   const bg = parseHex(surface)!;
   // Lighten toward white until it reads on the dark surface.
   let c = base;
@@ -61,5 +62,27 @@ export function deriveAccent(hex: string | undefined, surface: string = SURFACE)
     '--accent-ink': toHex(...ink),
     '--accent-rgb': rgb,
     '--c-accent-text': toHex(...onLight)
+  };
+}
+
+// Light editor theme: the accent is text, links and filled buttons on white
+// panels, so it is darkened (not lightened) until it clears 4.5:1 on white.
+function deriveLightAccent(base: [number, number, number]): AccentVars {
+  const white: [number, number, number] = [255, 255, 255];
+  // Aim well past 4.5:1 (6.3:1 on white) so it still passes on the tinted selection
+  // background (--accent-dim over white).
+  let c = base;
+  for (let i = 0; i < 60 && contrast(c, white) < 6.3; i++) c = mix(c, [0, 0, 0], 0.05);
+  const hover = mix(c, [0, 0, 0], 0.18);
+  const dark: [number, number, number] = [5, 16, 11];
+  const ink = contrast(c, white) >= contrast(c, dark) ? white : dark;
+  const rgb = c.map((v) => Math.round(v)).join(', ');
+  return {
+    '--accent': toHex(...c),
+    '--accent-bright': toHex(...hover),
+    '--accent-dim': `rgba(${rgb}, 0.12)`,
+    '--accent-ink': toHex(...ink),
+    '--accent-rgb': rgb,
+    '--c-accent-text': toHex(...c)
   };
 }

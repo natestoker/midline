@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
@@ -44,12 +44,29 @@ export function App() {
   useEffect(() => { ensureEmbeddedFonts(embeddedFonts); }, [embeddedFonts]);
   // The course accent (Home > Course theme) also colors the editor itself.
   const themeAccent = useProjectStore((s) => s.project.theme?.accent);
+  // Editor theme: System follows the OS and tracks it live.
+  const themeChoice = useUiStore((s) => s.theme);
+  const [systemLight, setSystemLight] = useState(() => {
+    try { return window.matchMedia('(prefers-color-scheme: light)').matches; } catch { return false; }
+  });
   useEffect(() => {
-    const vars = deriveAccent(themeAccent);
+    let mq: MediaQueryList;
+    try { mq = window.matchMedia('(prefers-color-scheme: light)'); } catch { return; }
+    const on = (e: MediaQueryListEvent) => setSystemLight(e.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const resolvedTheme: 'light' | 'dark' = themeChoice === 'system' ? (systemLight ? 'light' : 'dark') : themeChoice;
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+  }, [resolvedTheme]);
+  useEffect(() => {
+    const vars = deriveAccent(themeAccent, undefined, resolvedTheme);
     const root = document.documentElement;
     Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
     return () => { Object.keys(vars).forEach((k) => root.style.removeProperty(k)); };
-  }, [themeAccent]);
+  }, [themeAccent, resolvedTheme]);
   const setPreviewOpen = useUiStore((s) => s.setPreviewOpen);
 
   const [booted, setBooted] = useState(false);
@@ -214,7 +231,7 @@ function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSli
   const phone = useUiStore((s) => s.previewPhone);
   const setPhone = useUiStore((s) => s.setPreviewPhone);
   return (
-    <div className="preview-overlay">
+    <div className="preview-overlay dark-scope" style={deriveAccent(snapshot.theme?.accent) as unknown as CSSProperties}>
       <div className="preview-chrome">
         <span>Preview{phone ? ' · phone (390 × 780)' : ''}</span>
         <span className="preview-actions">

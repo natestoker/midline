@@ -10,7 +10,14 @@ export type RightTab = 'inspect' | 'triggers' | 'variables';
 
 export type CourseSettingsSection = 'theme' | 'player' | 'resources' | 'glossary' | 'banks';
 
+export type ThemeChoice = 'system' | 'light' | 'dark';
+const THEME_KEY = 'midline.theme';
+
 interface UiStore {
+  // Editor color theme. 'system' follows the operating system. An editor
+  // setting only: it is never saved in the project or published.
+  theme: ThemeChoice;
+  setTheme: (t: ThemeChoice) => void;
   hiddenLayerIds: Record<string, boolean>; // editor-only eye toggle
   ribbonTab: RibbonTab;
   rightTab: RightTab;
@@ -77,6 +84,14 @@ interface UiStore {
 }
 
 export const useUiStore = create<UiStore>((set) => ({
+  theme: (() => {
+    try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'system'; }
+    catch { return 'system' as ThemeChoice; }
+  })(),
+  setTheme: (t) => {
+    try { localStorage.setItem(THEME_KEY, t); } catch { /* ignore */ }
+    set({ theme: t });
+  },
   hiddenLayerIds: {},
   ribbonTab: 'insert',
   rightTab: 'inspect',

@@ -1963,3 +1963,37 @@ course is tracked by it.
 - The running score now adds whole numbers that total 100 (34, 33, 33 for
   three questions) instead of 33.33.
 - Experimental until the test files are opened and published from Storyline.
+
+# v6.46
+
+## Light theme, and a calmer editor
+From a side-by-side review against two other authoring tools: Midline read as
+a developer tool. The dark theme is unchanged and still there.
+- **Editor theme: System, Light or Dark** (View tab). System is the default
+  and follows the operating system, live. The choice is remembered. It is an
+  editor setting only: nothing about it is saved in a project or published.
+- **Preview keeps the published look.** The player in Preview, and the small
+  player preview in Course settings, stay on the dark player colors when the
+  editor is light.
+- **The course accent stays readable in both themes.** In the light theme it
+  is darkened until it clears 4.5:1 as text and on buttons; the mint is still
+  what learners see.
+- **Inter for the interface**, bundled in the editor build (no font request).
+  Slide, layer and block names and text fields are no longer monospace. Mono
+  stays for code and for readouts such as timecodes and coordinates.
+- **Sentence-case labels.** Panel, field and ribbon group labels are no longer
+  tracked capitals.
+- **Slide width and height sit side by side** in the slide inspector.
+- **Timeline ruler labels no longer collide.** The step widens when labels
+  would touch, and a label under a cue flag is dropped.
+- Chrome rules that used literal dark colors now use tokens (`--well`,
+  `--text-soft`, `--border-hover`, `--stage-shadow`), so both themes share one
+  set of rules.
+- Tests: a `light-theme` browser suite (axe on the main surfaces, the switch,
+  the reload, Preview's colors). The other suites now pin the dark theme, so
+  results do not depend on the machine's color scheme.
+
+## License
+- Midline is now under the Mozilla Public License 2.0. See `LICENSE`,
+  `CONTRIBUTING.md` and `THIRD_PARTY_NOTICES.md` (which lists five open
+  questions about bundled third-party material).

@@ -38,6 +38,7 @@ are installed by the tree for Node use and are not part of the browser build.
 | Item | License | Where |
 | --- | --- | --- |
 | Lucide icons | ISC | `src/editor/lucide.tsx` |
+| Inter (variable, Latin subset) | SIL Open Font License 1.1 | `src/assets/fonts/`, bundled for the editor interface only; license text in `OFL.txt` beside it |
 
 ## Open questions for the maintainer
 

@@ -74,8 +74,10 @@ export async function publishedPage(browser, project, target, initScript) {
   return page;
 }
 
-export async function editorPage(browser, viewport = { width: 1500, height: 900 }) {
-  const ctx = await browser.newContext({ viewport });
+// The editor follows the OS color scheme by default. Suites run in the dark
+// theme unless they ask for light, so results do not depend on the machine.
+export async function editorPage(browser, viewport = { width: 1500, height: 900 }, theme = 'dark') {
+  const ctx = await browser.newContext({ viewport, colorScheme: theme });
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => check('no page errors', false, e.message));

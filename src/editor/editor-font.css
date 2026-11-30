@@ -1,0 +1,11 @@
+/* Editor only: the player and published courses never load this file. */
+/* Inter for the interface, bundled so the editor never waits on a font
+   server. Named apart from "Inter" so a course that uses Inter still loads
+   its own copy. Latin subset, variable weight (SIL OFL 1.1). */
+@font-face {
+  font-family: 'Midline UI';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+}

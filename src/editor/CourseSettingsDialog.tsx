@@ -143,7 +143,7 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
   );
   const caption = <span className="cs-pv-caption">{slideName} · 1 / {total}</span>;
   return (
-    <div className="cs-pv" style={{ background: light ? '#eef1ee' : '#0d100e' }} aria-hidden="true">
+    <div className={`cs-pv${light ? '' : ' dark-scope'}`} style={{ background: light ? '#eef1ee' : '#0d100e' }} aria-hidden="true">
       {player.titlePosition === 'top' && <div className="cs-pv-title" style={{ color: accent }}>Course title</div>}
       <div className="cs-pv-stage">
         {player.menu.show && <span className="cs-pv-menu" style={{ borderColor: light ? '#b9c2bc' : '#3b463f' }}><Lucide name="layout-list" size={12} /></span>}

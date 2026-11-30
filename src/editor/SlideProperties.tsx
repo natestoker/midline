@@ -1,7 +1,7 @@
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { useState } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
-import { Field, NumberInput, SelectInput, TextInput, CheckboxInput, ImagePicker, ColorInput } from './fields';
+import { Row, Field, NumberInput, SelectInput, TextInput, CheckboxInput, ImagePicker, ColorInput } from './fields';
 import { Slide, NavOverride, SlideBackground } from '../schema/types';
 import { NAV_OVERRIDE_OPTIONS } from '../runtime/PlayerChrome';
 import { BakeNarration } from './BakeNarration';
@@ -86,6 +86,7 @@ export function SlideProperties() {
                 <span>Use as lightbox</span>
               </label>
             </Field>
+            <Row>
             <Field label="Width">
               <NumberInput
                 value={slide.width} min={320}
@@ -98,6 +99,7 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.height = v; })}
               />
             </Field>
+            </Row>
           </div>
         </div>
       </section>

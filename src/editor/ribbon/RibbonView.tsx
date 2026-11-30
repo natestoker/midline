@@ -10,6 +10,8 @@ export function RibbonView() {
   const toggleShowGrid = useUiStore((s) => s.toggleShowGrid);
   const snapEnabled = useUiStore((s) => s.snapEnabled);
   const setSnapEnabled = useUiStore((s) => s.setSnapEnabled);
+  const theme = useUiStore((s) => s.theme);
+  const setTheme = useUiStore((s) => s.setTheme);
 
   return (
     <>
@@ -50,6 +52,23 @@ export function RibbonView() {
           </button>
         </div>
         <span className="ribbon-group-title">Overview</span>
+      </div>
+
+      <div className="ribbon-group">
+        <div className="ribbon-items">
+          <div className="theme-switch" role="radiogroup" aria-label="Editor theme">
+            {(['system', 'light', 'dark'] as const).map((t) => (
+              <button key={t} role="radio" aria-checked={theme === t}
+                className={`theme-opt${theme === t ? ' on' : ''}`}
+                title={t === 'system' ? 'Follow your operating system' : `Use the ${t} editor theme`}
+                onClick={() => setTheme(t)}>
+                <Lucide name={t === 'system' ? 'monitor' : t === 'light' ? 'sun' : 'moon'} size={14} />
+                <span>{t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <span className="ribbon-group-title">Editor theme</span>
       </div>
 
     </>

@@ -298,9 +298,22 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
     window.addEventListener('pointerup', onUp);
   };
 
+  // Ruler labels: pick a step wide enough that labels never touch, and drop
+  // any label a cue flag would sit on. Widths come from the last layout; the
+  // first render falls back to a typical track width.
+  const rulerWidth = (trackRef.current?.querySelector('.timeline-grid-scroll-content') as HTMLElement | null)?.clientWidth || 600;
+  const rulerPx = rulerWidth / Math.max(duration, 0.001);
+  const baseStep = duration > 30 ? 5 : duration > 12 ? 2 : 1;
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((n) => n >= baseStep && n * rulerPx >= 34) ?? 300;
+  const cueSpans = cues.map((c) => {
+    const x = Math.min(c.time, duration) * rulerPx;
+    return [x - 14, x + (c.name.length + 2) * 6.5 + 14] as const;
+  });
   const ticks: number[] = [];
-  const step = duration > 30 ? 5 : duration > 12 ? 2 : 1;
-  for (let s = 0; s <= duration; s += step) ticks.push(s);
+  for (let s = 0; s <= duration; s += step) {
+    const x = s * rulerPx;
+    if (!cueSpans.some(([a, b]) => x > a && x < b)) ticks.push(s);
+  }
 
   const pct = (sec: number) => `${(sec / duration) * 100}%`;
 
