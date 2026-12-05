@@ -250,7 +250,7 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
-  return `<linePath g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="Line Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="false" autoReverse="false" relativeStart="false" orientShape="false" originLocked="false" ${ease} dir="${m.vector.x < 0 ? 'l' : 'r'}">`
+  return `<linePath g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="Line Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="false" autoReverse="false" relativeStart="false" orientShape="false" originLocked="false" ${ease} dir="${Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}">`
     + `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="${start}" dur="${Math.max(250, end - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />`
     + `<bG><lineStyle w="0" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`
     + `<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" /><animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></linePath>`;
@@ -831,7 +831,6 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
     geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (p.radius !== undefined ? Number(p.radius) : 10) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`;
     fill = hex6((p.fill as string) ?? ctx.project.theme?.accent, '3DDC97');
-    if (Array.isArray(p.decor) && p.decor.length) warn(ctx, 'a styled button kept its face and words; the extra shapes inside it were left out');
     text = { html: `<p>${xa(String(p.label ?? 'Button'))}</p>`, size: Number(p.fontSize) || 16, color: hex6(p.textColor as string, '111412'), font: p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT, align: 'center', valign: 'center', bold: (Number(p.fontWeight) || 600) >= 600, spacing: Number(p.letterSpacing) || undefined, inset: { l: 7, t: 3, r: 7, b: 3 } };
   } else if (b.type === 'statement') {
     // A statement card: a light rounded panel with a bold heading and body text.
@@ -880,7 +879,14 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     const l = st.borderColor ? hex6(st.borderColor, line ?? '000000') : line;
     return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
-  const states = statesXml(b, copy);
+  // A styled button's extra shapes (its accent bar) are drawn inside each
+  // state, next to the face, the way Storyline keeps them.
+  const decor = b.type === 'button' && Array.isArray(p.decor) ? (p.decor as { x: number; y: number; w: number; h: number; fill: string }[]) : [];
+  const decorXml = decor.length ? () => decor.map((d, i) => {
+    const box = { ...b, name: 'Rectangle', rotation: undefined, x: (d.x / 100) * b.w, y: (d.y / 100) * b.h, w: (d.w / 100) * b.w, h: (d.h / 100) * b.h } as Block;
+    return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}<animEffect />${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
+  }).join('') : undefined;
+  const states = statesXml(b, copy, decorXml);
   return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
@@ -903,16 +909,17 @@ function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, a
 
 // The <state> list for a block's built-in and custom states: Normal first,
 // then each state with a look, its shape copy drawn by `copy`.
-function statesXml(b: Block, copy: (st: StateStyle) => string): string {
+function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: () => string): string {
   const looks: [string, StateStyle][] = [];
   for (const [k, st] of Object.entries(b.stateStyles ?? {})) if (st && STATE_OUT[k] && k !== 'normal' && k !== 'hidden') looks.push([STATE_OUT[k], st]);
   for (const [k, st] of Object.entries(b.customStates ?? {})) if (st) looks.push([xa(k), st]);
-  if (!looks.length) return '';
+  if (!looks.length && !extra) return '';
   const one = (name: string, inner: string) => {
     const innerG = /g="([^"]+)"/.exec(inner)?.[1] ?? guid();
     return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${inner}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
   };
-  return one('Normal', copy({})) + looks.map(([name, st]) => one(name, copy(st))).join('');
+  // Extra shapes (a styled button's accent bar) ride along in every state.
+  return one('Normal', copy({}) + (extra?.() ?? '')) + looks.map(([name, st]) => one(name, copy(st) + (extra?.() ?? ''))).join('');
 }
 
 // ---------- triggers ----------
@@ -968,6 +975,9 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       const state = a.type === 'setState' ? (a.state.startsWith('custom:') ? xa(a.state.slice(7)) : STATE_OUT[a.state]) : a.type === 'showBlock' ? 'Normal' : 'Hidden';
       return ctx.blockG.has(id) && state ? { action: 'changeShapeState', shape: `setStateG="${ctx.blockG.get(id)}" setStateName="${state}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` } : 'a state change on a deleted block';
     }
+    // Storyline scores through a question object, not a trigger, so a bare
+    // "mark the answer" has nowhere to go; the trigger's other actions stay.
+    case 'markCorrect': case 'markIncorrect': return 'skip';
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
@@ -1004,7 +1014,16 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
   for (const c of conds) {
     const v = ctx.project.variables.find((x) => x.id === c.variableId);
     const op = COND_OPS[c.operator ?? 'eq'];
-    if (c.blockId || !v || !op) return null;
+    if (c.blockId) {
+      // "This object is (not) in a state": the test sits in <shapeState>.
+      const shapeG = ctx.blockG.get(c.blockId);
+      const st = c.blockState ?? 'visited';
+      const name = st.startsWith('custom:') ? xa(st.slice(7)) : STATE_OUT[st];
+      if (!shapeG || !name || (c.operator && c.operator !== 'eq' && c.operator !== 'ne')) return null;
+      out += `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${ZERO}" varG2="${ZERO}" dataType="state" andOr="${logic}"><shapeState shapeG="${shapeG}" op="${c.operator === 'ne' ? 'noteq' : 'eq'}" name="${name}" /></trigCond>`;
+      continue;
+    }
+    if (!v || !op) return null;
     const value = c.value ?? c.equals;
     const num = v.type === 'number' ? Number(value) || 0 : 0;
     const boolVal = v.type === 'boolean' && value ? 'True' : '';
@@ -1025,7 +1044,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
 
   for (const t of slide.triggers) {
     const cond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
-    if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (object state, or an operator other than =, <, >) was left out'); continue; }
+    if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.
     const spread = t.actions.flatMap((a): Action[] => {
       if (a.type !== 'playMotion' && a.type !== 'pulseBlock') return [a];
@@ -1034,6 +1053,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
     });
     for (const a of spread) {
       const parts = actionParts(ctx, a, t.sourceBlockId);
+      if (parts === 'skip') { warn(ctx, 'a "mark the answer right or wrong" action was left out: Storyline scores through its question objects (the trigger\'s other actions were kept)'); continue; }
       if (typeof parts === 'string') { warn(ctx, `a trigger was left out: ${parts} has no confirmed Storyline form`); continue; }
       const base = { ...parts, cond, enabled: t.enabled } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);

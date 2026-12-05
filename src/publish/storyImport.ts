@@ -1362,7 +1362,7 @@ function convertTrigger(
     const v = ctx.varByG.get(c.getAttribute('varG') ?? '');
     const operator = OPS[c.getAttribute('op') ?? 'eq'] ?? 'eq';
     if (stIds.length) {
-      conditions.push({ variableId: '', blockId: stIds[0], blockState: stateOf(st?.getAttribute('name')) ?? 'normal', operator: st?.getAttribute('op') === 'ne' ? 'ne' : 'eq' });
+      conditions.push({ variableId: '', blockId: stIds[0], blockState: stateOf(st?.getAttribute('name')) ?? 'normal', operator: /^(ne|noteq)$/.test(st?.getAttribute('op') ?? '') ? 'ne' : 'eq' });
     } else if (v) {
       const value: VariableValue = v.type === 'boolean' ? (c.getAttribute('boolVal') ?? '').toLowerCase() === 'true' || num(c, 'floatVal1') === 1
         : v.type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
