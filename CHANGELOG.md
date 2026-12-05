@@ -2440,3 +2440,41 @@ Midline, not by a person in Storyline 360.
 Still left out on save: arc and circle motion paths. CourseCraft's notes
 list Storyline's arc path but not how its curve is stored, so there is
 nothing safe to copy yet.
+
+# 0.2.10-alpha
+
+## Save as Storyline opens in Storyline 360
+First release checked by opening the saved files in Storyline 360. A ladder of
+small test files (one feature each) and the full 33-slide course both open.
+Confirmed in Storyline: text spacing and list indents, shadows and see-through
+fills, stars, pen shapes, cue points, motion paths, state-change and emphasis
+triggers, object-state conditions, button and field looks, button accent
+shapes, and resources.
+
+Fixed after Storyline refused or misread them:
+- **Down arrows** need a text document, even an empty one, when their
+  adjustments are set. Storyline rejected the file without it.
+- **Callouts** are text shapes: Storyline rejects one without a set text
+  alignment and `defTextShadow`.
+- **Previous** triggers use the player Previous button's own id on every
+  slide. With any other id Storyline showed "when the user clicks
+  (unassigned)".
+- **Submit-button triggers** (a slide-level click tied to the player Submit
+  button) are read on import and written back on save. Before, every one was
+  dropped when a course was opened, so Submit did nothing.
+- A state border in the same colour as the fill is no longer drawn; it made a
+  button look a pixel bigger on hover.
+- A font that names its own weight (Gotham Black, Arial Black) is no longer
+  saved as bold on top.
+
+## Open Storyline
+- **Button states with their own shapes**: a styled button's hover bar that
+  wipes in from one side and out the other is kept, played in Midline's
+  player, and saved back into that state. The hover's label colour is read
+  from the face that carries it.
+- **Bullets in symbol fonts** (Wingdings "w" is a small diamond) show as
+  their character and are saved back as the same Storyline bullet.
+- **Set Transparent Color** on a picture is applied (near matches count, as a
+  JPEG never holds the exact colour).
+- Text whose first run has a colour but no size keeps that colour.
+- Tests: `story-roundtrip` covers each of these.

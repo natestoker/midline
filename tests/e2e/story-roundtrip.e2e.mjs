@@ -24,6 +24,16 @@ const leaf = [
   { x: 40, y: 90 }
 ];
 const pdf = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n% a made-up handout\n%%EOF\n').toString('base64');
+// A 4x2 PNG: the left half the near-white of a JPEG background, the right red.
+const zlib = createRequire(import.meta.url)('node:zlib');
+const png = (() => {
+  const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.from([0, 0, 0, 4, 0, 0, 0, 2, 8, 2, 0, 0, 0]);
+  const row = [0, 255, 254, 252, 255, 254, 252, 200, 0, 0, 200, 0, 0];
+  const raw = Buffer.from([...row, ...row]);
+  return 'data:image/png;base64,' + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]).toString('base64');
+})();
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
@@ -36,12 +46,13 @@ const project = {
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
       id: 'l1', name: 'Base layer', visibleByDefault: true, blocks: [
         { id: 'b-text', type: 'text', name: 'Words', x: 40, y: 20, w: 420, h: 150, props: {
-          html: '<p style="margin: 0px 0 6px;">SPACED HEADING</p><p style="margin: 4px 0 0px;"><span style="letter-spacing: 0px;">Plain words under it.</span></p><ul style="padding-left: 24px; margin: 0;"><li style="margin: 0px 0 0px;">A point</li></ul>',
+          html: '<p style="margin: 0px 0 6px;">SPACED HEADING</p><p style="margin: 4px 0 0px;"><span style="letter-spacing: 0px;">Plain words under it.</span></p><ul style="padding-left: 24px; margin: 0;"><li style="margin: 0px 0 0px;">A point</li></ul><ul style="padding-left: 24px; margin: 0; list-style-type: \'\u2B25\u2002\';"><li style="margin: 0px 0 0px;">A diamond point</li></ul>',
           fontSize: 19, fontFamily: 'Arial', color: '#222222', align: 'left', valign: 'top', lineHeight: 1.25, letterSpacing: 4, inset: { top: 3, right: 12, bottom: 5, left: 9 }
         } },
         shape('b-star', 'Star', 500, 20, 100, 100, { kind: 'star', nodes: star }),
@@ -55,7 +66,9 @@ const project = {
         shape('b-late', 'Late mover', 160, 260, 80, 40, {}, { timing: { start: 4 }, motion: { preset: 'line', vector: { x: 5, y: -30 }, start: 1.5, duration: 1, ease: 'back.out(1.7)' } }),
         shape('b-card1', 'Card one', 40, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         shape('b-card2', 'Card two', 180, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
-        { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] } },
+        { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] },
+          stateStyles: { hover: { fill: '#AAAAAA', borderColor: '#AAAAAA', textColor: '#FFFFFF', decor: [{ x: 5, y: 5, w: 90, h: 90, fill: '#CC1133', wipeIn: 'l', wipeOut: 'r', dur: 0.75 }] } } },
+        { id: 'b-logo', type: 'image', name: 'Logo', x: 760, y: 420, w: 80, h: 40, props: { src: png, fit: 'fill', alt: 'Logo' } },
         { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
       ]
     }]
@@ -95,6 +108,9 @@ const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] 
 check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));
 const emph = /<emphasisAnimationData ShapeGuid="([^"]+)" EmphasisAnimationGuid="([^"]+)" \/><frame/.exec(xml);
 check('the emphasis trigger names the star and an animation the star owns', Boolean(emph) && emph[1] === g('Star') && new RegExp(`<star g="${emph[1]}"[\\s\\S]*?<animEffect><emphAnims><teeterEmphasisAnimation g="${emph[2]}"`).test(xml));
+// The player's buttons.
+check('the default Previous trigger uses the player Previous button id (else Storyline shows "unassigned")', /<trig g="ae475cc5-601c-414e-82c1-df8dc7d39471"[^>]*name="Previous"[\s\S]*?NavigationIntent="Previous"[\s\S]*?<frame actionG="ae475cc5-601c-414e-82c1-df8dc7d39471"/.test(xml));
+check('a Submit-button trigger is a slide click on the player Submit button', /<data enabled="true" event="OnClick" action="adjustVar"[^>]*NavigationIntent="Unspecified"[\s\S]*?<frame actionG="ded656e9-96d2-4bb0-825c-2290fa8c4a2b" restore="true" \/>/.test(xml));
 // Object-state conditions.
 const cond = /<data [^>]*event="OnClick" action="adjustVar"[\s\S]*?<\/data><condLst>([\s\S]*?)<\/condLst>/.exec(btnTrigs())?.[1] ?? '';
 check('"is selected" and "is not selected" are state conditions on the right objects', new RegExp(`dataType="state" andOr="and"><shapeState shapeG="${g('Card one')}" op="eq" name="Selected" />[\\s\\S]*dataType="state" andOr="and"><shapeState shapeG="${g('Card two')}" op="noteq" name="Selected" />`).test(cond), cond.slice(0, 700));
@@ -105,8 +121,9 @@ const merged = /<mergedShape [^>]*name="Leaf"[^>]*mergeAction="exclude" fromFree
 eq('a pen shape is a merged-shape path: a start, two curves, closed on the last point', merged ? [...Buffer.from(merged[2], 'base64')] : null, [0, 3, 3, 3, 3, 3, 0x83]);
 check('its points are EMU from the top left', Boolean(merged) && merged[1].startsWith('<pt x="0" y="508000" /><pt x="0" y="101600" />') && merged[1].includes('<pt x="1524000" y="508000" />'), merged?.[1].slice(0, 200));
 check('a see-through fill keeps its alpha', /name="Leaf"[\s\S]{0,2500}?<srgbClr val="FFFFFF" \/><alpha val="50000" \/>/.test(xml));
-check('the arrow is a down arrow', /<downArrow [^>]*name="Arrow"/.test(xml) && xml.includes('<prstGeom><downArrow '));
+check('the arrow is a down arrow with its text document (Storyline refuses it without one)', /<downArrow [^>]*name="Arrow"[^>]*>[\s\S]*?<text>&lt;Document[\s\S]*?<\/text><propBag>[\s\S]*?<prstGeom><downArrow vertexSet="true" cx="0\.36002" cy="0\.5" \/>/.test(xml));
 const bubble = /<roundRectCallout [^>]*name="Bubble"[\s\S]*?<loc l="500" t="150" r="700" b="([\d.]+)" \/>[\s\S]*?<v x="([-\d.]+)" y="([-\d.]+)" \/>/.exec(xml);
+check('the callout has a set alignment and defTextShadow (Storyline refuses it without)', /<roundRectCallout [^>]*name="Bubble"[^>]*horzAlign="[lcr]" vertAlign="[tmb]" textDir="not" defTextShadow="false">/.test(xml), /<roundRectCallout [^>]*name="Bubble"[^>]*>/.exec(xml)?.[0]);
 eq('the callout is its body alone, with the tip from its top left', bubble ? [bubble[1], bubble[2], bubble[3]] : null, ['220', '-0.13', '0.08']);
 check('the shadow is written', /name="Shadowed"[\s\S]{0,3000}?<shdw sz="100" blur="4" angle="45" dist="6"><preset val="none" mode="offBr" \/><clr><srgbClr val="AA5533" \/><alpha val="50000" \/><\/clr><\/shdw>/.test(xml));
 // Text.
@@ -114,12 +131,18 @@ const words = un(/<textBox [^>]*name="Words"[\s\S]*?<text>([\s\S]*?)<\/text>/.ex
 check('letter spacing is on the runs, in points', /Text="SPACED HEADING[^"]*"><Style [^>]*Spacing="3"/.test(words) && /Text="Plain words under it\.[^"]*"><Style (?![^>]*Spacing=)/.test(words), words.slice(0, 900));
 check('paragraph spacing is in points', /SpacingBefore="0" SpacingAfter="4\.5"/.test(words) && /SpacingBefore="3" SpacingAfter="0"/.test(words));
 check('the list keeps its indent', /LeadingMargin="36"/.test(words));
+check('a diamond bullet is saved as Wingdings "w", a dot as Arial', /Text="A diamond point"[\s\S]*?/.test(words) && /BulletChar="w" BulletFont="Wingdings"/.test(words) && /BulletChar="\u2022" BulletFont="Arial"/.test(words), words.slice(0, 300));
 check('line spacing is a multiple of single', /LineSpacingRule="Multiple" LineSpacing="21\.7\d*"/.test(words), /LineSpacing="[^"]+"/.exec(words)?.[0]);
 check('a box with its own margins keeps them (no added padding)', /<textBox [^>]*name="Words"[\s\S]*?<textMargin l="9" t="3" r="12" b="5" \/>/.test(xml));
 // Button and text field.
 const btn = /<roundRect [^>]*name="Start"[\s\S]*?<\/roundRect>/.exec(xml)?.[0] ?? '';
 const bar = /<state [^>]*name="Normal"[\s\S]*?<shapeLst><roundRect [\s\S]*?<\/roundRect><rect [^>]*name="Rectangle"[^>]*acc="false"[\s\S]*?<srgbClr val="CC1133" \/>[\s\S]*?<loc l="7" t="2\.8" r="21" b="53\.2" \/>/.test(xml.slice(xml.search(/<roundRect [^>]*name="Start"/)));
 check('the button\'s accent bar is a shape inside its Normal state', /^<roundRect [^>]*initState="Normal"/.test(btn) && bar, btn.slice(0, 300));
+const hov = /<state [^>]*name="Hover"[\s\S]*?<\/state>/.exec(xml.slice(xml.search(/<roundRect [^>]*name="Start"/)))?.[0] ?? '';
+check('the hover state draws its wide bar with a wipe in from the left and out to the right', /<rect [^>]*name="Rectangle"[\s\S]*?<loc l="7" t="2\.8" r="133" b="53\.2" \/><animEffect><entr><wipe dur="PT0\.75S" [^>]*wd="l" \/><\/entr><exit><wipe dur="PT0\.75S" [^>]*wd="r" \/><\/exit><\/animEffect>/.test(hov), hov.slice(0, 400));
+check('a see-through copy carries the white label above the bar', /<\/rect><roundRect [^>]*zOrder="2"[\s\S]*?<noFill \/><noLine \/>[\s\S]*?ForegroundColor=&quot;#FFFFFF&quot;/.test(hov));
+check('a border the colour of the fill is not drawn on hover (it made the button grow)', !/<roundRect [^>]*zOrder="0"[\s\S]*?<solidLine>/.test(hov.split('</roundRect>')[0]));
+check('Arial Black is not bolded on top', !/FontFamily=&quot;Arial Black&quot;[^/]*FontIsBold=&quot;True&quot;/.test(btn));
 check('the button keeps its square corners, font and spacing', /<roundRect vertexSet="true" radius="0" \/>/.test(btn) && /FontFamily="Arial Black"/.test(un(btn)) && /Spacing="3"/.test(un(btn)), un(btn).slice(0, 400));
 const field = /<textEntry [^>]*name="Idea"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
 check('the text field keeps its fill, no line, font, colour and margins', field.includes('<srgbClr val="FFF8E0" />') && field.includes('<noLine />') && /FontFamily="Arial"[^>]*ForegroundColor="#333333"/.test(un(field)) && field.includes('<textMargin l="4" t="1" r="10" b="4" />'), un(field).slice(0, 600));
@@ -135,8 +158,14 @@ check('its file is in the package and story.xml points at it', Boolean(binFile) 
 check('a web link is an item with only a url', /<item guid="[^"]+" url="https:\/\/example\.com\/midline"[^>]*title="Midline">/.test(props));
 check('every GUID a trigger points at exists', [...xml.matchAll(/(?:setStateG|moveG|motionPathG|ShapeGuid)="([^"]+)"/g)].every((m) => xml.includes(` g="${m[1]}"`)));
 
-// Open what was just saved.
-await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: readFileSync(path) });
+// Open what was just saved, after setting the picture's transparent colour
+// (Storyline's Set Transparent Color) to a near-white a shade off its own.
+const slideFile = names.find((f) => /^story\/slides\/slide\.xml$/.test(f));
+const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*name="Logo"[^>]*?) assetG=/, '$1 clrKey="FFFFFEFA" assetG=');
+check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
+zip.file(slideFile, withKey);
+const keyed = await zip.generateAsync({ type: 'nodebuffer' });
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const back = await ed.evaluate(() => window.__forgeStore.getState().project);
@@ -155,6 +184,8 @@ const all = s.triggers.find((t) => t.event === 'onStateAll');
 eq('the state trigger watches both cards for Selected', [all?.watchBlockIds?.map((id) => blocks.find((b) => b.id === id)?.name).sort(), all?.watchState], [['Card one', 'Card two'], 'selected']);
 const gated = s.triggers.find((t) => t.event === 'onClick' && t.conditions.length === 2);
 eq('the state conditions come back', gated?.conditions.map((c) => [blocks.find((b) => b.id === c.blockId)?.name, c.blockState, c.operator]), [['Card one', 'selected', 'eq'], ['Card two', 'selected', 'ne']]);
+check('the Submit-button trigger comes back', s.triggers.some((t) => t.event === 'onSubmit' && t.actions.some((a) => a.type === 'setVariable')));
+check('the default Previous does not come back as a trigger of its own', !s.triggers.some((t) => t.event === 'onBack'));
 check('the hover still emphasizes the star', s.triggers.some((t) => t.event === 'onHover' && t.actions.some((a) => a.type === 'pulseBlock' && a.blockId === by('Star')?.id)));
 eq('the star is a star with ten nodes', [by('Star')?.props.kind, by('Star')?.props.nodes?.length], ['star', 10]);
 const lf = by('Leaf')?.props;
@@ -168,6 +199,15 @@ check('the text keeps its spacing, margins and line height', w?.letterSpacing ==
 check('paragraph gaps and the list indent come back', /margin: 0px 0 6px;/.test(w?.html ?? '') && /margin: 4px 0 0px;/.test(w.html) && /<ul style="padding-left: 24px;/.test(w.html) && /letter-spacing: 0px;/.test(w.html), w?.html);
 const en = by('Idea')?.props;
 check('the text field keeps its look', en?.fill === '#FFF8E0' && en.borderColor === 'transparent' && en.textColor === '#333333' && /Arial/.test(en.fontFamily ?? '') && JSON.stringify(en.inset) === JSON.stringify({ top: 1, right: 10, bottom: 4, left: 4 }), JSON.stringify(en));
+check('a symbol-font bullet comes back as its diamond', /list-style-type: '\u2B25/.test(w?.html ?? ''), w?.html);
+const alpha = await ed.evaluate(async (src) => {
+  const bmp = await createImageBitmap(await (await fetch(src)).blob());
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d'); x.drawImage(bmp, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  return [d[3], d[(c.width - 1) * 4 + 3]];
+}, by('Logo')?.props.src);
+eq('the near-white half turns see-through and the red half stays', alpha, [0, 255]);
 eq('both resources come back', (back.resources ?? []).map((r) => [r.title, r.url.slice(0, 20)]), [['Handout', 'data:application/pdf'], ['Midline', 'https://example.com/']]);
 
 await browser.close();
