@@ -2345,3 +2345,18 @@ fields. Cues, motion paths, resources and the new looks are not written
 back yet (next on the round-trip list in ROADMAP.md).
 
 - Tests: new `story-import-look` browser suite.
+
+# 0.2.5-alpha
+
+## Fixes from the Codex review on #19
+- **Save as Storyline** now writes each object's states (Hover, Selected,
+  Visited, Disabled and the author's own named states) with their colours.
+  Before, a trigger could name a state the saved object didn't have, so
+  Storyline had nothing to switch to.
+- A trigger on a timeline cue at 0 seconds now runs when the slide starts.
+  The player only fired cues it passed, and nothing passes 0.
+- Storyline's "Exactly" line spacing is used even when it is tighter than
+  the font's own spacing ("At least" still only applies when it is looser).
+- Tests: three new cases in `story-import-look` (exact spacing, a 0 s cue
+  that sets a variable, and a custom state that survives Save as
+  Storyline).

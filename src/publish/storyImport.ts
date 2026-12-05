@@ -255,7 +255,8 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   let align: TextResult['align'] = 'left';
   let lineHeight: number | null = null;
   let lineMult = 1;
-  let atLeastPt = 0; // "at least" spacing: the whole line height in points
+  let atLeastPt = 0;
+  let exact = false; // "Exactly": the line height is that, even when tight // "at least" spacing: the whole line height in points
   let any = false;
   let listOpen: '' | 'ul' | 'ol' = '';
 
@@ -266,7 +267,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     if (bi === 0) {
       align = pAlign;
       const rule = pStyle?.getAttribute('LineSpacingRule') ?? 'Single';
-      if (rule === 'AtLeast' || rule === 'Exactly') atLeastPt = num(pStyle, 'LineSpacing', 0);
+      if (rule === 'AtLeast' || rule === 'Exactly') { atLeastPt = num(pStyle, 'LineSpacing', 0); exact = rule === 'Exactly'; }
       else {
         // Storyline stores "Multiple" spacing as twentieths: 20 = single.
         const ls = rule === 'Multiple' ? num(pStyle, 'LineSpacing', 20) / 20 : 1;
@@ -350,7 +351,9 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   lineHeight = Number((lineMult * singleLineHeight(firstFont)).toFixed(2));
   if (atLeastPt && firstSize) {
     const lh = (atLeastPt * PT_TO_PX * fontScale) / firstSize;
-    if (lh > 1.25 && lh < 4) lineHeight = Number(lh.toFixed(2));
+    // "At least" only matters once it beats the font's own spacing; an
+    // exact height is used as it is.
+    if (exact ? lh > 0.5 && lh < 4 : lh > 1.25 && lh < 4) lineHeight = Number(lh.toFixed(2));
   }
   // A result slide reads the quiz through Storyline's own variables; here
   // the score and pass mark are built-in references, both in percent.

@@ -320,7 +320,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               if (prev < done && tt >= done) animDone.push(bl.id);
             }
           }
-          const cues = (slide.timeline?.cues ?? []).filter((c) => prev < c.time && tt >= c.time).map((c) => c.id);
+          // A cue at 0 s is never crossed from below, so it fires on the
+          // first forward tick from the start instead.
+          const cues = (slide.timeline?.cues ?? []).filter((c) => (prev < c.time || (c.time <= 0 && prev <= 0)) && tt >= c.time).map((c) => c.id);
           runtime.timelineCrossings(entered, animDone, cues);
         }
       },
