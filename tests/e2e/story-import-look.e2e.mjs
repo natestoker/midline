@@ -61,6 +61,9 @@ const slide = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-1" name="Looks"
   <rect g="s-check" name="Check" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateG="s-check" setStateName="Checked" />' })}</trigLst>
     <stateLst><state name="Checked"><shapeLst><rect g="s-check-c"><bG>${fill('00AA55')}</bG><loc l="0" t="0" r="40" b="40" /></rect></shapeLst></state></stateLst>
     <bG>${fill('DDDDDD')}</bG><loc l="620" t="400" r="660" b="440" /><animEffect /></rect>
+  <textBox g="t-status" name="Status" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateG="t-status" setStateName="Done" />' })}</trigLst>
+    <stateLst><state name="Done"><shapeLst><textBox g="t-status-d"><loc l="0" t="0" r="120" b="30" /><text>${rich(para('', span('Status', 'FontSize="12" ForegroundColor="#00AA55"')))}</text></textBox></shapeLst></state></stateLst>
+    <bG><noFill /></bG><loc l="680" t="400" r="800" b="430" /><animEffect /><text>${rich(para('', span('Status', 'FontSize="12"')))}</text></textBox>
   <star g="s-star" name="Star" rot="-1">${ctx()}<trigLst /><stateLst /><bG>${fill('117788')}</bG><prstGeom><star points="5" radius="0.38" /></prstGeom><loc l="400" t="300" r="480" b="380" /><animEffect /></star>
   <rect g="s-open" name="Open file" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'jumpToFileUrl', other: 'url="C:\\Users\\someone\\Desktop\\Plan.pdf"' })}${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateName="Hidden" /><frame frameStateG="ded656e9-96d2-4bb0-825c-2290fa8c4a2b" />' })}</trigLst><stateLst /><bG>${fill('222222')}</bG><loc l="500" t="460" r="600" b="500" /><animEffect /></rect>
 </shapeLst>
@@ -180,6 +183,10 @@ const out = await JSZipX.loadAsync(readFileSync(await dl.path()));
 const slideXml = (await Promise.all(Object.keys(out.files).filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map((f) => out.file(f).async('string')))).join('');
 check('the exported slide holds a Checked state for the trigger to set', /<state [^>]*name="Checked"/.test(slideXml) && /setStateName="Checked"/.test(slideXml));
 check('the Checked copy carries its fill', /name="Checked"[\s\S]{0,4000}00AA55/.test(slideXml));
+// Text boxes keep their states too (Codex on #20).
+const at = slideXml.search(/<textBox [^>]*name="Status"/);
+const statusBox = at < 0 ? '' : slideXml.slice(at, at + 12000);
+check('a text box saves its own named state', /^<textBox [^>]*initState="Normal"/.test(statusBox) && /<stateLst><state [^>]*name="Normal"[\s\S]*?<state [^>]*name="Done"[\s\S]*?00AA55/.test(statusBox), statusBox.slice(0, 300));
 
 await browser.close();
 finish();

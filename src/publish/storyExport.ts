@@ -635,20 +635,25 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
 
   if (b.type === 'text') {
     const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
-    const t = textTail(b, {
+    const spec = {
       html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || DEFAULT_FONT),
       align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
       // Midline pads every text block by 8px; Storyline's margin carries it.
       lineHeight: Number(p.lineHeight) || undefined,
       inset: { l: (inset.left ?? 0) + 8, t: (inset.top ?? 0) + 8, r: (inset.right ?? 0) + 8, b: (inset.bottom ?? 0) + 8 }
+    };
+    return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
+      const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec);
+      return `<textBox ${o.head('Text')} autoFit="${t.fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
     });
-    return `<textBox ${head(b, g, z, '110855', 'Text')} autoFit="${t.fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}<stateLst />${BG_DEFAULT}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
   }
 
   if (b.type === 'image') {
     const assetG = await mediaFor(ctx, String(p.src ?? ''), b.name || 'Picture');
     if (assetG) {
-      return `<pic ${head(b, g, z, '110663', 'Picture')} assetG="${assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${trigLst}<stateLst />${BG_DEFAULT}${locXml(ctx, b)}${anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`;
+      // A picture's states show the same picture (Midline's state looks are
+      // colours, which a picture has none of), so a trigger can still set them.
+      return withStates(ctx, b, g, z, trigLst, anim, (o) => `<pic ${o.head('Picture', '110663')} assetG="${assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`);
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
   }
@@ -658,7 +663,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     const [a, c] = [pts[0] ?? [0, 50], pts[pts.length - 1] ?? [100, 50]];
     const line: Block = { ...b, x: b.x + (a[0] / 100) * b.w, y: b.y + (a[1] / 100) * b.h, w: ((c[0] - a[0]) / 100) * b.w, h: ((c[1] - a[1]) / 100) * b.h };
     const t = textTail(line, null);
-    return `<line ${head(b, g, z, '110855', 'Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}<stateLst />${paintBg(null, hex6(p.borderColor as string, '000000'), Number(p.borderWidth) || 1)}${locXml(ctx, line)}${anim}${hLink}${propBag()}${t.tail}</line>`;
+    return withStates(ctx, line, g, z, trigLst, anim, (o, st) => `<line ${o.head('Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${paintBg(null, hex6(st.borderColor ?? (p.borderColor as string), '000000'), Number(p.borderWidth) || 1)}${o.loc}${o.anim}${hLink}${propBag()}${t.tail}</line>`);
   }
 
   if (b.type === 'hotspot') {
@@ -666,7 +671,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     // real one, including the green tint Storyline shows only while editing.
     const hotBg = `<bG shine="false"><marg l="1" t="1" r="1" b="1" /><solidFill><clr><srgbClr val="2F912F" /><alpha val="46666" /></clr></solidFill><solidLine><clr><srgbClr val="2F912F" /></clr></solidLine><lineStyle w="2" scale="1" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="1"><begin type="none" sz="size5" /><end type="none" sz="size5" /></arrow></lineStyle><gradOvrlyFill type="lin" style="lin" rot="true" angle="90" blendMode="ovrly" alpha="1" scale="1" reverse="false" adjustY="0" overlayFillType="None"><centerPt x="1" y="1" /><fillRect l="0" t="0" r="0" b="0" /><stops /></gradOvrlyFill><shdw sz="100" blur="5" angle="90" dist="5"><preset val="noShdw" mode="noShdw" /><clr><srgbClr val="000000" /><alpha val="42745" /></clr></shdw><reflection type="none" /><glow type="none" spread="0"><clr><srgbClr val="00205B" /></clr></glow><softEdge type="none" spread="0" /><foreClr><srgbClr val="FFFFFF" /></foreClr></bG>`;
     const emptyDoc = xa('<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><Content><Block><Style /></Block></Content></Document>');
-    return `<clkAreaRect ${head(b, g, z, '107271', 'Rectangular Hotspot')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}<stateLst />${hotBg}${locXml(ctx, b)}<animEffect />${hLink}<text>${emptyDoc}</text><fmtText></fmtText>${propBag()}${DIAL}<textMargin l="10" t="5" r="10" b="5" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></clkAreaRect>`;
+    return withStates(ctx, b, g, z, trigLst, '<animEffect />', (o) => `<clkAreaRect ${o.head('Rectangular Hotspot', '107271')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${hotBg}${o.loc}<animEffect />${hLink}<text>${emptyDoc}</text><fmtText></fmtText>${propBag()}${DIAL}<textMargin l="10" t="5" r="10" b="5" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></clkAreaRect>`);
   }
 
   // Shapes and buttons. Anything else becomes an outlined box that says what
@@ -741,6 +746,23 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   };
   const states = statesXml(b, copy);
   return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+}
+
+// Builds a block's XML with its states. `mk` draws the object; for each state
+// it is called again with that state's look and the copy's own fields (a new
+// id, no triggers, no animation, placed at 0,0), the shape Storyline keeps in
+// a state's <shapeLst>.
+interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string }
+function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string): string {
+  const copy = (st: StateStyle): string => mk({
+    head: (name, state = '110855') => head({ ...b, rotation: undefined }, guid(), 0, state, name),
+    trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />'
+  }, st);
+  const states = statesXml(b, copy);
+  return mk({
+    head: (name, state = '110855') => head(b, g, z, state, name).replace('initState=""', `initState="${states ? 'Normal' : ''}"`),
+    trigs: trigLst, states: states ? `<stateLst>${states}</stateLst>` : '<stateLst />', loc: locXml(ctx, b), anim
+  }, {});
 }
 
 // The <state> list for a block's built-in and custom states: Normal first,

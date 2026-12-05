@@ -2360,3 +2360,12 @@ back yet (next on the round-trip list in ROADMAP.md).
 - Tests: three new cases in `story-import-look` (exact spacing, a 0 s cue
   that sets a variable, and a custom state that survives Save as
   Storyline).
+
+# 0.2.6-alpha
+
+## Fix from the Codex review on #20
+- **Save as Storyline** writes states for text boxes, pictures, lines and
+  hotspots as well as shapes and buttons. Before, a trigger that set one of
+  their states pointed at a state the saved object didn't have.
+- Tests: `story-import-look` checks a text box's named state survives the
+  save, with its colour.
