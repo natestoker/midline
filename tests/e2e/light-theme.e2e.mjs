@@ -30,6 +30,21 @@ eq('axe: inspector with a block selected, light', await axeViolations(page, '.si
 await page.locator('.rtab', { hasText: 'Triggers' }).click();
 await page.waitForTimeout(200);
 eq('axe: Triggers panel, light', await axeViolations(page, '.sidebar-right'), []);
+// Group by object and This object (0.2.2-alpha), light.
+await page.locator('.tp-group-toggle input').check();
+await page.locator('.tp-seg button', { hasText: 'This object' }).click();
+await page.waitForTimeout(200);
+eq('axe: Triggers grouped, This object, light', await axeViolations(page, '.sidebar-right'), []);
+if (process.env.SHOT_TRIG) await page.locator('.sidebar-right').screenshot({ path: process.env.SHOT_TRIG });
+await page.locator('.tp-seg button', { hasText: 'Whole slide' }).click();
+await page.locator('.tp-group-toggle input').uncheck();
+// The Inspect tab's Course cards (0.2.0-alpha), light.
+await page.locator('.rtab', { hasText: 'Inspect' }).click();
+await page.locator('.insp-scope-btn', { hasText: 'Course' }).click();
+await page.waitForTimeout(200);
+eq('axe: inspector course cards, light', await axeViolations(page, '.sidebar-right'), []);
+if (process.env.SHOT_CARDS) await page.locator('.sidebar-right').screenshot({ path: process.env.SHOT_CARDS });
+await page.locator('.insp-scope-btn', { hasText: 'Object' }).click();
 await page.locator('.rtab', { hasText: 'Variables' }).click();
 await page.waitForTimeout(200);
 eq('contrast: Variables panel, light', await contrastOnly('.sidebar-right'), []);
