@@ -378,7 +378,7 @@ export function PenEditor() {
               x="0" y="0" width={EW} height={EH}
               // Match how the block actually displays the image, so tracing
               // is accurate: contain letterboxes, cover crops.
-              preserveAspectRatio={imgProps?.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
+              preserveAspectRatio={imgProps?.fit === 'cover' ? 'xMidYMid slice' : imgProps?.fit === 'fill' ? 'none' : 'xMidYMid meet'}
               opacity="0.55"
             />
           )}

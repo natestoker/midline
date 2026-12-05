@@ -41,6 +41,14 @@ Needs: the `.story` file and its published output (or screenshots) from
 Storyline, and a Storyline 360 to open the exports in (Nathan's, or driven
 on his machine).
 
+Status (0.2.4-alpha): step 1 is under way on Nathan's 33-slide course.
+Slides 1 to 31 have been compared with their Review 360 build (clicked
+through, answering the gated activities) and match apart from font metrics
+where Gotham isn't installed; import notes are down from 84 to 5 (all
+PDFs that only exist in the published zip). Still to do: the two
+lightbox slides at the end, then step 2, which first needs cues, motion
+paths, resources and the imported looks written back out.
+
 ## Next: the Storyline droplet (drop in, check, fix, get a fixed `.story`)
 
 A small page that works without AI: drop a `.story` file on it and get back

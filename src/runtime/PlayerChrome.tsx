@@ -56,6 +56,8 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
   const shown = (which: 'next' | 'back' | 'submit') => {
     const o = nav?.[which];
     if (o === 'hide') return false;
+    // A trigger set the button to Hidden (Storyline's state).
+    if (runtime.isPlayerButtonHidden(which)) return false;
     if (o === 'show' || o === 'disable') return true;
     return settings[which].show;
   };

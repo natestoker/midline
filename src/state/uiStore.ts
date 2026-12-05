@@ -214,3 +214,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setTriggerGroup: (on) => set({ triggerGroup: on }),
   setFocusTriggerId: (id) => set({ focusTriggerId: id })
 }));
+
+// Test hook, like __forgeStore: lets Playwright open Preview on a slide.
+if (typeof window !== 'undefined') {
+  (window as unknown as { __uiStore?: typeof useUiStore }).__uiStore = useUiStore;
+}

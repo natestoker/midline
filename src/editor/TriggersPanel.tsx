@@ -214,7 +214,7 @@ const ACTIONS: Record<ActionType, ActionDef> = {
 };
 const ACTION_ORDER = Object.keys(ACTIONS) as ActionType[];
 
-const STATES: BlockState[] = ['normal', 'selected', 'visited', 'disabled', 'hidden'];
+const STATES: BlockState[] = ['normal', 'hover', 'down', 'selected', 'visited', 'disabled', 'hidden'];
 const EMPHASES = ['pulse', 'bounce', 'shake', 'float'] as const;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -438,7 +438,7 @@ export function TriggersPanel() {
       }
       case 'delta': { const d = Number(anyA.delta); return { text: `by ${d >= 0 ? '+' : ''}${d}` }; }
       case 'score': return { text: `${Number(anyA.score)}%` };
-      case 'state': return { text: `to ${String(anyA.state)}` };
+      case 'state': return { text: `to ${String(anyA.state).replace(/^custom:/, '')}` };
       case 'button': return { text: `${String(anyA.button)} button` };
       case 'enabled': return { text: anyA.enabled ? 'enabled' : 'disabled' };
       case 'emphasis': return { text: String(anyA.emphasis) };
@@ -708,8 +708,12 @@ export function TriggersPanel() {
               if (act.type === 'setVariable') act.value = defaultValueFor(v);
             })
           })), { note: 'No variables yet. Create one in the Variables tab.' });
-        case 'state':
-          return list('Set state to', STATES.map((s) => ({ label: s, selected: anyA.state === s, pick: () => setAction(t.id, ai, { state: s }) })));
+        case 'state': {
+          // The target's own states (imported from Storyline) come after the built-in ones.
+          const target = blocks.find(({ block }) => block.id === (anyA.blockId === SELF_TARGET ? t.sourceBlockId : anyA.blockId))?.block;
+          const custom = Object.keys(target?.customStates ?? {}).map((n) => `custom:${n}` as BlockState);
+          return list('Set state to', [...STATES, ...custom].map((s) => ({ label: s.startsWith('custom:') ? s.slice(7) : s, selected: anyA.state === s, pick: () => setAction(t.id, ai, { state: s }) })));
+        }
         case 'button':
           return list('Player button', (['next', 'back', 'submit'] as const).map((b) => ({ label: b, selected: anyA.button === b, pick: () => setAction(t.id, ai, { button: b }) })));
         case 'enabled':

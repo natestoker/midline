@@ -96,7 +96,7 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
   const submitUsable = (s: Slide) => {
     const o = s.nav?.submit;
     const shown = o === 'hide' ? false : o === 'show' || o === 'disable' ? true : settings.submit.show;
-    return shown && o !== 'disable' && rt.isPlayerButtonEnabled('submit');
+    return shown && o !== 'disable' && rt.isPlayerButtonEnabled('submit') && !rt.isPlayerButtonHidden('submit');
   };
 
   // Answer every question on the slide, right or wrong.
@@ -142,6 +142,12 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
       if (slideOf().id !== s.id) continue;
     }
     rt.timelineEnded();
+    if (slideOf().id !== s.id) continue;
+    // Layers that are up play to their end too.
+    for (const l of s.layers.slice(1)) {
+      if (rt.isLayerVisible(l.id) && s.triggers.some((t) => t.event === 'onTimelineEnd' && t.layerId === l.id)) rt.layerTimelineEnded(l.id);
+      if (slideOf().id !== s.id) break;
+    }
     if (slideOf().id !== s.id) continue;
     if (s.timeline?.autoAdvance) {
       const nx = rt.neighborSlideId(s.id, 1);
