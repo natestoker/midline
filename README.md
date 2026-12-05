@@ -1,7 +1,13 @@
 # Midline
 
-**Status: alpha.** An early release for people who want to try it and report
-what breaks. Formats and features can still change.
+**Status: Alpha 0.2** (`0.2.0-alpha`). An early release for people who want
+to try it and report what breaks. Formats and features can still change.
+
+Versions follow [semantic versioning](https://semver.org): each alpha release
+bumps the last number (`0.2.1-alpha`, `0.2.2-alpha` ...). Beta starts at
+`0.3.0-beta.1` once the beta checklist in [ROADMAP.md](ROADMAP.md) passes,
+planned for around `0.2.20-alpha`. Releases up to v6.57 used internal build
+numbers; see [CHANGELOG.md](CHANGELOG.md).
 
 Formerly eLearnForge. A few internal storage names still use the old name so
 nothing saved before the rename is lost.

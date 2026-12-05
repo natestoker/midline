@@ -7,6 +7,7 @@ import { NAV_OVERRIDE_OPTIONS } from '../runtime/PlayerChrome';
 import { BakeNarration } from './BakeNarration';
 import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
+import { Section } from './Section';
 
 const TRANSITION_OPTIONS = [
   { value: 'none', label: 'None' },
@@ -57,10 +58,7 @@ export function SlideProperties() {
 
   return (
     <div className="panel-scroll slide-props">
-      <div className="panel-title-row"><h3 className="panel-title">Slide</h3></div>
-      <p className="hint">Nothing is selected, so these are the slide's own settings. Click a block to edit it.</p>
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Slide</h4>
+      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Name">
@@ -102,10 +100,9 @@ export function SlideProperties() {
             </Row>
           </div>
         </div>
-      </section>
+      </Section>
 
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Phone layout</h4>
+      <Section id="slide.phone-layout" title="Phone layout" keywords="mobile reflow fit responsive" defaultOpen>
         <div className="insp-items">
           <Field label="On a phone held upright">
             <SelectInput
@@ -120,10 +117,9 @@ export function SlideProperties() {
           </Field>
           <p className="hint">Auto: {phoneLayoutFor({ ...slide, phoneLayout: undefined }).reason}. One column shows the blocks top to bottom at readable sizes. See it with Preview &gt; Phone.</p>
         </div>
-      </section>
+      </Section>
 
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Background</h4>
+      <Section id="slide.background" title="Background" keywords="color gradient image fill" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Background">
@@ -162,10 +158,9 @@ export function SlideProperties() {
             <ImagePicker src={bg.src ?? ''} onChange={(src) => patchBg({ src })} />
           )}
         </div>
-      </section>
+      </Section>
 
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Timeline</h4>
+      <Section id="slide.timeline" title="Timeline" keywords="duration auto-advance captions length" defaultOpen>
         <div className="insp-items">
           {!slide.timeline ? (
             <button className="btn" onClick={() => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.timeline = { duration: 10, autoAdvance: false }; })}>
@@ -193,10 +188,9 @@ export function SlideProperties() {
             </>
           )}
         </div>
-      </section>
+      </Section>
 
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Player buttons on this slide</h4>
+      <Section id="slide.player-buttons-on-this-slide" title="Player buttons on this slide" keywords="next back submit navigation nav" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Next button">
@@ -210,10 +204,9 @@ export function SlideProperties() {
             </Field>
           </div>
         </div>
-      </section>
+      </Section>
 
-      <section className="insp-section">
-        <h4 className="panel-subtitle">Audio</h4>
+      <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
         <div className="insp-items">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
             <button
@@ -227,7 +220,7 @@ export function SlideProperties() {
             {slide.timeline?.narrationSrc && <span className="hint" style={{ fontSize: 10 }}>Narration set</span>}
           </div>
         </div>
-      </section>
+      </Section>
 
       {audioOpen && (
         <Modal title={`Narration - ${slide.name}`} onClose={() => setAudioOpen(false)} width="min(860px, 92vw)">

@@ -1,6 +1,10 @@
 # Changelog
 
-Release notes for every version of eLearnForge, newest at the bottom. The
+Release notes for every version of Midline (formerly eLearnForge), newest at
+the bottom. Up to v6.57 these were internal build numbers. From then on,
+releases use semantic versioning: v6.57 is **Alpha 0.2** (`0.2.0-alpha`),
+each release after it bumps the last number (`0.2.1-alpha` ...), and beta
+starts at `0.3.0-beta.1` (see ROADMAP.md). The
 short project overview is in [README.md](README.md); planned work is in
 [ROADMAP.md](ROADMAP.md) and the November 2026 review is in [AUDIT.md](AUDIT.md).
 
@@ -2214,3 +2218,33 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   disabled by the slide or a trigger), and only clicks what's above an open
   modal layer.
 - Tests: new cases in `why-log`, `logic-guard` and `autopilot`.
+
+# 0.2.0-alpha: Alpha 0.2 (was v6.57)
+
+## Versions
+- Midline now has a proper version: **Alpha 0.2** (`0.2.0-alpha` in
+  `package.json`), shown at the left of the status bar. Each release bumps
+  the last number; beta is `0.3.0-beta.1` once the checklist in ROADMAP.md
+  passes. `src/version.ts` turns the number into the label; `vite.config.ts`
+  injects it from `package.json`.
+
+## One inspector for the object, the slide and the course
+- The **Inspect** tab has an **Object / Slide / Course** switcher at the top.
+  It follows the canvas: pick something and it shows the object; clear the
+  selection and it goes back to the slide. You can pick Slide or Course at
+  any time.
+- A header names what you're looking at ("Start button", "Button · Base
+  layer"), with the lock button beside it.
+- **Find a setting** filters the sections below it and opens the ones that
+  match ("rotation" leaves Layout; "auto-advance" leaves Timeline).
+- The slide's settings now fold into sections like an object's.
+- **Effects** and **Animate** show how many effects and animations the
+  object has. Emphasis counts under Animate, where it is set.
+- **Course** is a list of cards with a status line each: Completion and
+  reporting (flagged when it isn't set up), Player, Theme, Question banks,
+  Resources and glossary, Variables and the Course report. Each opens where
+  that setting lives.
+- The foot of the panel counts slides, objects, interactions and media.
+- Layout from Xogogy's inspector.
+- Tests: new `inspect-panel` browser suite (switching, header, counts, find,
+  cards, foot counts, axe).

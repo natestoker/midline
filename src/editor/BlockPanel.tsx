@@ -6,8 +6,8 @@ import { EffectsPanel } from './EffectsPanel';
 import { AnimatePanel } from './AnimatePanel';
 import { BlockAudioSection } from './BlockAudioSection';
 
-import { Lucide } from './lucide';
 import { Section } from './Section';
+import type { Block } from '../schema/types';
 // The block editing home: a tabbed right-side panel restoring the original
 // Properties / Effects / Animate split. The ribbon keeps quick actions; the
 // deep editing (block options, shadow/reflection/states, entrance/exit
@@ -15,16 +15,35 @@ import { Section } from './Section';
 
 type BlockTab = 'properties' | 'effects' | 'animate';
 
+// How many effects (shadow, reflection, state styles) and animations
+// (entrance, exit, motion, emphasis) a block carries, for the sub-tab counts.
+export function blockTabCounts(block: Block | null | undefined): { effects: number; animate: number } {
+  if (!block) return { effects: 0, animate: 0 };
+  const t = block.timing;
+  const anim = (spec?: { type?: string }) => (spec && spec.type && spec.type !== 'none' ? 1 : 0);
+  return {
+    effects: (block.shadow ? 1 : 0) + (block.reflection ? 1 : 0) + Object.keys(block.stateStyles ?? {}).length,
+    // Emphasis is set on the Animate tab, so it counts there.
+    animate: anim(t?.animIn) + anim(t?.animOut) + (t?.animInStack?.length ?? 0) + (t?.animOutStack?.length ?? 0) + (block.motion ? 1 : 0) + (block.emphasis && block.emphasis !== 'none' ? 1 : 0)
+  };
+}
+
 export function BlockPanel() {
   const [tab, setTab] = useState<BlockTab>('properties');
+  const block = useSelectedBlock();
+  const counts = blockTabCounts(block);
   return (
     <>
-      <div className="tabs">
-        {(['properties', 'effects', 'animate'] as const).map((t) => (
-          <button key={t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
-            {t === 'properties' ? 'Properties' : t === 'effects' ? 'Effects' : 'Animate'}
-          </button>
-        ))}
+      <div className="tabs" role="tablist" aria-label="Object settings">
+        {(['properties', 'effects', 'animate'] as const).map((t) => {
+          const count = t === 'effects' ? counts.effects : t === 'animate' ? counts.animate : 0;
+          return (
+            <button key={t} role="tab" aria-selected={tab === t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
+              {t === 'properties' ? 'Properties' : t === 'effects' ? 'Effects' : 'Animate'}
+              {count > 0 && <span className="rtab-count">{count}</span>}
+            </button>
+          );
+        })}
       </div>
       {tab === 'effects' && <EffectsPanel />}
       {tab === 'animate' && <AnimatePanel />}
@@ -56,17 +75,6 @@ function PropertiesTab() {
   const def = BLOCKS[block.type];
   return (
     <div className="panel-scroll">
-      <div className="panel-title-row">
-        <h3 className="panel-title">{def.label}</h3>
-        <button
-          className="btn btn-ghost btn-icon"
-          style={block.locked ? { color: 'var(--danger)' } : undefined}
-          title={block.locked ? 'Unlock (allow moving and editing on canvas)' : 'Lock (prevent canvas edits)'}
-          onClick={() => updateBlock(block.id, (b) => { b.locked = b.locked ? undefined : true; })}
-        >
-          <Lucide name={block.locked ? 'lock' : 'lock-open'} size={15} />
-        </button>
-      </div>
 
       <Field label="Name">
         <TextInput
@@ -77,14 +85,14 @@ function PropertiesTab() {
       </Field>
 
       {/* The block's own options come first and open; the rest fold away. */}
-      <Section id={`options.${block.type}`} title={`${def.label} options`} defaultOpen>
+      <Section id={`options.${block.type}`} title={`${def.label} options`} keywords="text label style font color fill border" defaultOpen>
         <def.Properties
           block={block}
           onUpdateProps={(fn, history = true) => updateBlock(block.id, (b) => fn(b.props), history)}
         />
       </Section>
 
-      <Section id="layout" title="Layout" summary={`${Math.round(block.x)}, ${Math.round(block.y)} · ${Math.round(block.w)} × ${Math.round(block.h)}${block.rotation ? ` · ${block.rotation}°` : ''}`}>
+      <Section id="layout" title="Layout" keywords="position size x y width height rotation" summary={`${Math.round(block.x)}, ${Math.round(block.y)} · ${Math.round(block.w)} × ${Math.round(block.h)}${block.rotation ? ` · ${block.rotation}°` : ''}`}>
         <Row>
           <Field label="X"><NumberInput value={Math.round(block.x)} onChange={(v) => updateBlock(block.id, (b) => { b.x = v; })} /></Field>
           <Field label="Y"><NumberInput value={Math.round(block.y)} onChange={(v) => updateBlock(block.id, (b) => { b.y = v; })} /></Field>
@@ -101,7 +109,7 @@ function PropertiesTab() {
         </Field>
       </Section>
 
-      <Section id="accessibility" title="Accessibility" summary={`Screen reader: ${block.aria === 'include' ? 'included' : block.aria === 'exclude' ? 'excluded' : 'auto'}`}>
+      <Section id="accessibility" title="Accessibility" keywords="screen reader aria alt" summary={`Screen reader: ${block.aria === 'include' ? 'included' : block.aria === 'exclude' ? 'excluded' : 'auto'}`}>
         <Field label="Screen reader">
           <SelectInput
             value={block.aria ?? 'auto'}
@@ -111,7 +119,7 @@ function PropertiesTab() {
         </Field>
       </Section>
 
-      <Section id="audio" title="Audio" summary={block.audio?.src ? 'Attached' : 'None'}>
+      <Section id="audio" title="Audio" keywords="sound narration" summary={block.audio?.src ? 'Attached' : 'None'}>
         <BlockAudioSection block={block} />
       </Section>
     </div>

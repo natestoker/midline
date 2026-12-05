@@ -2,6 +2,27 @@
 
 Items here are planned work, ordered by when we expect to pick them up. "Next" means the next thing we start, not a someday list.
 
+## Versions: Alpha 0.2 to Beta
+
+Midline is Alpha 0.2 (`0.2.0-alpha`). Each release bumps the last number:
+`0.2.1-alpha`, `0.2.2-alpha` and so on. Beta (`0.3.0-beta.1`) is planned
+for around `0.2.20-alpha`, but it starts when this list passes, not on a
+count:
+
+- No known bug that loses or corrupts a saved project or a `.story` file.
+- Saved projects open in later versions (old files migrate, nothing drops).
+- Published SCORM 1.2, SCORM 2004 and xAPI packages pass SCORM Cloud and one
+  real LMS; resume works.
+- The editor and the published player pass the axe checks in dark and light,
+  plus the screen reader checklist.
+- The core flow (build slides, triggers, quiz, preview, publish) works with
+  no console errors on Chrome, Edge, Firefox and Safari.
+- Docs cover getting started and every ribbon tab.
+
+During beta, breaking changes to the project file need a migration and a
+changelog note. `1.0.0` comes when beta has gone a few releases with no
+data-loss or publish bugs.
+
 ## Next: open and save Storyline `.story` projects
 
 **Goal.** Open a Storyline 360 `.story` file in Midline and edit it. Later, write changes back into a `.story` that Storyline opens without complaint.

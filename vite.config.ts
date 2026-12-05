@@ -33,8 +33,12 @@ function forgePlayerHtml(): Plugin {
   };
 }
 
+// The release number shown in the editor (src/version.ts).
+const pkgVersion = (JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string }).version;
+
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(pkgVersion) },
   plugins: [react(), viteSingleFile(), forgePlayerHtml()],
   css: {
     postcss: {

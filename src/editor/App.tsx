@@ -7,8 +7,8 @@ import { SlidesPanel } from './SlidesPanel';
 import { LayersPanel } from './LayersPanel';
 import { TriggersPanel } from './TriggersPanel';
 import { VariablesPanel } from './VariablesPanel';
-import { BlockPanel } from './BlockPanel';
-import { SlideProperties } from './SlideProperties';
+import { InspectPanel, useInspectFollowsSelection } from './InspectPanel';
+import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
 import { DesktopGate } from './DesktopGate';
@@ -39,7 +39,7 @@ export function App() {
   const setRightTab = useUiStore((s) => s.setRightTab);
   const triggerCount = useProjectStore((s) => s.project.slides.find((sl) => sl.id === s.selection.slideId)?.triggers.length ?? 0);
   const variableCount = useProjectStore((s) => s.project.variables.length);
-  const hasSelection = useProjectStore((s) => !!s.selection.blockId || (s.selection.blockIds ?? []).length > 0);
+  useInspectFollowsSelection();
   const storyViewOpen = useUiStore((s) => s.storyViewOpen);
   const welcomeOpen = useUiStore((s) => s.welcomeOpen);
   const fonts = useProjectStore((s) => s.project.fonts);
@@ -188,7 +188,7 @@ export function App() {
                   </button>
                 ))}
               </div>
-              {rightTab === 'triggers' ? <TriggersPanel /> : rightTab === 'variables' ? <VariablesPanel /> : hasSelection ? <BlockPanel /> : <SlideProperties />}
+              {rightTab === 'triggers' ? <TriggersPanel /> : rightTab === 'variables' ? <VariablesPanel /> : <InspectPanel />}
             </aside>
           </>
         )}
@@ -226,6 +226,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
       <div className="statusbar-side">
         <span>Slide {slideIdx + 1} of {project.slides.length}</span>
         <span>Project · {project.title}</span>
+        <span className="status-version" title={`Midline ${APP_VERSION}`}>Midline {versionLabel()}</span>
       </div>
       <div className="statusbar-side">
         {block && <span>Selected · {block.name ?? block.type}</span>}
