@@ -77,8 +77,15 @@ export function logicFindings(project: Project): LogicFinding[] {
 
     // 1. Actions placed after a jump. Leaving the slide ends the event, so
     // they never run.
+    // Next on the last slide and Previous on the first go nowhere, so the
+    // event carries on there and is not a jump.
+    const playable = project.slides.filter((s) => !s.lightbox);
+    const isJump = (a: Action) =>
+      JUMPS.has(a.type) &&
+      !(a.type === 'nextSlide' && playable[playable.length - 1]?.id === slide.id) &&
+      !(a.type === 'prevSlide' && playable[0]?.id === slide.id);
     for (const t of slide.triggers.filter(live)) {
-      const jumpAt = t.actions.findIndex((a) => JUMPS.has(a.type));
+      const jumpAt = t.actions.findIndex(isJump);
       if (jumpAt < 0) continue;
       const late = t.actions.length - jumpAt - 1;
       if (late <= 0) continue;

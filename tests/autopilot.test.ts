@@ -77,5 +77,23 @@ const demo = runAutopilot(createDemoProject());
 eq('demo course: no errors', demo.issues.filter((i) => i.sev === 'error').map((i) => i.title), []);
 console.log('   demo:', demo.runs.map((x) => `${x.mode} ${x.ending} ${x.path.length} slides`).join(' | '), '|', demo.issues.map((i) => i.title).join('; '));
 
+// Codex, #11: only what a learner can reach.
+r = runAutopilot(mk([
+  slide('a', [blk('done')], [trig('onSubmit', [{ type: 'completeCourse' }]), trig('onClick', [{ type: 'nextSlide' }], { sourceBlockId: 'done' })], { nav: { submit: 'hide', next: 'hide' } }),
+  slide('b')
+], { completion: { mode: 'explicit' } }));
+eq('a hidden Submit is never pressed', r.runs[0].completed, false);
+
+const modalSlide = {
+  id: 'a', name: 'a', width: 1, height: 1, nav: { next: 'hide' },
+  triggers: [trig('onClick', [{ type: 'goToSlide', slideId: 'b' }], { sourceBlockId: 'under' })],
+  layers: [
+    { id: 'base_a', name: 'base', visibleByDefault: true, blocks: [blk('under')] },
+    { id: 'M', name: 'Modal', visibleByDefault: true, modal: true, blocks: [] }
+  ]
+};
+r = runAutopilot(mk([modalSlide, slide('b')]));
+eq('a button under an open modal layer is out of reach', [r.runs[0].path, kinds(r).includes('stuck')], [['a'], true]);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

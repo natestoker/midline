@@ -28,6 +28,14 @@ eq('actions after Restart slide are fine (it re-enters the same slide)',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'restartSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
     [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }])])),
   []);
+eq('Next on the last slide goes nowhere, so later actions are fine (Codex, #10)',
+  kinds(mk([slide('a', []), slide('b', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
+    [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }])])),
+  []);
+eq('Previous on the first slide goes nowhere too',
+  kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'prevSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
+    [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }]), slide('b', [])])),
+  []);
 eq('a disabled trigger is ignored',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'hideBlock', blockId: 'b1' }], { sourceBlockId: 'b1', enabled: false })])])),
   []);
