@@ -4540,3 +4540,7 @@ label.cs-line { cursor: default; }
 .cr-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: var(--sp-3); }
 .cr-fine { flex: 1 1 100%; font-size: var(--fs-micro); color: var(--muted); }
 .cr-note { flex: 1; font-size: var(--fs-micro); color: var(--accent); }
+/* Course settings > Player live preview: the mock buttons carry the player's
+   own classes for the hover and emphasis effects; keep the mock's size. */
+.cs-pv .cs-pv-btn.player-chrome-btn { padding: 3px 9px; font-size: 10px; min-height: 0; cursor: pointer; }
+.cs-pv-try { margin-top: var(--sp-2); display: inline-flex; align-items: center; gap: 6px; }
