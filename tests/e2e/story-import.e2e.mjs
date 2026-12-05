@@ -17,6 +17,10 @@ const trig = ({ event, action, sub = 'spec', inner = '', other = '', cond = '', 
 // 1x1 red PNG
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const pngHash = createHash('md5').update(png).digest('hex');
+// Newer builds hash with SHA-256 (checksum/stream); some entries carry no hash.
+const png2 = Buffer.concat([png, Buffer.from([0])]);
+const png2Sha = createHash('sha256').update(png2).digest('hex');
+const png3 = Buffer.concat([png, Buffer.from([0, 0])]);
 
 const story = `<?xml version="1.0" encoding="utf-8"?><story>
 <varLst>
@@ -24,7 +28,7 @@ const story = `<?xml version="1.0" encoding="utf-8"?><story>
   <var g="v-seen" name="seenIntro" dataType="bool" val="False" type="user" />
   <var g="v-count" name="visits" dataType="num" val="2" type="user" />
 </varLst>
-<mediaLst><mediaLst><media g="asset-pic" type="Png"><md5Checksum><stream>${pngHash}</stream></md5Checksum></media></mediaLst></mediaLst>
+<mediaLst><mediaLst><media g="asset-pic" type="Png"><md5Checksum><stream>${pngHash}</stream></md5Checksum></media><media g="asset-sha" type="Png" bytes="${png2.length}"><checksum><stream>${png2Sha.toUpperCase()}</stream></checksum></media><media g="asset-nohash" type="Png" bytes="${png3.length}" /></mediaLst></mediaLst>
 <sceneLst>
   <scene g="sc1" name="Main" sceneType="scene"><sldIdLst><sldId>RB</sldId><sldId>RA</sldId></sldIdLst></scene>
   <scene g="sc2" name="Popups" sceneType="scene"><sldIdLst><sldId>RC</sldId></sldIdLst></scene>
@@ -38,6 +42,8 @@ const menu = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-menu" name="Menu
 <shapeLst>
   <textBox g="shp-title" name="Title" rot="-1" vertAlign="m" horzAlign="c">${ctx()}<trigLst /><stateLst /><bG><noFill /></bG><loc l="40" t="30" r="640" b="90" /><animEffect><entr><fade dur="PT0.5S" /></entr></animEffect><text>${doc('Storyline menu')}</text><textMargin l="4" t="2" r="4" b="2" /></textBox>
   <pic g="shp-pic" name="Logo" rot="90" assetG="asset-pic">${ctx(500)}<trigLst /><stateLst /><bG /><loc l="700" t="40" r="800" b="140" /><animEffect /><alt>Company logo</alt></pic>
+  <pic g="shp-sha" name="Badge" assetG="asset-sha">${ctx(0)}<trigLst /><stateLst /><bG /><loc l="40" t="400" r="80" b="440" /><animEffect /><alt>Badge</alt></pic>
+  <pic g="shp-nohash" name="Seal" assetG="asset-nohash">${ctx(0)}<trigLst /><stateLst /><bG /><loc l="100" t="400" r="140" b="440" /><animEffect /><alt>Seal</alt></pic>
   <roundRect g="shp-go" name="Go" rot="-1" vertAlign="m" horzAlign="c">${ctx()}
     <trigLst>
       ${trig({ event: 'OnClick', action: 'jumpToSlide', inner: '<slide jumpG="sld-detail" />' })}
@@ -104,6 +110,8 @@ zip.file('story/slideMasters/slideMaster.xml', master);
 zip.file('story/slideMasters/_rels/slideMaster.xml.rels', rels([['RL', 'slideLayout', '/story/slideLayouts/slideLayout.xml']]));
 zip.file('story/slideLayouts/slideLayout.xml', layout);
 zip.file('story/media/R5abc.png', png);
+zip.file('story/media/R5sha.png', png2);
+zip.file('story/media/R5nohash.png', png3);
 const path = join(mkdtempSync(join(tmpdir(), 'ef-story-')), 'Sample course.story');
 writeFileSync(path, await zip.generateAsync({ type: 'nodebuffer' }));
 
@@ -135,6 +143,9 @@ if (project) {
   eq('entrance animation and timing', [title.timing.animIn.type, title.timing.animIn.duration], ['fade', 0.5]);
   const pic = by('Logo');
   check('the picture is found by its checksum', pic.type === 'image' && pic.props.src.startsWith('data:image/png;base64,'), pic.type);
+  const b64 = (buf) => 'data:image/png;base64,' + buf.toString('base64');
+  eq('a SHA-256 checksum (newer builds) finds its picture', by('Badge')?.props.src, b64(png2));
+  eq('an entry with no hash falls back to the file of the same size', by('Seal')?.props.src, b64(png3));
   eq('picture rotation, alt text and start time', [pic.rotation, pic.props.alt, pic.timing.start], [90, 'Company logo', 0.5]);
   const go = by('Go');
   eq('a filled shape keeps fill, outline and corner shape', [go.type, go.props.kind, go.props.fill, go.props.borderColor, go.props.borderWidth], ['shape', 'roundedRectangle', '#123ABC', '#000000', 2]);

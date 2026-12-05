@@ -46,5 +46,29 @@ eq('a click under a blocking layer', rt.getWhy()[0].blocked, { reason: 'layer', 
 rt.clearWhy();
 eq('clear empties the log', rt.getWhy().length, 0);
 
+// Leaving the slide ends the event (Storyline's rule, v6.52).
+const jumpProject = mk([
+  slide('one', [blk('go')], [
+    { id: 'j_go', event: 'onClick', sourceBlockId: 'go', conditions: [], actions: [{ type: 'nextSlide' }, { type: 'adjustVariable', variableId: 'v', delta: 1 }] },
+    { id: 'j_later', event: 'onClick', sourceBlockId: 'go', conditions: [], actions: [{ type: 'adjustVariable', variableId: 'v', delta: 10 }] },
+    { id: 'j_restart', event: 'onKeyPress', key: 'r', conditions: [], actions: [{ type: 'restartSlide' }, { type: 'adjustVariable', variableId: 'v', delta: 100 }] },
+    { id: 'j_stay', event: 'onKeyPress', key: 's', conditions: [], actions: [{ type: 'prevSlide' }, { type: 'adjustVariable', variableId: 'v', delta: 1000 }] }
+  ]),
+  slide('two', [], [
+    { id: 'j_load', event: 'onSlideLoad', conditions: [], actions: [{ type: 'adjustVariable', variableId: 'v', delta: 5 }] }
+  ])
+], vars);
+let jr = new Runtime(jumpProject);
+jr.enableWhy();
+jr.keyPress('r');
+eq('actions after Restart slide still run', jr.getSnapshot().variables.v, 140);
+jr.keyPress('s');
+eq('Back on the first slide moves nowhere, so the event goes on', jr.getSnapshot().variables.v, 1140);
+jr.clickBlock('go');
+eq('the jump lands on slide two', jr.getSnapshot().slideId, 'two');
+eq('only the new slide\'s load trigger ran after the jump', jr.getSnapshot().variables.v, 1145);
+eq('the Why? log shows the dropped trigger as skipped',
+  jr.getWhy()[0].steps.map((st) => [st.triggerId, st.result]), [['j_go', 'ran'], ['j_load', 'ran'], ['j_later', 'left']]);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

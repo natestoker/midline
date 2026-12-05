@@ -28,14 +28,10 @@ export interface LogicFinding {
   detail: string;
 }
 
-const JUMPS = new Set<Action['type']>(['goToSlide', 'nextSlide', 'prevSlide', 'restartSlide', 'exitCourse']);
-// Actions that work on the slide the learner is on. After a jump that slide
-// is gone, so these land on nothing.
-const SLIDE_LOCAL = new Set<Action['type']>([
-  'showLayer', 'hideLayer', 'showBlock', 'hideBlock', 'toggleBlock', 'setState', 'resetBlock',
-  'pulseBlock', 'playMotion', 'playAudio', 'pauseAudio', 'pauseTimeline', 'resumeTimeline',
-  'seekTimeline', 'restartTimeline', 'setPlayerButton', 'markCorrect', 'markIncorrect'
-]);
+// Actions that leave the slide. The runtime ends the event there (v6.52),
+// so anything after one in the same trigger never runs. Restart slide is not
+// one of them: it re-enters the same slide and later actions still run.
+const JUMPS = new Set<Action['type']>(['goToSlide', 'nextSlide', 'prevSlide', 'exitCourse']);
 
 function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]));
@@ -79,17 +75,17 @@ export function logicFindings(project: Project): LogicFinding[] {
     const n = slideNo(slide);
     const code = slideCode(slide);
 
-    // 1. Slide actions placed after a jump. The jump runs first, so the
-    // layer or block they name is no longer on screen.
+    // 1. Actions placed after a jump. Leaving the slide ends the event, so
+    // they never run.
     for (const t of slide.triggers.filter(live)) {
       const jumpAt = t.actions.findIndex((a) => JUMPS.has(a.type));
       if (jumpAt < 0) continue;
-      const late = t.actions.slice(jumpAt + 1).filter((a) => SLIDE_LOCAL.has(a.type));
-      if (!late.length) continue;
+      const late = t.actions.length - jumpAt - 1;
+      if (late <= 0) continue;
       out.push({
         kind: 'afterJump', slideId: slide.id, triggerId: t.id,
-        title: 'Actions after a jump land on nothing',
-        detail: `Slide ${n}: a trigger leaves the slide, then tries to ${late.length === 1 ? 'do one more thing' : `do ${late.length} more things`} there. Move ${late.length === 1 ? 'that action' : 'those actions'} above the jump.`
+        title: 'Actions after a jump never run',
+        detail: `Slide ${n}: a trigger leaves the slide, and ${late === 1 ? 'the action after that is' : `the ${late} actions after that are`} dropped. Move ${late === 1 ? 'it' : 'them'} above the jump.`
       });
     }
 
