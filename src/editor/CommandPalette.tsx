@@ -53,6 +53,7 @@ function buildCommands(): Command[] {
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as CSV or XLIFF' });
+  add('Course', 'Course report', () => ui.setTool('report'), { hint: 'Everything to fix or check before publishing', words: 'issues checks accessibility test autopilot qa' });
   add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
   ([['theme', 'Course theme and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])

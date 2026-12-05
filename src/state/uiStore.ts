@@ -18,7 +18,7 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'translate' | 'palette';
+export type Tool = 'find' | 'translate' | 'palette' | 'report';
 
 interface UiStore {
   tool: Tool | null;

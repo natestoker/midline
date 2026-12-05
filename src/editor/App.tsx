@@ -20,6 +20,7 @@ import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { TranslateDialog } from './TranslateDialog';
+import { CourseReport } from './CourseReport';
 import { CommandPalette } from './CommandPalette';
 import { Toast } from './Toast';
 import { Lucide } from './lucide';
@@ -202,6 +203,7 @@ export function App() {
       <CourseSettingsDialog />
       <FindReplaceDialog />
       <TranslateDialog />
+      <CourseReport />
       <CommandPalette />
       <StoryImportReport />
       <Toast />

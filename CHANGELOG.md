@@ -2169,3 +2169,24 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   preview the panel floats over the slide as before.
 - Tests: `autopilot` unit tests, a new `autopilot` browser suite, and the
   `why-panel` suite checks the panel and the slide don't overlap.
+
+# v6.54
+
+## Course report
+- **Report**, beside the issues count in the top bar (or Ctrl+K, "Course
+  report"), puts every publish check and the Test course results in one
+  place, sorted into three buckets: **Fix before publishing**, **Check in
+  Preview** and **Nothing to do**, each with a count.
+- Read it **by issue** or **by slide**, search it by slide, object or issue,
+  and show or hide the checks that passed. A check about several objects (each
+  image missing alt text, say) lists each one.
+- Every finding has a button to its slide, object or trigger.
+- **Save report** (Markdown), **Save JSON** and **Copy report**, to keep with
+  the course or send to a reviewer. "Check for" switches the target (SCORM
+  1.2, SCORM 2004, xAPI, Web), since some checks depend on it.
+- A slide the publish checks already call unreachable is not listed again by
+  Test course.
+- The layout comes from Xogogy's course report.
+- ROADMAP: the review site now includes hooking into review services people
+  already use (ReviewMyElearning, SCORM Cloud) and pulling comments back.
+- Tests: `course-report` unit tests and browser suite.

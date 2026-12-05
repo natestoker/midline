@@ -60,8 +60,9 @@ Writing new objects, triggers, animations or layers into Storyline XML. Only att
 1. Reviewer mode in the player: comment pins per slide, saved to a JSON file that reviewers export and send back. No accounts, no network. Lets us settle the comment format and how the editor shows comments.
 2. Google Drive: sign in with the narrow "files this app opens or creates" scope, load the course from a Drive file, keep comments in a JSON file beside it.
 3. Dropbox, the same way.
+4. Hook into review services people already use, instead of (or as well as) our own page: publish a package straight to a service like ReviewMyElearning, or to SCORM Cloud for an LMS-like review, and pull the comments back into the editor so each one opens its slide. Start with whichever has a public upload API; the same comment format from step 1 is the import target.
 
-**Open questions.** Who owns the OAuth app (one we ship, or each team's own) and what the sign-in screen looks like for each; how to merge comments from several reviewers without a server.
+**Open questions.** Which review services offer an API for uploading a package and reading comments back, and on what terms. Who owns the OAuth app (one we ship, or each team's own) and what the sign-in screen looks like for each; how to merge comments from several reviewers without a server.
 
 ## Later: Rust where it earns its keep
 Not a rewrite. Two places it would help: compile hot paths to WebAssembly (a faster video encoder for Compress, the `.story` parser), which keeps everything online and in one file; and wrap the existing app in Tauri for a desktop build if `.story` write-back needs real file access. Revisit when we start on `.story` Phase 2.
