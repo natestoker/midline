@@ -29,7 +29,7 @@ function list(parts: string[], joiner: string): string {
   return `${parts.slice(0, -1).join(', ')} ${joiner} ${parts[parts.length - 1]}`;
 }
 
-export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
+function makeNames(slide: Slide, project: Project) {
   const blocks = new Map(slide.layers.flatMap((l) => walk(l.blocks)).map((b) => [b.id, b] as const));
   const blockName = (id: string | undefined): string => {
     if (!id) return '(no block chosen)';
@@ -52,6 +52,39 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
     const v = project.variables.find((x) => x.id === id);
     return v ? variableLabel(project, v) : '(deleted variable)';
   };
+
+  return { blockName, layerName, slideName, varName };
+}
+
+// One condition as words: "Score is at least 80". Shared with the Preview
+// "Why?" panel, which lists the conditions that held a trigger back.
+export function describeCondition(c: Condition, slide: Slide, project: Project): string {
+  const { blockName, varName } = makeNames(slide, project);
+  const value = c.value ?? c.equals;
+  if (c.blockId) {
+    return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
+  }
+  const subject = c.score ? 'the score' : varName(c.variableId);
+  switch (c.operator ?? 'eq') {
+    case 'eq': return `${subject} is ${quote(value)}`;
+    case 'ne': return `${subject} is not ${quote(value)}`;
+    case 'gt': return `${subject} is more than ${quote(value)}`;
+    case 'lt': return `${subject} is less than ${quote(value)}`;
+    case 'gte': return `${subject} is at least ${quote(value)}`;
+    case 'lte': return `${subject} is at most ${quote(value)}`;
+    case 'contains': return `${subject} contains ${quote(value)}`;
+    case 'notContains': return `${subject} does not contain ${quote(value)}`;
+    case 'startsWith': return `${subject} starts with ${quote(value)}`;
+    case 'endsWith': return `${subject} ends with ${quote(value)}`;
+    case 'between': return `${subject} is between ${quote(value)} and ${quote(c.value2)}`;
+    case 'isEmpty': return `${subject} is empty`;
+    case 'notEmpty': return `${subject} is not empty`;
+    default: return `${subject} ${String(c.operator)} ${quote(value)}`;
+  }
+}
+
+export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
+  const { blockName, layerName, slideName, varName } = makeNames(slide, project);
 
   const action = (a: Action): string => {
     switch (a.type) {
@@ -125,29 +158,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
     }
   };
 
-  const condition = (c: Condition): string => {
-    const value = c.value ?? c.equals;
-    if (c.blockId) {
-      return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
-    }
-    const subject = c.score ? 'the score' : varName(c.variableId);
-    switch (c.operator ?? 'eq') {
-      case 'eq': return `${subject} is ${quote(value)}`;
-      case 'ne': return `${subject} is not ${quote(value)}`;
-      case 'gt': return `${subject} is more than ${quote(value)}`;
-      case 'lt': return `${subject} is less than ${quote(value)}`;
-      case 'gte': return `${subject} is at least ${quote(value)}`;
-      case 'lte': return `${subject} is at most ${quote(value)}`;
-      case 'contains': return `${subject} contains ${quote(value)}`;
-      case 'notContains': return `${subject} does not contain ${quote(value)}`;
-      case 'startsWith': return `${subject} starts with ${quote(value)}`;
-      case 'endsWith': return `${subject} ends with ${quote(value)}`;
-      case 'between': return `${subject} is between ${quote(value)} and ${quote(c.value2)}`;
-      case 'isEmpty': return `${subject} is empty`;
-      case 'notEmpty': return `${subject} is not empty`;
-      default: return `${subject} ${String(c.operator)} ${quote(value)}`;
-    }
-  };
+  const condition = (c: Condition): string => describeCondition(c, slide, project);
 
   const actions = trigger.actions.length ? list(trigger.actions.map(action), 'and') : 'do nothing (no action chosen)';
   const conds = trigger.conditions.length

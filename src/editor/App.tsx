@@ -249,7 +249,16 @@ function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSli
   const [tablet, setTablet] = useState(false);
   const device = phone ? 'phone' : tablet ? 'tablet' : 'desktop';
   const pick = (d: 'desktop' | 'tablet' | 'phone') => { setPhone(d === 'phone'); setTablet(d === 'tablet'); };
-  const player = <Player project={snapshot} startSlideId={startSlideId ?? undefined} debug />;
+  // Why? panel link: close Preview and open that trigger in the Triggers tab.
+  const openTrigger = (slideId: string, triggerId: string) => {
+    const slide = useProjectStore.getState().project.slides.find((s) => s.id === slideId);
+    if (!slide || !slide.triggers.some((t) => t.id === triggerId)) return;
+    useProjectStore.getState().select({ slideId, layerId: slide.layers[0].id, blockId: null, blockIds: [] });
+    useUiStore.getState().setRightTab('triggers');
+    useUiStore.getState().setFocusTriggerId(triggerId);
+    onClose();
+  };
+  const player = <Player project={snapshot} startSlideId={startSlideId ?? undefined} debug onOpenTrigger={openTrigger} />;
   return (
     <div className="preview-overlay dark-scope" style={deriveAccent(snapshot.theme?.accent) as unknown as CSSProperties}>
       <div className="preview-chrome">

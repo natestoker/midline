@@ -134,6 +134,22 @@ The useful gaps are true/false as its own type, hotspot question, word bank,
 Likert and numeric entry. Each needs its three renderers, grading, resume
 data and a Storyline mapping.
 
+**From CourseCraft (December 2026).** CourseCraft
+(github.com/ad1-kamath/coursecraft) is an open-source authoring tool in Rust.
+Its Why? panel and Logic Guard checks came across in v6.51. Still worth
+taking, as ideas (their code is Rust):
+- an **LMS panel** in Preview that shows what the LMS would receive as you
+  click through (status, score, location, how full the resume data is) with
+  a "close and reopen" button to test resume;
+- a **course autopilot** that plays the course on its own, passing, failing
+  and coming back later, and reports where it got stuck (Playwright is
+  already in the repo);
+- **resume that survives a course update**: stable slide ids in the resume
+  data, so republishing doesn't send learners to the wrong slide;
+- **safer saving**: write, check, then swap, plus a version history;
+- **web objects locked down by default** unless the author marks them
+  trusted.
+
 **Not planned from the review:** 360 and 3D media, an equation editor and
 charts. Large, and outside what Midline is for right now.
 
