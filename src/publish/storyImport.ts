@@ -1,9 +1,12 @@
 import JSZip from 'jszip';
 import type {
+  ResourceItem, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   Layer, Project, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
+import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
+import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 
 // SHA-256 as lowercase hex, for media hashed by newer Storyline builds.
@@ -68,7 +71,47 @@ function isoSeconds(v: string | null | undefined, fallback: number): number {
 }
 
 // ---------- theme ----------
-interface Theme { colors: Record<string, string>; major: string; minor: string }
+// <textMargin l t r b>: -1 (or missing) is Storyline's default, 10 px across
+// and 5 px down on a 960-wide slide.
+function insetOf(margin: Element | undefined): { top: number; right: number; bottom: number; left: number } {
+  const side = (a: string, d: number) => { const v = num(margin, a, -1); return v < 0 ? Math.round(d * fontScale) : v; };
+  return { top: side('t', 5), right: side('r', 10), bottom: side('b', 5), left: side('l', 10) };
+}
+
+// The parts of a styled button's look that Midline's button can show:
+// corner radius, the words' font and spacing, and any extra shapes the
+// Normal state draws over the face (an accent bar, say).
+function buttonLook(face: Element | undefined, normal: Element | undefined, text: TextResult | null, theme: Theme): Partial<ButtonProps> {
+  const look: Partial<ButtonProps> = {};
+  if (face) {
+    const prst = kid(face, 'prstGeom')?.getAttribute('prst') ?? 'rect';
+    look.radius = prst === 'roundRect' ? 10 : prst === 'ellipse' ? 999 : 0;
+  }
+  if (text?.font) look.fontFamily = text.font;
+  if (text?.letterSpacing) look.letterSpacing = text.letterSpacing;
+  if (text) {
+    const named = (text.font ? weightFromName(text.font) : null) ?? 400;
+    look.fontWeight = /<strong>/.test(text.html) ? Math.max(700, named) : named;
+  }
+  const fl = Array.from(face?.getElementsByTagName('loc') ?? []).pop();
+  const fw = num(fl, 'r') - num(fl, 'l');
+  const fh = num(fl, 'b') - num(fl, 't');
+  const decor: NonNullable<ButtonProps['decor']> = [];
+  for (const sh of kids(kid(normal, 'shapeLst')).slice(1)) {
+    const loc = Array.from(sh.getElementsByTagName('loc')).pop();
+    const fill = paintOf(sh, theme).fill;
+    if (!loc || !fw || !fh || !fill || fill === 'transparent') continue;
+    const pc = (v: number, of: number) => Number(((v / of) * 100).toFixed(2));
+    decor.push({ x: pc(num(loc, 'l') - num(fl, 'l'), fw), y: pc(num(loc, 't') - num(fl, 't'), fh), w: pc(num(loc, 'r') - num(loc, 'l'), fw), h: pc(num(loc, 'b') - num(loc, 't'), fh), fill });
+  }
+  if (decor.length) look.decor = decor;
+  return look;
+}
+
+// A named text style from the slide master (<textStyle lev="H1">): what a
+// paragraph with StyleKey="H1" starts from before its spans override it.
+interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number }
+interface Theme { colors: Record<string, string>; major: string; minor: string; styles?: Record<string, TextStyleDef> }
 const DEFAULT_THEME: Theme = {
   colors: { dk1: '#000000', lt1: '#FFFFFF', dk2: '#1F497D', lt2: '#EEECE1', accent1: '#4F81BD', accent2: '#C0504D', accent3: '#9BBB59', accent4: '#8064A2', accent5: '#4BACC6', accent6: '#F79646', hlink: '#0000FF' },
   major: 'Open Sans', minor: 'Open Sans'
@@ -83,10 +126,24 @@ function readTheme(master: Document | null): Theme {
     if (rgb) colors[c.localName] = `#${rgb}`;
   }
   const fonts = master.getElementsByTagName('fonts')[0];
+  const styles: Record<string, TextStyleDef> = {};
+  for (const ts of Array.from(master.getElementsByTagName('textStyle'))) {
+    const lev = ts.getAttribute('lev');
+    const base = ts.getElementsByTagName('baseSpStl')[0];
+    if (!lev || !base) continue;
+    styles[lev] = {
+      ...(base.getAttribute('fFam') ? { font: base.getAttribute('fFam')! } : {}),
+      ...(base.getAttribute('fSize') ? { size: Number(base.getAttribute('fSize')) } : {}),
+      bold: base.getAttribute('bold') === 'true',
+      italic: base.getAttribute('italic') === 'true',
+      spacing: Number(base.getAttribute('spc') ?? 0) || 0
+    };
+  }
   return {
     colors,
     major: fonts?.getAttribute('major') || DEFAULT_THEME.major,
-    minor: fonts?.getAttribute('minor') || DEFAULT_THEME.minor
+    minor: fonts?.getAttribute('minor') || DEFAULT_THEME.minor,
+    styles
   };
 }
 
@@ -125,7 +182,10 @@ function textColor(v: string | null, theme: Theme): string | null {
   if (!v) return null;
   const name = v.split(',')[0].trim();
   if (name.startsWith('#')) return name.slice(0, 7);
-  return theme.colors[name] ?? null;
+  // Windows system colours and the Office aliases for the theme's own.
+  const SYSTEM: Record<string, string> = { windowtext: '#000000', window: '#FFFFFF', windowText: '#000000' };
+  const ALIAS: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
+  return SYSTEM[name] ?? theme.colors[ALIAS[name] ?? name] ?? null;
 }
 
 interface Paint { fill: string | null; fillImageG: string | null; border: string | null; borderWidth: number }
@@ -149,8 +209,39 @@ function paintOf(shape: Element, theme: Theme): Paint {
   return out;
 }
 
+// <bG><shdw blur angle dist><preset mode><clr>..<alpha val>: a shadow
+// unless the mode is "noShdw". Sizes are slide pixels; alpha is opacity in
+// thousandths of a percent. Unset values are the float minimum.
+function shadowOf(shape: Element, theme: Theme): ShadowSpec | null {
+  const bG = kid(shape, 'bG');
+  const sd = kid(bG, 'shdw');
+  // Storyline shadows the shape's outline; a text box with no fill and no
+  // line casts nothing (Midline would shadow the letters instead).
+  const tag = shape.localName;
+  if (tag !== 'pic' && tag !== 'video' && (!bG || kid(bG, 'noFill') || !(kid(bG, 'solidFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')))) {
+    if (!bG || kid(bG, 'noLine') || !(kid(bG, 'solidLine') || kid(bG, 'gradLine'))) return null;
+  }
+  const mode = kid(sd, 'preset')?.getAttribute('mode') ?? 'noShdw';
+  if (!sd || mode === 'noShdw') return null;
+  const val = (a: string) => { const v = num(sd, a, 0); return v < -1e30 ? 0 : v; };
+  const dist = val('dist'), blur = val('blur');
+  if (!dist && !blur) return null;
+  const clr = kid(sd, 'clr');
+  // colorOf folds alpha into rgba(); the shadow keeps it as opacity.
+  const raw = colorOf(clr, theme) ?? '#000000';
+  const m = /^rgba\((\d+), (\d+), (\d+)/.exec(raw);
+  const color = m ? '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase() : raw;
+  const alphaEl = clr ? Array.from(clr.getElementsByTagName('alpha'))[0] : undefined;
+  const opacity = alphaEl ? Math.max(0, Math.min(1, num(alphaEl, 'val', 100000) / 100000)) : 1;
+  return {
+    color, opacity: Number(opacity.toFixed(2)),
+    blur: Number((blur * fontScale).toFixed(1)), distance: Number((dist * fontScale).toFixed(1)),
+    angle: Math.round(val('angle'))
+  };
+}
+
 // ---------- rich text ----------
-interface TextResult { html: string; fontSize: number; align: 'left' | 'center' | 'right'; color: string | null; font: string | null; lineHeight: number | null }
+interface TextResult { html: string; fontSize: number; align: 'left' | 'center' | 'right'; color: string | null; font: string | null; lineHeight: number | null; letterSpacing: number | null }
 
 function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<string>): TextResult | null {
   if (!escaped || !escaped.trim()) return null;
@@ -160,8 +251,10 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   let firstSize = 0;
   let firstColor: string | null = null;
   let firstFont: string | null = null;
+  let firstSpacing: number | null = null;
   let align: TextResult['align'] = 'left';
   let lineHeight: number | null = null;
+  let lineMult = 1;
   let atLeastPt = 0; // "at least" spacing: the whole line height in points
   let any = false;
   let listOpen: '' | 'ul' | 'ol' = '';
@@ -172,16 +265,19 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     const pAlign = just === 'Center' ? 'center' : just === 'Right' ? 'right' : 'left';
     if (bi === 0) {
       align = pAlign;
-      if (pStyle?.getAttribute('LineSpacingRule') === 'AtLeast') atLeastPt = num(pStyle, 'LineSpacing', 0);
-      if (pStyle?.getAttribute('LineSpacingRule') === 'Multiple') {
+      const rule = pStyle?.getAttribute('LineSpacingRule') ?? 'Single';
+      if (rule === 'AtLeast' || rule === 'Exactly') atLeastPt = num(pStyle, 'LineSpacing', 0);
+      else {
         // Storyline stores "Multiple" spacing as twentieths: 20 = single.
-        const ls = num(pStyle, 'LineSpacing', 20) / 20;
-        if (ls > 0.5 && ls < 4) lineHeight = Number((ls * 1.2).toFixed(2));
+        const ls = rule === 'Multiple' ? num(pStyle, 'LineSpacing', 20) / 20 : 1;
+        if (ls > 0.5 && ls < 4) lineMult = ls;
       }
     }
     const listType = kid(pStyle, 'ListStyle')?.getAttribute('ListType') ?? 'None';
     const list: '' | 'ul' | 'ol' = listType === 'None' ? '' : listType === 'Bullet' ? 'ul' : 'ol';
 
+    // The paragraph's named style (StyleKey), else Normal Text ("P").
+    const base = theme.styles?.[pStyle?.getAttribute('StyleKey') ?? 'P'] ?? theme.styles?.P ?? {};
     const runs: string[] = [];
     const spans = kids(block, 'Span');
     for (const span of spans) {
@@ -189,17 +285,28 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       if (!text) continue;
       const st = kid(span, 'Style');
       let css = '';
-      const size = num(st, 'FontSize', 0);
+      const size = num(st, 'FontSize', 0) || base.size || 0;
       const px = size ? Math.round(size * PT_TO_PX * fontScale) : 0;
       const color = textColor(st?.getAttribute('ForegroundColor') ?? null, theme);
-      let family = st?.getAttribute('FontFamily') ?? '';
+      let family = st?.getAttribute('FontFamily') ?? base.font ?? '';
+      // Character spacing, in points (Storyline's Font > Character Spacing).
+      const spPt = st?.getAttribute('Spacing') != null ? num(st, 'Spacing', 0) : base.spacing ?? 0;
+      const spacing = spPt ? Number((spPt * PT_TO_PX * fontScale).toFixed(2)) : 0;
       if (family === '+major') family = theme.major;
       else if (family === '+minor' || family.startsWith('+')) family = theme.minor;
-      if (!firstSize && px) { firstSize = px; firstColor = color; firstFont = family || null; }
+      if (!firstSize && px) { firstSize = px; firstColor = color; firstFont = family || null; firstSpacing = spacing; }
       if (px && px !== firstSize) css += `font-size: ${px}px;`;
       if (color && color !== firstColor) css += `color: ${color};`;
-      if (family && family !== firstFont) css += `font-family: ${family};`;
-      if (family) fonts.add(family);
+      if (firstSpacing !== null && spacing !== firstSpacing) css += `letter-spacing: ${spacing}px;`;
+      if (family && family !== firstFont) {
+        css += `font-family: ${fontStack(family)};`;
+        // Keep a weight family's weight for the stand-in ("Gotham Black").
+        // Always written: the box's own weight comes from its first font.
+        const named = weightFromName(family) ?? 400;
+        const boldSpan = st?.getAttribute('FontIsBold') === 'True' || (st?.getAttribute('FontIsBold') == null && base.bold);
+        css += `font-weight: ${boldSpan ? Math.max(700, named) : named};`;
+      }
+      if (family) { fonts.add(family); const sub = substituteFont(family); if (sub) fonts.add(sub); }
       // Each paragraph's last run ends in a line-feed; it is the paragraph
       // break, not an extra line.
       const isLast = span === spans[spans.length - 1];
@@ -208,8 +315,10 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       const elev = st?.getAttribute('Elevation');
       if (elev === 'Superscript') part = `<sup>${part}</sup>`;
       else if (elev === 'Subscript') part = `<sub>${part}</sub>`;
-      if (st?.getAttribute('FontIsBold') === 'True') part = `<strong>${part}</strong>`;
-      if (st?.getAttribute('FontIsItalic') === 'True') part = `<em>${part}</em>`;
+      const boldAttr = st?.getAttribute('FontIsBold');
+      const italicAttr = st?.getAttribute('FontIsItalic');
+      if (boldAttr === 'True' || (boldAttr == null && base.bold)) part = `<strong>${part}</strong>`;
+      if (italicAttr === 'True' || (italicAttr == null && base.italic)) part = `<em>${part}</em>`;
       if (st?.getAttribute('FontIsUnderline') === 'True') part = `<u>${part}</u>`;
       if (st?.getAttribute('FontIsStrikeout') === 'True') part = `<s>${part}</s>`;
       runs.push(part);
@@ -218,15 +327,27 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
 
     if (list !== listOpen) {
       if (listOpen) parts.push(`</${listOpen}>`);
-      if (list) parts.push(`<${list}>`);
+      // The list's indent comes from the paragraph's leading margin. Measured
+      // on a published course, the text starts about 2/3 of that value in.
+      const lead = num(pStyle, 'LeadingMargin', 0);
+      if (list) parts.push(lead > 0 ? `<${list} style="padding-left: ${Number((lead * (2 / 3) * fontScale).toFixed(1))}px; margin: 0;">` : `<${list} style="margin: 0;">`);
       listOpen = list;
     }
-    const style = pAlign !== align ? ` style="text-align: ${pAlign};"` : '';
+    // Space before / after a paragraph, in points. The published player
+    // skips the first paragraph's space before.
+    const ptPx = (a: string) => Number((num(pStyle, a, 0) * PT_TO_PX * fontScale).toFixed(1));
+    const before = bi === 0 ? 0 : ptPx('SpacingBefore');
+    const after = bi === blocks.length - 1 ? 0 : ptPx('SpacingAfter');
+    // Always written: Midline's own paragraphs carry a 0.4em gap that a
+    // Storyline paragraph does not have.
+    const css = (pAlign !== align ? `text-align: ${pAlign};` : '') + `margin: ${before}px 0 ${after}px;`;
+    const style = css ? ` style="${css}"` : '';
     if (list) parts.push(`<li${style}>${runs.join('')}</li>`);
     else parts.push(`<p${style}>${runs.join('') || '<br/>'}</p>`);
   });
   if (listOpen) parts.push(`</${listOpen}>`);
   if (!any) return null;
+  lineHeight = Number((lineMult * singleLineHeight(firstFont)).toFixed(2));
   if (atLeastPt && firstSize) {
     const lh = (atLeastPt * PT_TO_PX * fontScale) / firstSize;
     if (lh > 1.25 && lh < 4) lineHeight = Number(lh.toFixed(2));
@@ -235,7 +356,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   // the score and pass mark are built-in references, both in percent.
   const html = parts.join('').replace(/%\w+\.ScorePercent%/g, '%Score%').replace(/%\w+\.PassPercent%/g, '%PassPercent%')
     .replace(/%\w+\.ScorePoints%/g, '%ScorePoints%').replace(/%\w+\.PassPoints%/g, '%PassPoints%');
-  return { html, fontSize: firstSize || 16, align, color: firstColor, font: firstFont, lineHeight };
+  return { html, fontSize: firstSize || 16, align, color: firstColor, font: firstFont, lineHeight, letterSpacing: firstSpacing || null };
 }
 
 // ---------- animation ----------
@@ -288,7 +409,23 @@ interface Ctx {
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
+  // Line motion paths by their own g: which object moves, how far, how long.
+  motionPaths: Map<string, { vector: { x: number; y: number }; duration: number; ease: string }>;
+  currentSlide: Slide | null;          // the slide whose triggers are being read (pass 3)
   note: (slide: string, msg: string) => void;
+}
+
+// Storyline's easing (easingType + easingDir) as a GSAP ease name.
+function gsapEase(type: string | null, dir: string | null): string {
+  const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
+  if (base === 'none') return 'none';
+  return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;
+}
+
+// Every block on a slide, groups opened.
+function slideBlocksDeep(slide: Slide): Block[] {
+  const walk = (bs: Block[]): Block[] => bs.flatMap((b) => [b, ...(b.type === 'group' ? walk((b.props as { blocks: Block[] }).blocks) : [])]);
+  return slide.layers.flatMap((l) => walk(l.blocks));
 }
 
 const MIME: Record<string, string> = {
@@ -311,6 +448,104 @@ async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promis
   return url;
 }
 
+// The player's Resources tab: playerProps.xml lists each one as an <item>
+// with a title and a url. A file packed into the .story carries <AssetGuid>
+// (its bytes are in story/media, often named .bin); anything else is a link.
+// The original path on the author's computer (originalurl) is never kept.
+async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
+  const xml = await ctx.zip.file('story/playerProps.xml')?.async('string');
+  if (!xml) return [];
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const out: ResourceItem[] = [];
+  for (const item of Array.from(doc.getElementsByTagName('item'))) {
+    const asset = item.getElementsByTagName('AssetGuid')[0]?.textContent?.trim();
+    const title = item.getAttribute('title') || item.getAttribute('url') || 'Resource';
+    if (asset) {
+      const path = ctx.mediaByAsset.get(asset);
+      const f = path ? ctx.zip.file(path) : null;
+      if (!f) { ctx.warnings.push(`Resources: "${title}" is listed but its file is not in the package`); continue; }
+      const bytes = await f.async('uint8array');
+      // Storyline names packed files .bin; read the type from the bytes.
+      const pdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+      const ext = path!.split('.').pop()!.toLowerCase();
+      const mime = pdf ? 'application/pdf' : MIME[ext] ?? 'application/octet-stream';
+      out.push({ id: uid('res'), title, url: `data:${mime};base64,${await f.async('base64')}` });
+    } else {
+      const url = item.getAttribute('url') ?? '';
+      if (/^https?:/i.test(url)) out.push({ id: uid('res'), title, url });
+      else if (url) ctx.warnings.push(`Resources: "${title}" points at a file that is not in the package`);
+    }
+  }
+  return out;
+}
+
+// Shapes whose geometry is more than a preset name:
+// - mergedShape (Merge Shapes, or an imported icon): an outline as points in
+//   <pathPoints> plus one GDI+ type byte per point in base64 <pathTypes>
+//   (0 start, 1 line, 3 cubic Bezier, flag 0x80 closes the figure).
+// - star: <star points radius>, radius being the inner/outer ratio.
+// - callouts: <v x y> is the tail tip as a fraction of the size, measured
+//   from the centre. A tip inside the body hides the tail entirely, so the
+//   shape draws as its plain body.
+function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
+  const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
+  if ((tag === 'roundSameSideCorner' || tag === 'roundSameCorner') && size && size.w > 0 && size.h > 0) {
+    // Two corner radii as fractions of the short side: r for the top pair,
+    // l for the bottom pair (r="0.5" l="0" is an arch).
+    const s = Math.min(size.w, size.h);
+    const top = Math.min(0.5, num(geom, 'r', 0.1667)) * s;
+    const bot = Math.min(0.5, num(geom, 'l', 0)) * s;
+    const k = 0.5523;
+    const { w, h } = size;
+    const d = `M ${top} 0 L ${w - top} 0 C ${w - top + top * k} 0 ${w} ${top - top * k} ${w} ${top} L ${w} ${h - bot} C ${w} ${h - bot + bot * k} ${w - bot + bot * k} ${h} ${w - bot} ${h} L ${bot} ${h} C ${bot - bot * k} ${h} 0 ${h - bot + bot * k} 0 ${h - bot} L 0 ${top} C 0 ${top - top * k} ${top - top * k} 0 ${top} 0 Z`;
+    try {
+      const sub = parsePathData(d)[0];
+      if (sub) return { kind: 'rectangle', nodes: normalizeNodes(sub.nodes, { minX: 0, minY: 0, maxX: w, maxY: h }) };
+    } catch { /* fall through to the rounded rectangle */ }
+  }
+  if (tag === 'mergedShape' && geom) {
+    const pts = kids(kid(geom, 'pathPoints'), 'pt').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) }));
+    const raw = kid(geom, 'pathTypes')?.textContent?.trim() ?? '';
+    let types: number[] = [];
+    try { types = Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { types = []; }
+    if (pts.length < 2 || types.length !== pts.length) return null;
+    let d = '';
+    for (let i = 0; i < pts.length; i++) {
+      const t = types[i] & 0x07;
+      const p = pts[i];
+      if (t === 0) d += ` M ${p.x} ${p.y}`;
+      else if (t === 3 && i + 2 < pts.length) { const a = pts[i], b = pts[i + 1], c = pts[i + 2]; d += ` C ${a.x} ${a.y} ${b.x} ${b.y} ${c.x} ${c.y}`; if (types[i + 2] & 0x80) d += ' Z'; i += 2; continue; }
+      else d += ` L ${p.x} ${p.y}`;
+      if (types[i] & 0x80) d += ' Z';
+    }
+    let subs: Subpath[] = [];
+    try { subs = parsePathData(d.trim()); } catch { return null; }
+    if (!subs.length) return null;
+    // Midline draws one outline per shape: keep the largest, scaled by the
+    // bounds of every point so it sits where it did.
+    const area = (n: PathNode[]) => { const b = boundsOf(n); return (b.maxX - b.minX) * (b.maxY - b.minY); };
+    const main = subs.reduce((a, b) => (area(b.nodes) > area(a.nodes) ? b : a));
+    const nodes = normalizeNodes(main.nodes, boundsOf(subs.flatMap((s) => s.nodes)));
+    return { kind: 'rectangle', nodes, ...(subs.length > 1 ? { note: 'a merged shape with holes or several parts kept only its largest outline' } : {}) };
+  }
+  if (tag === 'star' && geom) {
+    return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
+  }
+  const callout = ({ roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
+  if (callout) {
+    const v = geom ? kid(geom, 'v') : null;
+    // The tip, as a fraction of the body's width and height from its top
+    // left corner (checked against a published course). A tip inside the
+    // body means no tail.
+    const vx = num(v, 'x', 0.2), vy = num(v, 'y', 1.3);
+    if (vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1) return { kind: callout[0] };
+    // Midline's callout body fills y 0..70 of the block, so the block is
+    // made taller (calloutBody) and the tip scaled to match.
+    return { kind: callout[1], tail: { x: Number((vx * 100).toFixed(2)), y: Number((vy * 70).toFixed(2)) }, calloutBody: true };
+  }
+  return null;
+}
+
 const SHAPE_TAGS: Record<string, string> = {
   rect: 'rect', roundRect: 'roundRect', oval: 'ellipse', triangle: 'triangle', rtTriangle: 'rtTriangle', diamond: 'diamond',
   pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', star5: 'star5', rightArrow: 'rightArrow', leftArrow: 'leftArrow',
@@ -324,12 +559,14 @@ const SHAPE_TAGS: Record<string, string> = {
 };
 
 // Ids Storyline uses for the player's own buttons in a change-state trigger.
-const PLAYER_BUTTONS: Record<string, 'next' | 'back'> = {
+const PLAYER_BUTTONS: Record<string, 'next' | 'back' | 'submit'> = {
   '0ec0db78-2e1d-4919-bde6-6824587f77c4': 'next',
-  'ae475cc5-601c-414e-82c1-df8dc7d39471': 'back'
+  'ae475cc5-601c-414e-82c1-df8dc7d39471': 'back',
+  // Seen on question-style slides whose navData turns Next off and Submit on.
+  'ded656e9-96d2-4bb0-825c-2290fa8c4a2b': 'submit'
 };
 
-const STATE_NAMES: Record<string, BlockState> = { normal: 'normal', visited: 'visited', selected: 'selected', disabled: 'disabled', hidden: 'hidden' };
+const STATE_NAMES: Record<string, BlockState> = { normal: 'normal', visited: 'visited', selected: 'selected', disabled: 'disabled', hidden: 'hidden', hover: 'hover', down: 'down' };
 
 function timingOf(shape: Element): { timing?: BlockTiming; endMs: number } {
   const ctxEl = kids(kid(shape, 'tmCtxLst'))[0];
@@ -358,6 +595,38 @@ function locOf(shape: Element): { x: number; y: number; w: number; h: number } {
   return { x: Math.round(l), y: Math.round(t), w: Math.max(1, Math.round(r - l)), h: Math.max(1, Math.round(b - t)) };
 }
 
+// A state name from the file: a built-in one, or the author's own.
+function stateOf(name: string | null | undefined): BlockState | undefined {
+  const n = (name ?? '').trim();
+  if (!n) return undefined;
+  return STATE_NAMES[n.toLowerCase()] ?? `custom:${n}`;
+}
+
+// The look of a state's inner shape (fill, border, text colour).
+function styleOfState(st: Element, theme: Theme, fonts: Set<string>): StateStyle {
+  const inner = kids(kid(st, 'shapeLst'))[0];
+  const style: StateStyle = {};
+  if (inner) {
+    const paint = paintOf(inner, theme);
+    if (paint.fill && paint.fill !== 'transparent') style.fill = paint.fill;
+    if (paint.border) style.borderColor = paint.border;
+    const text = parseText(kid(inner, 'text')?.textContent, theme, fonts);
+    if (text?.color) style.textColor = text.color;
+  }
+  return style;
+}
+
+// The author's own states (anything that isn't a built-in name).
+function customStatesOf(shape: Element, theme: Theme, fonts: Set<string>): Record<string, StateStyle> | undefined {
+  const out: Record<string, StateStyle> = {};
+  for (const st of kids(kid(shape, 'stateLst'), 'state')) {
+    const name = (st.getAttribute('name') ?? '').trim();
+    if (!name || STATE_NAMES[name.toLowerCase()] || name.toLowerCase() === 'normal') continue;
+    if (!(name in out)) out[name] = styleOfState(st, theme, fonts);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function stateStylesOf(shape: Element, theme: Theme, fonts: Set<string>): Partial<Record<StyledState, StateStyle>> | undefined {
   const out: Partial<Record<StyledState, StateStyle>> = {};
   for (const st of kids(kid(shape, 'stateLst'), 'state')) {
@@ -381,11 +650,35 @@ function stateStylesOf(shape: Element, theme: Theme, fonts: Set<string>): Partia
 // inside its Normal state when the shape's own text is empty.
 const hasWords = (el: Element | undefined) => /Text="[^"]/.test(kid(el, 'text')?.textContent ?? '');
 function textHostOf(shape: Element): Element {
+  // Storyline draws a shape that has states through its Normal state's
+  // copy; when the object was resized, only that copy has the new text
+  // margins (the object's own can be stale).
+  const face = normalFaceOf(shape);
+  if (face && hasWords(face)) return face;
   if (hasWords(shape)) return shape;
   const states = kids(kid(shape, 'stateLst'));
   const normal = states.find((st) => st.getAttribute('name') === 'Normal') ?? states[0];
   const inner = kids(kid(normal, 'shapeLst')).find(hasWords);
   return inner ?? shape;
+}
+
+function normalFaceOf(shape: Element): Element | undefined {
+  const normal = kids(kid(shape, 'stateLst')).find((st) => st.getAttribute('name') === 'Normal');
+  return kids(kid(normal, 'shapeLst'))[0];
+}
+
+// The object's box. When its Normal state's copy has a different size, that
+// copy is what the player draws (a group resize updates the states and the
+// group, not always the object's own <loc>).
+function drawnBoxOf(shape: Element): { x: number; y: number; w: number; h: number } {
+  const box = locOf(shape);
+  const face = normalFaceOf(shape);
+  const fl = face ? kid(face, 'loc') : undefined;
+  if (fl) {
+    const w = Math.round(num(fl, 'r') - num(fl, 'l')), h = Math.round(num(fl, 'b') - num(fl, 't'));
+    if (w > 1 && h > 1 && (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1)) return { ...box, w, h };
+  }
+  return box;
 }
 
 // ---------- questions as native blocks ----------
@@ -648,14 +941,26 @@ async function importShapes(
       continue;
     }
 
-    const box = locOf(shape);
+    let box = drawnBoxOf(shape);
     const rot = Number(shape.getAttribute('rot'));
-    const rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
+    let rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
+    // Sideways text (Text Direction > Rotate 270 / 90) in a plain text box:
+    // Midline turns the whole box instead, so swap its sides about the same
+    // centre and add the quarter turn.
+    const textDir = shape.getAttribute('textDir');
+    if (rawTag === 'textBox' && (textDir === 'rot270' || textDir === 'rot90' || textDir === 'vert' || textDir === 'vert270')) {
+      const turn = textDir === 'rot270' || textDir === 'vert270' ? 270 : 90;
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      box = { x: Math.round(cx - box.h / 2), y: Math.round(cy - box.w / 2), w: box.h, h: box.w };
+      rotation = Number((((rotation ?? 0) + turn) % 360).toFixed(3)) || undefined;
+    }
     const { timing, endMs: end } = timingOf(shape);
     endMs = Math.max(endMs, end);
     const alt = kid(shape, 'alt')?.textContent?.split('\n')[0]?.trim();
+    const shadow = shadowOf(shape, theme);
     const common = {
       ...(name ? { name } : {}),
+      ...(shadow ? { shadow } : {}),
       ...(rotation ? { rotation } : {}),
       ...(timing ? { timing } : {})
     };
@@ -680,7 +985,8 @@ async function importShapes(
     }
     if (tag === 'pic' || tag === 'svgimage') {
       const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
-      if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'contain', alt: alt ?? '' } } as Block);
+      // Storyline stretches a picture to its box; it never letterboxes.
+      if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
       else ctx.note(slideName, `picture "${name ?? ''}" has no media file in the package`);
     } else if (tag === 'video' || tag === 'audio' || tag === 'sound') {
       const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
@@ -699,16 +1005,22 @@ async function importShapes(
       }
       if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true } } as Block);
     } else if (tag === 'btn') {
-      const text = parseText(kid(shape, 'text')?.textContent, theme, ctx.fonts);
+      // A styled button draws through its Normal state: the first shape in
+      // that state holds the fill, the words (<text> / <plain>) and the look.
       const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
-      const paint = paintOf(kids(kid(normal, 'shapeLst'))[0] ?? shape, theme);
-      const label = kid(shape, 'plain')?.textContent?.trim() || name || 'Button';
+      const face = kids(kid(normal, 'shapeLst'))[0];
+      const text = parseText((kid(shape, 'text') ?? kid(face, 'text') ?? kid(normal, 'text'))?.textContent, theme, ctx.fonts);
+      const paint = paintOf(face ?? shape, theme);
+      // A styled button keeps its words in the rich text only; <plain> is empty.
+      const rich = text ? text.html.replace(/<br\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim() : '';
+      const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || rich || name || 'Button';
       made.push({
         id: uid('blk'), type: 'button', ...box, ...common,
         props: {
           label, variant: 'solid', fontSize: text?.fontSize ?? 16,
           ...(paint.fill && paint.fill !== 'transparent' ? { fill: paint.fill } : {}),
-          ...(text?.color ? { textColor: text.color } : {})
+          ...(text?.color ? { textColor: text.color } : {}),
+          ...buttonLook(face, normal, text, theme)
         }
       } as Block);
     } else if (tag === 'line' || tag === 'arrow') {
@@ -746,9 +1058,11 @@ async function importShapes(
       const host = textHostOf(shape);
       const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
       const isBox = tag === 'textBox';
-      const kind = PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
+      const geo = specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
       const visible = (paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
-      if (!isBox && !SHAPE_TAGS[tag]) ctx.note(slideName, `shape type "${tag}" imported as a rectangle`);
+      if (!isBox && !SHAPE_TAGS[tag] && !geo) ctx.note(slideName, `shape type "${tag}" imported as a rectangle`);
+      if (geo?.note) ctx.note(slideName, geo.note);
       if (paint.fillImageG) {
         const src = await mediaDataUrl(ctx, paint.fillImageG);
         if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'cover', alt: alt ?? '', ...(kind !== 'rectangle' ? { clipKind: kind } : {}) } } as Block);
@@ -757,11 +1071,12 @@ async function importShapes(
         // when other states draw it (a marker that appears when selected).
         const radius = tag.startsWith('round') ? Math.round(Math.min(box.w, box.h) * Math.min(0.5, num(kid(kid(shape, 'prstGeom'), 'roundRect'), 'radius', 0.12))) : 0;
         made.push({
-          id: uid('blk'), type: 'shape', ...box, ...common,
+          id: uid('blk'), type: 'shape', ...box, ...(geo?.calloutBody ? { h: Math.round(box.h / 0.7) } : {}), ...common,
           props: {
             kind, fill: paint.fill && paint.fill !== 'transparent' ? paint.fill : '#ffffff',
             ...(paint.fill === 'transparent' || !paint.fill ? { noFill: true } : {}),
-            borderColor: paint.border ?? 'transparent', borderWidth: paint.borderWidth, cornerRadius: radius
+            borderColor: paint.border ?? 'transparent', borderWidth: paint.borderWidth, cornerRadius: radius,
+            ...(geo?.nodes ? { nodes: geo.nodes } : {}), ...(geo?.tail ? { tail: geo.tail } : {})
           }
         } as Block);
       }
@@ -770,7 +1085,8 @@ async function importShapes(
         const va = host.getAttribute('vertAlign') ?? shape.getAttribute('vertAlign');
         const ha = host.getAttribute('horzAlign') ?? shape.getAttribute('horzAlign');
         made.push({
-          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common,
+          // The shape block under the words carries the shadow.
+          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined,
           ...(name ? { name: visible ? `${name} text` : name } : {}),
           props: {
             html: text.html, fontSize: text.fontSize,
@@ -779,13 +1095,45 @@ async function importShapes(
             lineHeight: text.lineHeight ?? 1.2,
             ...(text.color ? { color: text.color } : {}),
             ...(text.font ? { fontFamily: text.font } : {}),
-            inset: { top: num(margin, 't'), right: num(margin, 'r'), bottom: num(margin, 'b'), left: num(margin, 'l') }
+            ...(text.letterSpacing ? { letterSpacing: text.letterSpacing } : {}),
+            inset: insetOf(margin)
           }
         } as Block);
       }
     } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
+    } else if (tag === 'linePath') {
+      // A line motion path draws nothing: its <loc> is the move relative to
+      // the object (r - l, b - t). A Move trigger plays it.
+      const l = kid(shape, 'loc');
+      ctx.motionPaths.set(shape.getAttribute('g') ?? '', {
+        vector: { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) },
+        duration: isoSeconds(shape.getAttribute('aniDur'), 0.5),
+        ease: gsapEase(shape.getAttribute('easingType'), shape.getAttribute('easingDir'))
+      });
+    } else if (tag === 'textEntry') {
+      // A standalone text entry field: it writes what the learner types into
+      // the variable named by createVarG.
+      const v = ctx.varByG.get(shape.getAttribute('createVarG') ?? '');
+      // The field's own words ("Type your idea here") are its starting
+      // prompt; Midline shows them as the placeholder.
+      const text = parseText(kid(shape, 'text')?.textContent, theme, ctx.fonts);
+      const paint = paintOf(shape, theme);
+      made.push({
+        id: uid('blk'), type: 'textEntry', ...box, ...common, name: name ?? 'Text entry',
+        props: {
+          placeholder: kid(shape, 'plain')?.textContent?.trim() ?? '',
+          fontSize: text?.fontSize ?? Math.round(Math.max(12, Math.min(28, box.h * 0.35))),
+          multiline: shape.getAttribute('multi') === 'true', ...(v ? { variableId: v.id } : {}),
+          ...(paint.fill ? { fill: paint.fill } : {}),
+          ...(text?.color ? { textColor: text.color } : {}),
+          ...(text?.font ? { fontFamily: text.font } : {}),
+          borderColor: paint.border ?? 'transparent',
+          inset: insetOf(kid(shape, 'textMargin'))
+        }
+      } as Block);
+      if (!v && shape.getAttribute('createVarG')) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
     } else if (tag === 'marker') {
       // A marker is a small icon that opens a label. Here: the icon, plus a
       // layer holding the label, shown when the icon is clicked and closed by
@@ -838,6 +1186,8 @@ async function importShapes(
 
     const styles = stateStylesOf(shape, theme, ctx.fonts);
     if (styles) made.forEach((b) => { b.stateStyles = styles; });
+    const custom = customStatesOf(shape, theme, ctx.fonts);
+    if (custom) made.forEach((b) => { b.customStates = custom; });
     if (shape.getAttribute('initState') === 'Hidden') made.forEach((b) => hidden.push(b.id));
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
@@ -860,10 +1210,20 @@ function varValue(v: Variable, other: Element | undefined, strAttr: string, numA
   return other?.getAttribute(strAttr) ?? '';
 }
 
+// "C:\\Users\\x\\Docs\\Plan.pdf" -> "Plan.pdf"; web addresses stay whole.
+function fileNameOf(path: string): string {
+  return /^https?:/i.test(path) ? path : path.split(/[\\/]/).pop() ?? path;
+}
+
 function describe(data: Element): string {
   const bits = [`${data.getAttribute('action')} on ${data.getAttribute('event')}`];
   const other = kid(data, 'other');
-  for (const a of ['open', 'email', 'js']) { const v = other?.getAttribute(a); if (v) bits.push(`${a}: ${v}`); }
+  for (const a of ['open', 'email', 'js']) {
+    const v = other?.getAttribute(a);
+    // A local path names the author's own folders (often their user name):
+    // keep only the file name.
+    if (v) bits.push(`${a}: ${a === 'open' ? fileNameOf(v) : v}`);
+  }
   return bits.join('; ');
 }
 
@@ -916,12 +1276,14 @@ function convertTrigger(
     }
     case 'changeShapeState': {
       const ids = targets(shapeEl?.getAttribute('setStateG'));
-      const state = STATE_NAMES[(shapeEl?.getAttribute('setStateName') ?? '').toLowerCase()];
+      const state = stateOf(shapeEl?.getAttribute('setStateName'));
       if (ids.length && state) actions = ids.map((blockId) => ({ type: 'setState', blockId, state } as Action));
       else if (!shapeEl?.getAttribute('setStateG') && PLAYER_BUTTONS[kid(data, 'frame')?.getAttribute('frameStateG') ?? ''] && state) {
         // No shape named: the trigger sets a player button (Next or Previous).
-        actions = [{ type: 'setPlayerButton', button: PLAYER_BUTTONS[kid(data, 'frame')!.getAttribute('frameStateG')!], enabled: state !== 'disabled' && state !== 'hidden' }];
+        actions = [{ type: 'setPlayerButton', button: PLAYER_BUTTONS[kid(data, 'frame')!.getAttribute('frameStateG')!], enabled: state !== 'disabled' && state !== 'hidden', ...(state === 'hidden' ? { hidden: true } : {}) }];
       }
+      else if (state && shapeEl?.getAttribute('setStateG')) actions = unsupported('the object whose state it sets was not found');
+      else if (state) actions = unsupported('the player button whose state it sets is not one Midline knows');
       else actions = unsupported(`state "${shapeEl?.getAttribute('setStateName')}" is a custom state`);
       break;
     }
@@ -951,6 +1313,17 @@ function convertTrigger(
       if (first) ctx.note(slideName, 'a Review Quiz button now jumps to the first question (there is no review mode)');
       break;
     }
+    case 'Move': {
+      const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
+      const ids = targets(other?.getAttribute('moveG'));
+      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      // The object waits at its start until this trigger plays the path.
+      for (const b of slideBlocksDeep(ctx.currentSlide)) {
+        if (ids.includes(b.id)) b.motion = { preset: 'line', vector: path.vector, start: 0, duration: path.duration, ease: path.ease, trigger: true };
+      }
+      actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
+      break;
+    }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
     case 'ExitCourse': case 'closeWindow': actions = [{ type: 'exitCourse' }]; break;
     case 'Emphasize': {
@@ -960,7 +1333,9 @@ function convertTrigger(
     }
     case 'jumpToFileUrl': case 'jumpToUrl': {
       const url = other?.getAttribute('open') ?? '';
-      actions = /^https?:/i.test(url) ? [{ type: 'openUrl', url }] : unsupported('it opens a local file, which is not in the package');
+      // Storyline packs a local file in only when it publishes, so the .story
+      // has the path on the author's computer and not the file.
+      actions = /^https?:/i.test(url) ? [{ type: 'openUrl', url }] : unsupported(`it opens "${fileNameOf(url)}", a file on the author's computer that Storyline adds only when it publishes; add it under Resources or link to it`);
       break;
     }
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
@@ -984,7 +1359,7 @@ function convertTrigger(
     const v = ctx.varByG.get(c.getAttribute('varG') ?? '');
     const operator = OPS[c.getAttribute('op') ?? 'eq'] ?? 'eq';
     if (stIds.length) {
-      conditions.push({ variableId: '', blockId: stIds[0], blockState: STATE_NAMES[(st?.getAttribute('name') ?? '').toLowerCase()] ?? 'normal', operator: st?.getAttribute('op') === 'ne' ? 'ne' : 'eq' });
+      conditions.push({ variableId: '', blockId: stIds[0], blockState: stateOf(st?.getAttribute('name')) ?? 'normal', operator: st?.getAttribute('op') === 'ne' ? 'ne' : 'eq' });
     } else if (v) {
       const value: VariableValue = v.type === 'boolean' ? (c.getAttribute('boolVal') ?? '').toLowerCase() === 'true' || num(c, 'floatVal1') === 1
         : v.type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
@@ -1023,11 +1398,12 @@ function convertTrigger(
       return [one({ event: 'onLayerShown', layerId: ctx.layerByG.get(owner.g) })];
     case 'OnEnd':
       if (owner.kind === 'slide') return [one({ event: 'onTimelineEnd' })];
-      ctx.note(slideName, 'a "when the timeline ends" trigger on a layer or object was switched off');
+      if (owner.kind === 'layer' && ctx.layerByG.get(owner.g)) return [one({ event: 'onTimelineEnd', layerId: ctx.layerByG.get(owner.g) })];
+      ctx.note(slideName, 'a "when the timeline ends" trigger on an object was switched off');
       return [one({ event: 'onTimelineEnd', enabled: false })];
     case 'OnStateChange': {
       const watch = kids(kid(shapeEl, 'stateLst'), 'g').flatMap((c) => targets(c.textContent).slice(0, 1));
-      const state = STATE_NAMES[(shapeEl?.getAttribute('stateName') ?? '').toLowerCase()];
+      const state = stateOf(shapeEl?.getAttribute('stateName'));
       if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state })];
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
@@ -1046,6 +1422,17 @@ function convertTrigger(
       if (action === 'jumpToSlide' && (sub === 'next' || sub === 'prev')) return [];
       return [one({ event: event === 'OnNextButtonClick' ? 'onNext' : 'onBack' })];
     case 'OnSubmitButtonClick': return [one({ event: 'onSubmit' })];
+    case 'OnTimelineEvent': {
+      // "When the timeline reaches" a time or cue point: a cue at that time.
+      const slide = ctx.currentSlide;
+      const at = isoSeconds(other?.getAttribute('time'), -1);
+      if (!slide || at < 0) { ctx.note(slideName, 'a "timeline reaches" trigger has no time, so it was switched off'); return [one({ event: 'onSlideLoad', enabled: false })]; }
+      const tl = slide.timeline ?? (slide.timeline = { duration: Math.max(1, at + 1), autoAdvance: false });
+      tl.cues = tl.cues ?? [];
+      let cue = tl.cues.find((c) => Math.abs(c.time - at) < 0.01);
+      if (!cue) { cue = { id: uid('cue'), name: `${Math.round(at * 100) / 100} s`, time: at }; tl.cues.push(cue); tl.cues.sort((a, b) => a.time - b.time); }
+      return [one({ event: 'onCuePoint', cueId: cue.id })];
+    }
     default:
       ctx.note(slideName, `a trigger on "${event}" was switched off: that event has no equivalent`);
       void slideEl;
@@ -1139,7 +1526,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const warnings: string[] = [];
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    zip, warnings, fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(),
+    zip, warnings, fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
     picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
@@ -1189,7 +1576,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const byHash = new Map<string, string>();
   const bySize = new Map<number, string[]>();
   for (const path of Object.keys(zip.files)) {
-    if (!/^story\/media\/[^/]+\.(png|jpe?g|gif|svg|webp|bmp|mp3|m4a|wav|ogg|mp4|mpeg|webm|mov|vtt)$/i.test(path)) continue;
+    if (!/^story\/media\/[^/]+\.(png|jpe?g|gif|svg|webp|bmp|mp3|m4a|wav|ogg|mp4|mpeg|webm|mov|vtt|bin|pdf)$/i.test(path)) continue;
     const bytes = await zip.file(path)!.async('uint8array');
     byHash.set(md5(bytes), path);
     byHash.set(await sha256(bytes), path);
@@ -1356,6 +1743,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const lightboxed = new Set<string>();
   const jumpedTo = new Set<string>();
   for (const p of pending) {
+    ctx.currentSlide = p.slide;
     for (const t of p.triggers) {
       for (const trig of convertTrigger(t.el, t.owner, ctx, p.name, p.el)) {
         p.slide.triggers.push(trig);
@@ -1386,10 +1774,13 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     for (const [msg, count] of notes) warnings.push(`${slide}: ${msg}${count > 1 ? ` (${count} times)` : ''}`);
   }
 
+  const resources = await importResources(ctx);
+
   return {
     project: {
       id: uid('prj'),
       title: fileName.replace(/\.story$/i, ''),
+      ...(resources.length ? { resources } : {}),
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.

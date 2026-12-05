@@ -34,7 +34,7 @@ export interface TextProps {
 
 export interface ImageProps {
   src: string;
-  fit: 'cover' | 'contain';
+  fit: 'cover' | 'contain' | 'fill'; // fill = stretch to the box (Storyline's own behaviour)
   alt: string;
   // Clip the image to a shape. 'clipKind' uses a preset (star, hexagon...);
   // 'clipNodes' is a custom vector path from the pen tool (same editing
@@ -91,6 +91,14 @@ export interface ButtonProps {
   fontSize: number;
   fill?: string;      // absent = theme mint
   textColor?: string; // absent = auto contrast
+  // Imported Storyline look (all optional; absent = Midline's own style).
+  radius?: number;          // px; absent = 10
+  letterSpacing?: number;   // px
+  fontFamily?: string;
+  fontWeight?: number;      // absent = 600
+  // Extra shapes drawn inside the button, in percent of its box (a
+  // Storyline styled button's Normal state can hold more than one shape).
+  decor?: { x: number; y: number; w: number; h: number; fill: string }[];
 }
 
 export interface HotspotProps {
@@ -176,6 +184,16 @@ export interface TextEntryProps {
   placeholder: string;
   fontSize: number;
   multiline: boolean;
+  // Write into this variable instead of the block's own txt_<id>_value one
+  // (Storyline's text entry fields are bound to an author variable, which
+  // other text then shows as %Name%).
+  variableId?: string;
+  // Imported Storyline look (absent = Midline's own field style).
+  fill?: string;
+  textColor?: string;
+  fontFamily?: string;
+  borderColor?: string; // 'transparent' = no line
+  inset?: { top: number; right: number; bottom: number; left: number };
 }
 
 export interface CodeProps {
@@ -477,6 +495,9 @@ export interface Block {
   reflection?: ReflectionSpec;
   // Travels along a curve over the slide timeline (see MotionPath).
   motion?: MotionPath;
+  // The author's own states by name, each with its look. A trigger sets one
+  // as `custom:<name>`.
+  customStates?: Record<string, StateStyle>;
 }
 
 // A mirrored reflection hugging one edge of the block (CSS -webkit-box-reflect).
@@ -549,9 +570,13 @@ export type TriggerEvent =
 
 // Persistent block states an author or trigger can set. hover/down are
 // transient pointer states handled by the player, never stored here.
-export type BlockState = 'normal' | 'selected' | 'visited' | 'disabled' | 'hidden';
+// Hover and Down can also be set by a trigger (Storyline does this), which
+// holds the look until another state is set.
+// A custom state is `custom:<name>`, styled by Block.customStates[name]
+// (Storyline lets authors add their own states, "Checked" or "Not met").
+export type BlockState = 'normal' | 'selected' | 'visited' | 'disabled' | 'hidden' | 'hover' | 'down' | `custom:${string}`;
 export type TransientState = 'hover' | 'down';
-export type StyledState = Exclude<BlockState, 'normal' | 'hidden'> | TransientState;
+export type StyledState = Exclude<BlockState, 'normal' | 'hidden' | `custom:${string}`> | TransientState;
 
 export interface StateStyle {
   fill?: string;
@@ -598,7 +623,9 @@ export type Action =
   | { type: 'completeCourse' }
   | { type: 'setScore'; score: number }
   | { type: 'setState'; blockId: string; state: BlockState }
-  | { type: 'setPlayerButton'; button: 'next' | 'back' | 'submit'; enabled: boolean }
+  // `hidden` takes the button off the player bar (Storyline's Hidden state)
+  // rather than greying it out; it only applies while `enabled` is false.
+  | { type: 'setPlayerButton'; button: 'next' | 'back' | 'submit'; enabled: boolean; hidden?: boolean }
   | { type: 'playAudio'; blockId: string }
   | { type: 'pauseAudio'; blockId: string }
   | { type: 'pulseBlock'; blockId: string; emphasis: 'pulse' | 'bounce' | 'shake' | 'float' }
@@ -635,7 +662,7 @@ export interface Trigger {
   watchBlockIds?: string[]; // onStateAll
   watchState?: BlockState;  // onStateAll
   cueId?: string;           // onCuePoint
-  layerId?: string;         // onLayerShown: which layer
+  layerId?: string;         // onLayerShown, or onTimelineEnd on a layer: which layer
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
   // Authoring switch: false skips the trigger in the player without deleting
   // it. Absent = on.

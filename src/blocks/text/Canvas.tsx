@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
-import { ensureFont } from '../../shared/fonts';
+import { ensureFont, fontStack, substituteFont, weightFromName } from '../../shared/fonts';
 
 // Inline rich text via contentEditable with a small formatting toolbar.
 // Double-click to edit; a floating toolbar offers bold/italic/underline,
@@ -16,11 +16,14 @@ import { ensureFont } from '../../shared/fonts';
 // animations flow horizontally - if they were direct children of the flex
 // column, each word became a flex item on its own line.
 export function textStyle(props: TextProps): CSSProperties {
-  if (props.fontFamily) ensureFont(props.fontFamily);
+  if (props.fontFamily) { ensureFont(props.fontFamily); const sub = substituteFont(props.fontFamily); if (sub) ensureFont(sub); }
   const valign = props.valign ?? 'top';
   return {
     width: '100%',
     height: '100%',
+    // A box with its own margins (imported, or set in Properties) uses
+    // only those; the 8 px .text-block padding is for boxes without.
+    ...(props.inset ? { padding: 0 } : {}),
     overflowY: props.scroll ? 'auto' : 'visible',
     overflowX: props.scroll ? 'hidden' : 'visible',
     display: 'flex',
@@ -34,12 +37,13 @@ export function textStyle(props: TextProps): CSSProperties {
 }
 
 export function textContentStyle(props: TextProps): CSSProperties {
-  if (props.fontFamily) ensureFont(props.fontFamily);
+  if (props.fontFamily) { ensureFont(props.fontFamily); const sub = substituteFont(props.fontFamily); if (sub) ensureFont(sub); }
   return {
     fontSize: props.fontSize,
     color: props.color || undefined,
-    fontWeight: props.fontWeight ?? (props.bold ? 700 : undefined),
-    fontFamily: props.fontFamily ? `'${props.fontFamily}', var(--mono)` : undefined,
+    // A weight family ("Gotham Black") keeps its weight in the stand-in font.
+    fontWeight: props.fontWeight ?? (props.bold ? 700 : (props.fontFamily ? weightFromName(props.fontFamily) ?? undefined : undefined)),
+    fontFamily: props.fontFamily ? fontStack(props.fontFamily) : undefined,
     textAlign: props.align,
     width: '100%',
     lineHeight: props.lineHeight ?? 1.35,

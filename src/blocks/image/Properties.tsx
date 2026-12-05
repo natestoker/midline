@@ -22,7 +22,8 @@ export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProp
           value={props.fit}
           options={[
             { value: 'contain', label: 'Contain' },
-            { value: 'cover', label: 'Cover' }
+            { value: 'cover', label: 'Cover' },
+            { value: 'fill', label: 'Stretch' }
           ]}
           onChange={(v) => onUpdateProps((p: ImageProps) => { p.fit = v as ImageProps['fit']; })}
         />

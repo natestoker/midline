@@ -81,7 +81,8 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
                 const def = BLOCKS[block.type];
                 const acc = accessibilityFor(block);
                 const clickable = state !== 'disabled' && runtime.blockHasInteractionTrigger(block.id);
-                const stateStyle = state !== 'normal' ? block.stateStyles?.[state as 'selected' | 'visited' | 'disabled'] : undefined;
+                const stateStyle = state.startsWith('custom:') ? block.customStates?.[state.slice(7)]
+                  : state !== 'normal' ? block.stateStyles?.[state as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
                 const tState = hasTimeline ? blockStateAt(t, block.timing, duration, block.motion) : null;
                 const timed = tState ? styleFor(tState) : {};
                 return (

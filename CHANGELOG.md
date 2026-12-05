@@ -2294,3 +2294,54 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   inspector's Course cards in the light editor theme.
 - Tests: a one-slide-bank case in `logic-guard`, a layer case in
   `triggers-scope`; both fail on the old code.
+
+# 0.2.4-alpha
+
+## Storyline import, tested against a finished client course
+A 33-slide course went through Open Storyline again and again, compared
+slide by slide with its Review 360 build. The course itself stays private;
+the tests use small packages built from scratch.
+
+**Looks**
+- Text uses the master's text styles (Heading 1 and so on), character
+  spacing, and each paragraph's space before and after. Line spacing
+  follows the font, the way Storyline sets it (Gotham sits tighter than
+  Open Sans). Imported paragraphs no longer pick up Midline's own gap.
+- A missing font falls back to a near match (Gotham and Proxima to
+  Montserrat, Calibri and Aptos to Open Sans, and so on) at the right
+  weight, never to the monospace UI font.
+- Styled buttons keep their words, corners, letter spacing, weight and any
+  accent shapes drawn in their Normal state. Before, some came in as
+  "Button".
+- Shapes keep offset shadows. Arches and tabs (same-side rounded corners),
+  stars, merged shapes and callouts keep their outlines.
+- An object resized in Storyline is drawn at its Normal state's size, with
+  that state's text margins, which is what the player shows.
+- Sideways text (Rotate 270 or 90) comes in as a turned text box.
+- Text entry fields keep their fill, font and prompt, and write into the
+  variable they were bound to.
+- A text box with its own margins no longer gets 8 px of extra padding.
+- Windows system colours in text ("window", "windowtext") resolve to white
+  and black; before, white titles on photos came in faded.
+- Bulleted and numbered paragraphs keep their markers and indent. Lists in
+  every text block show their markers again (Tailwind's reset hid them).
+- Callout tails point where Storyline draws them.
+- Pictures stretch to their box the way Storyline does. Images have a new
+  **Stretch** fit next to Contain and Cover.
+
+**Behaviour**
+- Player buttons: Submit is recognised, and a trigger can hide a player
+  button as well as disable it.
+- Hover and Down states, and the author's own named states, come across
+  and can be set by triggers.
+- Motion paths and their Move triggers, timeline cue triggers, and "when
+  the layer's timeline ends" all import and run.
+- Files attached as resources come in. A trigger that opens a local file
+  shows only the file name, never the author's folders.
+
+**Save as Storyline** writes the player-button states, Hover and Down,
+custom state names, layer timeline-end triggers and bound text entry
+fields. Cues, motion paths, resources and the new looks are not written
+back yet (next on the round-trip list in ROADMAP.md).
+
+- Tests: new `story-import-look` browser suite.

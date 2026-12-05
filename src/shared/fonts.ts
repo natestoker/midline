@@ -77,3 +77,71 @@ export function ensureEmbeddedFonts(
     doc.head.appendChild(style);
   }
 }
+
+// ---------- fallbacks for fonts that aren't on the viewer's computer ----------
+// Imported courses name fonts like Gotham or Proxima Nova that Midline can't
+// ship. The stack tries the font itself (and the family names its separate
+// weights install under), then a close free font, then a generic family of
+// the same kind. Never monospace unless the font is.
+
+// Close free stand-ins, all in GOOGLE_FONTS so they can be loaded.
+const SUBSTITUTES: [RegExp, string][] = [
+  [/^gotham|^proxima nova|^museo sans|^avenir|^futura|^brandon|^circular|^gilroy|^sofia pro/i, 'Montserrat'],
+  [/^helvetica neue|^univers|^frutiger|^segoe|^aptos|^calibri|^source sans|^myriad/i, 'Open Sans'],
+  [/^din|^bebas|^league gothic|^impact/i, 'Oswald'],
+  [/^georgia|^garamond|^minion|^caslon|^baskerville|^cambria|^palatino|^book antiqua/i, 'Lora']
+];
+
+export function substituteFont(family: string): string | null {
+  const f = family.trim();
+  if (!f || GOOGLE_FONTS.some((g) => g.family === f) || SYSTEM_FONTS.some((s) => s.family === f)) return null;
+  return SUBSTITUTES.find(([re]) => re.test(f))?.[1] ?? null;
+}
+
+// "Gotham Black" -> 900, "Gotham Bold" -> 700 ... for the stand-in, so a
+// heavy weight stays heavy when the real font is missing.
+export function weightFromName(family: string): number | null {
+  const m = /\b(thin|hairline|extra ?light|ultra ?light|light|book|regular|medium|semi ?bold|demi ?bold|extra ?bold|ultra ?bold|bold|black|heavy)\b/i.exec(family);
+  if (!m) return null;
+  const k = m[1].toLowerCase().replace(/\s/g, '');
+  return ({ thin: 100, hairline: 100, extralight: 200, ultralight: 200, light: 300, book: 400, regular: 400, medium: 500, semibold: 600, demibold: 600, bold: 700, extrabold: 800, ultrabold: 800, black: 900, heavy: 900 } as Record<string, number>)[k] ?? null;
+}
+
+function generic(family: string): string {
+  if (/mono|courier|consol|code/i.test(family)) return 'monospace';
+  if (/serif|georgia|garamond|times|minion|caslon|baskerville|cambria|palatino|lora|merriweather|playfair|bitter/i.test(family) && !/sans/i.test(family)) return 'serif';
+  return 'sans-serif';
+}
+
+// The CSS font-family value for `family`, quoted with single quotes so it
+// can sit inside a style="" attribute.
+export function fontStack(family: string): string {
+  const f = family.trim().replace(/'/g, '');
+  if (!f) return 'sans-serif';
+  const names = [f];
+  // A weight family ("Gotham Book") may be installed as the base family
+  // ("Gotham") and the other way round.
+  const base = f.replace(/\s+(thin|hairline|extra ?light|ultra ?light|light|book|regular|medium|semi ?bold|demi ?bold|extra ?bold|ultra ?bold|bold|black|heavy)$/i, '');
+  if (base !== f) names.push(base);
+  else if (substituteFont(f)) names.push(`${f} Book`);
+  const sub = substituteFont(f);
+  if (sub) names.push(sub);
+  return [...names.map((n) => `'${n}'`), generic(f)].join(', ');
+}
+
+// Line height of Storyline's "Single" spacing, as a multiple of the font
+// size. Storyline sets lines by the font's own ascent + descent, so it
+// varies by family: Gotham measures about 1.05 in published output, Open
+// Sans about 1.36. Unknown families get a typical 1.17.
+const SINGLE: [RegExp, number][] = [
+  [/gotham|montserrat|proxima|avenir|futura|century gothic/i, 1.05],
+  [/open sans|noto sans|segoe/i, 1.36],
+  [/arial|helvetica|liberation sans|roboto|inter|calibri|aptos/i, 1.15],
+  [/georgia|times|lora|merriweather|garamond|cambria/i, 1.14],
+  [/verdana|tahoma/i, 1.21]
+];
+export function singleLineHeight(family: string | null | undefined): number {
+  if (!family) return 1.17;
+  for (const [re, v] of SINGLE) if (re.test(family)) return v;
+  return 1.17;
+}

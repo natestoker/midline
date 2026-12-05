@@ -78,6 +78,7 @@ export class Runtime {
   private viewedSlideIds = new Set<string>();
   private blockStates: Record<string, BlockState> = {};
   private playerButtons = { next: true, back: true, submit: true };
+  private playerButtonsHidden = { next: false, back: false, submit: false };
   private completed = false;
   private lastScore = 0;
   // True once any score has been recorded (0 is a legitimate score, so
@@ -560,6 +561,7 @@ export class Runtime {
     this.slideEnteredAt = Date.now();
     // Player button gating resets on each slide visit.
     this.playerButtons = { next: true, back: true, submit: true };
+    this.playerButtonsHidden = { next: false, back: false, submit: false };
     const index = Math.max(0, this.slidePosition(slideId));
     this.track({ type: 'slideViewed', slideId, index, total: this.order.length });
     this.runTriggers(slide.triggers.filter((t) => t.event === 'onSlideLoad'), depth);
@@ -659,7 +661,14 @@ export class Runtime {
   // end; onTimelineEnd triggers on the current slide fire.
   timelineEnded(): void {
     const slide = this.currentSlide();
-    this.runTriggers(slide.triggers.filter((t) => t.event === 'onTimelineEnd'), 0);
+    this.runTriggers(slide.triggers.filter((t) => t.event === 'onTimelineEnd' && !t.layerId), 0);
+    this.emit();
+  }
+
+  // A layer's own timeline reached its end (Storyline's OnEnd on a layer).
+  layerTimelineEnded(layerId: string): void {
+    if (!this.isLayerVisible(layerId)) return;
+    this.runTriggers(this.currentSlide().triggers.filter((t) => t.event === 'onTimelineEnd' && t.layerId === layerId), 0);
     this.emit();
   }
 
@@ -678,6 +687,10 @@ export class Runtime {
     });
     this.runTriggers(matches, depth + 1);
     this.emit();
+  }
+
+  isPlayerButtonHidden(button: 'next' | 'back' | 'submit'): boolean {
+    return this.playerButtonsHidden[button];
   }
 
   isPlayerButtonEnabled(button: 'next' | 'back' | 'submit'): boolean {
@@ -910,6 +923,7 @@ export class Runtime {
         break;
       case 'setPlayerButton':
         this.playerButtons[action.button] = action.enabled;
+        this.playerButtonsHidden[action.button] = !action.enabled && Boolean(action.hidden);
         break;
       case 'playAudio':
       case 'pauseAudio':

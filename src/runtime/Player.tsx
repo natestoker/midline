@@ -382,7 +382,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       narrationSrc: lt.narrationSrc,
       onTick: (tt) => { setLayerT(tt); layerMediaRef.current.sync(tt, layerClockRef.current?.isPlaying ?? true); },
       onPlayState: (pl) => { setLayerPlaying(pl); layerMediaRef.current.sync(layerClockRef.current?.time ?? 0, pl); },
-      onEnd: () => { /* the layer stays up at its end frame until hidden */ },
+      // The layer stays up at its end frame until hidden; its own "timeline
+      // ends" triggers fire now.
+      onEnd: () => { runtime.layerTimelineEnded(activeTlLayerId); },
       onDuration: (d) => setLayerDuration(d)
     });
     layerClockRef.current = clock;
@@ -708,7 +710,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 // Effective style: persistent state first, transient pointer
                 // states layered on top when interactive.
                 let stateStyle: StateStyle | undefined =
-                  pState !== 'normal' ? block.stateStyles?.[pState as 'selected' | 'visited' | 'disabled'] : undefined;
+                  pState.startsWith('custom:') ? block.customStates?.[pState.slice(7)]
+                    : pState !== 'normal' ? block.stateStyles?.[pState as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
                 if (clickable && downId === block.id && block.stateStyles?.down) stateStyle = block.stateStyles.down;
                 else if (clickable && hoverId === block.id && block.stateStyles?.hover && pState === 'normal') stateStyle = block.stateStyles.hover;
                 const entrance = reflow && Boolean(block.timing?.animIn || block.timing?.animInStack?.length);

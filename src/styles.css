@@ -2817,6 +2817,9 @@ select.input { appearance: auto; }
 .text-content h5 { font-size: 1em; }
 .text-content h6 { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.5px; }
 .text-content p { margin: 0 0 0.4em; }
+/* Tailwind's preflight strips list markers; text blocks keep them. */
+.text-content ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.4em; }
+.text-content ol { list-style: decimal; padding-left: 1.6em; margin: 0 0 0.4em; }
 .text-content p:last-child { margin-bottom: 0; }
 /* Collapse the outer margins so a heading/paragraph hugs the top and bottom
    of its text box. Otherwise a heading's top margin (0.2em - big at a large

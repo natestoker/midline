@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { ButtonProps } from '../../schema/types';
+import { fontStack } from '../../shared/fonts';
 
 // Black or white text depending on the fill's perceived luminance.
 function autoContrast(hex: string): string {
@@ -19,8 +20,12 @@ export function buttonStyle(props: ButtonProps): CSSProperties {
     width: '100%',
     height: '100%',
     fontSize: props.fontSize,
-    fontWeight: 600,
-    borderRadius: 10,
+    fontWeight: props.fontWeight ?? 600,
+    ...(props.fontFamily ? { fontFamily: fontStack(props.fontFamily) } : {}),
+    ...(props.letterSpacing ? { letterSpacing: `${props.letterSpacing}px` } : {}),
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: props.radius ?? 10,
     border: `2px solid ${fill}`,
     background: solid ? fill : 'transparent',
     color: text,
@@ -32,5 +37,11 @@ export function buttonStyle(props: ButtonProps): CSSProperties {
 
 export function ButtonCanvas({ block }: CanvasRendererProps) {
   const props = block.props as ButtonProps;
-  return <div style={buttonStyle(props)}>{props.label}</div>;
+  return <div style={buttonStyle(props)}>{buttonDecor(props)}<span style={{ position: 'relative' }}>{props.label}</span></div>;
+}
+
+export function buttonDecor(props: ButtonProps) {
+  return props.decor?.map((d, i) => (
+    <span key={i} aria-hidden="true" style={{ position: 'absolute', left: `${d.x}%`, top: `${d.y}%`, width: `${d.w}%`, height: `${d.h}%`, background: d.fill, pointerEvents: 'none' }} />
+  ));
 }

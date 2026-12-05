@@ -735,20 +735,22 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
 }
 
 // ---------- triggers ----------
-interface TrigParts { g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string }
+interface TrigParts { frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string }
 function trigXml(owner: string, t: TrigParts): string {
   const shape = t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""';
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${t.name ?? ''}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}><stateLst /><dropLst /><intersectLst /><stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/><video /><audio /><other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" time="PT0S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" /><frame ${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${t.name ?? ''}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}><stateLst /><dropLst /><intersectLst /><stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/><video /><audio /><other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" time="PT0S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" /><frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
 // Storyline writes the Previous trigger's own id as its frame action.
 const defaultPrev = (owner: string, g = guid()) => trigXml(owner, { g, name: 'Previous', edit: NAV_EDIT, event: 'OnClick', action: 'jumpToSlide', sub: 'prev', intent: 'Previous', navState: 'Button, Gesture', cue: '0', frameAction: g });
 
-const STATE_OUT: Record<string, string> = { normal: 'Normal', visited: 'Visited', selected: 'Selected', disabled: 'Disabled', hidden: 'Hidden' };
+const STATE_OUT: Record<string, string> = { normal: 'Normal', visited: 'Visited', selected: 'Selected', disabled: 'Disabled', hidden: 'Hidden', hover: 'Hover', down: 'Down' };
+// Storyline's own ids for the player's buttons, used as frameStateG.
+const PLAYER_BUTTON_G: Record<string, string> = { next: '0ec0db78-2e1d-4919-bde6-6824587f77c4', back: 'ae475cc5-601c-414e-82c1-df8dc7d39471', submit: 'ded656e9-96d2-4bb0-825c-2290fa8c4a2b' };
 
 function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Partial<TrigParts> | string {
   const self = (id: string) => (id === 'self' ? sourceBlockId ?? '' : id);
@@ -774,9 +776,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (!v) return 'adjust a deleted variable';
       return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" op="add" varVal1="" useVar="false" dblVal="${n(a.delta)}" boolVal="True"` };
     }
+    case 'setPlayerButton': {
+      // A player button's state: no shape named, the button's id on <frame>.
+      const state = a.enabled ? 'Normal' : a.hidden ? 'Hidden' : 'Disabled';
+      return { action: 'changeShapeState', shape: `setStateName="${state}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""`, frameState: PLAYER_BUTTON_G[a.button] };
+    }
     case 'setState': case 'showBlock': case 'hideBlock': {
       const id = self(a.blockId);
-      const state = a.type === 'setState' ? STATE_OUT[a.state] : a.type === 'showBlock' ? 'Normal' : 'Hidden';
+      const state = a.type === 'setState' ? (a.state.startsWith('custom:') ? xa(a.state.slice(7)) : STATE_OUT[a.state]) : a.type === 'showBlock' ? 'Normal' : 'Hidden';
       return ctx.blockG.has(id) && state ? { action: 'changeShapeState', shape: `setStateG="${ctx.blockG.get(id)}" setStateName="${state}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` } : 'a state change on a deleted block';
     }
     // Everything below has no Storyline action, so it travels as an Execute
@@ -843,7 +850,12 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         case 'onAnimationComplete': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnAnimationComplete' })); break;
         case 'onBlockEnters': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnStart' })); break;
         case 'onSlideLoad': case 'onTimelineStart': slideTrigs += trigXml(slideG, { ...base, event: 'OnStart' }); break;
-        case 'onTimelineEnd': slideTrigs += trigXml(slideG, { ...base, event: 'OnEnd', cue: '0' }); break;
+        case 'onTimelineEnd': {
+          const lg = t.layerId && ctx.layerG.get(t.layerId);
+          if (t.layerId) { if (lg) push(layerTrigs, t.layerId, trigXml(lg, { ...base, event: 'OnEnd', cue: '0' })); }
+          else slideTrigs += trigXml(slideG, { ...base, event: 'OnEnd', cue: '0' });
+          break;
+        }
         case 'onVariableChange': {
           const wg = t.watchVariableId && ctx.varG.get(t.watchVariableId);
           if (wg) slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: wg });
@@ -1356,7 +1368,8 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'textEntry') {
       // Bound to the block's own text variable when the project has it.
-      const own = ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
+      const tp0 = b.props as unknown as { variableId?: string };
+      const own = tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
       let varG = own ? ctx.varG.get(own.id) : undefined;
       if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `TextEntry${ctx.extraVars.length + 1}` }); }
       const tp = b.props as unknown as { placeholder?: string; fontSize?: number; multiline?: boolean };

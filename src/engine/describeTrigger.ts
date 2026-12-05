@@ -93,7 +93,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'showBlock': return `show ${blockName(a.blockId)}`;
       case 'hideBlock': return `hide ${blockName(a.blockId)}`;
       case 'toggleBlock': return `show or hide ${blockName(a.blockId)}`;
-      case 'setState': return `change the state of ${blockName(a.blockId)} to ${a.state}`;
+      case 'setState': return `change the state of ${blockName(a.blockId)} to ${a.state.replace(/^custom:/, '')}`;
       case 'resetBlock': return `reset ${blockName(a.blockId)}`;
       case 'pulseBlock': return `emphasize ${blockName(a.blockId)} (${a.emphasis})`;
       case 'playMotion': return `play the motion path of ${blockName(a.blockId)}`;
@@ -119,7 +119,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'resumeTimeline': return 'resume the timeline';
       case 'seekTimeline': return `jump the timeline to ${a.seconds}s`;
       case 'restartTimeline': return 'restart the timeline';
-      case 'setPlayerButton': return `${a.enabled ? 'enable' : 'disable'} the ${a.button === 'next' ? 'Next' : a.button === 'back' ? 'Back' : 'Submit'} button`;
+      case 'setPlayerButton': return `${a.enabled ? 'enable' : a.hidden ? 'hide' : 'disable'} the ${a.button === 'next' ? 'Next' : a.button === 'back' ? 'Back' : 'Submit'} button`;
       case 'executeJs': return 'run JavaScript';
       default: return String((a as { type: string }).type);
     }
@@ -137,7 +137,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onAnimationComplete': return `when ${src} finishes animating in`;
       case 'onSlideLoad': return 'when the slide loads';
       case 'onTimelineStart': return 'when the timeline starts';
-      case 'onTimelineEnd': return 'when the timeline ends';
+      case 'onTimelineEnd': return t.layerId ? `when the ${layerName(t.layerId)} layer's timeline ends` : 'when the timeline ends';
       case 'onSubmit': return 'when Submit is pressed';
       case 'onNext': return 'when Next is pressed';
       case 'onBack': return 'when Back is pressed';
