@@ -51,8 +51,16 @@ const clash = await ed.evaluate(() => {
   });
 });
 check('the Why? button is clear of Live values and the menu', !clash);
+const stageBefore = await ed.evaluate(() => document.querySelector('.preview-overlay .player-stage').getBoundingClientRect().width);
 await why.click();
-await ed.waitForTimeout(200);
+await ed.waitForTimeout(400);
+const layout = await ed.evaluate(() => {
+  const st = document.querySelector('.preview-overlay .player-stage').getBoundingClientRect();
+  const dk = document.querySelector('.preview-overlay .player-dock').getBoundingClientRect();
+  return { stageRight: st.right, dockLeft: dk.left, stageWidth: st.width };
+});
+check('the panel docks beside the slide instead of covering it', layout.stageRight <= layout.dockLeft + 1, JSON.stringify(layout));
+check('the slide shrinks to make room', layout.stageWidth < stageBefore, `${stageBefore} -> ${layout.stageWidth}`);
 check('the empty panel says what to do', (await ed.locator('.player-why .player-inspector-empty').textContent()).includes('Click something'));
 await ed.locator('.preview-overlay [data-block-id="b_go"]').click();
 await ed.waitForTimeout(300);

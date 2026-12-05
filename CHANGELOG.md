@@ -2138,3 +2138,34 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - Both come from CourseCraft's `.story` format notes.
 - Tests: new runtime cases in `why-log`, updated `logic-guard`, and two new
   pictures in the `story-import` browser suite.
+
+# v6.53
+
+## Test course: the course tests itself
+- **Publish dialog > Test course > Run the autopilot.** Midline plays the
+  course the way a learner would, twice: once answering every question right
+  and once answering every question wrong. It presses Next, clicks the
+  buttons that lead on, answers questions (including slides graded by their
+  own triggers), submits and lets timelines end.
+- It then reports, with a **Go to slide** button on each finding:
+  - where a learner gets **stuck** (Next hidden or locked and nothing to
+    click), or goes round in circles;
+  - a course that **never completes**, a right-answer run that does not
+    complete, or a wrong-answer run that completes when completion needs a
+    pass;
+  - **resume** that puts the learner on the wrong slide or changes the score;
+  - resume data over the **SCORM 1.2** limit;
+  - slides neither run reached (left out when an open course menu can reach
+    them).
+- It models the learner on the real runtime. No media plays and author
+  JavaScript does not run, so a course that moves on from code alone can
+  show as stuck.
+- The idea is CourseCraft's Course Autopilot; the code is new
+  (`src/engine/autopilot.ts`).
+
+## Preview panels sit beside the slide
+- Live values and Why? now dock to the right of the course in Preview, and
+  the slide shrinks to fit, instead of the panel covering it. On a phone-size
+  preview the panel floats over the slide as before.
+- Tests: `autopilot` unit tests, a new `autopilot` browser suite, and the
+  `why-panel` suite checks the panel and the slide don't overlap.

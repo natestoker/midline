@@ -5,6 +5,7 @@ import { useUiStore } from '../state/uiStore';
 import type { PublishTarget } from '../tracking';
 import { buildPackage, downloadBlob, packageFilename, playerRuntimeBytes, publishAvailable } from '../publish/packager';
 import { formatBytes, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publish/checks';
+import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
 import { compressMedia, getAtPath, setAtPath } from '../publish/compress';
@@ -74,6 +75,9 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const quizMode = mode === 'passed' || mode === 'viewedAndPassed';
 
   const checks = useMemo(() => runChecks(project, target), [project, target]);
+  // Test course: the autopilot plays the course on demand (it is quick, but
+  // not something to redo on every keystroke).
+  const [autopilot, setAutopilot] = useState<AutopilotReport | null>(null);
   const size = useMemo(() => sizeEstimate(project, playerRuntimeBytes()), [project]);
   const nErr = checks.filter((c) => c.sev === 'error').length;
   const nWarn = checks.filter((c) => c.sev === 'warn').length;
@@ -309,6 +313,49 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                   </div>
                 ))}
               </div>
+            </section>
+
+            <section className="pd-section pd-autopilot">
+              <div className="pd-checks-head">
+                <span className="pd-label pd-grow">Test course</span>
+                <button type="button" className="pd-fix" onClick={() => setAutopilot(runAutopilot(project, target))}>
+                  {autopilot ? 'Run again' : 'Run the autopilot'}
+                </button>
+              </div>
+              {!autopilot && (
+                <div className="pd-help">Plays the course the way a learner would, once with every answer right and once with every answer wrong, then checks completion, score, resume and where a learner could get stuck. No media plays and author JavaScript does not run.</div>
+              )}
+              {autopilot && (
+                <div className="pd-checks" role="status">
+                  {autopilot.runs.map((r) => (
+                    <div key={r.mode} className={`pd-check-row ${r.ending === 'finished' || r.ending === 'exited' ? 'pass' : 'err'}`}>
+                      <Lucide name={r.ending === 'finished' || r.ending === 'exited' ? 'circle-check' : 'circle-x'} size={16} className="pd-check-icon" />
+                      <div className="pd-check-main">
+                        <span className="pd-check-title strong">{r.mode === 'pass' ? 'Every answer right' : 'Every answer wrong'}</span>
+                        <span className="pd-check-detail">
+                          {r.path.length} slide{r.path.length === 1 ? '' : 's'} visited · {r.completed ? 'completed' : 'not completed'}{r.score !== null ? ` · score ${r.score}%` : ''}{r.ending === 'stuck' ? ' · got stuck' : r.ending === 'loop' ? ' · went in circles' : ''}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {autopilot.issues.map((is, i) => (
+                    <div key={'ap' + i} className={`pd-check-row ${SEV[is.sev].cls}`}>
+                      <Lucide name={SEV[is.sev].icon} size={16} className="pd-check-icon" />
+                      <div className="pd-check-main">
+                        <span className="pd-check-title strong">{is.title}</span>
+                        <span className="pd-check-detail">{is.detail}</span>
+                      </div>
+                      {is.slideId && <button type="button" className="pd-fix" onClick={() => fix({ sev: is.sev, title: is.title, fix: { label: 'Go to slide', slideId: is.slideId! } })}>Go to slide</button>}
+                    </div>
+                  ))}
+                  {autopilot.issues.length === 0 && (
+                    <div className="pd-check-row pass">
+                      <Lucide name="circle-check" size={16} className="pd-check-icon" />
+                      <div className="pd-check-main"><span className="pd-check-title">No problems found. Resume data at the end: {autopilot.suspendChars.toLocaleString()} characters.</span></div>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="pd-section">
