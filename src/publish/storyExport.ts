@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
-import type { PathNode, SlideBackground, Action, AnimSpec, Block, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { md5 } from './md5';
+import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
 import { SHAPE_PATHS, SHAPE_POINTS, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
 import { encodeMp3 } from '../editor/audioBake';
@@ -114,7 +115,7 @@ function paintBg(fill: string | null, line: string | null, lineW: number, shadow
 
 // ---------- text ----------
 interface Run { text: string; bold: boolean; italic: boolean; underline: boolean; strike: boolean; sup: boolean; color: string; size: number; font: string; spacing?: number }
-interface Para { runs: Run[]; align: string; list: '' | 'ul' | 'ol'; before?: number; after?: number; lead?: number }
+interface Para { runs: Run[]; align: string; list: '' | 'ul' | 'ol'; before?: number; after?: number; lead?: number; bullet?: string }
 
 // Midline's built-in score references, as the Storyline names (or plain
 // numbers) they are written as on the slide being saved.
@@ -136,9 +137,10 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
   const paras: Para[] = [];
   let cur: Para | null = null;
   let lead = 0; // the indent of the list being walked, px
+  let bullet: string | null = null; // its bullet character, when not a dot
   const open = (align: string, list: Para['list'], el?: HTMLElement) => {
     const px = (v: string | undefined) => (v && v.endsWith('px') ? parseFloat(v) || 0 : 0);
-    cur = { runs: [], align, list, before: px(el?.style.marginTop), after: px(el?.style.marginBottom), ...(list && lead ? { lead } : {}) };
+    cur = { runs: [], align, list, before: px(el?.style.marginTop), after: px(el?.style.marginBottom), ...(list && lead ? { lead } : {}), ...(list === 'ul' && bullet ? { bullet } : {}) };
     paras.push(cur); return cur;
   };
   // A family that names its own weight ("Gotham Black") is not also bold.
@@ -173,10 +175,13 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
     const nextAlign = s.textAlign || align;
     const nextList: Para['list'] = tag === 'UL' ? 'ul' : tag === 'OL' ? 'ol' : list;
     const outerLead = lead;
+    const outerBullet = bullet;
     if ((tag === 'UL' || tag === 'OL') && s.paddingLeft.endsWith('px')) lead = parseFloat(s.paddingLeft) || 0;
+    if (tag === 'UL') bullet = bulletFromCss(s.listStyleType);
     if (BLOCKS.has(tag)) { cur = null; open(nextAlign, tag === 'LI' ? nextList : '', el); }
     el.childNodes.forEach((c) => walk(c, next, nextAlign, nextList));
     lead = outerLead;
+    bullet = outerBullet;
     if (BLOCKS.has(tag)) cur = null;
   };
   walk(root, { bold: base.bold, italic: false, underline: false, strike: false, sup: false, color: base.color, size: base.size, font: base.font, ...(base.spacing ? { spacing: base.spacing } : {}) }, base.align, '');
@@ -205,7 +210,7 @@ function documentXml(paras: Para[], lineHeight?: number): string {
     // A list's indent: Storyline starts the text about 2/3 of the leading
     // margin in (see the importer), so the margin is 1.5 times the indent.
     const leadPt = p.lead ? n(p.lead * 1.5 * fontScale) : '0';
-    const style = `<Style LeadingMargin="${leadPt}" FirstLineMargin="0" Justification="${just(p.align)}" ListLevel="1" ${spacing(p)} SpacingBefore="${n(fontPt(p.before ?? 0))}" SpacingAfter="${n(fontPt(p.after ?? 0))}"><ListStyle ListType="${listType}" ListTypeFormat="${fmt}" Start="0" Color="#000000,00" BulletChar="•" BulletFont="Arial"><BulletPicture Size="0x0" /></ListStyle></Style>`;
+    const style = `<Style LeadingMargin="${leadPt}" FirstLineMargin="0" Justification="${just(p.align)}" ListLevel="1" ${spacing(p)} SpacingBefore="${n(fontPt(p.before ?? 0))}" SpacingAfter="${n(fontPt(p.after ?? 0))}"><ListStyle ListType="${listType}" ListTypeFormat="${fmt}" Start="0" Color="#000000,00" BulletChar="${xa(bulletToStory(p.bullet).char)}" BulletFont="${bulletToStory(p.bullet).font}"><BulletPicture Size="0x0" /></ListStyle></Style>`;
     // Storyline ends every paragraph but the last with a line-feed in its
     // final run; without it the paragraphs run together on one line.
     const runs = pi < paras.length - 1 && p.runs.length ? [...p.runs.slice(0, -1), { ...p.runs[p.runs.length - 1], text: `${p.runs[p.runs.length - 1].text}\n` }] : p.runs;
@@ -719,6 +724,8 @@ function textHeight(html: string, width: number, size: number, font: string, bol
 const fitsBox = (h: number, textH: number, t: number, b: number, size: number) => h >= textH * 1.1 + t + b || (textH <= size * 1.5 && h >= textH + t + b);
 
 interface TextOpts { spacing?: number; lineHeight?: number; html: string; size: number; color: string; font: string; align: string; valign: string; bold: boolean; inset: { l: number; t: number; r: number; b: number } }
+// An empty text document, as Storyline writes one into a shape with no words.
+const EMPTY_TEXT = `<text>${xa('<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Content><Block><Style FlowDirection="LeftToRight" TrailingMargin="0" FirstLineMargin="0" Justification="Center" ListLevel="1" LineSpacingRule="Multiple" LineSpacing="20" SpacingBefore="0" SpacingAfter="0" /><Span Text=""><Style FontFamily="+major" FontSize="18" FontIsBold="False" FontIsItalic="False" FontIsUnderline="False" FontIsStrikeout="False" ForegroundColor="window" BackgroundColor="#000000,00" Elevation="Normal" Spacing="0" DisplayCase="AsIs" LinkColor="window" /></Span></Block></Content></Document>')}</text>`;
 function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; fits: boolean } {
   if (!t) {
     return { text: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
@@ -799,6 +806,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   let text: TextOpts | null = null;
   let extra = ''; // attributes only some shapes carry
   let fillA = 1;
+  let calloutAlign = false;
   if (b.type === 'shape') {
     const kind = String(p.kind);
     const nodes = p.nodes as PathNode[] | undefined;
@@ -810,11 +818,19 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
       // A star keeps its point count and how deep the notches go.
       tag = 'star';
       geom = `<prstGeom><star vertexSet="false" radius="${n(Math.max(0.1, Math.min(0.9, Math.hypot(nodes[1].x - 50, nodes[1].y - 50) / Math.max(1, Math.hypot(nodes[0].x - 50, nodes[0].y - 50)))))}" points="${nodes.length / 2}" /></prstGeom>`;
-    } else if (kind === 'arrowDown' && !nodes) { tag = 'downArrow'; geom = '<prstGeom><downArrow vertexSet="true" cx="0.36002" cy="0.5" /></prstGeom>'; }
+    } else if (kind === 'arrowDown' && !nodes) {
+      // With its adjustments set (vertexSet="true") Storyline 360 opens an
+      // arrow only when it carries a text document, even an empty one; the
+      // empty document is added below (ladder test, Dec 2026).
+      tag = 'downArrow'; geom = '<prstGeom><downArrow vertexSet="true" cx="0.36002" cy="0.5" /></prstGeom>';
+    }
     else if (kind === 'calloutRoundRect' && tail) {
       // Midline's callout body fills the top 70% of the block; Storyline's
       // shape is the body alone, with the tip measured from its top left.
       tag = 'roundRectCallout';
+      // A callout is a text shape: Storyline 360 refuses one whose alignment
+      // is "not" set or that lacks defTextShadow (ladder test, Dec 2026).
+      extra = ' defTextShadow="false"'; calloutAlign = true;
       geom = `<prstGeom><roundRectCallout vertexSet="true" showV="true"><v x="${n(tail.x / 100)}" y="${n(tail.y / 70)}" /></roundRectCallout></prstGeom>`;
       b = { ...b, h: b.h * 0.7 };
     } else if (kind !== 'rectangle' || nodes || (p.points && !p.isLine)) {
@@ -831,7 +847,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
     geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (p.radius !== undefined ? Number(p.radius) : 10) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`;
     fill = hex6((p.fill as string) ?? ctx.project.theme?.accent, '3DDC97');
-    text = { html: `<p>${xa(String(p.label ?? 'Button'))}</p>`, size: Number(p.fontSize) || 16, color: hex6(p.textColor as string, '111412'), font: p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT, align: 'center', valign: 'center', bold: (Number(p.fontWeight) || 600) >= 600, spacing: Number(p.letterSpacing) || undefined, inset: { l: 7, t: 3, r: 7, b: 3 } };
+    text = { html: `<p>${xa(String(p.label ?? 'Button'))}</p>`, size: Number(p.fontSize) || 16, color: hex6(p.textColor as string, '111412'), font: p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT, align: 'center', valign: 'center', bold: (Number(p.fontWeight) || 600) >= 600 && (weightFromName(String(p.fontFamily ?? '')) ?? 400) < 600, spacing: Number(p.letterSpacing) || undefined, inset: { l: 7, t: 3, r: 7, b: 3 } };
   } else if (b.type === 'statement') {
     // A statement card: a light rounded panel with a bold heading and body text.
     tag = 'roundRect';
@@ -870,24 +886,35 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     line = 'C2410C'; lineW = 1;
     text = { html: `<p>${xa(`${b.name || b.type} (Midline ${b.type} block, not converted)`)}</p>`, size: 14, color: 'C2410C', font: DEFAULT_FONT, align: 'center', valign: 'center', bold: false, inset: { l: 7, t: 3, r: 7, b: 3 } };
   }
-  const t = textTail(b, text);
+  const t0 = textTail(b, text);
+  const t = tag === 'downArrow' && !t0.text ? { ...t0, text: EMPTY_TEXT } : t0;
   // One copy of the shape per state, each with that state's colours. A
   // trigger can only switch to a state the object actually has.
-  const copy = (st: StateStyle): string => {
+  // wordsOnly: a see-through copy that only carries the words, drawn above
+  // a state's own shapes so a hover bar does not cover the label.
+  const copy = (st: StateStyle, wordsOnly = false): string => {
     const tt = text && st.textColor ? textTail(b, { ...text, color: hex6(st.textColor, text.color) }) : t;
-    const f = st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
-    const l = st.borderColor ? hex6(st.borderColor, line ?? '000000') : line;
-    return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    const f = wordsOnly ? null : st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
+    // A border in the state's own fill colour only makes the shape a pixel
+    // bigger on that state (a hover that seems to grow), so it is left out.
+    const sameAsFill = !line && st.borderColor && hex6(st.borderColor, '') === (st.fill ? hex6(st.fill, '') : fill);
+    const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
+    return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
-  const decor = b.type === 'button' && Array.isArray(p.decor) ? (p.decor as { x: number; y: number; w: number; h: number; fill: string }[]) : [];
-  const decorXml = decor.length ? () => decor.map((d, i) => {
+  // A state with shapes of its own (a hover bar) draws those instead, with
+  // their wipe in and out.
+  const decor = b.type === 'button' && Array.isArray(p.decor) ? (p.decor as StateDecor[]) : [];
+  const stateDecor = b.type === 'button' && Object.values(b.stateStyles ?? {}).some((st) => st?.decor?.length);
+  const wipeXml = (k: 'entr' | 'exit', side: string | undefined, dur: number | undefined) => (side ? `<${k}><wipe dur="PT${n(dur ?? 0.75)}S" lvl="none" easingDir="none" easingType="lin" dir="none" wd="${side}" /></${k}>` : '');
+  const decorXml = decor.length || stateDecor ? (st: StateStyle) => (st.decor ?? decor).map((d, i) => {
     const box = { ...b, name: 'Rectangle', rotation: undefined, x: (d.x / 100) * b.w, y: (d.y / 100) * b.h, w: (d.w / 100) * b.w, h: (d.h / 100) * b.h } as Block;
-    return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}<animEffect />${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
-  }).join('') : undefined;
+    const fx = wipeXml('entr', d.wipeIn, d.dur) + wipeXml('exit', d.wipeOut, d.dur);
+    return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
+  }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state
@@ -909,7 +936,7 @@ function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, a
 
 // The <state> list for a block's built-in and custom states: Normal first,
 // then each state with a look, its shape copy drawn by `copy`.
-function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: () => string): string {
+function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: StateStyle) => string): string {
   const looks: [string, StateStyle][] = [];
   for (const [k, st] of Object.entries(b.stateStyles ?? {})) if (st && STATE_OUT[k] && k !== 'normal' && k !== 'hidden') looks.push([STATE_OUT[k], st]);
   for (const [k, st] of Object.entries(b.customStates ?? {})) if (st) looks.push([xa(k), st]);
@@ -919,7 +946,7 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: () => str
     return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${inner}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
   };
   // Extra shapes (a styled button's accent bar) ride along in every state.
-  return one('Normal', copy({}) + (extra?.() ?? '')) + looks.map(([name, st]) => one(name, copy(st) + (extra?.() ?? ''))).join('');
+  return one('Normal', copy({}) + (extra?.({}) ?? '')) + looks.map(([name, st]) => one(name, copy(st) + (extra?.(st) ?? ''))).join('');
 }
 
 // ---------- triggers ----------
@@ -934,8 +961,10 @@ function trigXml(owner: string, t: TrigParts): string {
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
-// Storyline writes the Previous trigger's own id as its frame action.
-const defaultPrev = (owner: string, g = guid()) => trigXml(owner, { g, name: 'Previous', edit: NAV_EDIT, event: 'OnClick', action: 'jumpToSlide', sub: 'prev', intent: 'Previous', navState: 'Button, Gesture', cue: '0', frameAction: g });
+// Storyline writes the Previous trigger with the player's Previous button id
+// as both its own id and its frame action, the same on every slide. A
+// trigger with any other id shows as "when the user clicks (unassigned)".
+const defaultPrev = (owner: string, g = 'ae475cc5-601c-414e-82c1-df8dc7d39471') => trigXml(owner, { g, name: 'Previous', edit: NAV_EDIT, event: 'OnClick', action: 'jumpToSlide', sub: 'prev', intent: 'Previous', navState: 'Button, Gesture', cue: '0', frameAction: g });
 
 const STATE_OUT: Record<string, string> = { normal: 'Normal', visited: 'Visited', selected: 'Selected', disabled: 'Disabled', hidden: 'Hidden', hover: 'Hover', down: 'Down' };
 // Storyline's own ids for the player's buttons, used as frameStateG.
@@ -1034,10 +1063,11 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
 
 // Triggers grouped by the element that owns them in Storyline: the slide, a
 // layer, or a shape.
-function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs: Map<string, string>; blockTrigs: Map<string, string>; customNext: boolean } {
+function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs: Map<string, string>; blockTrigs: Map<string, string>; customNext: boolean; customBack: boolean } {
   const slideG = ctx.slideG.get(slide.id)!;
   let slideTrigs = '';
   let customNext = false;
+  let customBack = false;
   const layerTrigs = new Map<string, string>();
   const blockTrigs = new Map<string, string>();
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
@@ -1083,6 +1113,10 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           break;
         }
         case 'onNext': customNext = true; slideTrigs += trigXml(slideG, { ...base, name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', intent: 'Next', navState: 'Button, Gesture', cue: '0' }); break;
+        // Clicks on the player's own buttons: a slide-level click naming the
+        // button by its id, as Storyline 360 writes them.
+        case 'onSubmit': slideTrigs += trigXml(slideG, { ...base, event: 'OnClick', frameAction: PLAYER_BUTTON_G.submit }); break;
+        case 'onBack': customBack = true; slideTrigs += trigXml(slideG, { ...base, name: 'Previous', edit: NAV_EDIT, event: 'OnClick', intent: 'Previous', navState: 'Button, Gesture', frameAction: PLAYER_BUTTON_G.back }); break;
         case 'onLayerShown': {
           const lg = t.layerId && ctx.layerG.get(t.layerId);
           if (lg) push(layerTrigs, t.layerId!, trigXml(lg, { ...base, event: 'OnStart' }));
@@ -1107,7 +1141,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       }
     }
   }
-  return { slideTrigs, layerTrigs, blockTrigs, customNext };
+  return { slideTrigs, layerTrigs, blockTrigs, customNext, customBack };
 }
 
 // ---------- quiz questions ----------
@@ -1711,7 +1745,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   }
   const markersXml = markers.length ? `<markers nextId="${markers.length}">${markers.map((k) => `<marker ${gv()} t="${k.ms}" id="${k.id}" name="${xa(k.name)}" />`).join('')}</markers>` : '<markers nextId="0" />';
   const sorted = sortTriggers(ctx, slide);
-  const { layerTrigs, blockTrigs, customNext } = sorted;
+  const { layerTrigs, blockTrigs, customNext, customBack } = sorted;
   const slideTrigs = sorted.slideTrigs + autoMoves;
   autoLayerMoves.forEach((x, id) => layerTrigs.set(id, (layerTrigs.get(id) ?? '') + x));
   ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false;
@@ -1726,7 +1760,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     layers += `<sldLayer g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="true" seek="auto" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt ? `<trigLst>${lt}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></sldLayer>`;
   }
   const bg = SLIDE_BG;
-  const nav = `${customNext ? '' : defaultNext(g)}${defaultPrev(g)}`;
+  const nav = `${customNext ? '' : defaultNext(g)}${customBack ? '' : defaultPrev(g)}`;
   return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="auto" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName /><trans />${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="true" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="true" submit="false" default="true" menu="true" res="true" glos="false" notes="false" seek="false" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
 }
 

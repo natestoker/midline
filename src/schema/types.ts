@@ -587,7 +587,17 @@ export interface StateStyle {
   // button that pulses on hover). Overrides the block's base emphasis for the
   // duration of the state; clears back to it when the state ends.
   emphasis?: 'none' | 'pulse' | 'bounce' | 'shake' | 'float' | 'wobble' | 'tada' | 'heartbeat' | 'glow';
+  // A styled button's own shapes for this state, drawn in place of its
+  // decor (a hover bar that wipes across). Box in percent of the button;
+  // wipeIn / wipeOut name the side a wipe starts from / travels to.
+  decor?: StateDecor[];
 }
+
+export interface StateDecor {
+  x: number; y: number; w: number; h: number; fill: string;
+  wipeIn?: WipeSide; wipeOut?: WipeSide; dur?: number;
+}
+export type WipeSide = 'l' | 'r' | 't' | 'b';
 
 export type ConditionOperator =
   | 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'contains'

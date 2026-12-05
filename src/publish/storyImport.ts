@@ -1,6 +1,7 @@
+import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type {
-  ResourceItem, PathNode, ShapeKind, ButtonProps, ShadowSpec,
+  ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   Layer, Project, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
@@ -259,6 +260,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   let exact = false; // "Exactly": the line height is that, even when tight // "at least" spacing: the whole line height in points
   let any = false;
   let listOpen: '' | 'ul' | 'ol' = '';
+  let listOpenKey = '';
 
   blocks.forEach((block, bi) => {
     const pStyle = kid(block, 'Style');
@@ -296,6 +298,9 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       if (family === '+major') family = theme.major;
       else if (family === '+minor' || family.startsWith('+')) family = theme.minor;
       if (!firstSize && px) { firstSize = px; firstColor = color; firstFont = family || null; firstSpacing = spacing; }
+      // A run with a colour but no size of its own (a button state's label
+      // face) still sets the text's colour.
+      else if (!firstSize && !firstColor && color) firstColor = color;
       if (px && px !== firstSize) css += `font-size: ${px}px;`;
       if (color && color !== firstColor) css += `color: ${color};`;
       if (firstSpacing !== null && spacing !== firstSpacing) css += `letter-spacing: ${spacing}px;`;
@@ -326,13 +331,20 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     }
     if (runs.length) any = true;
 
-    if (list !== listOpen) {
+    // A bullet drawn in a symbol font (Wingdings "w" is a small diamond).
+    // A change of bullet starts a new list.
+    const ls = kid(pStyle, 'ListStyle');
+    const shown = list === 'ul' ? bulletFromStory(ls?.getAttribute('BulletChar'), ls?.getAttribute('BulletFont')) : null;
+    const listKey = list ? `${list}|${shown ?? ''}` : '';
+    if (listKey !== listOpenKey) {
       if (listOpen) parts.push(`</${listOpen}>`);
       // The list's indent comes from the paragraph's leading margin. Measured
       // on a published course, the text starts about 2/3 of that value in.
       const lead = num(pStyle, 'LeadingMargin', 0);
-      if (list) parts.push(lead > 0 ? `<${list} style="padding-left: ${Number((lead * (2 / 3) * fontScale).toFixed(1))}px; margin: 0;">` : `<${list} style="margin: 0;">`);
+      const mark = shown ? ` ${bulletCss(shown)}` : '';
+      if (list) parts.push(lead > 0 ? `<${list} style="padding-left: ${Number((lead * (2 / 3) * fontScale).toFixed(1))}px; margin: 0;${mark}">` : `<${list} style="margin: 0;${mark}">`);
       listOpen = list;
+      listOpenKey = listKey;
     }
     // Space before / after a paragraph, in points. The published player
     // skips the first paragraph's space before.
@@ -437,6 +449,35 @@ const MIME: Record<string, string> = {
   // Storyline keeps its MP4 video in files named .mpeg.
   mpeg: 'video/mp4'
 };
+// Storyline's "Set Transparent Color" (clrKey, AARRGGBB). The picture is
+// redrawn as a PNG with that colour see-through. A JPEG never holds the exact
+// colour, so near matches count too (each channel within 10), as Storyline
+// shows them. Without a canvas (or on failure) the picture is kept as it is.
+async function keyOut(src: string, clrKey: string | null): Promise<string> {
+  const m = /^([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$/.exec(clrKey ?? '');
+  if (!m || m[1] === '00' || typeof document === 'undefined') return src;
+  const [r, g, b] = [m[2], m[3], m[4]].map((h) => parseInt(h, 16));
+  try {
+    const bmp = await createImageBitmap(await (await fetch(src)).blob());
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const x = c.getContext('2d');
+    if (!x) return src;
+    x.drawImage(bmp, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height);
+    const d = img.data;
+    let hit = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - r) <= 10 && Math.abs(d[i + 1] - g) <= 10 && Math.abs(d[i + 2] - b) <= 10) { d[i + 3] = 0; hit++; }
+    }
+    if (!hit) return src;
+    x.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  } catch {
+    return src;
+  }
+}
+
 async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promise<string | null> {
   if (!assetG) return null;
   const path = ctx.mediaByAsset.get(assetG);
@@ -630,19 +671,58 @@ function customStatesOf(shape: Element, theme: Theme, fonts: Set<string>): Recor
   return Object.keys(out).length ? out : undefined;
 }
 
+type StateDecorStyle = StateStyle;
+// A button state's extra shapes (not the button faces), placed in percent
+// of the Normal face, with their wipe in and out when they have one.
+function stateDecorOf(shape: Element, st: Element, theme: Theme): StateDecor[] {
+  const fl = kid(normalFaceOf(shape), 'loc');
+  const fw = num(fl, 'r') - num(fl, 'l');
+  const fh = num(fl, 'b') - num(fl, 't');
+  if (!fw || !fh) return [];
+  const out: StateDecor[] = [];
+  for (const sh of kids(kid(st, 'shapeLst'))) {
+    if (sh.tagName === 'btn') continue;
+    const loc = kid(sh, 'loc');
+    const fill = paintOf(sh, theme).fill;
+    if (!loc || !fill || fill === 'transparent') continue;
+    const pc = (v: number, of: number) => Number(((v / of) * 100).toFixed(2));
+    const d: StateDecor = { x: pc(num(loc, 'l'), fw), y: pc(num(loc, 't'), fh), w: pc(num(loc, 'r') - num(loc, 'l'), fw), h: pc(num(loc, 'b') - num(loc, 't'), fh), fill };
+    const fx = kid(sh, 'animEffect');
+    const wipe = (k: string) => kid(kid(fx, k), 'wipe');
+    const side = (el: Element | undefined) => { const w = el?.getAttribute('wd'); return w === 'l' || w === 'r' || w === 't' || w === 'b' ? w : undefined; };
+    const win = side(wipe('entr')), wout = side(wipe('exit'));
+    if (win) d.wipeIn = win;
+    if (wout) d.wipeOut = wout;
+    const dur = /PT([\d.]+)S/.exec(wipe('entr')?.getAttribute('dur') ?? wipe('exit')?.getAttribute('dur') ?? '');
+    if ((win || wout) && dur) d.dur = Number(dur[1]);
+    out.push(d);
+  }
+  return out;
+}
+
 function stateStylesOf(shape: Element, theme: Theme, fonts: Set<string>): Partial<Record<StyledState, StateStyle>> | undefined {
   const out: Partial<Record<StyledState, StateStyle>> = {};
   for (const st of kids(kid(shape, 'stateLst'), 'state')) {
     const key = (st.getAttribute('name') ?? '').toLowerCase();
     if (!['hover', 'down', 'visited', 'selected', 'disabled'].includes(key)) continue;
     const inner = kids(kid(st, 'shapeLst'))[0];
-    const style: StateStyle = {};
+    const style: StateDecorStyle = {};
     if (inner) {
       const paint = paintOf(inner, theme);
       if (paint.fill && paint.fill !== 'transparent') style.fill = paint.fill;
       if (paint.border) style.borderColor = paint.border;
-      const text = parseText(kid(inner, 'text')?.textContent, theme, fonts);
+      // A styled button's state draws its words on a separate face, often
+      // see-through, above its other shapes: the words' colour is there.
+      // That face can keep its words one level deeper, in a state of its own.
+      const wordsEl = shape.tagName === 'btn'
+        ? kids(kid(st, 'shapeLst')).flatMap((sh) => Array.from(sh.getElementsByTagName('text'))).filter((t) => /Text="[^"]/.test(t.textContent ?? '')).pop()
+        : kid(inner, 'text');
+      const text = parseText(wordsEl?.textContent, theme, fonts);
       if (text?.color) style.textColor = text.color;
+      if (shape.tagName === 'btn') {
+        const decor = stateDecorOf(shape, st, theme);
+        if (decor.length) style.decor = decor;
+      }
     }
     out[key as StyledState] = style;
   }
@@ -987,7 +1067,9 @@ async function importShapes(
       continue;
     }
     if (tag === 'pic' || tag === 'svgimage') {
-      const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
+      const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
+      // "Set Transparent Color": one colour of the picture is see-through.
+      const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
       // Storyline stretches a picture to its box; it never letterboxes.
       if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
       else ctx.note(slideName, `picture "${name ?? ''}" has no media file in the package`);
@@ -1385,9 +1467,15 @@ function convertTrigger(
     case 'OnClick': {
       // Storyline stores the Previous button as a slide-level click with a
       // "Previous" intent.
-      if (owner.kind === 'slide' && data.getAttribute('NavigationIntent') === 'Previous') {
+      // A slide-level click on one of the player's own buttons names the
+      // button by its id in <frame actionG>. Storyline 360 writes "when the
+      // user clicks Submit / Previous / Next" this way.
+      const playerBtn = owner.kind === 'slide' ? PLAYER_BUTTONS[kid(data, 'frame')?.getAttribute('actionG') ?? ''] : undefined;
+      if (owner.kind === 'slide' && (data.getAttribute('NavigationIntent') === 'Previous' || playerBtn === 'back')) {
         return action === 'jumpToSlide' && sub === 'prev' ? [] : [one({ event: 'onBack' })];
       }
+      if (playerBtn === 'next') return action === 'jumpToSlide' && sub === 'next' ? [] : [one({ event: 'onNext' })];
+      if (playerBtn === 'submit') return [one({ event: 'onSubmit' })];
       const clicked = kids(kid(data, 'clickLst'), 'g').flatMap((c) => targets(c.textContent));
       const ids = ownerBlocks.length ? ownerBlocks : clicked;
       return ids.length ? perSource('onClick', ids) : [];

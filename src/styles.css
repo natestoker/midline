@@ -4595,3 +4595,15 @@ label.cs-line { cursor: default; }
 .tp-tree-act { position: relative; padding-left: 16px; color: var(--tp-text2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-tree-act::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--tp-line); border-bottom: 1px solid var(--tp-line); }
 .tp-scope-empty { margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--tp-text3); }
+
+/* Wipes for a button state's own shapes (Storyline's hover bar). "in-l"
+   is revealed starting from the left; "out-r" is hidden travelling right. */
+@keyframes ml-wipe-in-l { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ml-wipe-in-r { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ml-wipe-in-t { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ml-wipe-in-b { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ml-wipe-out-r { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes ml-wipe-out-l { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 100% 0 0); } }
+@keyframes ml-wipe-out-b { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+@keyframes ml-wipe-out-t { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+@media (prefers-reduced-motion: reduce) { [style*="ml-wipe-"] { animation-duration: 0.01s !important; } }

@@ -152,11 +152,12 @@ Written:
   reaches a cue" and "when these objects are all in a state". Conditions on
   variables using =, < or >, and on an object being (or not being) in a state.
 
-Added in 0.2.7 and not yet confirmed by opening in Storyline 360: cue
-markers, line paths, Move, state-change and Emphasize triggers, merged-shape
-outlines, stars, arrows, callouts, shadows, resources, object-state
-conditions and a button's accent shapes inside its states. Each is written in
-the form a real Storyline file uses.
+Confirmed in Storyline 360 (0.2.10, by opening a ladder of one-feature
+files and a full 33-slide course): everything above, including cue markers,
+line paths, Move, state-change and Emphasize triggers, merged-shape outlines,
+stars, arrows, callouts, shadows, resources, object-state conditions, and a
+button's own shapes and wipes inside its states. Not yet checked by a person
+in Storyline: arcs and circles (not written), and how each animation plays.
 
 Quiz blocks are saved as Storyline **freeform questions**:
 
