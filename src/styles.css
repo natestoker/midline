@@ -4487,3 +4487,56 @@ label.cs-line { cursor: default; }
 /* With per-object rows the list docks over the inspector, so the stage and
    the flashing object stay in view. */
 .issues-pop.docked { position: fixed; top: 48px; right: var(--sp-3); left: auto; max-height: calc(100vh - 96px); }
+
+/* Course report (v6.54): top-bar Report button and the report dialog. */
+.report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--border-soft);
+  color: var(--text-soft);
+  font-size: var(--fs-micro);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.report-btn:hover { color: var(--text); border-color: var(--border-hover); }
+.cr-root { display: flex; flex-direction: column; gap: var(--sp-3); }
+.cr-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.cr-stats { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.cr-target { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--muted); }
+.cr-target select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 3px 6px; }
+.cr-buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.cr-bucket { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); }
+.cr-bucket-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--fs-sm); color: var(--text); }
+.cr-dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--muted); }
+.cr-bucket.cr-fix .cr-dot { background: var(--error); }
+.cr-bucket.cr-check .cr-dot { background: var(--warning); }
+.cr-bucket.cr-ok .cr-dot { background: var(--success); }
+.cr-bucket-count { font-size: var(--fs-xl); font-weight: 700; color: var(--text); }
+.cr-bucket-note { font-size: var(--fs-micro); color: var(--muted); }
+.cr-bar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.cr-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
+.cr-seg button { font: inherit; font-size: var(--fs-sm); padding: 4px 10px; border: 0; background: transparent; color: var(--text-soft); cursor: pointer; }
+.cr-seg button.on { background: var(--accent-dim); color: var(--text); }
+.cr-search { flex: 1; min-width: 180px; }
+.cr-showok { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
+.cr-list { display: flex; flex-direction: column; gap: var(--sp-3); max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.cr-empty { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.cr-group-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.cr-group-count { font-size: var(--fs-micro); color: var(--muted); font-weight: 400; }
+.cr-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cr-item { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-2); align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel); }
+.cr-item.cr-fix .cr-icon { color: var(--error); }
+.cr-item.cr-check .cr-icon { color: var(--warning); }
+.cr-item.cr-ok .cr-icon { color: var(--success); }
+.cr-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cr-title { font-size: var(--fs-sm); color: var(--text); }
+.cr-detail { font-size: var(--fs-micro); color: var(--text-soft); }
+.cr-meta { font-size: var(--fs-micro); color: var(--muted); }
+.cr-go { white-space: nowrap; }
+.cr-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: var(--sp-3); }
+.cr-fine { flex: 1 1 100%; font-size: var(--fs-micro); color: var(--muted); }
+.cr-note { flex: 1; font-size: var(--fs-micro); color: var(--accent); }

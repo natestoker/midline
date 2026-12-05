@@ -82,7 +82,7 @@ export const formatBytes = (n: number): string =>
   n <= 0 ? '0 KB' : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 // Which slides a learner can get to, starting from slide 1.
-function unreachableSlides(project: Project): Slide[] {
+export function unreachableSlides(project: Project): Slide[] {
   const slides = project.slides;
   const player = project.player;
   if (player?.menu?.show && !player.menu.locked) return [];

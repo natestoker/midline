@@ -157,6 +157,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         />
         <span className={`save-state ${saveState}`} role="status" title={saveState === 'error' ? 'This browser could not autosave. Use File > Save to keep a copy of your project.' : 'Your work is saved in this browser automatically'}>{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'All changes saved'}</span>
         <IssuesPill />
+        <button type="button" className="report-btn" onClick={() => useUiStore.getState().setTool('report')} title="Everything to fix or check before you publish, by issue or by slide">
+          <Lucide name="list-checks" size={13} />Report
+        </button>
       </div>
 
       <div className="toolbar-group">
