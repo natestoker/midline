@@ -1,0 +1,161 @@
+// Save as Storyline, then Open Storyline: what an imported course carries
+// has to come back. A made-up project (nothing from a real course) with cue
+// points, motion paths, state-change and emphasis triggers, pen shapes, a
+// star, an arrow, a callout, shadows, see-through fills, text spacing, a
+// styled button, a styled text field and resources is saved, checked as XML,
+// and opened again.
+import { createRequire } from 'node:module';
+import { readFileSync, copyFileSync } from 'node:fs';
+import { check, eq, finish, launch, editorPage } from './harness.mjs';
+
+const JSZip = createRequire(import.meta.url)('jszip');
+const browser = await launch();
+const ed = await editorPage(browser);
+
+const star = Array.from({ length: 10 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI) / 5;
+  const k = i % 2 === 0 ? 1 : 0.4;
+  return { x: 50 + 50 * k * Math.cos(a), y: 50 + 50 * k * Math.sin(a) };
+});
+// A leaf: two corners joined by curves.
+const leaf = [
+  { x: 0, y: 50, h2: { x: 0, y: 10 } },
+  { x: 100, y: 50, h1: { x: 60, y: 0 }, h2: { x: 60, y: 100 } },
+  { x: 40, y: 90 }
+];
+const pdf = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n% a made-up handout\n%%EOF\n').toString('base64');
+const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
+
+const project = {
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }],
+  resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
+  slides: [{
+    id: 's1', name: 'Everything', width: 960, height: 540,
+    timeline: { duration: 8, autoAdvance: false, cues: [{ id: 'c1', name: 'Go', time: 2.5 }] },
+    triggers: [
+      { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
+      { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
+    ],
+    layers: [{
+      id: 'l1', name: 'Base layer', visibleByDefault: true, blocks: [
+        { id: 'b-text', type: 'text', name: 'Words', x: 40, y: 20, w: 420, h: 150, props: {
+          html: '<p style="margin: 0px 0 6px;">SPACED HEADING</p><p style="margin: 4px 0 0px;"><span style="letter-spacing: 0px;">Plain words under it.</span></p><ul style="padding-left: 24px; margin: 0;"><li style="margin: 0px 0 0px;">A point</li></ul>',
+          fontSize: 19, fontFamily: 'Arial', color: '#222222', align: 'left', valign: 'top', lineHeight: 1.25, letterSpacing: 4, inset: { top: 3, right: 12, bottom: 5, left: 9 }
+        } },
+        shape('b-star', 'Star', 500, 20, 100, 100, { kind: 'star', nodes: star }),
+        shape('b-leaf', 'Leaf', 620, 20, 120, 80, { nodes: leaf, fill: 'rgba(255, 255, 255, 0.5)' }),
+        shape('b-arrow', 'Arrow', 760, 20, 60, 90, { kind: 'arrowDown' }),
+        shape('b-bubble', 'Bubble', 500, 150, 200, 100, { kind: 'calloutRoundRect', tail: { x: -13, y: 5.6 }, fill: '#FFFFFF' }),
+        shape('b-shadow', 'Shadowed', 740, 150, 120, 60, {}, { shadow: { color: '#AA5533', opacity: 0.5, blur: 4, distance: 6, angle: 45 } }),
+        shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
+        shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
+        shape('b-card1', 'Card one', 40, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
+        shape('b-card2', 'Card two', 180, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
+        { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900 } },
+        { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
+      ]
+    }]
+  }]
+};
+await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
+
+await ed.getByRole('button', { name: /^File/ }).click();
+const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+const path = await download.path();
+if (process.env.STORY_OUT) copyFileSync(path, process.env.STORY_OUT);
+await ed.waitForSelector('.story-report');
+const report = (await ed.locator('.story-report').innerText()).toLowerCase();
+check('nothing here is reported as left out or saved as a rectangle', !/left out|saved as a rectangle|execute javascript/.test(report), report.slice(0, 600));
+await ed.locator('.story-report .btn-accent').click();
+
+const zip = await JSZip.loadAsync(readFileSync(path));
+const text = async (p) => (await zip.file(p).async('string')).replace(/^\uFEFF/, '');
+const names = Object.keys(zip.files);
+const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map(text))).join('');
+const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
+
+// Cue points and the triggers on them.
+check('the cue is a timeline marker', /<markers nextId="2"><marker [^>]*t="2500" id="1" name="Go" \/><marker [^>]*t="1500" id="2"/.test(xml), /<markers[^>]*>.{0,300}/.exec(xml)?.[0]);
+const move = /<data [^>]*event="OnTimelineEvent" action="Move"[\s\S]*?<\/data>/.exec(xml)?.[0] ?? '';
+check('the cue trigger names its marker and repeats the time', /time="PT2\.5S" cuePoint="1"/.test(move), move.slice(-500));
+// Motion paths.
+const paths = [...xml.matchAll(/<linePath g="([^"]+)"[^>]*shapeG="([^"]+)" aniDur="PT([\d.]+)S"[^>]*easingDir="(\w+)" easingType="(\w+)" dir="(\w)"[\s\S]*?<loc l="0" t="0" r="([-\d.]+)" b="([-\d.]+)" \/>/g)];
+eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20']]);
+check('the Move trigger points at the shape and its path', move.includes(`moveG="${g('Mover')}" motionPathG="${paths[0]?.[1]}"`));
+check('a path that runs on the clock gets a trigger at its start time', new RegExp(`moveG="${g('Auto mover')}" motionPathG="${paths[1]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
+// State change and emphasis.
+const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] ?? '';
+check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));
+const emph = /<emphasisAnimationData ShapeGuid="([^"]+)" EmphasisAnimationGuid="([^"]+)" \/><frame/.exec(xml);
+check('the emphasis trigger names the star and an animation the star owns', Boolean(emph) && emph[1] === g('Star') && new RegExp(`<star g="${emph[1]}"[\\s\\S]*?<animEffect><emphAnims><teeterEmphasisAnimation g="${emph[2]}"`).test(xml));
+// Shapes.
+check('the star keeps its points and depth', /<prstGeom><star vertexSet="false" radius="0\.4" points="5" \/>/.test(xml), /<prstGeom><star[^>]*>/.exec(xml)?.[0]);
+const merged = /<mergedShape [^>]*name="Leaf"[^>]*mergeAction="exclude" fromFreeformImport="true">[\s\S]*?<pathPoints>([\s\S]*?)<\/pathPoints><pathTypes>([^<]+)</.exec(xml);
+eq('a pen shape is a merged-shape path: a start, two curves, closed on the last point', merged ? [...Buffer.from(merged[2], 'base64')] : null, [0, 3, 3, 3, 3, 3, 0x83]);
+check('its points are EMU from the top left', Boolean(merged) && merged[1].startsWith('<pt x="0" y="508000" /><pt x="0" y="101600" />') && merged[1].includes('<pt x="1524000" y="508000" />'), merged?.[1].slice(0, 200));
+check('a see-through fill keeps its alpha', /name="Leaf"[\s\S]{0,2500}?<srgbClr val="FFFFFF" \/><alpha val="50000" \/>/.test(xml));
+check('the arrow is a down arrow', /<downArrow [^>]*name="Arrow"/.test(xml) && xml.includes('<prstGeom><downArrow '));
+const bubble = /<roundRectCallout [^>]*name="Bubble"[\s\S]*?<loc l="500" t="150" r="700" b="([\d.]+)" \/>[\s\S]*?<v x="([-\d.]+)" y="([-\d.]+)" \/>/.exec(xml);
+eq('the callout is its body alone, with the tip from its top left', bubble ? [bubble[1], bubble[2], bubble[3]] : null, ['220', '-0.13', '0.08']);
+check('the shadow is written', /name="Shadowed"[\s\S]{0,3000}?<shdw sz="100" blur="4" angle="45" dist="6"><preset val="none" mode="offBr" \/><clr><srgbClr val="AA5533" \/><alpha val="50000" \/><\/clr><\/shdw>/.test(xml));
+// Text.
+const words = un(/<textBox [^>]*name="Words"[\s\S]*?<text>([\s\S]*?)<\/text>/.exec(xml)?.[1] ?? '');
+check('letter spacing is on the runs, in points', /Text="SPACED HEADING[^"]*"><Style [^>]*Spacing="3"/.test(words) && /Text="Plain words under it\.[^"]*"><Style (?![^>]*Spacing=)/.test(words), words.slice(0, 900));
+check('paragraph spacing is in points', /SpacingBefore="0" SpacingAfter="4\.5"/.test(words) && /SpacingBefore="3" SpacingAfter="0"/.test(words));
+check('the list keeps its indent', /LeadingMargin="36"/.test(words));
+check('line spacing is a multiple of single', /LineSpacingRule="Multiple" LineSpacing="21\.7\d*"/.test(words), /LineSpacing="[^"]+"/.exec(words)?.[0]);
+check('a box with its own margins keeps them (no added padding)', /<textBox [^>]*name="Words"[\s\S]*?<textMargin l="9" t="3" r="12" b="5" \/>/.test(xml));
+// Button and text field.
+const btn = /<roundRect [^>]*name="Start"[\s\S]*?<\/roundRect>/.exec(xml)?.[0] ?? '';
+check('the button keeps its square corners, font and spacing', /<roundRect vertexSet="true" radius="0" \/>/.test(btn) && /FontFamily="Arial Black"/.test(un(btn)) && /Spacing="3"/.test(un(btn)), un(btn).slice(0, 400));
+const field = /<textEntry [^>]*name="Idea"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
+check('the text field keeps its fill, no line, font, colour and margins', field.includes('<srgbClr val="FFF8E0" />') && field.includes('<noLine />') && /FontFamily="Arial"[^>]*ForegroundColor="#333333"/.test(un(field)) && field.includes('<textMargin l="4" t="1" r="10" b="4" />'), un(field).slice(0, 600));
+// Resources.
+const props = await text('story/playerProps.xml');
+const item = /<item guid="[^"]+" url="Handout\.pdf" originalurl="[^"]*" title="Handout">[\s\S]*?<AssetGuid>([^<]+)<\/AssetGuid><\/item>/.exec(props);
+const story = await text('story/story.xml');
+const rels = await text('story/_rels/story.xml.rels');
+const bin = item ? /<media g="([^"]+)"[^>]*type="Unknown" displayName="Handout\.unknown"/.exec(story)?.[1] : null;
+check('a packed resource is an item with an asset', Boolean(item) && bin === item[1]);
+const binFile = names.find((f) => /^story\/media\/R\w+\.bin$/.test(f));
+check('its file is in the package and story.xml points at it', Boolean(binFile) && rels.includes(`Target="/${binFile}"`) && (await text('[Content_Types].xml')).includes('Extension="bin"'), binFile);
+check('a web link is an item with only a url', /<item guid="[^"]+" url="https:\/\/example\.com\/midline"[^>]*title="Midline">/.test(props));
+check('every GUID a trigger points at exists', [...xml.matchAll(/(?:setStateG|moveG|motionPathG|ShapeGuid)="([^"]+)"/g)].every((m) => xml.includes(` g="${m[1]}"`)));
+
+// Open what was just saved.
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: readFileSync(path) });
+await ed.waitForSelector('.story-report');
+await ed.locator('.story-report .btn-accent').click();
+const back = await ed.evaluate(() => window.__forgeStore.getState().project);
+const s = back.slides[0];
+const blocks = s.layers[0].blocks;
+const by = (name) => blocks.find((b) => b.name === name);
+const near = (a, b, tol = 0.1) => Math.abs(a - b) <= tol;
+eq('the cue comes back at its time', (s.timeline?.cues ?? []).map((c) => c.time), [1.5, 2.5]);
+const cueAt = (t) => s.timeline.cues.find((c) => c.time === t)?.id;
+check('the cue trigger plays the path again', s.triggers.some((t) => t.event === 'onCuePoint' && t.cueId === cueAt(2.5) && t.actions.some((a) => a.type === 'playMotion' && a.blockId === by('Mover')?.id)));
+const mm = by('Mover')?.motion;
+check('the mover keeps its path', Boolean(mm) && near(mm.vector.x, 104.4) && mm.duration === 2 && mm.ease === 'power2.inOut', JSON.stringify(mm));
+const am = by('Auto mover')?.motion;
+check('the clock-driven path keeps its move and easing', Boolean(am) && near(am.vector.x, -60) && near(am.vector.y, 20) && am.ease === 'none', JSON.stringify(am));
+const all = s.triggers.find((t) => t.event === 'onStateAll');
+eq('the state trigger watches both cards for Selected', [all?.watchBlockIds?.map((id) => blocks.find((b) => b.id === id)?.name).sort(), all?.watchState], [['Card one', 'Card two'], 'selected']);
+check('the hover still emphasizes the star', s.triggers.some((t) => t.event === 'onHover' && t.actions.some((a) => a.type === 'pulseBlock' && a.blockId === by('Star')?.id)));
+eq('the star is a star with ten nodes', [by('Star')?.props.kind, by('Star')?.props.nodes?.length], ['star', 10]);
+const lf = by('Leaf')?.props;
+check('the leaf keeps its outline and its see-through fill', lf?.nodes?.length === 3 && near(lf.nodes[1].h1.x, 60, 0.5) && near(lf.nodes[1].h1.y, 0, 0.5) && /rgba\(255, 255, 255, 0\.5\)/.test(lf.fill), JSON.stringify(lf).slice(0, 400));
+const bb = by('Bubble');
+check('the callout keeps its size and tail', bb?.props.kind === 'calloutRoundRect' && near(bb.h, 100, 0.5) && near(bb.props.tail.x, -13) && near(bb.props.tail.y, 5.6), JSON.stringify([bb?.h, bb?.props.tail]));
+const sh = by('Shadowed')?.shadow;
+check('the shadow comes back', Boolean(sh) && sh.color === '#AA5533' && sh.opacity === 0.5 && sh.blur === 4 && sh.distance === 6 && sh.angle === 45, JSON.stringify(sh));
+const w = by('Words')?.props;
+check('the text keeps its spacing, margins and line height', w?.letterSpacing === 4 && near(w.lineHeight, 1.25, 0.02) && JSON.stringify(w.inset) === JSON.stringify({ top: 3, right: 12, bottom: 5, left: 9 }), JSON.stringify([w?.letterSpacing, w?.lineHeight, w?.inset]));
+check('paragraph gaps and the list indent come back', /margin: 0px 0 6px;/.test(w?.html ?? '') && /margin: 4px 0 0px;/.test(w.html) && /<ul style="padding-left: 24px;/.test(w.html) && /letter-spacing: 0px;/.test(w.html), w?.html);
+const en = by('Idea')?.props;
+check('the text field keeps its look', en?.fill === '#FFF8E0' && en.borderColor === 'transparent' && en.textColor === '#333333' && /Arial/.test(en.fontFamily ?? '') && JSON.stringify(en.inset) === JSON.stringify({ top: 1, right: 10, bottom: 4, left: 4 }), JSON.stringify(en));
+eq('both resources come back', (back.resources ?? []).map((r) => [r.title, r.url.slice(0, 20)]), [['Handout', 'data:application/pdf'], ['Midline', 'https://example.com/']]);
+
+await browser.close();
+finish();

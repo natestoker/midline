@@ -2369,3 +2369,44 @@ back yet (next on the round-trip list in ROADMAP.md).
   their states pointed at a state the saved object didn't have.
 - Tests: `story-import-look` checks a text box's named state survives the
   save, with its colour.
+
+# 0.2.7-alpha
+
+## Save as Storyline: the rest of an imported course goes back out
+A course opened from a `.story` now keeps what the import brought in when
+it is saved as one again. Checked by saving a real 33-slide course and
+opening the result in Midline: 1,398 objects matched, with the same sizes,
+outlines, text styles, shadows and motion.
+
+- **Cue points** are written as timeline markers, and "when the timeline
+  reaches a cue" triggers name their marker.
+- **Motion paths**: a straight path is saved as a Storyline line path next
+  to its object, with its length, duration and easing, and "play motion"
+  becomes a Move trigger. A path that runs on the clock gets a trigger at
+  its start time. Arcs and circles are still left out, with a note.
+- **"When these are all in a state"** triggers are saved as Storyline's
+  state-change trigger, listing every watched object.
+- **Emphasis** actions are saved as a Teeter emphasis on the object (the one
+  form seen in a real file), where before they became a script note.
+- **Shapes**: pen and node-edited shapes, arches and every preset Storyline
+  has no direct match for are saved as their real outline. Stars, down
+  arrows and rounded callouts are saved as those shapes. None of these
+  become rectangles any more.
+- **Looks**: drop shadows, see-through fills, letter spacing, space before
+  and after paragraphs, list indents, line spacing as a multiple of the
+  font's own, a text box's own margins (no extra 8 px), a button's corner
+  radius, font, weight and letter spacing, and a text field's fill, line,
+  font, colour and margins.
+- **Resources** go back into the player's Resources tab: packed files as
+  assets, web links as links.
+
+Still different after a round trip: a styled button comes back as a shape
+with its words (the extra shapes inside it are left out), triggers with an
+object-state condition are left out, and "mark correct / incorrect" actions
+have no Storyline form.
+
+Not confirmed yet: the saved file has been checked by opening it in
+Midline, not by a person in Storyline 360.
+
+- Tests: new `story-roundtrip` browser suite (a made-up project saved,
+  checked as XML and opened again).

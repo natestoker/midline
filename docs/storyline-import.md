@@ -134,14 +134,28 @@ Written:
 - Slides, slide size, notes, layers.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
 - Pictures (all saved as PNG), with alt text and rotation.
-- Rectangles, rounded rectangles, ovals, triangles, lines. Buttons become
-  rounded rectangles with a label.
+- Rectangles, rounded rectangles, ovals, triangles, lines, stars, down
+  arrows and rounded callouts. Pen shapes and every other preset are saved
+  as their outline (a merged-shape path). Buttons become rounded rectangles
+  with a label, keeping their corner radius, font and letter spacing.
+- Drop shadows, see-through fills, letter spacing, paragraph spacing, list
+  indents and line spacing.
+- Cue points (timeline markers) and straight motion paths (a line path next
+  to the object, played by a Move trigger).
+- Resources (the player's Resources tab): packed files and web links.
 - Start time and duration; fade, fly, float, wipe and grow entrances.
 - Your variables.
 - Triggers: click, slide loads, timeline ends, animation finishes, block
   enters, layer shown, hover, key press (arrows, letters, digits), custom Next; with jump to slide, next/previous slide,
   show and hide layer, lightbox, set/adjust variable, set state, show/hide block,
-  complete course. Conditions on variables using =, < or >.
+  complete course, play a motion path, emphasize (as Teeter). Also "timeline
+  reaches a cue" and "when these objects are all in a state". Conditions on
+  variables using =, < or >.
+
+Added in 0.2.7 and not yet confirmed by opening in Storyline 360: cue
+markers, line paths, Move, state-change and Emphasize triggers, merged-shape
+outlines, stars, arrows, callouts, shadows and resources. Each is written in
+the form a real Storyline file uses.
 
 Quiz blocks are saved as Storyline **freeform questions**:
 
