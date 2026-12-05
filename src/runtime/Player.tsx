@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { Project } from '../schema/types';
 import { Runtime } from '../engine/runtime';
 import { createForge, runAuthorJs } from '../engine/forge';
+import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lightbox } from './Lightbox';
 import { BlockFx } from './BlockFx';
@@ -32,15 +33,19 @@ import { parseVtt, cueAt } from './captions';
 
 import type { TrackingAdapter } from '../tracking/adapter';
 
-export function Player({ project, adapter, startSlideId, debug }: {
+export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }: {
   project: Project;
   adapter?: TrackingAdapter;
   startSlideId?: string;
-  debug?: boolean; // Preview only: show the live variable/state inspector.
+  debug?: boolean; // Preview only: show the live variable/state inspector and the Why? panel.
+  onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
 }) {
-  const [showInspector, setShowInspector] = useState(false);
+  // One Preview panel at a time: Live values or Why?.
+  const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why'>(null);
+  const showInspector = debugPanel === 'values';
   const runtime = useMemo(() => {
     const rt = new Runtime(project);
+    if (debug) rt.enableWhy();
     if (startSlideId && project.slides.some((s) => s.id === startSlideId)) {
       rt.enterSlide(startSlideId);
     }
@@ -520,6 +525,25 @@ export function Player({ project, adapter, startSlideId, debug }: {
         }))
     : [];
 
+  // Why? panel: a click on a disabled object, or on one under a layer that
+  // blocks the slide, never reaches a trigger. Find what was under the
+  // pointer by position (inert layers are skipped by hit testing) and log it.
+  const noteBlockedClick = (stage: HTMLElement, x: number, y: number) => {
+    const under = [...stage.querySelectorAll<HTMLElement>('[data-block-id]')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    const top = under[under.length - 1];
+    const id = top?.dataset.blockId;
+    if (!id || !runtime.blockHasInteractionTrigger(id)) return;
+    if (top.closest('[inert]')) {
+      const modal = slide.layers.reduce<string | undefined>((acc, l, i) => (l.modal && i > 0 && runtime.isLayerVisible(l.id) ? l.id : acc), undefined);
+      runtime.noteBlockedClick(id, 'layer', modal);
+    } else if (runtime.getBlockState(id) === 'disabled') {
+      runtime.noteBlockedClick(id, 'disabled');
+    }
+  };
+
   return (
     <div className={chromeClass} ref={containerRef} style={{ ['--player-accent' as string]: playerAccent, ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {exited && (
@@ -567,18 +591,31 @@ export function Player({ project, adapter, startSlideId, debug }: {
           {debug && (
             <button
               className={`player-inspector-btn ${showInspector ? 'on' : ''}`}
-              onClick={() => setShowInspector((v) => !v)}
+              onClick={() => setDebugPanel((v) => (v === 'values' ? null : 'values'))}
               aria-pressed={showInspector}
               title="Watch variables and block states change as the course runs"
             >
               Live values
             </button>
           )}
+          {debug && (
+            <button
+              className={`player-why-btn ${debugPanel === 'why' ? 'on' : ''}`}
+              onClick={() => setDebugPanel((v) => (v === 'why' ? null : 'why'))}
+              aria-pressed={debugPanel === 'why'}
+              title="See which triggers ran after each click, and why the others didn't"
+            >
+              Why?
+            </button>
+          )}
+          {debug && debugPanel === 'why' && (
+            <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />
+          )}
           {debug && showInspector && (
             <div className="player-inspector" role="dialog" aria-label="State inspector">
               <div className="player-inspector-head">
                 <span>Live values</span>
-                <button className="player-info-close" aria-label="Close" onClick={() => setShowInspector(false)}>×</button>
+                <button className="player-info-close" aria-label="Close" onClick={() => setDebugPanel(null)}>×</button>
               </div>
               <div className="player-inspector-body">
                 <div className="player-inspector-section">Variables</div>
@@ -648,6 +685,7 @@ export function Player({ project, adapter, startSlideId, debug }: {
         <div
           className={`player-stage${reflow ? ' reflow' : ''}`}
           ref={stageAnimRef}
+          onPointerDownCapture={debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
           style={reflow ? slideBackgroundStyle(slide.background) : {
             width: slide.width,
             height: slide.height,

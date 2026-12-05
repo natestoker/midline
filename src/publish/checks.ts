@@ -2,6 +2,7 @@ import { phoneLayoutFor } from '../runtime/phoneLayout';
 import type { Block, Project, Slide } from '../schema/types';
 import { gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
+import { logicFindings } from '../engine/logicGuard';
 import type { TriggerIssue } from '../engine/validate';
 import { encodeResume } from '../tracking/adapter';
 import type { CompactResume } from '../tracking/adapter';
@@ -150,6 +151,20 @@ export function runChecks(project: Project, target: string): Check[] {
   }
   if (byTrigger.size > shown.length) {
     out.push({ sev: 'warn', title: `${byTrigger.size - shown.length} more triggers need attention`, detail: 'Fix the ones above, then check again.' });
+  }
+
+  // 1b. Logic Guard: triggers that are valid but won't do what was meant.
+  const logic = logicFindings(project);
+  for (const f of logic.slice(0, 8)) {
+    out.push({
+      sev: 'warn',
+      title: f.title,
+      detail: f.detail,
+      fix: { label: f.triggerId ? 'Open trigger' : 'Go to slide', slideId: f.slideId, triggerId: f.triggerId }
+    });
+  }
+  if (logic.length > 8) {
+    out.push({ sev: 'warn', title: `${logic.length - 8} more trigger logic warnings`, detail: 'Fix the ones above, then check again.' });
   }
 
   // 2. Images a screen reader can't describe.

@@ -31,6 +31,29 @@ export interface RuntimeSnapshot {
   variables: Record<string, VariableValue>; // by variable id
 }
 
+// The "Why?" log (Preview only). For each learner action, which triggers
+// were looked at and what happened to each: ran, switched off, or held back
+// by a condition (with the index of every condition that failed and the
+// value it saw). Off unless enableWhy() is called, so published courses pay
+// nothing for it.
+export interface WhyStep {
+  triggerId: string;
+  result: 'ran' | 'off' | 'conditions';
+  failed?: { index: number; saw: VariableValue | BlockState | null }[];
+}
+export interface WhyEvent {
+  id: number;
+  what: 'click' | 'doubleClick' | 'key' | 'submit' | 'next' | 'back';
+  slideId: string;
+  blockId?: string;
+  key?: string;
+  // Why nothing could run: the block is disabled, a layer above it takes
+  // the clicks, or the object has no trigger for this.
+  blocked?: { reason: 'disabled' | 'layer' | 'noTrigger'; layerId?: string };
+  steps: WhyStep[];
+}
+const WHY_KEEP = 20;
+
 export interface ResumeState {
   slideId: string;
   variables: Record<string, VariableValue>; // by variable NAME (stable across edits)
@@ -137,6 +160,49 @@ export class Runtime {
 
   // Triggers that can fire right now: the slide's own, plus those of an open
   // lightbox slide.
+  // Why? log ---------------------------------------------------------------
+  private whyOn = false;
+  private whyLog: WhyEvent[] = [];
+  private whyNow: WhyEvent | null = null;
+  private whySeq = 0;
+
+  enableWhy(): void { this.whyOn = true; }
+  getWhy(): WhyEvent[] { return this.whyLog; }
+  clearWhy(): void { this.whyLog = []; this.emit(); }
+
+  // Start an event; steps recorded until whyEnd() belong to it. Nested
+  // triggers (a layer's "when shown", a variable's "when changed") land in
+  // the same event, so the panel shows the whole chain.
+  private whyBegin(what: WhyEvent['what'], extra: Partial<WhyEvent> = {}): void {
+    if (!this.whyOn || this.whyNow) return;
+    this.whyNow = { id: ++this.whySeq, what, slideId: this.snapshot.slideId, steps: [], ...extra };
+  }
+  private whyEnd(): void {
+    const e = this.whyNow;
+    if (!e) return;
+    this.whyNow = null;
+    this.whyLog = [e, ...this.whyLog].slice(0, WHY_KEEP);
+  }
+  // The Player reports clicks that never reach a trigger: on a disabled
+  // block, or on one under a layer that blocks the slide.
+  noteBlockedClick(blockId: string, reason: 'disabled' | 'layer', layerId?: string): void {
+    if (!this.whyOn) return;
+    this.whyBegin('click', { blockId, blocked: { reason, layerId } });
+    this.whyEnd();
+    this.emit();
+  }
+  private whyStep(t: Trigger): void {
+    const e = this.whyNow;
+    if (!e) return;
+    if (t.enabled === false) { e.steps.push({ triggerId: t.id, result: 'off' }); return; }
+    if (this.conditionsPass(t.conditions, t.conditionLogic ?? 'and')) { e.steps.push({ triggerId: t.id, result: 'ran' }); return; }
+    const failed = t.conditions.map((c, index) => ({ c, index })).filter(({ c }) => !this.conditionsPass([c])).map(({ c, index }) => ({
+      index,
+      saw: c.blockId ? this.getBlockState(c.blockId) : c.score ? (this.scoreSet ? this.lastScore : 0) : (this.snapshot.variables[c.variableId] ?? null)
+    }));
+    e.steps.push({ triggerId: t.id, result: 'conditions', failed });
+  }
+
   private liveTriggers(): Trigger[] {
     const lb = this.getLightbox();
     return lb ? [...this.currentSlide().triggers, ...lb.triggers] : this.currentSlide().triggers;
@@ -495,7 +561,11 @@ export class Runtime {
 
   clickBlock(blockId: string): void {
     const st = this.getBlockState(blockId);
-    if (st === 'disabled' || st === 'hidden') return;
+    if (st === 'disabled' || st === 'hidden') {
+      if (this.whyOn && st === 'disabled') this.noteBlockedClick(blockId, 'disabled');
+      return;
+    }
+    this.whyBegin('click', { blockId });
     // Storyline-style automatics: a defined 'selected' style makes clicks
     // toggle selection; otherwise a defined 'visited' style marks it.
     const block = this.findBlock(blockId);
@@ -507,7 +577,9 @@ export class Runtime {
     const matches = this.liveTriggers().filter(
       (t) => t.event === 'onClick' && t.sourceBlockId === blockId
     );
+    if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
     this.runTriggers(matches, 0);
+    this.whyEnd();
     this.emit();
   }
 
@@ -540,7 +612,7 @@ export class Runtime {
     const matches = this.liveTriggers().filter(
       (t) => t.event === 'onDoubleClick' && t.sourceBlockId === blockId
     );
-    if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
+    if (matches.length) { this.whyBegin('doubleClick', { blockId }); this.runTriggers(matches, 0); this.whyEnd(); this.emit(); }
   }
 
   blockHasInteractionTrigger(blockId: string): boolean {
@@ -617,7 +689,9 @@ export class Runtime {
       (t) => t.event === 'onKeyPress' && t.key !== undefined && norm(t.key) === norm(key)
     );
     if (!matches.length) return false;
+    this.whyBegin('key', { key });
     this.runTriggers(matches, 0);
+    this.whyEnd();
     this.emit();
     return true;
   }
@@ -626,9 +700,16 @@ export class Runtime {
   // button over with an onNext / onBack trigger whose conditions pass; then
   // those run and the default move is skipped. Returns true when handled.
   pressNav(dir: 1 | -1): boolean {
-    const matches = this.navTriggers(dir).filter((t) => this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
-    if (!matches.length) return false;
+    const all = this.navTriggers(dir);
+    const matches = all.filter((t) => this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
+    if (all.length) {
+      // Triggers held back here never reach runTriggers; log them now.
+      this.whyBegin(dir === 1 ? 'next' : 'back');
+      for (const t of all) if (!matches.includes(t)) this.whyStep(t);
+    }
+    if (!matches.length) { this.whyEnd(); if (all.length && this.whyOn) this.emit(); return false; }
     this.runTriggers(matches, 0);
+    this.whyEnd();
     this.emit();
     return true;
   }
@@ -644,7 +725,9 @@ export class Runtime {
 
   submit(): void {
     const slide = this.currentSlide();
+    this.whyBegin('submit');
     this.runTriggers(slide.triggers.filter((t) => t.event === 'onSubmit'), 0);
+    this.whyEnd();
     this.emit();
   }
 
@@ -725,6 +808,7 @@ export class Runtime {
       return;
     }
     for (const trigger of triggers) {
+      this.whyStep(trigger);
       if (trigger.enabled === false) continue;
       if (!this.conditionsPass(trigger.conditions, trigger.conditionLogic ?? 'and')) continue;
       for (const action of trigger.actions) this.applyAction(action, depth + 1, trigger.sourceBlockId);

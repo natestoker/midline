@@ -2071,3 +2071,42 @@ Three things the other authoring tools in the review had and Midline did not.
   and the count drops.
 - While it lists images, the list sits over the inspector on the right, so
   the stage and the flashing image stay in view.
+
+# v6.51
+
+## Why didn't that trigger run?
+- **Why? panel in Preview.** Next to Live values. After each click, double
+  click, key press, Submit, Next or Back it lists the triggers that were
+  looked at, as plain sentences: **Ran**, **Off** (switched off in the
+  editor), or **Didn't run** with the condition that was false and the value
+  it saw ("Needed Points is at least 80, but it was 40"). Triggers fired along
+  the way (a layer's "when shown", a variable's "when changed") show in the
+  same entry, so the whole chain reads top to bottom.
+- It also explains clicks that never reach a trigger: on a disabled object,
+  on an object with no click trigger, or under a layer that covers the slide.
+- **Open trigger** closes Preview and opens that trigger in the Triggers tab.
+- The log only runs in Preview. Published courses don't record anything.
+
+## Logic Guard in the issues list
+Six trigger setups that are valid but won't do what was meant now show in
+the Issues pill and the Publish dialog, each with a button to the trigger or
+slide:
+- actions that work on the slide (show a layer, change a state ...) placed
+  after a jump in the same trigger, so they land on nothing;
+- a hidden layer that no trigger ever shows;
+- a layer that covers the slide but that nothing hides or leaves from;
+- a variable a condition checks but nothing ever sets;
+- two triggers on the same key with no conditions to choose between them;
+- an Enter or Space key trigger on a slide with buttons (a keyboard learner
+  presses that key to click the focused button, and it runs the key trigger
+  too).
+Slides with author JavaScript that names the layer or variable are left
+alone.
+
+Both ideas come from CourseCraft (github.com/ad1-kamath/coursecraft), an
+open-source authoring tool. Only the ideas were borrowed; the code is new.
+
+- New: `src/engine/logicGuard.ts`, `src/runtime/WhyPanel.tsx`, and
+  `describeCondition` in `src/engine/describeTrigger.ts`.
+- Tests: `logic-guard` and `why-log` unit tests, and a `why-panel` browser
+  suite.
