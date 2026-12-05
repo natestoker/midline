@@ -2239,7 +2239,7 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   match ("rotation" leaves Layout; "auto-advance" leaves Timeline).
 - The slide's settings now fold into sections like an object's.
 - **Effects** and **Animate** show how many effects and animations the
-  object has.
+  object has. Emphasis counts under Animate, where it is set.
 - **Course** is a list of cards with a status line each: Completion and
   reporting (flagged when it isn't set up), Player, Theme, Question banks,
   Resources and glossary, Variables and the Course report. Each opens where
