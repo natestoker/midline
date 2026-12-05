@@ -33,6 +33,16 @@ export interface LogicFinding {
 // one of them: it re-enters the same slide and later actions still run.
 const JUMPS = new Set<Action['type']>(['goToSlide', 'nextSlide', 'prevSlide', 'exitCourse']);
 
+// True when a slide keeps its place in every learner's order: it is in no
+// bank, or its bank draws all of its slides without shuffling.
+function staysPut(project: Project, slideId: string): boolean {
+  const bank = (project.banks ?? []).find((b) => b.slideIds.includes(slideId));
+  if (!bank) return true;
+  const size = bank.slideIds.filter((id) => project.slides.some((s) => s.id === id && !s.lightbox)).length;
+  const drawsAll = bank.draw <= 0 || bank.draw >= size;
+  return drawsAll && !bank.shuffle;
+}
+
 function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]));
 }
@@ -78,12 +88,14 @@ export function logicFindings(project: Project): LogicFinding[] {
     // 1. Actions placed after a jump. Leaving the slide ends the event, so
     // they never run.
     // Next on the last slide and Previous on the first go nowhere, so the
-    // event carries on there and is not a jump.
+    // event carries on there and is not a jump. Only when that slide is sure
+    // to stay at the end: a bank that draws some of its slides or shuffles
+    // them can move it (Codex, #14).
     const playable = project.slides.filter((s) => !s.lightbox);
     const isJump = (a: Action) =>
       JUMPS.has(a.type) &&
-      !(a.type === 'nextSlide' && playable[playable.length - 1]?.id === slide.id) &&
-      !(a.type === 'prevSlide' && playable[0]?.id === slide.id);
+      !(a.type === 'nextSlide' && playable[playable.length - 1]?.id === slide.id && staysPut(project, slide.id)) &&
+      !(a.type === 'prevSlide' && playable[0]?.id === slide.id && staysPut(project, slide.id));
     for (const t of slide.triggers.filter(live)) {
       const jumpAt = t.actions.findIndex(isJump);
       if (jumpAt < 0) continue;

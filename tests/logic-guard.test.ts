@@ -32,6 +32,13 @@ eq('Next on the last slide goes nowhere, so later actions are fine (Codex, #10)'
   kinds(mk([slide('a', []), slide('b', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
     [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }])])),
   []);
+const bankLast = (bank: any) => kinds({ ...mk(['a', 'b', 'c', 'd', 'e'].map((id) => id === 'e'
+  ? slide('e', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })], [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }])
+  : slide(id, []))), banks: [bank] });
+eq('a last slide a bank can move earlier is still flagged (Codex, #14)',
+  bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 1, shuffle: false }), ['afterJump']);
+eq('a shuffled bank can move it too', bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 0, shuffle: true }), ['afterJump']);
+eq('a bank that draws all, in order, keeps it last', bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 0, shuffle: false }), []);
 eq('Previous on the first slide goes nowhere too',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'prevSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
     [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }]), slide('b', [])])),

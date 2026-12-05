@@ -2248,3 +2248,20 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - Layout from Xogogy's inspector.
 - Tests: new `inspect-panel` browser suite (switching, header, counts, find,
   cards, foot counts, axe).
+
+# 0.2.1-alpha
+
+## Logic Guard and question banks
+- Next on the last slide is only treated as going nowhere when that slide
+  is sure to stay last. If a question bank draws some of its slides or
+  shuffles them, the slide can move earlier for some learners, and then
+  actions after Next never run, so Logic Guard flags them again. The same
+  goes for Previous on the first slide. From the Codex review on #14.
+- Tests: three new bank cases in `logic-guard`.
+- `story-import`: clicks the Info button by its id, so the docked Live
+  values panel resizing the slide can't make the click miss.
+
+## Roadmap
+- Next: a perfect Storyline round trip from a real finished course, and the
+  Storyline droplet (drop a `.story` in, check it, get a fixed `.story`
+  back, no AI needed).
