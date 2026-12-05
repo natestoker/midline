@@ -4573,3 +4573,22 @@ label.cs-line { cursor: default; }
 .insp-card-dot { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--success, var(--accent)); flex: none; }
 .insp-card-status.warn { color: var(--warning); }
 .insp-card-status.warn .insp-card-dot { background: var(--warning); }
+
+/* Triggers tab: whole slide / this object, group by object, tree rows (0.2.2-alpha) */
+.tp-view { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.tp-seg { display: inline-flex; border: 1px solid var(--tp-line); border-radius: var(--r-sm); overflow: hidden; }
+.tp-seg button { font: inherit; font-size: var(--fs-sm); padding: 4px 10px; border: 0; background: transparent; color: var(--tp-text2); cursor: pointer; }
+.tp-seg button + button { border-left: 1px solid var(--tp-line); }
+.tp-seg button.on { background: var(--accent-dim); color: var(--tp-text); font-weight: 600; }
+.tp-seg button:disabled { opacity: .55; cursor: default; }
+.tp-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tp-group-toggle { font-size: var(--fs-sm); color: var(--tp-text2); }
+.tp-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.tp-group + .tp-group { margin-top: var(--sp-2); }
+.tp-group-head { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--tp-text); }
+.tp-group-head .tp-count { margin-left: auto; }
+.tp-tree { display: flex; flex-direction: column; white-space: normal; gap: 2px; }
+.tp-tree-when { font-weight: 600; }
+.tp-tree-act { position: relative; padding-left: 16px; color: var(--tp-text2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-tree-act::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--tp-line); border-bottom: 1px solid var(--tp-line); }
+.tp-scope-empty { margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--tp-text3); }

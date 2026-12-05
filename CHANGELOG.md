@@ -2265,3 +2265,19 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - Next: a perfect Storyline round trip from a real finished course, and the
   Storyline droplet (drop a `.story` in, check it, get a fixed `.story`
   back, no AI needed).
+
+# 0.2.2-alpha
+
+## Triggers: this object or the whole slide, grouped
+- The **Triggers** tab has **Whole slide / This object** at the top. This
+  object shows the selected object's own triggers and, in a second group,
+  the triggers elsewhere that act on it (show, hide, state, conditions).
+  The count reads "2 of 7". Add starts the new trigger on that object.
+- **Group by object** lists triggers under each object in slide order, with
+  slide and player triggers last. Grouped rows read as a small tree: "When
+  clicked", then each action on its own line.
+- Moving triggers up and down only works in the plain whole-slide list,
+  since that is the order they run in; the buttons say so otherwise.
+- Layout from Xogogy's interactions list.
+- Tests: new `triggers-scope` browser suite (scope, grouping, tree rows,
+  count, Add on the object, reorder on and off, axe).

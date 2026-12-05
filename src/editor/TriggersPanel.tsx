@@ -253,8 +253,18 @@ export function TriggersPanel() {
 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  const scopeSetting = useUiStore((s) => s.triggerScope);
+  const setScope = useUiStore((s) => s.setTriggerScope);
+  const grouped = useUiStore((s) => s.triggerGroup);
+  const setGrouped = useUiStore((s) => s.setTriggerGroup);
+  const selectedBlockId = useProjectStore((s) => s.selection.blockId);
 
   const blocks = slideBlocks(slide);
+  // "This object" needs a selected object on this slide; otherwise the list
+  // shows the whole slide.
+  const selBlock = blocks.find(({ block }) => block.id === selectedBlockId)?.block ?? null;
+  const objectMode = scopeSetting === 'object' && !!selBlock;
+  const canReorder = !objectMode && !grouped;
   const audioBlocks = blocks.filter(({ block }) => block.type === 'audio');
   const variables = project.variables;
   const slideIndex = project.slides.findIndex((s) => s.id === slide.id);
@@ -320,7 +330,7 @@ export function TriggersPanel() {
 
   const addTrigger = (preset?: 'slide' | 'layer' | 'audio') => {
     const id = uid('trg');
-    const firstBlock = blocks[0]?.block.id;
+    const firstBlock = objectMode && selBlock ? selBlock.id : blocks[0]?.block.id;
     const t: Trigger = {
       id,
       event: preset === 'audio' || !firstBlock ? 'onSlideLoad' : 'onClick',
@@ -781,13 +791,215 @@ export function TriggersPanel() {
   const isOpen = (tid: string, field: string, i?: number) => !!open && open.tid === tid && open.field === field && open.i === i;
   const errCount = issuesByTrigger.size;
 
+  // One trigger card. `ti` is its place in the slide's run order.
+  const renderCard = (t: Trigger) => {
+    const ti = slide.triggers.indexOf(t);
+      const ex = expanded === t.id;
+      const subj = subjectName(t);
+      const ev = EVENTS[t.event];
+      const myIssues = issuesByTrigger.get(t.id) ?? [];
+      const err = myIssues.length > 0;
+      const enabled = t.enabled !== false;
+      const a0 = t.actions[0];
+      const extra = t.actions.length > 1 ? `  +${t.actions.length - 1}` : '';
+      return (
+        <div key={t.id} className={`tp-card${err ? ' err' : ''}${ex ? ' open' : ''}`}>
+          <button type="button" className="tp-summary" aria-expanded={ex} title={describeTrigger(t, slide, project)} onClick={() => { setExpanded(ex ? null : t.id); setOpen(null); }}>
+            <Lucide name={err ? 'triangle-alert' : ev.icon} size={15} className={`tp-sum-icon${err ? ' err' : enabled ? ' on' : ''}`} />
+            {grouped ? (
+              <span className={`tp-sum-text tp-tree${enabled ? '' : ' off'}`}>
+                <span className="tp-tree-when">When {t.sourceBlockId ? ev.short : t.event === 'onSlideLoad' ? 'the slide loads' : ev.label}</span>
+                {t.actions.length ? t.actions.map((a, ai) => (
+                  <span key={ai} className="tp-tree-act">{ACTIONS[a.type].verb}{ACTIONS[a.type].params[0] ? ` ${paramText(t, a, ACTIONS[a.type].params[0]).text}` : ''}</span>
+                )) : <span className="tp-tree-act">no actions yet</span>}
+              </span>
+            ) : (
+              <span className={`tp-sum-text${enabled ? '' : ' off'}`}>
+                <strong>{subj.name}</strong> {ev.short} → {actionSummary(t, a0)}{extra}
+              </span>
+            )}
+            {t.conditions.length > 0 && <span className="tp-tag" title="Has conditions">IF</span>}
+            {!enabled && <span className="tp-tag solid">OFF</span>}
+            <Lucide name={ex ? 'chevron-up' : 'chevron-down'} size={14} className="tp-sum-chev" />
+          </button>
+          {err && !ex && <div className="tp-err-line">{myIssues[0].message}{myIssues.length > 1 ? ` (+${myIssues.length - 1} more)` : ''}</div>}
+
+          {ex && (
+            <div className="tp-body">
+              <p className={`tp-sentence${err ? ' err' : ''}`} aria-live="polite">
+                {describeTrigger(t, slide, project)}
+                {err && <span className="tp-sentence-why">{myIssues.map((x) => x.message).join(' ')}</span>}
+              </p>
+              <div className="tp-row">
+                <span className="tp-word">WHEN</span>
+                <div className="tp-chips">
+                  <Chip icon={subj.icon} strong error={subj.bad} active={isOpen(t.id, 'subject')} onClick={() => toggleOpen(t.id, 'subject')}>{subj.name}</Chip>
+                  <Chip chevron active={isOpen(t.id, 'event')} onClick={() => toggleOpen(t.id, 'event')}>{ev.label}</Chip>
+                  {t.event === 'onKeyPress' && (
+                    <Chip icon="keyboard" chevron active={isOpen(t.id, 'key')} onClick={() => toggleOpen(t.id, 'key')}>
+                      {KEY_OPTIONS.find((k) => k.value === (t.key ?? 'Enter'))?.label ?? t.key}
+                    </Chip>
+                  )}
+                  {t.event === 'onCuePoint' && (() => {
+                    const c = slide.timeline?.cues?.find((x) => x.id === t.cueId);
+                    return (
+                      <Chip icon="flag" chevron error={!c} active={isOpen(t.id, 'cue')} onClick={() => toggleOpen(t.id, 'cue')}>
+                        {c ? `${c.name} (${c.time.toFixed(1)}s)` : 'choose cue…'}
+                      </Chip>
+                    );
+                  })()}
+                  {t.event === 'onLayerShown' && (() => {
+                    const l = slide.layers.find((x) => x.id === t.layerId);
+                    return (
+                      <Chip icon="layers" chevron error={!l} active={isOpen(t.id, 'watchLayer')} onClick={() => toggleOpen(t.id, 'watchLayer')}>
+                        {l ? l.name : 'choose layer…'}
+                      </Chip>
+                    );
+                  })()}
+                  {t.event === 'onVariableChange' && (
+                    <Chip icon="variable" chevron active={isOpen(t.id, 'watchVar')} onClick={() => toggleOpen(t.id, 'watchVar')}>
+                      {(() => { const wv = variables.find((v) => v.id === t.watchVariableId); return wv ? variableLabel(project, wv) : 'any variable'; })()}
+                    </Chip>
+                  )}
+                  {t.event === 'onStateAll' && (
+                    <>
+                      <Chip icon="list-checks" chevron error={!(t.watchBlockIds?.length)} active={isOpen(t.id, 'watchBlocks')} onClick={() => toggleOpen(t.id, 'watchBlocks')}>
+                        {t.watchBlockIds?.length ? `${t.watchBlockIds.length} block${t.watchBlockIds.length === 1 ? '' : 's'}` : 'choose blocks…'}
+                      </Chip>
+                      <Chip chevron active={isOpen(t.id, 'watchState')} onClick={() => toggleOpen(t.id, 'watchState')}>→ {t.watchState ?? 'selected'}</Chip>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="tp-row">
+                <span className="tp-word">IF</span>
+                <div className="tp-chips center">
+                  {t.conditions.map((c, ci) => {
+                    const lab = condLabel(c);
+                    return (
+                      <span key={ci} className="tp-cond">
+                        {ci > 0 && (
+                          <button
+                            type="button"
+                            className="tp-joiner"
+                            title="Switch between all conditions (AND) and any condition (OR)"
+                            onClick={() => edit(t.id, (x) => { x.conditionLogic = x.conditionLogic === 'or' ? undefined : 'or'; })}
+                          >{t.conditionLogic === 'or' ? 'OR' : 'AND'}</button>
+                        )}
+                        <Chip icon="split" error={lab.bad} active={isOpen(t.id, 'cond', ci)} onClick={() => toggleOpen(t.id, 'cond', ci)}>{lab.text}</Chip>
+                      </span>
+                    );
+                  })}
+                  <Chip
+                    icon="plus" dashed
+                    onClick={() => {
+                      if (variables.length === 0 && blocks.length === 0) return;
+                      const ci = t.conditions.length;
+                      edit(t.id, (x) => {
+                        const v = variables[0];
+                        if (v) x.conditions.push({ variableId: v.id, operator: 'eq', value: defaultValueFor(v) });
+                        else x.conditions.push({ variableId: '', blockId: blocks[0].block.id, blockState: 'visited', operator: 'eq' });
+                      });
+                      setOpen({ tid: t.id, field: 'cond', i: ci });
+                    }}
+                    title={variables.length === 0 && blocks.length === 0 ? 'Add a block or a variable first' : undefined}
+                  >{t.conditions.length ? 'Condition' : 'Add condition (optional)'}</Chip>
+                </div>
+              </div>
+
+              {t.actions.map((a, ai) => {
+                const def = ACTIONS[a.type];
+                const issue = myIssues.find((x) => x.part === 'action' && x.index === ai && x.missing === 'deleted');
+                return (
+                  <div key={ai} className="tp-row action">
+                    <span className="tp-word">{ai ? 'AND' : 'THEN'}</span>
+                    <div className="tp-chips">
+                      <Chip icon={def.icon} strong active={isOpen(t.id, 'actType', ai)} onClick={() => toggleOpen(t.id, 'actType', ai)}>{def.verb}</Chip>
+                      {def.params.map((p) => {
+                        const pt = paramText(t, a, p);
+                        return (
+                          <Chip
+                            key={p}
+                            chevron={p !== 'code'}
+                            dashed={pt.empty}
+                            error={pt.deleted}
+                            icon={pt.deleted ? 'triangle-alert' : undefined}
+                            active={isOpen(t.id, `ap:${p}`, ai)}
+                            onClick={() => toggleOpen(t.id, `ap:${p}`, ai)}
+                          >
+                            {pt.deleted ? <s>{pt.text}</s> : pt.text}
+                          </Chip>
+                        );
+                      })}
+                    </div>
+                    <button type="button" className="tp-x" aria-label="Remove action" title="Remove action" onClick={() => { edit(t.id, (x) => { x.actions.splice(ai, 1); }); setOpen(null); }}>
+                      <Lucide name="x" size={14} />
+                    </button>
+                    {issue && <div className="tp-row-err">{issue.message}</div>}
+                  </div>
+                );
+              })}
+              <div className="tp-row">
+                <span className="tp-word">{t.actions.length ? '' : 'THEN'}</span>
+                <div className="tp-chips">
+                  <Chip icon="plus" dashed active={isOpen(t.id, 'addAct')} onClick={() => toggleOpen(t.id, 'addAct')}>Add action</Chip>
+                </div>
+              </div>
+
+              {open && open.tid === t.id && renderTray(t, open)}
+
+              <div className="tp-foot">
+                <button type="button" className="tp-switch" role="switch" aria-checked={enabled} onClick={() => edit(t.id, (x) => { x.enabled = enabled ? false : undefined; })}>
+                  <span className={`tp-switch-track${enabled ? ' on' : ''}`}><span className="tp-switch-knob" /></span>
+                  {enabled ? 'Enabled' : 'Disabled'}
+                </button>
+                <span className="tp-foot-gap" />
+                <button type="button" className="tp-icon-btn" aria-label="Move up (triggers run top to bottom)" title={canReorder ? 'Move up. Triggers run top to bottom.' : 'Show the whole slide, not grouped, to change the order.'} disabled={!canReorder || ti === 0} onClick={() => move(t.id, -1)}><Lucide name="chevron-up" size={14} /></button>
+                <button type="button" className="tp-icon-btn" aria-label="Move down (triggers run top to bottom)" title={canReorder ? 'Move down. Triggers run top to bottom.' : 'Show the whole slide, not grouped, to change the order.'} disabled={!canReorder || ti === slide.triggers.length - 1} onClick={() => move(t.id, 1)}><Lucide name="chevron-down" size={14} /></button>
+                <button type="button" className="tp-icon-btn" aria-label="Duplicate trigger" title="Duplicate" onClick={() => duplicate(t.id)}><Lucide name="copy" size={14} /></button>
+                <button type="button" className="tp-icon-btn danger" aria-label="Delete trigger" title="Delete" onClick={() => remove(t.id)}><Lucide name="trash-2" size={14} /></button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+  };
+
+  // Triggers that act on a block (show, hide, state, audio...), test it in a
+  // condition or watch its state.
+  const touches = (t: Trigger, id: string) =>
+    t.actions.some((a) => 'blockId' in a && (a.blockId === id || (a.blockId === SELF_TARGET && t.sourceBlockId === id))) ||
+    t.conditions.some((c) => c.blockId === id) ||
+    (t.watchBlockIds ?? []).includes(id);
+
+  const visible = objectMode && selBlock
+    ? slide.triggers.filter((t) => t.sourceBlockId === selBlock.id || touches(t, selBlock.id))
+    : slide.triggers;
+
+  type Group = { key: string; title: string; icon: string; items: Trigger[] };
+  const groups: Group[] = [];
+  if (objectMode && selBlock) {
+    groups.push({ key: 'own', title: `On ${blockLabel(selBlock, 40)}`, icon: blockIcon(selBlock.type), items: visible.filter((t) => t.sourceBlockId === selBlock.id) });
+    groups.push({ key: 'acts', title: 'Acting on it from elsewhere', icon: 'arrow-up-right', items: visible.filter((t) => t.sourceBlockId !== selBlock.id) });
+  } else {
+    for (const { block } of blocks) {
+      const items = visible.filter((t) => t.sourceBlockId === block.id);
+      if (items.length) groups.push({ key: block.id, title: blockLabel(block, 40), icon: blockIcon(block.type), items });
+    }
+    const orphan = visible.filter((t) => t.sourceBlockId && !blocks.some(({ block }) => block.id === t.sourceBlockId));
+    if (orphan.length) groups.push({ key: 'missing', title: 'Object deleted', icon: 'triangle-alert', items: orphan });
+    const slideLevel = visible.filter((t) => !t.sourceBlockId);
+    if (slideLevel.length) groups.push({ key: 'slide', title: 'Slide and player', icon: 'presentation', items: slideLevel });
+  }
+
   return (
     <div className="tp-root">
       <div className="tp-head">
         <div className="tp-head-row">
           <Lucide name="zap" size={14} className="tp-zap" />
           <span className="tp-label">Triggers</span>
-          <span className="tp-count">{slide.triggers.length}</span>
+          <span className="tp-count">{objectMode ? `${visible.length} of ${slide.triggers.length}` : slide.triggers.length}</span>
           {errCount > 0 && (
             <span className="tp-badge-err">
               <Lucide name="triangle-alert" size={11} />{errCount === 1 ? '1 issue' : `${errCount} issues`}
@@ -798,6 +1010,21 @@ export function TriggersPanel() {
           </button>
         </div>
         <div className="tp-scope">Slide {slideIndex + 1} · {slide.name}</div>
+        <div className="tp-view">
+          <div className="tp-seg" role="group" aria-label="Show triggers for">
+            <button type="button" aria-pressed={!objectMode} className={!objectMode ? 'on' : ''} onClick={() => setScope('slide')}>Whole slide</button>
+            <button
+              type="button" aria-pressed={objectMode} className={objectMode ? 'on' : ''}
+              disabled={!selBlock}
+              title={selBlock ? undefined : 'Select an object on the slide first'}
+              onClick={() => setScope('object')}
+            >This object</button>
+          </div>
+          <label className="checkbox tiny tp-group-toggle">
+            <input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} />
+            <span>Group by object</span>
+          </label>
+        </div>
       </div>
 
       <div className="tp-list">
@@ -818,169 +1045,17 @@ export function TriggersPanel() {
           </div>
         )}
 
-        {slide.triggers.map((t, ti) => {
-          const ex = expanded === t.id;
-          const subj = subjectName(t);
-          const ev = EVENTS[t.event];
-          const myIssues = issuesByTrigger.get(t.id) ?? [];
-          const err = myIssues.length > 0;
-          const enabled = t.enabled !== false;
-          const a0 = t.actions[0];
-          const extra = t.actions.length > 1 ? `  +${t.actions.length - 1}` : '';
-          return (
-            <div key={t.id} className={`tp-card${err ? ' err' : ''}${ex ? ' open' : ''}`}>
-              <button type="button" className="tp-summary" aria-expanded={ex} title={describeTrigger(t, slide, project)} onClick={() => { setExpanded(ex ? null : t.id); setOpen(null); }}>
-                <Lucide name={err ? 'triangle-alert' : ev.icon} size={15} className={`tp-sum-icon${err ? ' err' : enabled ? ' on' : ''}`} />
-                <span className={`tp-sum-text${enabled ? '' : ' off'}`}>
-                  <strong>{subj.name}</strong> {ev.short} → {actionSummary(t, a0)}{extra}
-                </span>
-                {t.conditions.length > 0 && <span className="tp-tag" title="Has conditions">IF</span>}
-                {!enabled && <span className="tp-tag solid">OFF</span>}
-                <Lucide name={ex ? 'chevron-up' : 'chevron-down'} size={14} className="tp-sum-chev" />
-              </button>
-              {err && !ex && <div className="tp-err-line">{myIssues[0].message}{myIssues.length > 1 ? ` (+${myIssues.length - 1} more)` : ''}</div>}
-
-              {ex && (
-                <div className="tp-body">
-                  <p className={`tp-sentence${err ? ' err' : ''}`} aria-live="polite">
-                    {describeTrigger(t, slide, project)}
-                    {err && <span className="tp-sentence-why">{myIssues.map((x) => x.message).join(' ')}</span>}
-                  </p>
-                  <div className="tp-row">
-                    <span className="tp-word">WHEN</span>
-                    <div className="tp-chips">
-                      <Chip icon={subj.icon} strong error={subj.bad} active={isOpen(t.id, 'subject')} onClick={() => toggleOpen(t.id, 'subject')}>{subj.name}</Chip>
-                      <Chip chevron active={isOpen(t.id, 'event')} onClick={() => toggleOpen(t.id, 'event')}>{ev.label}</Chip>
-                      {t.event === 'onKeyPress' && (
-                        <Chip icon="keyboard" chevron active={isOpen(t.id, 'key')} onClick={() => toggleOpen(t.id, 'key')}>
-                          {KEY_OPTIONS.find((k) => k.value === (t.key ?? 'Enter'))?.label ?? t.key}
-                        </Chip>
-                      )}
-                      {t.event === 'onCuePoint' && (() => {
-                        const c = slide.timeline?.cues?.find((x) => x.id === t.cueId);
-                        return (
-                          <Chip icon="flag" chevron error={!c} active={isOpen(t.id, 'cue')} onClick={() => toggleOpen(t.id, 'cue')}>
-                            {c ? `${c.name} (${c.time.toFixed(1)}s)` : 'choose cue…'}
-                          </Chip>
-                        );
-                      })()}
-                      {t.event === 'onLayerShown' && (() => {
-                        const l = slide.layers.find((x) => x.id === t.layerId);
-                        return (
-                          <Chip icon="layers" chevron error={!l} active={isOpen(t.id, 'watchLayer')} onClick={() => toggleOpen(t.id, 'watchLayer')}>
-                            {l ? l.name : 'choose layer…'}
-                          </Chip>
-                        );
-                      })()}
-                      {t.event === 'onVariableChange' && (
-                        <Chip icon="variable" chevron active={isOpen(t.id, 'watchVar')} onClick={() => toggleOpen(t.id, 'watchVar')}>
-                          {(() => { const wv = variables.find((v) => v.id === t.watchVariableId); return wv ? variableLabel(project, wv) : 'any variable'; })()}
-                        </Chip>
-                      )}
-                      {t.event === 'onStateAll' && (
-                        <>
-                          <Chip icon="list-checks" chevron error={!(t.watchBlockIds?.length)} active={isOpen(t.id, 'watchBlocks')} onClick={() => toggleOpen(t.id, 'watchBlocks')}>
-                            {t.watchBlockIds?.length ? `${t.watchBlockIds.length} block${t.watchBlockIds.length === 1 ? '' : 's'}` : 'choose blocks…'}
-                          </Chip>
-                          <Chip chevron active={isOpen(t.id, 'watchState')} onClick={() => toggleOpen(t.id, 'watchState')}>→ {t.watchState ?? 'selected'}</Chip>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="tp-row">
-                    <span className="tp-word">IF</span>
-                    <div className="tp-chips center">
-                      {t.conditions.map((c, ci) => {
-                        const lab = condLabel(c);
-                        return (
-                          <span key={ci} className="tp-cond">
-                            {ci > 0 && (
-                              <button
-                                type="button"
-                                className="tp-joiner"
-                                title="Switch between all conditions (AND) and any condition (OR)"
-                                onClick={() => edit(t.id, (x) => { x.conditionLogic = x.conditionLogic === 'or' ? undefined : 'or'; })}
-                              >{t.conditionLogic === 'or' ? 'OR' : 'AND'}</button>
-                            )}
-                            <Chip icon="split" error={lab.bad} active={isOpen(t.id, 'cond', ci)} onClick={() => toggleOpen(t.id, 'cond', ci)}>{lab.text}</Chip>
-                          </span>
-                        );
-                      })}
-                      <Chip
-                        icon="plus" dashed
-                        onClick={() => {
-                          if (variables.length === 0 && blocks.length === 0) return;
-                          const ci = t.conditions.length;
-                          edit(t.id, (x) => {
-                            const v = variables[0];
-                            if (v) x.conditions.push({ variableId: v.id, operator: 'eq', value: defaultValueFor(v) });
-                            else x.conditions.push({ variableId: '', blockId: blocks[0].block.id, blockState: 'visited', operator: 'eq' });
-                          });
-                          setOpen({ tid: t.id, field: 'cond', i: ci });
-                        }}
-                        title={variables.length === 0 && blocks.length === 0 ? 'Add a block or a variable first' : undefined}
-                      >{t.conditions.length ? 'Condition' : 'Add condition (optional)'}</Chip>
-                    </div>
-                  </div>
-
-                  {t.actions.map((a, ai) => {
-                    const def = ACTIONS[a.type];
-                    const issue = myIssues.find((x) => x.part === 'action' && x.index === ai && x.missing === 'deleted');
-                    return (
-                      <div key={ai} className="tp-row action">
-                        <span className="tp-word">{ai ? 'AND' : 'THEN'}</span>
-                        <div className="tp-chips">
-                          <Chip icon={def.icon} strong active={isOpen(t.id, 'actType', ai)} onClick={() => toggleOpen(t.id, 'actType', ai)}>{def.verb}</Chip>
-                          {def.params.map((p) => {
-                            const pt = paramText(t, a, p);
-                            return (
-                              <Chip
-                                key={p}
-                                chevron={p !== 'code'}
-                                dashed={pt.empty}
-                                error={pt.deleted}
-                                icon={pt.deleted ? 'triangle-alert' : undefined}
-                                active={isOpen(t.id, `ap:${p}`, ai)}
-                                onClick={() => toggleOpen(t.id, `ap:${p}`, ai)}
-                              >
-                                {pt.deleted ? <s>{pt.text}</s> : pt.text}
-                              </Chip>
-                            );
-                          })}
-                        </div>
-                        <button type="button" className="tp-x" aria-label="Remove action" title="Remove action" onClick={() => { edit(t.id, (x) => { x.actions.splice(ai, 1); }); setOpen(null); }}>
-                          <Lucide name="x" size={14} />
-                        </button>
-                        {issue && <div className="tp-row-err">{issue.message}</div>}
-                      </div>
-                    );
-                  })}
-                  <div className="tp-row">
-                    <span className="tp-word">{t.actions.length ? '' : 'THEN'}</span>
-                    <div className="tp-chips">
-                      <Chip icon="plus" dashed active={isOpen(t.id, 'addAct')} onClick={() => toggleOpen(t.id, 'addAct')}>Add action</Chip>
-                    </div>
-                  </div>
-
-                  {open && open.tid === t.id && renderTray(t, open)}
-
-                  <div className="tp-foot">
-                    <button type="button" className="tp-switch" role="switch" aria-checked={enabled} onClick={() => edit(t.id, (x) => { x.enabled = enabled ? false : undefined; })}>
-                      <span className={`tp-switch-track${enabled ? ' on' : ''}`}><span className="tp-switch-knob" /></span>
-                      {enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                    <span className="tp-foot-gap" />
-                    <button type="button" className="tp-icon-btn" aria-label="Move up (triggers run top to bottom)" title="Move up. Triggers run top to bottom." disabled={ti === 0} onClick={() => move(t.id, -1)}><Lucide name="chevron-up" size={14} /></button>
-                    <button type="button" className="tp-icon-btn" aria-label="Move down (triggers run top to bottom)" title="Move down. Triggers run top to bottom." disabled={ti === slide.triggers.length - 1} onClick={() => move(t.id, 1)}><Lucide name="chevron-down" size={14} /></button>
-                    <button type="button" className="tp-icon-btn" aria-label="Duplicate trigger" title="Duplicate" onClick={() => duplicate(t.id)}><Lucide name="copy" size={14} /></button>
-                    <button type="button" className="tp-icon-btn danger" aria-label="Delete trigger" title="Delete" onClick={() => remove(t.id)}><Lucide name="trash-2" size={14} /></button>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {objectMode && visible.length === 0 && (
+          <p className="tp-scope-empty">Nothing on this slide is triggered by or acts on {selBlock ? blockLabel(selBlock, 40) : 'this object'} yet.</p>
+        )}
+        {grouped || objectMode
+          ? groups.filter((g) => g.items.length).map((g) => (
+            <section key={g.key} className="tp-group" aria-label={g.title}>
+              <h4 className="tp-group-head"><Lucide name={g.icon} size={13} />{g.title}<span className="tp-count">{g.items.length}</span></h4>
+              {g.items.map(renderCard)}
+            </section>
+          ))
+          : visible.map(renderCard)}
       </div>
     </div>
   );
