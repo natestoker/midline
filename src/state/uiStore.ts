@@ -93,6 +93,12 @@ interface UiStore {
   // A trigger the Triggers panel should open and show (set by the Publish
   // checks' "Open trigger" button). The panel clears it once handled.
   focusTriggerId: string | null;
+  // Triggers tab: the whole slide or just the selected object, and whether
+  // the list is grouped by the object each trigger belongs to.
+  triggerScope: 'slide' | 'object';
+  setTriggerScope: (s: 'slide' | 'object') => void;
+  triggerGroup: boolean;
+  setTriggerGroup: (on: boolean) => void;
   setFocusTriggerId: (id: string | null) => void;
 }
 
@@ -202,5 +208,9 @@ export const useUiStore = create<UiStore>((set) => ({
   scrubT: null,
   setScrubT: (t) => set({ scrubT: t }),
   focusTriggerId: null,
+  triggerScope: 'slide',
+  setTriggerScope: (s) => set({ triggerScope: s }),
+  triggerGroup: false,
+  setTriggerGroup: (on) => set({ triggerGroup: on }),
   setFocusTriggerId: (id) => set({ focusTriggerId: id })
 }));
