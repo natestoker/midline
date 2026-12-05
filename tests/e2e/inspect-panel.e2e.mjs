@@ -17,6 +17,8 @@ const ed = await editorPage(browser);
 await ed.evaluate((pr) => window.__forgeStore.getState().setProject(pr), p);
 await ed.waitForTimeout(500);
 
+eq('the status bar shows the version', await ed.locator('.status-version').innerText(), 'Midline Alpha 0.2');
+
 const scope = () => ed.locator('.insp-scope-btn.on').innerText();
 eq('nothing selected: the slide is shown', await scope(), 'Slide');
 check('Object is off with nothing selected', await ed.locator('.insp-scope-btn', { hasText: 'Object' }).isDisabled());

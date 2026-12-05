@@ -8,6 +8,7 @@ import { LayersPanel } from './LayersPanel';
 import { TriggersPanel } from './TriggersPanel';
 import { VariablesPanel } from './VariablesPanel';
 import { InspectPanel, useInspectFollowsSelection } from './InspectPanel';
+import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
 import { DesktopGate } from './DesktopGate';
@@ -225,6 +226,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
       <div className="statusbar-side">
         <span>Slide {slideIdx + 1} of {project.slides.length}</span>
         <span>Project · {project.title}</span>
+        <span className="status-version" title={`Midline ${APP_VERSION}`}>Midline {versionLabel()}</span>
       </div>
       <div className="statusbar-side">
         {block && <span>Selected · {block.name ?? block.type}</span>}

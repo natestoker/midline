@@ -1,6 +1,10 @@
 # Changelog
 
-Release notes for every version of eLearnForge, newest at the bottom. The
+Release notes for every version of Midline (formerly eLearnForge), newest at
+the bottom. Up to v6.57 these were internal build numbers. From then on,
+releases use semantic versioning: v6.57 is **Alpha 0.2** (`0.2.0-alpha`),
+each release after it bumps the last number (`0.2.1-alpha` ...), and beta
+starts at `0.3.0-beta.1` (see ROADMAP.md). The
 short project overview is in [README.md](README.md); planned work is in
 [ROADMAP.md](ROADMAP.md) and the November 2026 review is in [AUDIT.md](AUDIT.md).
 
@@ -2215,7 +2219,14 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   modal layer.
 - Tests: new cases in `why-log`, `logic-guard` and `autopilot`.
 
-# v6.57
+# 0.2.0-alpha: Alpha 0.2 (was v6.57)
+
+## Versions
+- Midline now has a proper version: **Alpha 0.2** (`0.2.0-alpha` in
+  `package.json`), shown at the left of the status bar. Each release bumps
+  the last number; beta is `0.3.0-beta.1` once the checklist in ROADMAP.md
+  passes. `src/version.ts` turns the number into the label; `vite.config.ts`
+  injects it from `package.json`.
 
 ## One inspector for the object, the slide and the course
 - The **Inspect** tab has an **Object / Slide / Course** switcher at the top.
