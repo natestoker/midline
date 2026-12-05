@@ -1638,6 +1638,39 @@ select.input { appearance: auto; }
 .player-why-open { grid-column: 2; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
 .player-why-clear { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); padding: 2px 8px; margin-right: 6px; cursor: pointer; font: inherit; font-size: 11px; }
 .player-why-clear:hover { color: var(--text); }
+/* Preview tools dock (Live values, Why?): a column beside the main area, so
+   the slide shrinks to fit instead of sitting under the panel. On a narrow
+   (phone) player it floats over the slide again, as there is no room. */
+.player-dock {
+  flex: none;
+  width: min(360px, 42%);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: #141814;
+}
+.player-dock .player-inspector {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.phone .player-dock {
+  position: absolute;
+  top: 48px;
+  right: 8px;
+  bottom: 76px;
+  width: min(300px, 90%);
+  z-index: 45;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
 .player-glossary-def { font-size: 13px; color: var(--text); margin-top: 2px; }
 .player-captions {
   position: absolute;

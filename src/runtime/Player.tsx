@@ -608,37 +608,6 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               Why?
             </button>
           )}
-          {debug && debugPanel === 'why' && (
-            <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />
-          )}
-          {debug && showInspector && (
-            <div className="player-inspector" role="dialog" aria-label="State inspector">
-              <div className="player-inspector-head">
-                <span>Live values</span>
-                <button className="player-info-close" aria-label="Close" onClick={() => setDebugPanel(null)}>×</button>
-              </div>
-              <div className="player-inspector-body">
-                <div className="player-inspector-section">Variables</div>
-                {inspectorVars.length === 0 && <div className="player-inspector-empty">No variables.</div>}
-                {inspectorVars.map((v) => (
-                  <div key={v.id} className="player-inspector-row">
-                    <span className="player-inspector-name" title={v.name}>%{v.name}%</span>
-                    <span className={`player-inspector-val val-${v.type}`}>
-                      {typeof v.value === 'boolean' ? (v.value ? 'true' : 'false') : String(v.value)}
-                    </span>
-                  </div>
-                ))}
-                <div className="player-inspector-section">Block states — {slide.name}</div>
-                {inspectorBlocks.length === 0 && <div className="player-inspector-empty">No stateful blocks on this slide.</div>}
-                {inspectorBlocks.map((b) => (
-                  <div key={b.id} className="player-inspector-row">
-                    <span className="player-inspector-name" title={b.id}>{b.name}</span>
-                    <span className={`player-inspector-val state-${b.state}`}>{b.state}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
           {(resources.length > 0 || glossary.length > 0) && (
             <div className="player-info-tabs">
               {resources.length > 0 && (
@@ -918,6 +887,43 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             )}
           </div>
         </main>
+        {debug && debugPanel && (
+          // Preview panels dock beside the slide, which shrinks to fit,
+          // instead of covering it.
+          <aside className="player-dock" aria-label="Preview tools">
+            {debugPanel === 'why' && (
+              <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />
+            )}
+            {showInspector && (
+              <div className="player-inspector" role="dialog" aria-label="State inspector">
+                <div className="player-inspector-head">
+                  <span>Live values</span>
+                  <button className="player-info-close" aria-label="Close" onClick={() => setDebugPanel(null)}>×</button>
+                </div>
+                <div className="player-inspector-body">
+                  <div className="player-inspector-section">Variables</div>
+                  {inspectorVars.length === 0 && <div className="player-inspector-empty">No variables.</div>}
+                  {inspectorVars.map((v) => (
+                    <div key={v.id} className="player-inspector-row">
+                      <span className="player-inspector-name" title={v.name}>%{v.name}%</span>
+                      <span className={`player-inspector-val val-${v.type}`}>
+                        {typeof v.value === 'boolean' ? (v.value ? 'true' : 'false') : String(v.value)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="player-inspector-section">Block states — {slide.name}</div>
+                  {inspectorBlocks.length === 0 && <div className="player-inspector-empty">No stateful blocks on this slide.</div>}
+                  {inspectorBlocks.map((b) => (
+                    <div key={b.id} className="player-inspector-row">
+                      <span className="player-inspector-name" title={b.id}>{b.name}</span>
+                      <span className={`player-inspector-val state-${b.state}`}>{b.state}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );
