@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { SlideBackground, Action, AnimSpec, Block, Condition, Layer, Project, Slide, Trigger, Variable } from '../schema/types';
+import type { SlideBackground, Action, AnimSpec, Block, Condition, Layer, Project, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { md5 } from './md5';
 import { encodeMp3 } from '../editor/audioBake';
@@ -731,7 +731,30 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
     text = { html: `<p>${xa(`${b.name || b.type} (Midline ${b.type} block, not converted)`)}</p>`, size: 14, color: 'C2410C', font: DEFAULT_FONT, align: 'center', valign: 'center', bold: false, inset: { l: 7, t: 3, r: 7, b: 3 } };
   }
   const t = textTail(b, text);
-  return `<${tag} ${head(b, g, z, '110855', tag)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}<stateLst />${paintBg(fill, line, lineW)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  // One copy of the shape per state, each with that state's colours. A
+  // trigger can only switch to a state the object actually has.
+  const copy = (st: StateStyle): string => {
+    const tt = text && st.textColor ? textTail(b, { ...text, color: hex6(st.textColor, text.color) }) : t;
+    const f = st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
+    const l = st.borderColor ? hex6(st.borderColor, line ?? '000000') : line;
+    return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+  };
+  const states = statesXml(b, copy);
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : 'not'}" vertAlign="${text ? valignAttr(text.valign) : 'not'}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+}
+
+// The <state> list for a block's built-in and custom states: Normal first,
+// then each state with a look, its shape copy drawn by `copy`.
+function statesXml(b: Block, copy: (st: StateStyle) => string): string {
+  const looks: [string, StateStyle][] = [];
+  for (const [k, st] of Object.entries(b.stateStyles ?? {})) if (st && STATE_OUT[k] && k !== 'normal' && k !== 'hidden') looks.push([STATE_OUT[k], st]);
+  for (const [k, st] of Object.entries(b.customStates ?? {})) if (st) looks.push([xa(k), st]);
+  if (!looks.length) return '';
+  const one = (name: string, inner: string) => {
+    const innerG = /g="([^"]+)"/.exec(inner)?.[1] ?? guid();
+    return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${inner}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
+  };
+  return one('Normal', copy({})) + looks.map(([name, st]) => one(name, copy(st))).join('');
 }
 
 // ---------- triggers ----------

@@ -56,13 +56,18 @@ const slide = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-1" name="Looks"
   <textBox g="t-list" name="List" rot="-1">${ctx()}<trigLst /><stateLst /><bG><noFill /></bG><loc l="40" t="330" r="300" b="400" /><animEffect />
     <text>${rich(`<Block><Style LeadingMargin="33.75"><ListStyle ListType="Bullet" BulletChar="&#8226;" /></Style>${span('First point', 'FontSize="12"')}</Block>`)}</text></textBox>
   <roundRectCallout g="s-bubble" name="Bubble" rot="-1">${ctx()}<trigLst /><stateLst /><bG>${fill('FFFFFF')}</bG><prstGeom><roundRectCallout vertexSet="true" showV="true"><v x="-0.13" y="0.08" /></roundRectCallout></prstGeom><loc l="500" t="100" r="800" b="240" /><animEffect /></roundRectCallout>
+  <textBox g="t-exact" name="Exact" rot="-1">${ctx()}<trigLst /><stateLst /><bG><noFill /></bG><loc l="320" t="400" r="600" b="440" /><animEffect />
+    <text>${rich(para('LineSpacingRule="Exactly" LineSpacing="14"', span('Tight lines', 'FontFamily="Arial" FontSize="14"')))}</text></textBox>
+  <rect g="s-check" name="Check" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateG="s-check" setStateName="Checked" />' })}</trigLst>
+    <stateLst><state name="Checked"><shapeLst><rect g="s-check-c"><bG>${fill('00AA55')}</bG><loc l="0" t="0" r="40" b="40" /></rect></shapeLst></state></stateLst>
+    <bG>${fill('DDDDDD')}</bG><loc l="620" t="400" r="660" b="440" /><animEffect /></rect>
   <star g="s-star" name="Star" rot="-1">${ctx()}<trigLst /><stateLst /><bG>${fill('117788')}</bG><prstGeom><star points="5" radius="0.38" /></prstGeom><loc l="400" t="300" r="480" b="380" /><animEffect /></star>
   <rect g="s-open" name="Open file" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'jumpToFileUrl', other: 'url="C:\\Users\\someone\\Desktop\\Plan.pdf"' })}${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateName="Hidden" /><frame frameStateG="ded656e9-96d2-4bb0-825c-2290fa8c4a2b" />' })}</trigLst><stateLst /><bG>${fill('222222')}</bG><loc l="500" t="460" r="600" b="500" /><animEffect /></rect>
 </shapeLst>
-<trigLst /><navData prev="true" next="false" submit="true" /></sld>`;
+<trigLst>${trig({ event: 'OnTimelineEvent', action: 'adjustVar', other: 'time="PT0S" varG="v-cue" op="ass" boolVal="True"' })}</trigLst><navData prev="true" next="false" submit="true" /></sld>`;
 
 const story = `<?xml version="1.0" encoding="utf-8"?><story>
-<varLst><var g="v-idea" name="IdeaText" dataType="string" val="" type="user" /></varLst>
+<varLst><var g="v-idea" name="IdeaText" dataType="string" val="" type="user" /><var g="v-cue" name="CueHit" dataType="bool" val="False" type="user" /></varLst>
 <mediaLst><mediaLst /></mediaLst>
 <sceneLst><scene g="sc1" name="Main" sceneType="scene"><sldIdLst><sldId>RA</sldId></sldIdLst></scene></sceneLst>
 <propLst><prop id="1"><sz w="960" h="540" /></prop></propLst>
@@ -133,6 +138,10 @@ check('Windows system colours resolve (window is white, windowtext black)', /col
 check('a bulleted paragraph is a list with its indent', /<ul style="padding-left: 22.5px; margin: 0;"><li/.test(by('List').props.html), by('List').props.html);
 const bubble = by('Bubble');
 eq('a callout tip is read from the body\'s top left; the block grows to hold the body in its top 70%', [bubble.props.kind, bubble.props.tail, bubble.h], ['calloutRoundRect', { x: -13, y: 5.6 }, 200]);
+// 14 pt exactly on 14 pt type is about 1 (the font size rounds to whole px).
+check('"Exactly" line spacing is kept even when tight', Math.abs(by('Exact').props.lineHeight - 1) < 0.03, by('Exact').props.lineHeight);
+eq('a custom state comes across with its look', by('Check').customStates?.Checked?.fill, '#00AA55');
+check('a cue at 0 s comes in', project.slides[0].timeline?.cues?.some((c) => c.time === 0));
 check('a star keeps its points', by('Star').props.kind === 'star' && by('Star').props.nodes?.length === 10);
 const hide = project.slides[0].triggers.find((t) => t.actions.some((a) => a.type === 'setPlayerButton'));
 const act = hide?.actions.find((a) => a.type === 'setPlayerButton');
@@ -152,6 +161,25 @@ eq('the field shows its prompt', await P.locator(`[data-block-id="${entry.id}"] 
 eq('lists keep their markers (the reset strips them)', await P.locator(`[data-block-id="${by('List').id}"] ul`).evaluate((el) => getComputedStyle(el).listStyleType), 'disc');
 const pad = await P.locator(`[data-block-id="${title.id}"] .text-block`).evaluate((el) => getComputedStyle(el).paddingTop);
 eq('a box with its own margins drops the default 8 px padding', pad, '0px');
+
+// The 0 s cue fires once the slide starts playing.
+await P.locator('.player-inspector-btn').click();
+await ed.waitForTimeout(600);
+const cueVal = (await P.locator('.player-inspector-row', { hasText: 'CueHit' }).locator('.player-inspector-val').innerText()).trim();
+eq('a trigger on a 0 s cue runs when the slide starts', cueVal, 'true');
+await ed.keyboard.press('Escape');
+await ed.evaluate(() => window.__uiStore.getState().setPreviewOpen(false));
+await ed.waitForTimeout(400);
+
+// Save as Storyline writes the custom state the trigger switches to.
+const JSZipX = JSZip;
+await ed.getByRole('button', { name: /^File/ }).click();
+const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+const { readFileSync } = await import('node:fs');
+const out = await JSZipX.loadAsync(readFileSync(await dl.path()));
+const slideXml = (await Promise.all(Object.keys(out.files).filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map((f) => out.file(f).async('string')))).join('');
+check('the exported slide holds a Checked state for the trigger to set', /<state [^>]*name="Checked"/.test(slideXml) && /setStateName="Checked"/.test(slideXml));
+check('the Checked copy carries its fill', /name="Checked"[\s\S]{0,4000}00AA55/.test(slideXml));
 
 await browser.close();
 finish();
