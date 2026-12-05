@@ -41,13 +41,16 @@ Needs: the `.story` file and its published output (or screenshots) from
 Storyline, and a Storyline 360 to open the exports in (Nathan's, or driven
 on his machine).
 
-Status (0.2.4-alpha): step 1 is under way on Nathan's 33-slide course.
-Slides 1 to 31 have been compared with their Review 360 build (clicked
-through, answering the gated activities) and match apart from font metrics
-where Gotham isn't installed; import notes are down from 84 to 5 (all
-PDFs that only exist in the published zip). Still to do: the two
-lightbox slides at the end, then step 2, which first needs cues, motion
-paths, resources and the imported looks written back out.
+Status (0.2.7-alpha): step 1 is done for slides 1 to 31 of Nathan's
+33-slide course (compared with its Review 360 build, clicking through and
+answering the gated activities); the two lightbox slides at the end are
+still to compare. Step 2 has its first half: Save as Storyline now writes
+cues, motion paths, state-change and emphasis triggers, real shape
+outlines, shadows, text spacing and resources, and the saved course opens
+in Midline again with all 1,398 objects matching. Still to do: get the
+saved file accepted by Storyline 360 itself (first try put up a message
+that has not been read yet), then styled buttons as real buttons, triggers
+with object-state conditions, and arc and circle motion paths.
 
 ## Next: the Storyline droplet (drop in, check, fix, get a fixed `.story`)
 
