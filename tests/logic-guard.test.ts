@@ -39,6 +39,7 @@ eq('a last slide a bank can move earlier is still flagged (Codex, #14)',
   bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 1, shuffle: false }), ['afterJump']);
 eq('a shuffled bank can move it too', bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 0, shuffle: true }), ['afterJump']);
 eq('a bank that draws all, in order, keeps it last', bankLast({ id: 'k', name: 'Bank', slideIds: ['b', 'e'], draw: 0, shuffle: false }), []);
+eq('a shuffled bank of one slide can\'t move it (Codex, #16)', bankLast({ id: 'k', name: 'Bank', slideIds: ['e'], draw: 0, shuffle: true }), []);
 eq('Previous on the first slide goes nowhere too',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'prevSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
     [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }]), slide('b', [])])),
