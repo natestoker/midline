@@ -39,6 +39,8 @@ function staysPut(project: Project, slideId: string): boolean {
   const bank = (project.banks ?? []).find((b) => b.slideIds.includes(slideId));
   if (!bank) return true;
   const size = bank.slideIds.filter((id) => project.slides.some((s) => s.id === id && !s.lightbox)).length;
+  // A one-slide bank can't reorder or drop anything (Codex, #16).
+  if (size <= 1) return true;
   const drawsAll = bank.draw <= 0 || bank.draw >= size;
   return drawsAll && !bank.shuffle;
 }

@@ -4,7 +4,7 @@ import type { BlockState, ConditionOperator } from '../schema/types';
 import type {
   Action, ActionType, Block, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
-import { useCurrentSlide, useProjectStore } from '../state/projectStore';
+import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { uid } from '../schema/factory';
 import { SELF_TARGET } from '../schema/types';
@@ -968,8 +968,11 @@ export function TriggersPanel() {
 
   // Triggers that act on a block (show, hide, state, audio...), test it in a
   // condition or watch its state.
+  // Showing or hiding the layer the block sits on counts too (Codex, #17).
+  const layerOf = (id: string) => slide.layers.find((l) => walkBlocks(l.blocks).some((b) => b.id === id))?.id;
   const touches = (t: Trigger, id: string) =>
     t.actions.some((a) => 'blockId' in a && (a.blockId === id || (a.blockId === SELF_TARGET && t.sourceBlockId === id))) ||
+    t.actions.some((a) => (a.type === 'showLayer' || a.type === 'hideLayer') && a.layerId === layerOf(id)) ||
     t.conditions.some((c) => c.blockId === id) ||
     (t.watchBlockIds ?? []).includes(id);
 

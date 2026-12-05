@@ -2281,3 +2281,16 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - Layout from Xogogy's interactions list.
 - Tests: new `triggers-scope` browser suite (scope, grouping, tree rows,
   count, Add on the object, reorder on and off, axe).
+
+# 0.2.3-alpha
+
+## Fixes from the Codex reviews on #16 and #17
+- **Triggers > This object** now includes triggers that show or hide the
+  layer the object sits on, since they decide whether it's visible.
+- **Logic Guard**: a shuffled question bank with only one slide can't move
+  it, so Next on the last slide (or Previous on the first) in such a bank
+  goes nowhere again and isn't flagged.
+- `light-theme` checks the grouped Triggers view, This object and the
+  inspector's Course cards in the light editor theme.
+- Tests: a one-slide-bank case in `logic-guard`, a layer case in
+  `triggers-scope`; both fail on the old code.
