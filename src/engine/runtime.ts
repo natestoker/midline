@@ -872,6 +872,10 @@ export class Runtime {
         };
         break;
       case 'goToSlide':
+        // A jump even when it lands on the slide it started from: the slide
+        // is entered afresh, so the rest of the event is dropped. Restart
+        // slide is the one re-entry that keeps going.
+        if (action.slideId === this.snapshot.slideId && this.project.slides.some((sl) => sl.id === action.slideId)) this.leaveEpoch++;
         this.enterSlide(action.slideId, depth);
         break;
       case 'setVariable':

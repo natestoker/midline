@@ -70,5 +70,14 @@ eq('only the new slide\'s load trigger ran after the jump', jr.getSnapshot().var
 eq('the Why? log shows the dropped trigger as skipped',
   jr.getWhy()[0].steps.map((st) => [st.triggerId, st.result]), [['j_go', 'ran'], ['j_load', 'ran'], ['j_later', 'left']]);
 
+// Go to slide aimed at the slide you are on is still a jump (Codex, #10).
+const selfJump = mk([slide('one', [blk('go')], [
+  { id: 'sj', event: 'onClick', sourceBlockId: 'go', conditions: [], actions: [{ type: 'goToSlide', slideId: 'one' }, { type: 'adjustVariable', variableId: 'v', delta: 1 }] },
+  { id: 'sj_later', event: 'onClick', sourceBlockId: 'go', conditions: [], actions: [{ type: 'adjustVariable', variableId: 'v', delta: 10 }] }
+])], vars);
+jr = new Runtime(selfJump);
+jr.clickBlock('go');
+eq('Go to slide (this slide) drops the rest of the event', jr.getSnapshot().variables.v, 40);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -2202,3 +2202,15 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - The Course report gets an accessibility check in the light editor theme.
 - Tests: `course-settings` checks the hover and emphasis in the preview and
   Try it in Preview; `light-theme` adds the Course report.
+
+# v6.56
+
+## Fixes from the Codex reviews on #10 and #11
+- **Go to slide** aimed at the slide you're on now ends the event like any
+  other jump. Restart slide still carries on.
+- **Logic Guard** no longer flags actions after Next on the last slide or
+  Previous on the first: those go nowhere, so the actions do run.
+- **Test course** only presses Submit when a learner could (shown, not
+  disabled by the slide or a trigger), and only clicks what's above an open
+  modal layer.
+- Tests: new cases in `why-log`, `logic-guard` and `autopilot`.

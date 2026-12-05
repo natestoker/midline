@@ -84,9 +84,20 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
     return settings.next.show;
   };
   const nextUsable = (s: Slide) => nextShown(s) && s.nav?.next !== 'disable' && rt.isPlayerButtonEnabled('next');
-  const visibleBlocks = (s: Slide) =>
-    s.layers.filter((l) => rt.isLayerVisible(l.id)).flatMap((l) => walk(l.blocks))
+  // Only what a learner can reach: a visible modal layer makes the layers
+  // under it inert in the player, so their blocks are out of reach.
+  const visibleBlocks = (s: Slide) => {
+    const modalIndex = s.layers.reduce((acc, l, i) => (l.modal && i > 0 && rt.isLayerVisible(l.id) ? i : acc), -1);
+    return s.layers.filter((l, i) => i >= modalIndex && rt.isLayerVisible(l.id)).flatMap((l) => walk(l.blocks))
       .filter((b) => rt.isBlockVisible(b.id) && rt.getBlockState(b.id) !== 'hidden' && rt.getBlockState(b.id) !== 'disabled');
+  };
+  // Submit as the player shows it: course setting, slide override, and
+  // whether a trigger has disabled it.
+  const submitUsable = (s: Slide) => {
+    const o = s.nav?.submit;
+    const shown = o === 'hide' ? false : o === 'show' || o === 'disable' ? true : settings.submit.show;
+    return shown && o !== 'disable' && rt.isPlayerButtonEnabled('submit');
+  };
 
   // Answer every question on the slide, right or wrong.
   const answer = (s: Slide) => {
@@ -126,7 +137,7 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
 
     answer(s);
     if (slideOf().id !== s.id) continue;
-    if (s.triggers.some((t) => t.event === 'onSubmit') || settings.submit.show) {
+    if (submitUsable(s)) {
       rt.submit();
       if (slideOf().id !== s.id) continue;
     }
