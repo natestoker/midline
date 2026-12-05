@@ -6,6 +6,12 @@ import { createLayer, uid } from '../schema/factory';
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { md5 } from './md5';
 
+// SHA-256 as lowercase hex, for media hashed by newer Storyline builds.
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 // Articulate Storyline import. A .story file is a zip of XML (the same
 // package family as .pptx):
 //   story/story.xml            variables, scenes (slide order), media list
@@ -1174,17 +1180,29 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   }
   const points = num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10);
 
-  // Media: checksum -> file, then asset id -> checksum.
+  // Media: checksum -> file, then asset id -> checksum. Older Storyline
+  // builds write md5Checksum/stream (MD5); newer builds write
+  // checksum/stream (SHA-256), so both are indexed. A few entries carry no
+  // hash at all; those fall back to the one media file of the same size.
+  // (SHA-256 and the size fallback per CourseCraft's format notes,
+  // github.com/ad1-kamath/coursecraft docs/formats/story/package.md.)
   const byHash = new Map<string, string>();
+  const bySize = new Map<number, string[]>();
   for (const path of Object.keys(zip.files)) {
     if (!/^story\/media\/[^/]+\.(png|jpe?g|gif|svg|webp|bmp|mp3|m4a|wav|ogg|mp4|mpeg|webm|mov|vtt)$/i.test(path)) continue;
-    byHash.set(md5(await zip.file(path)!.async('uint8array')), path);
+    const bytes = await zip.file(path)!.async('uint8array');
+    byHash.set(md5(bytes), path);
+    byHash.set(await sha256(bytes), path);
+    bySize.set(bytes.length, [...(bySize.get(bytes.length) ?? []), path]);
   }
   const mediaEls = ['media', 'svgasset', 'audio', 'video'].flatMap((tag) => Array.from(story.getElementsByTagName(tag)));
   for (const m of mediaEls) {
-    const hash = kid(kid(m, 'md5Checksum'), 'stream')?.textContent?.trim();
     const g = m.getAttribute('g');
-    if (g && hash && byHash.has(hash)) ctx.mediaByAsset.set(g, byHash.get(hash)!);
+    if (!g) continue;
+    const hash = (kid(kid(m, 'md5Checksum'), 'stream') ?? kid(kid(m, 'checksum'), 'stream'))?.textContent?.trim().toLowerCase();
+    if (hash && byHash.has(hash)) { ctx.mediaByAsset.set(g, byHash.get(hash)!); continue; }
+    const same = bySize.get(num(m, 'bytes', -1));
+    if (same?.length === 1) ctx.mediaByAsset.set(g, same[0]);
   }
 
   // Slide order: scenes in story.xml hold relationship ids; the rels file maps them to parts.

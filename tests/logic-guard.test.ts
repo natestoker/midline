@@ -20,9 +20,13 @@ eq('layer shown after a jump is flagged',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
     [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }]), slide('b', [])])),
   ['afterJump']);
-eq('a variable set after a jump is fine',
+eq('a variable set after a jump is flagged too (it never runs)',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'setVariable', variableId: 'v', value: 1 }], { sourceBlockId: 'b1' })]), slide('b', [])],
     [{ id: 'v', name: 'Count', type: 'number', defaultValue: 0 }])),
+  ['afterJump']);
+eq('actions after Restart slide are fine (it re-enters the same slide)',
+  kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'restartSlide' }, { type: 'showLayer', layerId: 'L' }], { sourceBlockId: 'b1' })],
+    [{ id: 'L', name: 'Pop', visibleByDefault: false, blocks: [] }])])),
   []);
 eq('a disabled trigger is ignored',
   kinds(mk([slide('a', [blk('b1')], [trig('onClick', [{ type: 'nextSlide' }, { type: 'hideBlock', blockId: 'b1' }], { sourceBlockId: 'b1', enabled: false })])])),

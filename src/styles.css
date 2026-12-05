@@ -1632,7 +1632,7 @@ select.input { appearance: auto; }
 .player-why-step { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; color: var(--text); }
 .player-why-tag { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); white-space: nowrap; }
 .player-why-step.why-ran .player-why-tag { color: var(--accent); }
-.player-why-step.why-conditions .player-why-tag, .player-why-step.why-off .player-why-tag { color: #f0a35e; }
+.player-why-step.why-conditions .player-why-tag, .player-why-step.why-off .player-why-tag, .player-why-step.why-left .player-why-tag { color: #f0a35e; }
 .player-why-text { line-height: 1.4; }
 .player-why-reason { display: block; color: var(--muted); margin-top: 2px; }
 .player-why-open { grid-column: 2; justify-self: start; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }

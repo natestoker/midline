@@ -38,7 +38,9 @@ export interface RuntimeSnapshot {
 // nothing for it.
 export interface WhyStep {
   triggerId: string;
-  result: 'ran' | 'off' | 'conditions';
+  // 'left': never looked at, because an earlier action in the same event
+  // left the slide (or exited the course).
+  result: 'ran' | 'off' | 'conditions' | 'left';
   failed?: { index: number; saw: VariableValue | BlockState | null }[];
 }
 export interface WhyEvent {
@@ -161,6 +163,13 @@ export class Runtime {
   // Triggers that can fire right now: the slide's own, plus those of an open
   // lightbox slide.
   // Why? log ---------------------------------------------------------------
+  // Bumped whenever the learner leaves the slide (a jump to another slide,
+  // or exit). Running triggers compare it to the value they started with:
+  // once the slide has been left, the rest of the event is dropped, the way
+  // Storyline (and CourseCraft's runtime spec) work. Restarting the same
+  // slide does not bump it, so actions after "Restart slide" still run.
+  private leaveEpoch = 0;
+
   private whyOn = false;
   private whyLog: WhyEvent[] = [];
   private whyNow: WhyEvent | null = null;
@@ -537,6 +546,7 @@ export class Runtime {
   enterSlide(slideId: string, depth = 0): void {
     const slide = this.project.slides.find((s) => s.id === slideId);
     if (!slide) return;
+    if (slideId !== this.snapshot.slideId) this.leaveEpoch++;
     this.lightboxId = null;
     const layerVisible: Record<string, boolean> = {};
     for (const layer of slide.layers) layerVisible[layer.id] = layer.visibleByDefault;
@@ -807,11 +817,20 @@ export class Runtime {
       console.warn('Midline runtime: trigger depth cap reached, stopping.');
       return;
     }
+    const epoch = this.leaveEpoch;
     for (const trigger of triggers) {
+      if (this.leaveEpoch !== epoch) {
+        // An earlier trigger left the slide: the rest of this event is dropped.
+        if (this.whyNow) this.whyNow.steps.push({ triggerId: trigger.id, result: 'left' });
+        continue;
+      }
       this.whyStep(trigger);
       if (trigger.enabled === false) continue;
       if (!this.conditionsPass(trigger.conditions, trigger.conditionLogic ?? 'and')) continue;
-      for (const action of trigger.actions) this.applyAction(action, depth + 1, trigger.sourceBlockId);
+      for (const action of trigger.actions) {
+        this.applyAction(action, depth + 1, trigger.sourceBlockId);
+        if (this.leaveEpoch !== epoch) break;
+      }
     }
   }
 
@@ -941,6 +960,7 @@ export class Runtime {
         break;
       case 'executeJs':
       case 'exitCourse':
+        if (action.type === 'exitCourse') this.leaveEpoch++;
         // Both need the live page (script scope with gsap, the tracking
         // adapter, the window), which the Player owns.
         this.emitEffect(action);

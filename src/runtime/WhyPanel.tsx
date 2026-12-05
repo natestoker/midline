@@ -67,13 +67,14 @@ function Step({ project, step, onOpen }: { project: Project; step: WhyStep; onOp
   const hit = findTrigger(project, step.triggerId);
   if (!hit) return null;
   const { slide, trigger } = hit;
-  const label = step.result === 'ran' ? 'Ran' : step.result === 'off' ? 'Off' : "Didn't run";
+  const label = step.result === 'ran' ? 'Ran' : step.result === 'off' ? 'Off' : step.result === 'left' ? 'Skipped' : "Didn't run";
   return (
     <li className={`player-why-step why-${step.result}`}>
       <span className="player-why-tag">{label}</span>
       <span className="player-why-text">
         {describeTrigger(trigger, slide, project).replace(/^Off: /, '')}
         {step.result === 'off' && <span className="player-why-reason">It is switched off in the editor.</span>}
+        {step.result === 'left' && <span className="player-why-reason">An earlier trigger left the slide, so the rest of this event was dropped.</span>}
         {step.failed?.map((f) => {
           const c = trigger.conditions[f.index];
           if (!c) return null;

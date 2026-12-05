@@ -2110,3 +2110,31 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   `describeCondition` in `src/engine/describeTrigger.ts`.
 - Tests: `logic-guard` and `why-log` unit tests, and a `why-panel` browser
   suite.
+
+# v6.52
+
+## Leaving the slide ends the trigger, the way Storyline does
+- Once an action leaves the slide (Go to slide, Next slide, Previous slide,
+  Exit course), the rest of that event is dropped: later actions in the same
+  trigger and later triggers for the same click, key or button. Before, they
+  kept running, on the new slide. The new slide's own "when the slide loads"
+  triggers still run.
+- **Restart slide is not a jump.** It re-enters the same slide, and actions
+  after it still run, so a trigger can restart the slide and then show a
+  layer.
+- Next or Previous on the last or first slide goes nowhere, so the event
+  goes on.
+- The Why? panel lists dropped triggers as **Skipped**.
+- Logic Guard's first check now flags any action after a jump ("Actions
+  after a jump never run"), and no longer flags actions after Restart slide.
+  Thanks to the Codex review on #9 for the Restart slide catch.
+
+## Opening newer Storyline files: pictures found by SHA-256
+- Newer Storyline builds record each picture's checksum as SHA-256
+  (`checksum`) where older ones used MD5 (`md5Checksum`). Open Storyline now
+  reads both, so pictures from newer files no longer go missing.
+- An entry with no checksum at all falls back to the one media file of the
+  same size.
+- Both come from CourseCraft's `.story` format notes.
+- Tests: new runtime cases in `why-log`, updated `logic-guard`, and two new
+  pictures in the `story-import` browser suite.
