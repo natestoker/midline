@@ -24,6 +24,20 @@ await page.waitForTimeout(200);
 eq('turning on the progress bar shows it in the preview', await page.locator('.cs-pv-progress').count(), 1);
 eq('axe: Player section', await axeViolations(page, '.cs-root'), []);
 
+// ---- Player: the hover effect and the Next emphasis can be tried in the live preview
+await page.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.player.buttonHover = 'scale'; p.player.buttonEmphasis = 'pulse'; }));
+await page.waitForTimeout(250);
+const pvNext = page.locator('.cs-pv-nav .cs-pv-btn', { hasText: 'Continue' });
+await pvNext.hover({ force: true }); // it pulses, so it is never 'stable'
+await page.waitForTimeout(400);
+const fx = await pvNext.evaluate((el) => ({ anim: getComputedStyle(el).animationName, wrap: el.closest('.cs-pv').className }));
+check('the preview carries the hover and emphasis classes', fx.wrap.includes('btnfx-hover-scale') && fx.wrap.includes('btnfx-emph-pulse'), fx.wrap);
+eq('the Next emphasis plays in the preview', fx.anim, 'efx-btn-pulse');
+const back = page.locator('.cs-pv-nav .cs-pv-btn').first();
+await back.hover({ force: true });
+await page.waitForTimeout(400);
+check('hovering a button scales it', (await back.evaluate((el) => getComputedStyle(el).transform)) !== 'none');
+
 // ---- Glossary: empty state, paste a list, count badge
 await nav('Glossary').click();
 await page.waitForTimeout(200);
@@ -59,6 +73,15 @@ await page.waitForTimeout(200);
 eq('reopening remembers nothing odd: it opens on Theme', (await page.locator('.cs-nav-item.active').innerText()).includes('Theme'), true);
 await page.locator('.cs-done').click();
 eq('Done closes it', await page.locator('.cs-root').count(), 0);
+
+// ---- Try it in Preview opens the real player from slide 1
+await page.getByRole('button', { name: 'Course', exact: true }).click();
+await page.waitForSelector('.cs-root');
+await nav('Player').click();
+await page.waitForTimeout(200);
+await page.locator('.cs-pv-try').click();
+await page.waitForTimeout(600);
+eq('Try it in Preview closes settings and opens Preview', [await page.locator('.cs-root').count(), await page.locator('.preview-overlay .player').count()], [0, 1]);
 
 await browser.close();
 finish();

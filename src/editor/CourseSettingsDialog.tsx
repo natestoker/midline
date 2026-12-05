@@ -125,7 +125,7 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
   const outline = player.buttonStyle === 'outline';
   const btn = (label: string, primary: boolean) => (
     <span
-      className="cs-pv-btn"
+      className={`cs-pv-btn player-chrome-btn${primary ? ' accent' : ''}`}
       style={{
         borderRadius: radius,
         background: primary && !outline ? accent : 'transparent',
@@ -143,7 +143,14 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
   );
   const caption = <span className="cs-pv-caption">{slideName} · 1 / {total}</span>;
   return (
-    <div className={`cs-pv${light ? '' : ' dark-scope'}`} style={{ background: light ? '#eef1ee' : '#0d100e' }} aria-hidden="true">
+    // The real player's effect classes, so the hover effect works under the
+    // pointer here and the Next / Submit emphasis plays, without opening
+    // Preview.
+    <div
+      className={`cs-pv${light ? '' : ' dark-scope'} btnfx-hover-${player.buttonHover ?? 'none'} btnfx-emph-${player.buttonEmphasis ?? 'none'}`}
+      style={{ background: light ? '#eef1ee' : '#0d100e', ['--player-accent' as string]: accent } as React.CSSProperties}
+      aria-hidden="true"
+    >
       {player.titlePosition === 'top' && <div className="cs-pv-title" style={{ color: accent }}>Course title</div>}
       <div className="cs-pv-stage">
         {player.menu.show && <span className="cs-pv-menu" style={{ borderColor: light ? '#b9c2bc' : '#3b463f' }}><Lucide name="layout-list" size={12} /></span>}
@@ -218,7 +225,10 @@ function PlayerSection() {
       <aside className="cs-split-side">
         <h3 className="cs-label">Live preview</h3>
         <PlayerPreview player={player} accent={accent} slideName={project.slides[0]?.name ?? 'Slide'} total={project.slides.length} />
-        <p className="cs-note">Updates as settings change, so you don't need to open Preview to check a label.</p>
+        <p className="cs-note">Updates as settings change. Point at the buttons to try the hover effect; the Next / Submit emphasis plays here all the time.</p>
+        <button type="button" className="btn btn-ghost cs-pv-try" onClick={() => { useUiStore.getState().setCourseSettings(null); useUiStore.getState().setPreviewPhone(false); useUiStore.getState().setPreviewOpen(true, project.slides[0]?.id ?? null); }}>
+          <Lucide name="play" size={13} /> Try it in Preview
+        </button>
       </aside>
     </div>
   );

@@ -2190,3 +2190,15 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
 - ROADMAP: the review site now includes hooking into review services people
   already use (ReviewMyElearning, SCORM Cloud) and pulling comments back.
 - Tests: `course-report` unit tests and browser suite.
+
+# v6.55
+
+## Try the player's button effects in Course settings
+- The **Live preview** in Course settings > Player now uses the player's own
+  button effects: point at its buttons to try the **hover effect**, and the
+  **Next / Submit emphasis** plays there as you change it.
+- **Try it in Preview** under the preview closes Course settings and opens
+  the course in Preview from slide 1.
+- The Course report gets an accessibility check in the light editor theme.
+- Tests: `course-settings` checks the hover and emphasis in the preview and
+  Try it in Preview; `light-theme` adds the Course report.

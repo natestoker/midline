@@ -53,6 +53,12 @@ await page.waitForSelector('.pd-root');
 eq('axe: Publish dialog, light', await axeViolations(page, '.pd-root'), []);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
+await page.locator('.report-btn').click();
+await page.waitForSelector('.cr-root');
+eq('axe: Course report, light', await axeViolations(page, '.cr-root'), []);
+if (process.env.SHOT) await page.locator('.modal-content').screenshot({ path: process.env.SHOT });
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
 
 // ---- the switch on the View tab, and that the choice is remembered
 await page.locator('.ribbon-tab, [role="tab"]', { hasText: 'View' }).first().click();
