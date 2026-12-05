@@ -4544,3 +4544,32 @@ label.cs-line { cursor: default; }
    own classes for the hover and emphasis effects; keep the mock's size. */
 .cs-pv .cs-pv-btn.player-chrome-btn { padding: 3px 9px; font-size: 10px; min-height: 0; cursor: pointer; }
 .cs-pv-try { margin-top: var(--sp-2); display: inline-flex; align-items: center; gap: 6px; }
+
+/* Inspect tab: Object / Slide / Course switcher, find a setting, counts (v6.57) */
+.inspect { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.insp-scope { display: flex; margin: var(--sp-2) var(--sp-3) 0; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; flex: none; }
+.insp-scope-btn { flex: 1; font: inherit; font-size: var(--fs-sm); padding: 6px 8px; border: 0; background: transparent; color: var(--text-soft); cursor: pointer; }
+.insp-scope-btn + .insp-scope-btn { border-left: 1px solid var(--border); }
+.insp-scope-btn.on { background: var(--accent-dim); color: var(--text); font-weight: 600; }
+.insp-scope-btn:disabled { color: var(--muted); cursor: default; opacity: .6; }
+.insp-scope-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.insp-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) 0; flex: none; }
+.insp-head-text { min-width: 0; flex: 1; }
+.insp-head-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-head-sub { font-size: var(--fs-sm); color: var(--muted); }
+.insp-find { display: flex; align-items: center; gap: 6px; margin: var(--sp-2) var(--sp-3); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg); color: var(--muted); flex: none; }
+.insp-find:focus-within { border-color: var(--accent); }
+.insp-find-input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); padding: 6px 0; outline: none; }
+.insp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.insp-body > .panel-scroll { flex: 1; }
+.insp-foot { display: flex; flex-wrap: wrap; gap: 4px var(--sp-3); padding: 6px var(--sp-3); border-top: 1px solid var(--border-soft); font: 500 var(--fs-micro)/1.4 var(--mono); color: var(--muted); flex: none; }
+.insp-cards { display: flex; flex-direction: column; gap: var(--sp-2); }
+.insp-card { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px var(--sp-2); width: 100%; text-align: left; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+.insp-card:hover { border-color: var(--accent); }
+.insp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.insp-card > svg { grid-column: 2; grid-row: 1 / span 2; color: var(--muted); }
+.insp-card-title { font-size: var(--fs-md); font-weight: 600; }
+.insp-card-status { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-soft); }
+.insp-card-dot { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--success, var(--accent)); flex: none; }
+.insp-card-status.warn { color: var(--warning); }
+.insp-card-status.warn .insp-card-dot { background: var(--warning); }

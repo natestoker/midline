@@ -98,14 +98,19 @@ export function buildCourseReport(project: Project, target = 'scorm12', now = ne
     title: project.title,
     target,
     createdAt: now.toISOString(),
-    stats: {
-      slides: project.slides.length,
-      objects: project.slides.reduce((n, s) => n + s.layers.reduce((m, l) => m + walk(l.blocks).length, 0), 0),
-      triggers: project.slides.reduce((n, s) => n + s.triggers.length, 0),
-      assets: collectMedia(project).media.length
-    },
+    stats: courseStats(project),
     items,
     autopilot
+  };
+}
+
+// Counts shown in the report header and the inspector footer.
+export function courseStats(project: Project): CourseReport['stats'] {
+  return {
+    slides: project.slides.length,
+    objects: project.slides.reduce((n, s) => n + s.layers.reduce((m, l) => m + walk(l.blocks).length, 0), 0),
+    triggers: project.slides.reduce((n, s) => n + s.triggers.length, 0),
+    assets: collectMedia(project).media.length
   };
 }
 

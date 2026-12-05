@@ -2214,3 +2214,26 @@ open-source authoring tool. Only the ideas were borrowed; the code is new.
   disabled by the slide or a trigger), and only clicks what's above an open
   modal layer.
 - Tests: new cases in `why-log`, `logic-guard` and `autopilot`.
+
+# v6.57
+
+## One inspector for the object, the slide and the course
+- The **Inspect** tab has an **Object / Slide / Course** switcher at the top.
+  It follows the canvas: pick something and it shows the object; clear the
+  selection and it goes back to the slide. You can pick Slide or Course at
+  any time.
+- A header names what you're looking at ("Start button", "Button · Base
+  layer"), with the lock button beside it.
+- **Find a setting** filters the sections below it and opens the ones that
+  match ("rotation" leaves Layout; "auto-advance" leaves Timeline).
+- The slide's settings now fold into sections like an object's.
+- **Effects** and **Animate** show how many effects and animations the
+  object has.
+- **Course** is a list of cards with a status line each: Completion and
+  reporting (flagged when it isn't set up), Player, Theme, Question banks,
+  Resources and glossary, Variables and the Course report. Each opens where
+  that setting lives.
+- The foot of the panel counts slides, objects, interactions and media.
+- Layout from Xogogy's inspector.
+- Tests: new `inspect-panel` browser suite (switching, header, counts, find,
+  cards, foot counts, axe).
