@@ -23,6 +23,46 @@ During beta, breaking changes to the project file need a migration and a
 changelog note. `1.0.0` comes when beta has gone a few releases with no
 data-loss or publish bugs.
 
+## Next: a perfect Storyline round trip, from a real finished course
+
+Nathan has a finished Storyline course to use as the test file.
+
+1. **Import until it's right.** Open it in Midline, compare every slide with
+   Storyline's own published output (layout, text, fonts, layers, states,
+   timing, triggers, variables, quiz), fix what doesn't match, and repeat
+   until nothing does. Each fix gets a test built from the file's own
+   structure, so it can't come back.
+2. **Out and back in.** Build the same course in Midline, Save as Storyline,
+   and open the result in Storyline 360: no repair prompt, nothing missing,
+   it previews and publishes. Then open that file in Midline again and
+   check it matches. Storyline is the judge on every step.
+
+Needs: the `.story` file and its published output (or screenshots) from
+Storyline, and a Storyline 360 to open the exports in (Nathan's, or driven
+on his machine).
+
+## Next: the Storyline droplet (drop in, check, fix, get a fixed `.story`)
+
+A small page that works without AI: drop a `.story` file on it and get back
+a report and a fixed copy.
+
+1. **Drop.** Open the file the way Open Storyline does, all in the browser.
+2. **Check.** Run Test course and the Course report: stuck slides, loops,
+   completion and resume problems, actions after a jump, layers nobody can
+   close, missing alt text and the other checks.
+3. **Fix.** Fixes that are safe to make without a person (alt text from the
+   object name, moving an action above the jump it follows, a close button
+   for a layer, a missing completion trigger) are listed with a tick box
+   each, all on by default. Anything that needs judgement stays in the
+   report.
+4. **Write back.** Patch only those changes into the original file and leave
+   everything else byte for byte, as in Phase 2 below. Download the fixed
+   `.story` plus the report, open it in Storyline.
+
+It reuses Midline's importer, Test course, Course report and `.story`
+writer, so it is mostly a new front page. Built after the round trip above
+proves the writer is safe.
+
 ## Next: open and save Storyline `.story` projects
 
 **Goal.** Open a Storyline 360 `.story` file in Midline and edit it. Later, write changes back into a `.story` that Storyline opens without complaint.

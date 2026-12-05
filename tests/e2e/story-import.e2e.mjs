@@ -203,7 +203,11 @@ const P = ed.locator('.preview-overlay');
 await P.locator('.player-inspector-btn').click();
 const value = async (name) => (await P.locator('.player-inspector-row', { hasText: name }).locator('.player-inspector-val').innerText()).trim();
 eq('seenIntro starts false', await value('seenIntro'), 'false');
-await P.locator('.player-block.clickable').nth(2).click({ force: true });
+// Click Info by its id: the Live values panel docks beside the slide and
+// rescales it, so a position-based click can land before the layout settles.
+const infoId = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((x) => x.name === 'Info').id);
+await ed.waitForTimeout(300);
+await P.locator(`[data-block-id="${infoId}"]`).click({ force: true });
 await ed.waitForTimeout(500);
 check('clicking Info shows the layer', (await P.locator('.player-stage').innerText()).includes('More about this'));
 eq('showing the layer ran its trigger', await value('seenIntro'), 'true');
