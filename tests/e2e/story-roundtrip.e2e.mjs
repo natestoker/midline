@@ -50,6 +50,8 @@ const project = {
         shape('b-shadow', 'Shadowed', 740, 150, 120, 60, {}, { shadow: { color: '#AA5533', opacity: 0.5, blur: 4, distance: 6, angle: 45 } }),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
+        // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
+        shape('b-late', 'Late mover', 160, 260, 80, 40, {}, { timing: { start: 4 }, motion: { preset: 'line', vector: { x: 30, y: 0 }, start: 1.5, duration: 1, ease: 'back.out(1.7)' } }),
         shape('b-card1', 'Card one', 40, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         shape('b-card2', 'Card two', 180, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900 } },
@@ -82,9 +84,10 @@ const move = /<data [^>]*event="OnTimelineEvent" action="Move"[\s\S]*?<\/data>/.
 check('the cue trigger names its marker and repeats the time', /time="PT2\.5S" cuePoint="1"/.test(move), move.slice(-500));
 // Motion paths.
 const paths = [...xml.matchAll(/<linePath g="([^"]+)"[^>]*shapeG="([^"]+)" aniDur="PT([\d.]+)S"[^>]*easingDir="(\w+)" easingType="(\w+)" dir="(\w)"[\s\S]*?<loc l="0" t="0" r="([-\d.]+)" b="([-\d.]+)" \/>/g)];
-eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20']]);
+eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'back', 'r', '30', '0']]);
 check('the Move trigger points at the shape and its path', move.includes(`moveG="${g('Mover')}" motionPathG="${paths[0]?.[1]}"`));
 check('a path that runs on the clock gets a trigger at its start time', new RegExp(`moveG="${g('Auto mover')}" motionPathG="${paths[1]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
+check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 // State change and emphasis.
 const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] ?? '';
 check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));

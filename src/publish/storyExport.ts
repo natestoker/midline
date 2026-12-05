@@ -243,7 +243,9 @@ function resourceIcon(): string {
 const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quart', power4: 'quint', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' };
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
-  const [name, dir] = (m.ease || 'power2.inOut').split('.');
+  // "back.out(1.7)": the family, then the direction with its parameters.
+  const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
+  const dir = rawDir.replace(/\(.*$/, '');
   const type = EASE_OUT[name];
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
@@ -1664,7 +1666,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
       if (b.motion.loop) warn(ctx, 'a looping motion path plays once in Storyline');
       if (b.motion.trigger) continue;
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
-      const at = Math.round(((b.timing?.start ?? 0) + (b.motion.start ?? 0)) * 1000);
+      // The motion's start is already slide time, not time after the block appears.
+      const at = Math.round((b.motion.start ?? 0) * 1000);
       const owner = li === 0 ? g : ctx.layerG.get(layer.id)!;
       if (li > 0 || at <= 0) {
         if (li > 0 && at > 0) warn(ctx, 'a timed motion path on a layer starts when the layer shows');
