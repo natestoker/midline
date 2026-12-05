@@ -35,6 +35,7 @@ const project = {
     triggers: [
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -51,10 +52,10 @@ const project = {
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
-        shape('b-late', 'Late mover', 160, 260, 80, 40, {}, { timing: { start: 4 }, motion: { preset: 'line', vector: { x: 30, y: 0 }, start: 1.5, duration: 1, ease: 'back.out(1.7)' } }),
+        shape('b-late', 'Late mover', 160, 260, 80, 40, {}, { timing: { start: 4 }, motion: { preset: 'line', vector: { x: 5, y: -30 }, start: 1.5, duration: 1, ease: 'back.out(1.7)' } }),
         shape('b-card1', 'Card one', 40, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         shape('b-card2', 'Card two', 180, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
-        { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900 } },
+        { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] } },
         { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
       ]
     }]
@@ -68,7 +69,7 @@ const path = await download.path();
 if (process.env.STORY_OUT) copyFileSync(path, process.env.STORY_OUT);
 await ed.waitForSelector('.story-report');
 const report = (await ed.locator('.story-report').innerText()).toLowerCase();
-check('nothing here is reported as left out or saved as a rectangle', !/left out|saved as a rectangle|execute javascript/.test(report), report.slice(0, 600));
+check('the only thing reported is the scoring mark', /mark the answer right or wrong/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes/.test(report), report.slice(0, 600));
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));
@@ -76,6 +77,7 @@ const text = async (p) => (await zip.file(p).async('string')).replace(/^\uFEFF/,
 const names = Object.keys(zip.files);
 const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map(text))).join('');
 const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const btnTrigs = () => /<roundRect [^>]*name="Start"[\s\S]*?<\/trigLst>/.exec(xml)?.[0] ?? '';
 const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
 
 // Cue points and the triggers on them.
@@ -84,7 +86,7 @@ const move = /<data [^>]*event="OnTimelineEvent" action="Move"[\s\S]*?<\/data>/.
 check('the cue trigger names its marker and repeats the time', /time="PT2\.5S" cuePoint="1"/.test(move), move.slice(-500));
 // Motion paths.
 const paths = [...xml.matchAll(/<linePath g="([^"]+)"[^>]*shapeG="([^"]+)" aniDur="PT([\d.]+)S"[^>]*easingDir="(\w+)" easingType="(\w+)" dir="(\w)"[\s\S]*?<loc l="0" t="0" r="([-\d.]+)" b="([-\d.]+)" \/>/g)];
-eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'back', 'r', '30', '0']]);
+eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'back', 'u', '5', '-30']]);
 check('the Move trigger points at the shape and its path', move.includes(`moveG="${g('Mover')}" motionPathG="${paths[0]?.[1]}"`));
 check('a path that runs on the clock gets a trigger at its start time', new RegExp(`moveG="${g('Auto mover')}" motionPathG="${paths[1]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
@@ -93,6 +95,10 @@ const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] 
 check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));
 const emph = /<emphasisAnimationData ShapeGuid="([^"]+)" EmphasisAnimationGuid="([^"]+)" \/><frame/.exec(xml);
 check('the emphasis trigger names the star and an animation the star owns', Boolean(emph) && emph[1] === g('Star') && new RegExp(`<star g="${emph[1]}"[\\s\\S]*?<animEffect><emphAnims><teeterEmphasisAnimation g="${emph[2]}"`).test(xml));
+// Object-state conditions.
+const cond = /<data [^>]*event="OnClick" action="adjustVar"[\s\S]*?<\/data><condLst>([\s\S]*?)<\/condLst>/.exec(btnTrigs())?.[1] ?? '';
+check('"is selected" and "is not selected" are state conditions on the right objects', new RegExp(`dataType="state" andOr="and"><shapeState shapeG="${g('Card one')}" op="eq" name="Selected" />[\\s\\S]*dataType="state" andOr="and"><shapeState shapeG="${g('Card two')}" op="noteq" name="Selected" />`).test(cond), cond.slice(0, 700));
+check('the scoring mark writes no trigger of its own', !/Midline action with no Storyline equivalent/.test(xml));
 // Shapes.
 check('the star keeps its points and depth', /<prstGeom><star vertexSet="false" radius="0\.4" points="5" \/>/.test(xml), /<prstGeom><star[^>]*>/.exec(xml)?.[0]);
 const merged = /<mergedShape [^>]*name="Leaf"[^>]*mergeAction="exclude" fromFreeformImport="true">[\s\S]*?<pathPoints>([\s\S]*?)<\/pathPoints><pathTypes>([^<]+)</.exec(xml);
@@ -112,6 +118,8 @@ check('line spacing is a multiple of single', /LineSpacingRule="Multiple" LineSp
 check('a box with its own margins keeps them (no added padding)', /<textBox [^>]*name="Words"[\s\S]*?<textMargin l="9" t="3" r="12" b="5" \/>/.test(xml));
 // Button and text field.
 const btn = /<roundRect [^>]*name="Start"[\s\S]*?<\/roundRect>/.exec(xml)?.[0] ?? '';
+const bar = /<state [^>]*name="Normal"[\s\S]*?<shapeLst><roundRect [\s\S]*?<\/roundRect><rect [^>]*name="Rectangle"[^>]*acc="false"[\s\S]*?<srgbClr val="CC1133" \/>[\s\S]*?<loc l="7" t="2\.8" r="21" b="53\.2" \/>/.test(xml.slice(xml.search(/<roundRect [^>]*name="Start"/)));
+check('the button\'s accent bar is a shape inside its Normal state', /^<roundRect [^>]*initState="Normal"/.test(btn) && bar, btn.slice(0, 300));
 check('the button keeps its square corners, font and spacing', /<roundRect vertexSet="true" radius="0" \/>/.test(btn) && /FontFamily="Arial Black"/.test(un(btn)) && /Spacing="3"/.test(un(btn)), un(btn).slice(0, 400));
 const field = /<textEntry [^>]*name="Idea"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
 check('the text field keeps its fill, no line, font, colour and margins', field.includes('<srgbClr val="FFF8E0" />') && field.includes('<noLine />') && /FontFamily="Arial"[^>]*ForegroundColor="#333333"/.test(un(field)) && field.includes('<textMargin l="4" t="1" r="10" b="4" />'), un(field).slice(0, 600));
@@ -145,6 +153,8 @@ const am = by('Auto mover')?.motion;
 check('the clock-driven path keeps its move and easing', Boolean(am) && near(am.vector.x, -60) && near(am.vector.y, 20) && am.ease === 'none', JSON.stringify(am));
 const all = s.triggers.find((t) => t.event === 'onStateAll');
 eq('the state trigger watches both cards for Selected', [all?.watchBlockIds?.map((id) => blocks.find((b) => b.id === id)?.name).sort(), all?.watchState], [['Card one', 'Card two'], 'selected']);
+const gated = s.triggers.find((t) => t.event === 'onClick' && t.conditions.length === 2);
+eq('the state conditions come back', gated?.conditions.map((c) => [blocks.find((b) => b.id === c.blockId)?.name, c.blockState, c.operator]), [['Card one', 'selected', 'eq'], ['Card two', 'selected', 'ne']]);
 check('the hover still emphasizes the star', s.triggers.some((t) => t.event === 'onHover' && t.actions.some((a) => a.type === 'pulseBlock' && a.blockId === by('Star')?.id)));
 eq('the star is a star with ten nodes', [by('Star')?.props.kind, by('Star')?.props.nodes?.length], ['star', 10]);
 const lf = by('Leaf')?.props;

@@ -2420,3 +2420,23 @@ Midline, not by a person in Storyline 360.
 - An ease with parameters, such as `back.out(1.7)`, keeps its direction
   (out) in the saved line path. It was saved as in-out.
 - Tests: `story-roundtrip` has a late-appearing block with a `back.out` path.
+
+# 0.2.9-alpha
+
+## Save as Storyline: state conditions and button accents
+- A trigger condition on an object's state ("Card one is selected", "Card
+  two is not selected") is saved as a Storyline state condition. Before,
+  the whole trigger was left out.
+- A "mark the answer right or wrong" action is dropped on its own and the
+  rest of its trigger is kept (Storyline scores through question objects,
+  so the mark has nowhere to go). The save report says so.
+- A styled button's extra shapes, such as an accent bar, are saved inside
+  each of its states next to the face, so Storyline draws them. Opened in
+  Midline again the button is still a shape with its words.
+- A motion path that runs mostly up or down is marked as such.
+- **Open Storyline** reads "is not in state" conditions written as `noteq`.
+- Tests: `story-roundtrip` covers each of these.
+
+Still left out on save: arc and circle motion paths. CourseCraft's notes
+list Storyline's arc path but not how its curve is stored, so there is
+nothing safe to copy yet.

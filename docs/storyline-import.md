@@ -150,11 +150,12 @@ Written:
   show and hide layer, lightbox, set/adjust variable, set state, show/hide block,
   complete course, play a motion path, emphasize (as Teeter). Also "timeline
   reaches a cue" and "when these objects are all in a state". Conditions on
-  variables using =, < or >.
+  variables using =, < or >, and on an object being (or not being) in a state.
 
 Added in 0.2.7 and not yet confirmed by opening in Storyline 360: cue
 markers, line paths, Move, state-change and Emphasize triggers, merged-shape
-outlines, stars, arrows, callouts, shadows and resources. Each is written in
+outlines, stars, arrows, callouts, shadows, resources, object-state
+conditions and a button's accent shapes inside its states. Each is written in
 the form a real Storyline file uses.
 
 Quiz blocks are saved as Storyline **freeform questions**:
