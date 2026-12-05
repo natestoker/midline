@@ -2410,3 +2410,13 @@ Midline, not by a person in Storyline 360.
 
 - Tests: new `story-roundtrip` browser suite (a made-up project saved,
   checked as XML and opened again).
+
+# 0.2.8-alpha
+
+## Fixes from the Codex review on #22
+- **Save as Storyline**: a motion path that runs on the clock is triggered at
+  its own start time. Before, the time the block appears was added on top, so
+  a block entering at 4 s with motion at 1.5 s moved at 5.5 s.
+- An ease with parameters, such as `back.out(1.7)`, keeps its direction
+  (out) in the saved line path. It was saved as in-out.
+- Tests: `story-roundtrip` has a late-appearing block with a `back.out` path.
