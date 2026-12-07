@@ -1116,7 +1116,17 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         // Clicks on the player's own buttons: a slide-level click naming the
         // button by its id, as Storyline 360 writes them.
         case 'onSubmit': slideTrigs += trigXml(slideG, { ...base, event: 'OnClick', frameAction: PLAYER_BUTTON_G.submit }); break;
-        case 'onBack': customBack = true; slideTrigs += trigXml(slideG, { ...base, name: 'Previous', edit: NAV_EDIT, event: 'OnClick', intent: 'Previous', navState: 'Button, Gesture', frameAction: PLAYER_BUTTON_G.back }); break;
+        // Storyline names the Previous button by giving the trigger the
+        // button's own id. Only the first custom Previous trigger on a slide
+        // can take it (ids must be unique), so later ones would show as
+        // "unassigned"; warn about those.
+        case 'onBack': {
+          if (customBack) warn(ctx, 'a second Previous-button trigger on one slide will show as "unassigned" in Storyline: only one can name the Previous button');
+          const g = customBack ? undefined : PLAYER_BUTTON_G.back;
+          customBack = true;
+          slideTrigs += trigXml(slideG, { ...base, ...(g ? { g } : {}), name: 'Previous', edit: NAV_EDIT, event: 'OnClick', intent: 'Previous', navState: 'Button, Gesture', frameAction: PLAYER_BUTTON_G.back });
+          break;
+        }
         case 'onLayerShown': {
           const lg = t.layerId && ctx.layerG.get(t.layerId);
           if (lg) push(layerTrigs, t.layerId!, trigXml(lg, { ...base, event: 'OnStart' }));
