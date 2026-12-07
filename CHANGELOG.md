@@ -2503,3 +2503,13 @@ Fixed after Storyline refused or misread them:
   then found no resources at all, the `story-roundtrip` suite failed, and the
   site had not been redeployed since 0.2.5. The mark is now removed, as it is
   for every other part.
+
+# 0.2.13-alpha
+
+## Save as Storyline: custom Previous triggers
+- A custom "when the user clicks Previous" trigger (one that does something
+  other than go back a slide) was saved with a random id, so Storyline showed
+  it as "when the user clicks (unassigned)". It now takes the player's
+  Previous button id, as Storyline writes it. A slide can hold only one
+  trigger with that id, so a second custom Previous trigger on the same slide
+  gets a warning on save.
