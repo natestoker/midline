@@ -2478,3 +2478,19 @@ Fixed after Storyline refused or misread them:
   JPEG never holds the exact colour).
 - Text whose first run has a colour but no size keeps that colour.
 - Tests: `story-roundtrip` covers each of these.
+
+# 0.2.11-alpha
+
+## Rise: a ZIP that Rise's Code block accepts
+- Publishing for Rise made a ZIP with the course as `course.html`, and Rise
+  refused it: "Your ZIP file must contain an index.html file." The course is
+  now `index.html` at the top of the ZIP, so it can be uploaded to a Code
+  block as it is.
+- The older route (host the course yourself and paste a snippet) is still in
+  the ZIP, under `hosted-option/`. The README leads with the upload.
+- The Publish dialog says to upload the ZIP and to set completion in the
+  block's own settings in Rise.
+- Not confirmed yet: that Rise accepts this ZIP, and how an uploaded Code
+  block reports completion to Rise. Both need a real upload.
+- Tests: a `rise-zip` browser suite publishes the Rise target, checks the
+  ZIP's contents and plays its `index.html`.

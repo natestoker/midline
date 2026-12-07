@@ -1,18 +1,16 @@
 import type { Project } from '../schema/types';
 
-// Rise 360 target. Two facts drive the design (both proven in prior work):
-// the Code Block - not the multimedia block - is the correct embedding
-// surface for HTML/CSS/JS in Rise, and completion flows via postMessage.
-// The published course file is too large to paste into a code block
-// directly, so the package is: the course HTML (host it anywhere), plus a
-// generated snippet that iframes it and listens for the course's
-// 'completed' postMessage to mark the block complete.
+// Rise 360 target. The package is a ZIP for Rise's Code Block upload, with
+// the course as index.html at the root (Rise refuses a ZIP without one).
+// This file writes the README and the older alternative: a snippet to paste
+// into a Code Block that iframes a copy of the course hosted elsewhere and
+// relays its 'completed' postMessage.
 
 export function riseSnippet(project: Project): string {
   return `<!-- Midline in a Rise 360 Code Block: "${project.title.replace(/"/g, "'")}" -->
 <!--
   SETUP
-  1. Upload course.html (from this package) anywhere you can host a file,
+  1. Upload index.html (from this package) anywhere you can host a file,
      for example https://yourdomain.com/courses/${slugify(project.title)}.html
   2. Replace COURSE_URL below with that address.
   3. In Rise: add a Code Block (Blocks > Code) and paste this whole snippet.
@@ -58,27 +56,31 @@ export function riseReadme(project: Project): string {
 ====================================================
 
 CONTENTS
-  course.html            The complete interaction (self-contained).
-  rise-code-block.html   The snippet to paste into a Rise Code Block.
+  index.html                           The complete course (self-contained).
+  hosted-option/rise-code-block.html   Only for the hosted route below.
 
-STEPS
-  1. Host course.html somewhere reachable by your learners (your site, a
-     CDN, SharePoint with an HTML-friendly library, etc). Rise content is
-     served over https, so the course URL must be https too.
-  2. Open rise-code-block.html in a text editor, replace COURSE_URL with
-     the hosted address.
-  3. In Rise: Blocks > Code, paste the whole snippet.
+UPLOAD THE ZIP (the usual way)
+  1. In Rise, add a Code block.
+  2. Choose to upload a ZIP file and pick this ZIP as it is. Do not unzip
+     it. Rise looks for index.html at the top of the ZIP.
+
+HOSTED ROUTE (if you would rather host the course yourself)
+  1. Unzip, and host index.html somewhere your learners can reach over
+     https (your site, a CDN).
+  2. Open hosted-option/rise-code-block.html in a text editor and replace
+     COURSE_URL with the hosted address.
+  3. In Rise, add a Code block and paste the whole snippet.
 
 COMPLETION
-  The course fires a postMessage ({ source: 'elearnforge', event:
-  'completed' }) when its completion rule is met (all slides viewed, or
-  the Complete course trigger action). The snippet relays that to Rise's
-  code block completion signal. If your Rise version uses a different
-  completion contract for code blocks, adjust the single
-  window.parent.postMessage line at the bottom of the snippet.
+  The course posts a message ({ source: 'elearnforge', event: 'completed' })
+  to the page that embeds it when its completion rule is met. With the ZIP
+  upload, set the block's completion in Rise's own block settings; Midline
+  has not confirmed that Rise reads this message from an uploaded ZIP. With
+  the hosted route, the snippet relays it; if your Rise version expects a
+  different message, change the one window.parent.postMessage line at the
+  bottom of the snippet.
 
 NOTE
-  The course targets the 'storyline' message contract internally, so the
-  same file also works as a Storyline web object without re-publishing.
+  The same index.html also works as a Storyline web object.
 `;
 }

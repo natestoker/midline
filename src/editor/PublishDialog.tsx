@@ -23,8 +23,8 @@ const TARGETS: { value: DialogTarget; name: string; sub: string; icon: string; n
   { value: 'xapi', name: 'xAPI', sub: 'Statements to an LRS', icon: 'radio-tower' },
   { value: 'storyline', name: 'Storyline web object', sub: 'Embed in a .story', icon: 'app-window',
     note: 'Results are posted to the Storyline page that embeds this course (bridge code below). The Storyline course decides what the LMS records.' },
-  { value: 'rise', name: 'Rise', sub: 'Embed as a Rise block', icon: 'layout-list',
-    note: 'Completion is posted to the Rise page that embeds this course. Rise decides what the LMS records.' }
+  { value: 'rise', name: 'Rise', sub: 'ZIP for a Rise Code block', icon: 'layout-list',
+    note: 'Upload the ZIP to a Code block in Rise as it is. Set completion in the block\'s own settings in Rise; Rise decides what the LMS records.' }
 ];
 
 const COMPLETIONS: { value: CompletionMode; name: string; sub: string }[] = [

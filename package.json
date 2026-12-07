@@ -2,7 +2,7 @@
   "name": "midline",
   "private": true,
   "license": "MPL-2.0",
-  "version": "0.2.10-alpha",
+  "version": "0.2.11-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",

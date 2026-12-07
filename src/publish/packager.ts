@@ -86,10 +86,13 @@ export async function buildPackage(project: Project, target: PublishTarget | 'ri
       zip.file('README.txt', storylineReadme(project));
       break;
     case 'rise':
-      zip.remove('index.html');
-      zip.file('course.html', html);
-      zip.file('rise-code-block.html', riseSnippet(project));
+      // Rise's Code Block takes a ZIP upload and refuses one with no
+      // index.html at its root ("Your ZIP file must contain an index.html
+      // file"), so the course stays as index.html. The older route (host the
+      // course yourself and paste a snippet that iframes it) is kept in a
+      // folder for people who need it.
       zip.file('README.txt', riseReadme(project));
+      zip.file('hosted-option/rise-code-block.html', riseSnippet(project));
       break;
   }
 
