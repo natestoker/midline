@@ -499,7 +499,10 @@ async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promis
 async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
   const xml = await ctx.zip.file('story/playerProps.xml')?.async('string');
   if (!xml) return [];
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  // Strip the byte order mark first, as every other XML read here does:
+  // some Chromium builds refuse XML whose declaration is not the very first
+  // character, and then no resource is found at all.
+  const doc = new DOMParser().parseFromString(xml.replace(/^\uFEFF+/, ''), 'application/xml');
   const out: ResourceItem[] = [];
   for (const item of Array.from(doc.getElementsByTagName('item'))) {
     const asset = item.getElementsByTagName('AssetGuid')[0]?.textContent?.trim();

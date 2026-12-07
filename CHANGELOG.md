@@ -2494,3 +2494,12 @@ Fixed after Storyline refused or misread them:
   block reports completion to Rise. Both need a real upload.
 - Tests: a `rise-zip` browser suite publishes the Rise target, checks the
   ZIP's contents and plays its `index.html`.
+
+# 0.2.12-alpha
+
+## Open Storyline: resources read with a byte order mark
+- The Resources list was the one XML part read without first removing the
+  byte order mark. On the test machine that builds the site, the browser
+  then found no resources at all, the `story-roundtrip` suite failed, and the
+  site had not been redeployed since 0.2.5. The mark is now removed, as it is
+  for every other part.
