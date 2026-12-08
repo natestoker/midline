@@ -2513,3 +2513,16 @@ Fixed after Storyline refused or misread them:
   Previous button id, as Storyline writes it. A slide can hold only one
   trigger with that id, so a second custom Previous trigger on the same slide
   gets a warning on save.
+
+# 0.2.14-alpha
+
+## Open PowerPoint: text boxes keep their own margins
+- A text box's margins (the PowerPoint "Internal margin" setting) were not
+  read, so every imported box got Midline's default 8 px padding on each
+  side. A box PowerPoint had sized tight to its words with no margins lost
+  16 px of width, and a heading such as "Familiarity" wrapped mid-word. The
+  margins now come across, with PowerPoint's defaults when the deck leaves
+  them out.
+
+## Roadmap
+- Added "Later: 3D objects".

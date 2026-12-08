@@ -695,6 +695,14 @@ async function importShapeInner(
 
     if (html) {
       const color = runColor ?? firstTextColor(node, theme);
+      // A text box's own margins (bodyPr lIns/tIns/rIns/bIns, EMU). Without
+      // them the block fell back to the 8 px .text-block padding, so a box
+      // PowerPoint sized tight to its words (insets 0) lost 16 px of width
+      // and wrapped mid-word. Missing attributes are PowerPoint's defaults:
+      // 0.1 in across, 0.05 in down.
+      const bodyPr = isTextBox ? local(node, 'bodyPr')[0] : undefined;
+      const ins = (a: string, d: number) => { const v = bodyPr?.getAttribute(a); return Math.round(((v != null && v !== '' ? Number(v) : d) / EMU) * 10) / 10; };
+      const inset = bodyPr ? { top: ins('tIns', 45720), right: ins('rIns', 91440), bottom: ins('bIns', 45720), left: ins('lIns', 91440) } : undefined;
       if (font) usedFonts.add(font);
       out.push({
         id: uid('blk'), type: 'text',
@@ -711,7 +719,8 @@ async function importShapeInner(
           lineHeight: lineHeight ?? 1.2,
           ...(color ? { color } : {}),
           ...(font ? { fontFamily: font } : {}),
-          ...(bold ? { bold } : {})
+          ...(bold ? { bold } : {}),
+          ...(inset ? { inset } : {})
         }
       } as Block);
     }
