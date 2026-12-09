@@ -199,6 +199,19 @@ function PlayerSection() {
           )}
           <Toggle label="Course progress bar" checked={player.progressBar ?? false} onChange={(v) => set((pl) => { pl.progressBar = v || undefined; })} />
           <Toggle label="Closed captions button" hint="Only on slides that have captions" checked={player.captionsButton ?? true} onChange={(v) => set((pl) => { pl.captionsButton = v; })} />
+          <Toggle label="Volume" hint="Mute and a volume slider" checked={player.volume ?? false} onChange={(v) => set((pl) => { pl.volume = v || undefined; })} />
+          <Toggle label="Playback speed" hint="0.75x to 2x, for the timeline and all media" checked={player.speed ?? false} onChange={(v) => set((pl) => { pl.speed = v || undefined; })} />
+          <Toggle label="Full screen button" checked={player.fullscreen ?? false} onChange={(v) => set((pl) => { pl.fullscreen = v || undefined; })} />
+          <Toggle label="Notes tab" hint="Shows each slide's notes" checked={player.notes ?? false} onChange={(v) => set((pl) => { pl.notes = v || undefined; })} />
+          <label className="cs-field">
+            <span>Seekbar</span>
+            <select className="input" value={player.seekbar ?? 'drag'} onChange={(e) => set((pl) => { const v = e.target.value as NonNullable<typeof pl.seekbar>; pl.seekbar = v === 'drag' ? undefined : v; })}>
+              <option value="drag">Learners can drag it</option>
+              <option value="readonly">Read-only</option>
+              <option value="afterComplete">Can drag once the slide has played</option>
+            </select>
+          </label>
+          <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
         </Section>
         <Section label="Appearance">
           <Line label="Chrome">{select(player.chrome ?? 'dark', [['dark', 'Dark'], ['light', 'Light'], ['minimal', 'Minimal']], (v) => set((pl) => { pl.chrome = v as 'dark'; }))}</Line>

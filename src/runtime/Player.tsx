@@ -12,7 +12,7 @@ import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
 import { motionOffsetAt } from '../engine/motionPath';
 import { slideBackgroundStyle } from '../shared/background';
-import { TimelineClock } from './TimelineClock';
+import { TimelineClock, playbackPrefs } from './TimelineClock';
 import { TimedMedia } from './TimedMedia';
 import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
@@ -286,6 +286,11 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   }, [runtime]);
   const prevTRef = useRef(0);
   const stageAnimRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = () => setIsFull(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
   // "Media completes" and "loses focus" triggers. Media 'ended' doesn't
   // bubble, so it is caught on the way down (capture) at the stage.
   useEffect(() => {
@@ -309,10 +314,36 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [downId, setDownId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [ccOn, setCcOn] = useState(true);
-  const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | null>(null);
+  const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | 'notes' | null>(null);
+  // Learner playback controls (Course settings > Player turns them on).
+  const [rate, setRate] = useState(playbackPrefs.rate);
+  const [volume, setVolume] = useState(playbackPrefs.volume);
+  const [muted, setMuted] = useState(playbackPrefs.muted);
+  const [isFull, setIsFull] = useState(false);
+  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  // Speed and volume reach every clock and every audio or video element,
+  // including ones that start later (caught by their 'play' event).
+  useEffect(() => {
+    playbackPrefs.rate = rate; playbackPrefs.volume = volume; playbackPrefs.muted = muted;
+    clockRef.current?.applyPrefs();
+    layerClockRef.current?.applyPrefs();
+    const apply = (el: HTMLMediaElement) => {
+      if (el.playbackRate !== rate) el.playbackRate = rate;
+      if (el.volume !== volume) el.volume = volume;
+      if (el.muted !== muted && !el.autoplay) el.muted = muted;
+    };
+    const root = containerRef.current;
+    root?.querySelectorAll<HTMLMediaElement>('audio, video').forEach(apply);
+    const onPlay = (e: Event) => { if (e.target instanceof HTMLMediaElement) apply(e.target); };
+    root?.addEventListener('play', onPlay, true);
+    return () => root?.removeEventListener('play', onPlay, true);
+  }, [rate, volume, muted, slide.id]);
   // For buttonEmphasisTrigger === 'timelineEnd': a slide with no timeline has
   // nothing to wait for, so it counts as already "ended".
   const [timelineEnded, setTimelineEnded] = useState(!hasTimeline);
+  // Slides whose timeline has played to the end, for seekbar 'afterComplete'.
+  const completedSlidesRef = useRef(new Set<string>());
+  if (timelineEnded && hasTimeline) completedSlidesRef.current.add(slide.id);
   const resources = project.resources ?? [];
   const glossary = project.glossary ?? [];
 
@@ -521,6 +552,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     return () => { io.disconnect(); revealObserver.current = null; };
   }, [reflow, slide.id]);
   const settings = project.player ?? defaultPlayerSettings();
+  const swipeOn = Boolean(settings.swipe) && slide.nav?.gestures !== false;
+  const notesShown = Boolean(settings.notes && slide.notes?.trim() && slide.nav?.notes !== false);
   const playerAccent = settings.accent ?? project.theme?.accent ?? '#3ddc97';
   // Whether the Next/Submit emphasis animation is actually allowed to run
   // right now. 'always' (or unset) matches the old always-on behavior;
@@ -617,14 +650,14 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               <span className="player-topbar-pos">{slideIndex + 1} of {slideTotal} · {slide.name}</span>
             </div>
           )}
-          <button
+          {slide.nav?.menu !== false && <button
             className="player-hamburger"
             aria-label={navOpen ? 'Hide navigation' : 'Show navigation'}
             aria-expanded={navOpen}
             onClick={() => setNavOpen((o) => !o)}
           >
             <span /><span /><span />
-          </button>
+          </button>}
           {debug && (
             <button
               className={`player-inspector-btn ${showInspector ? 'on' : ''}`}
@@ -645,8 +678,13 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               Why?
             </button>
           )}
-          {(resources.length > 0 || glossary.length > 0) && (
+          {(resources.length > 0 || glossary.length > 0 || notesShown) && (
             <div className="player-info-tabs">
+              {notesShown && (
+                <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'notes' ? null : 'notes'))} aria-pressed={infoPanel === 'notes'}>
+                  Notes
+                </button>
+              )}
               {resources.length > 0 && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'resources' ? null : 'resources'))} aria-pressed={infoPanel === 'resources'}>
                   Resources
@@ -662,7 +700,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           {infoPanel && (
             <InfoPanelShell label={infoPanel} onClose={() => setInfoPanel(null)}>
               <div className="player-info-panel-head">
-                <span>{infoPanel === 'resources' ? 'Resources' : 'Glossary'}</span>
+                <span>{infoPanel === 'resources' ? 'Resources' : infoPanel === 'notes' ? 'Notes' : 'Glossary'}</span>
                 <button className="player-info-close" aria-label="Close" onClick={() => setInfoPanel(null)}>×</button>
               </div>
               <div className="player-info-panel-body">
@@ -672,6 +710,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     {r.description && <span className="player-resource-desc">{r.description}</span>}
                   </a>
                 ))}
+                {infoPanel === 'notes' && (notesShown
+                  ? <div className="player-notes">{(slide.notes ?? '').split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
+                  : <p className="player-notes-empty">This slide has no notes.</p>)}
                 {infoPanel === 'glossary' && glossary.map((g) => (
                   <div key={g.id} className="player-glossary-term">
                     <div className="player-glossary-word">{g.term}</div>
@@ -687,7 +728,21 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               <span className="player-titlebar-slide">{slide.name} ({slideIndex + 1}/{slideTotal})</span>
             </div>
           )}
-          <div className={`player-stage-area${reflow ? ' reflow' : ''}`} ref={stageAreaRef}>
+          <div
+            className={`player-stage-area${reflow ? ' reflow' : ''}`}
+            ref={stageAreaRef}
+            onPointerDown={swipeOn ? (e) => { if (e.pointerType !== 'mouse') swipeRef.current = { x: e.clientX, y: e.clientY }; } : undefined}
+            onPointerUp={swipeOn ? (e) => {
+              const st = swipeRef.current; swipeRef.current = null;
+              if (!st || e.pointerType === 'mouse') return;
+              const dx = e.clientX - st.x, dy = e.clientY - st.y;
+              if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+              // Swipe left = Next. Press the player's own button, so a locked
+              // or hidden button can't be swiped past.
+              const btn = containerRef.current?.querySelector<HTMLButtonElement>(`.player-chrome-bar [data-nav="${dx < 0 ? 'next' : 'back'}"]:not([disabled])`);
+              btn?.click();
+            } : undefined}
+          >
         <div
           className={`player-stage${reflow ? ' reflow' : ''}`}
           ref={stageAnimRef}
@@ -868,6 +923,11 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               const uiDur = onLayer ? Math.max(0.1, layerDuration) : duration;
               const uiPlaying = onLayer ? layerPlaying : playing;
               const uiClock = () => (onLayer ? layerClockRef.current : clockRef.current);
+              // Per slide the seekbar is shown or hidden; whether it can be
+              // dragged is a course-wide setting, as in Storyline.
+              const seekMode = slide.nav?.seek ?? 'show';
+              const seekDrag = settings.seekbar ?? 'drag';
+              const seekLocked = seekDrag === 'readonly' || (seekDrag === 'afterComplete' && !completedSlidesRef.current.has(slide.id));
               return (
               <div className="player-controls">
                 {onLayer && (
@@ -882,8 +942,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 >
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">{uiPlaying ? <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></> : <path d="M8 5v14l11-7z" />}</svg>
                 </button>
-                <input
+                {seekMode !== 'hide' && <input
                   className="player-seek"
+                  disabled={seekLocked}
                   aria-label="Seek the slide timeline"
                   aria-valuetext={`${uiT.toFixed(1)} of ${uiDur.toFixed(1)} seconds`}
                   type="range"
@@ -892,7 +953,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                   step={0.05}
                   value={Math.min(uiT, uiDur)}
                   onChange={(e) => uiClock()?.seek(Number(e.target.value))}
-                />
+                />}
                 <span className="player-time">
                   {uiT.toFixed(1)}s / {uiDur.toFixed(1)}s
                 </span>
@@ -915,6 +976,31 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               <div className="player-controls idle" aria-hidden="true">
                 <span className="player-play"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
                 <span className="player-seek-idle" />
+              </div>
+            )}
+            {(settings.volume || settings.speed || settings.fullscreen) && (
+              <div className="player-extras">
+                {settings.volume && (
+                  <>
+                    <button className={`player-extra-btn${muted ? ' on' : ''}`} onClick={() => setMuted((m) => !m)} aria-pressed={muted} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" />{muted ? <><line x1="22" y1="9" x2="16" y2="15" /><line x1="16" y1="9" x2="22" y2="15" /></> : <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />}</svg>
+                    </button>
+                    <input className="player-volume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} aria-label="Volume" aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`} onChange={(e) => { const v = Number(e.target.value); setVolume(v); setMuted(v === 0); }} />
+                  </>
+                )}
+                {settings.speed && (
+                  <select className="player-speed" aria-label="Playback speed" value={String(rate)} onChange={(e) => setRate(Number(e.target.value))}>
+                    {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={String(r)}>{r}x</option>)}
+                  </select>
+                )}
+                {settings.fullscreen && typeof document !== 'undefined' && document.fullscreenEnabled && (
+                  <button className="player-extra-btn" aria-label={isFull ? 'Exit full screen' : 'Full screen'} title={isFull ? 'Exit full screen' : 'Full screen'} onClick={() => {
+                    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+                    else containerRef.current?.requestFullscreen().catch(() => {});
+                  }}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{isFull ? <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" /> : <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />}</svg>
+                  </button>
+                )}
               </div>
             )}
             {(settings.titlePosition ?? 'bottom') === 'bottom' && (

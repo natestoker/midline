@@ -13,6 +13,10 @@ export interface ClockOptions {
   onDuration?: (d: number) => void;
 }
 
+// The learner's playback speed and volume (player controls). Shared by every
+// clock, so a new slide starts at the speed the learner picked.
+export const playbackPrefs = { rate: 1, volume: 1, muted: false };
+
 export class TimelineClock {
   private opts: ClockOptions;
   private audio: HTMLAudioElement | null = null;
@@ -29,6 +33,7 @@ export class TimelineClock {
     if (opts.narrationSrc) {
       this.audio = new Audio(opts.narrationSrc);
       this.audio.preload = 'auto';
+      this.applyPrefs();
       // Narration length wins over the configured duration once known.
       this.audio.addEventListener('loadedmetadata', () => {
         if (this.audio && isFinite(this.audio.duration) && this.audio.duration > 0) {
@@ -39,6 +44,20 @@ export class TimelineClock {
       this.audio.addEventListener('ended', () => this.finish());
     }
   }
+
+  // Pick up a change to playbackPrefs. A running rAF clock rebases so the
+  // time doesn't jump when the speed changes.
+  applyPrefs = (): void => {
+    if (this.audio) {
+      this.audio.playbackRate = playbackPrefs.rate;
+      this.audio.volume = playbackPrefs.volume;
+      this.audio.muted = playbackPrefs.muted;
+    }
+    if (this.playing && (!this.audio || this.audio.paused)) {
+      this.rafBase = this.t;
+      this.rafStart = performance.now();
+    }
+  };
 
   get duration(): number {
     return this.opts.duration;
@@ -104,7 +123,7 @@ export class TimelineClock {
     this.rafStart = performance.now();
     const step = (now: number) => {
       if (this.disposed || !this.playing) return;
-      this.t = this.rafBase + (now - this.rafStart) / 1000;
+      this.t = this.rafBase + ((now - this.rafStart) / 1000) * playbackPrefs.rate;
       if (this.t >= this.opts.duration) {
         this.t = this.opts.duration;
         this.opts.onTick(this.t);

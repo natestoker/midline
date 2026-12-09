@@ -751,6 +751,15 @@ export interface SlideNavOverride {
   next?: NavOverride;
   back?: NavOverride;
   submit?: NavOverride;
+  // Storyline's per-slide player features. seek: the seekbar on this slide
+  // (absent = shown). Read-only is course-wide (PlayerSettings.seekbar), as
+  // in Storyline, not per slide. gestures:
+  // false turns off swiping to the next or previous slide. menu, notes:
+  // false hides that player tab while this slide shows.
+  seek?: 'show' | 'hide';
+  gestures?: boolean;
+  menu?: boolean;
+  notes?: boolean;
 }
 
 // Sentinel target meaning "the object this trigger fires on" (its
@@ -825,6 +834,20 @@ export interface PlayerSettings {
   // exist); set false to hide the button and always show captions on, or to
   // keep the transport bar minimal.
   captionsButton?: boolean;
+  // Learner controls, all off unless switched on: a volume control, a
+  // playback speed menu, a full screen button, a Notes tab showing the
+  // slide's notes, and swiping left or right on a touch screen for Next and
+  // Back.
+  volume?: boolean;
+  speed?: boolean;
+  fullscreen?: boolean;
+  notes?: boolean;
+  swipe?: boolean;
+  // Whether learners can drag the seekbar, for the whole course (Storyline
+  // has no per-slide setting for this). 'drag' (default) always;
+  // 'readonly' never; 'afterComplete' once the slide's timeline has played
+  // to the end, on that visit or a later one.
+  seekbar?: 'drag' | 'readonly' | 'afterComplete';
 }
 
 export type CompletionMode = 'allSlides' | 'explicit' | 'passed' | 'viewedAndPassed';
