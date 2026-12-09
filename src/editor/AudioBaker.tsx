@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   bakeSpeech, isModelLoaded, previewVoice, loadTts,
-  BAKE_VOICES, lastUsedVoice, rememberVoice, voiceName, type BakeResult
+  BAKE_VOICES, lastUsedVoice, rememberVoice, voiceName, lastUsedSpeed, rememberSpeed, TTS_SPEEDS, type BakeResult
 } from './audioBake';
 import { Field, SelectInput } from './fields';
 
@@ -22,6 +22,7 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
   // Default to the voice the author last used (persisted), not the top of the
   // list, so a chosen voice stays selected across bakes and sessions.
   const [voice, setVoice] = useState(lastUsedVoice);
+  const [speed, setSpeed] = useState(lastUsedSpeed);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<BakeResult | null>(null);
@@ -53,7 +54,7 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
     setProgress(0);
     setMessage(isModelLoaded() ? 'Synthesizing preview...' : 'Loading the voice model (first time only, ~86MB)...');
     try {
-      const url = await previewVoice(voice, (p) => setProgress(Math.round(p)));
+      const url = await previewVoice(voice, (p) => setProgress(Math.round(p)), speed);
       setPreviewUrl(url);
       setModelReady(true);
       setMessage('Preview ready - press play.');
@@ -76,6 +77,7 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
       const r = await bakeSpeech({
         text: text.trim(),
         voiceId: voice,
+        speed,
         onProgress: (p) => setProgress(Math.round(p))
       });
       setResult(r);
@@ -96,6 +98,13 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
           value={voice}
           options={BAKE_VOICES.map((v) => ({ value: v.id, label: v.label }))}
           onChange={(v) => { setVoice(v); rememberVoice(v); }}
+        />
+      </Field>
+      <Field label="Speed">
+        <SelectInput
+          value={String(speed)}
+          options={TTS_SPEEDS.map((v) => ({ value: String(v), label: v === 1 ? 'Normal' : `${v}x` }))}
+          onChange={(v) => { setSpeed(Number(v)); rememberSpeed(Number(v)); }}
         />
       </Field>
       <div className="field-row">

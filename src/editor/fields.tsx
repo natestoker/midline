@@ -166,7 +166,7 @@ export function ImagePicker(props: { src: string; onChange: (src: string) => voi
 }
 
 
-export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string }) {
   // Swatch picker (the browser's native popup, including its built-in
   // eyedropper) plus a hex text field.
   //
@@ -256,6 +256,7 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
         <input
           ref={colorRef}
           type="color"
+          aria-label={props.ariaLabel}
           defaultValue={hex}
           disabled={props.disabled}
           onInput={(e) => {
@@ -266,6 +267,7 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
         />
         <input
           className="input"
+          aria-label={props.ariaLabel ? `${props.ariaLabel} (hex)` : undefined}
           value={shown}
           disabled={props.disabled}
           onChange={(e) => setLocal(e.target.value)}

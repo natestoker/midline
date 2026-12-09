@@ -36,3 +36,20 @@ export function cueAt(cues: Cue[], t: number): Cue | null {
   for (const c of cues) if (t >= c.start && t < c.end) return c;
   return null;
 }
+
+// Inline style for the caption box from the course's caption settings.
+// Only what the author changed is set; the rest comes from .player-captions.
+export function captionCss(st: import('../schema/types').CaptionStyle | undefined): Record<string, string | number> {
+  if (!st) return {};
+  const css: Record<string, string | number> = {};
+  if (st.position === 'top') { css.top = '18px'; css.bottom = 'auto'; }
+  if (st.size) css.fontSize = `${st.size}px`;
+  if (st.color) css.color = st.color;
+  if (st.background || st.opacity !== undefined) {
+    const hex = /^#[0-9a-fA-F]{6}$/.test(st.background ?? '') ? st.background! : '#000000';
+    const a = Math.max(0, Math.min(1, st.opacity ?? 0.78));
+    const n = parseInt(hex.slice(1), 16);
+    css.background = `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  }
+  return css;
+}

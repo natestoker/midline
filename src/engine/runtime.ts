@@ -411,6 +411,7 @@ export class Runtime {
     const allViewed = this.order.every((id) => this.viewedSlideIds.has(id));
     const passed = this.scoreSet && this.lastScore >= passingScoreOf(this.project);
     if (mode === 'allSlides' && allViewed) this.completeCourse();
+    else if (mode === 'slideCount' && this.order.filter((id) => this.viewedSlideIds.has(id)).length >= Math.max(1, Math.min(this.order.length, this.project.completion?.slidesToView ?? this.order.length))) this.completeCourse();
     else if (mode === 'passed' && passed) this.completeCourse();
     else if (mode === 'viewedAndPassed' && allViewed && passed) this.completeCourse();
   }

@@ -8,7 +8,7 @@ const page = await editorPage(browser);
 await page.locator('button:has-text("Publish")').first().click();
 await page.waitForTimeout(400);
 eq('Publish is available on a clean course', await page.locator('.pd-publish.locked').count(), 0);
-check('completion rules, pass mark and max attempts are there', (await page.locator('.pd-radio').count()) === 4 && (await page.locator('#pd-pass').count()) === 1 && (await page.locator('.pd-stepper').count()) === 1);
+check('completion rules, pass mark and max attempts are there', (await page.locator('.pd-radio').count()) === 5 && (await page.locator('#pd-pass').count()) === 1 && (await page.locator('.pd-stepper').count()) === 1);
 await page.locator('.pd-stepper button[aria-label="More attempts"]').click();
 eq('Max attempts steps up', (await page.locator('.pd-stepper-val').innerText()).trim(), '1');
 await page.keyboard.press('Escape');

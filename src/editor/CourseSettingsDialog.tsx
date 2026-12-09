@@ -171,6 +171,13 @@ function PlayerSection() {
   const player = project.player ?? defaultPlayerSettings();
   const set = (fn: (pl: PlayerSettings) => void) => mutate((p) => { p.player = p.player ?? defaultPlayerSettings(); fn(p.player); });
   const accent = player.accent ?? project.theme?.accent ?? '#3ddc97';
+  // Caption look: undefined fields fall back to the default style, and an
+  // all-default style is removed.
+  const setCap = (patch: Partial<NonNullable<PlayerSettings['captionStyle']>>) => set((pl) => {
+    const next: Record<string, unknown> = { ...(pl.captionStyle ?? {}), ...patch };
+    Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]);
+    pl.captionStyle = Object.keys(next).length ? next : undefined;
+  });
   const select = (value: string, options: [string, string][], onChange: (v: string) => void) => (
     <SelectInput value={value} options={options.map(([v, l]) => ({ value: v, label: l }))} onChange={onChange} />
   );
@@ -212,6 +219,19 @@ function PlayerSection() {
             </select>
           </label>
           <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
+        </Section>
+        <Section label="Captions">
+          <Line label="Caption position">{select(player.captionStyle?.position ?? 'bottom', [['bottom', 'Bottom of the slide'], ['top', 'Top of the slide']], (v) => setCap({ position: v === 'top' ? 'top' : undefined }))}</Line>
+          <Line label="Caption size">{select(String(player.captionStyle?.size ?? 17), [['14', 'Small'], ['17', 'Medium'], ['22', 'Large'], ['28', 'Extra large']], (v) => setCap({ size: v === '17' ? undefined : Number(v) }))}</Line>
+          <div className="cs-line">
+            <div className="cs-line-text"><b>Text color</b></div>
+            <div className="cs-line-control"><ColorInput ariaLabel="Caption text color" value={player.captionStyle?.color ?? '#ffffff'} onChange={(v) => setCap({ color: v.toLowerCase() === '#ffffff' ? undefined : v })} /></div>
+          </div>
+          <div className="cs-line">
+            <div className="cs-line-text"><b>Caption box color</b></div>
+            <div className="cs-line-control"><ColorInput ariaLabel="Caption box color" value={player.captionStyle?.background ?? '#000000'} onChange={(v) => setCap({ background: v.toLowerCase() === '#000000' ? undefined : v })} /></div>
+          </div>
+          <Line label="Caption box opacity">{select(String(player.captionStyle?.opacity ?? 0.78), [['0', 'None'], ['0.5', '50%'], ['0.78', '78%'], ['1', 'Solid']], (v) => setCap({ opacity: v === '0.78' ? undefined : Number(v) }))}</Line>
         </Section>
         <Section label="Appearance">
           <Line label="Chrome">{select(player.chrome ?? 'dark', [['dark', 'Dark'], ['light', 'Light'], ['minimal', 'Minimal']], (v) => set((pl) => { pl.chrome = v as 'dark'; }))}</Line>

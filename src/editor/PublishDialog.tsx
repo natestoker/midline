@@ -10,7 +10,7 @@ import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
 import { compressMedia, getAtPath, setAtPath } from '../publish/compress';
 import { gradedBlockIds, passingScoreOf } from '../engine/scoring';
-import type { CompletionMode } from '../schema/types';
+import type { CompletionMode, Scorm12StatusPair } from '../schema/types';
 import { Lucide } from './lucide';
 
 type DialogTarget = PublishTarget | 'rise';
@@ -29,6 +29,7 @@ const TARGETS: { value: DialogTarget; name: string; sub: string; icon: string; n
 
 const COMPLETIONS: { value: CompletionMode; name: string; sub: string }[] = [
   { value: 'allSlides', name: 'All slides viewed', sub: 'Complete when every slide has been visited' },
+  { value: 'slideCount', name: 'Number of slides viewed', sub: 'Complete once the learner has seen a set number of slides' },
   { value: 'explicit', name: 'Explicit trigger', sub: 'Complete when a "Complete course" action runs' },
   { value: 'passed', name: 'Passed quiz', sub: 'Complete when the score meets the pass mark' },
   { value: 'viewedAndPassed', name: 'Viewed and passed', sub: 'Both conditions must be met' }
@@ -69,6 +70,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const mode: CompletionMode = project.completion?.mode ?? 'allSlides';
   const autoScore = !!project.completion?.autoScore;
   const maxAttempts = project.completion?.maxAttempts ?? 0;
+  const slidesToView = project.completion?.slidesToView ?? project.slides.length;
   const pass = passingScoreOf(project);
   const graded = gradedBlockIds(project).length;
   const info = TARGETS.find((t) => t.value === target)!;
@@ -221,6 +223,33 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {target !== 'web' && mode === 'slideCount' && (
+                <div className="pd-card">
+                  <label htmlFor="pd-slide-count" className="pd-card-title">Slides to view</label>
+                  <div className="pd-num">
+                    <input
+                      id="pd-slide-count"
+                      type="number" min={1} max={project.slides.length}
+                      value={slidesToView}
+                      onChange={(e) => setCompletion({ slidesToView: Math.max(1, Math.min(project.slides.length, Math.round(Number(e.target.value) || 1))) })}
+                    />
+                    <span>of {project.slides.length}</span>
+                  </div>
+                </div>
+              )}
+              {target === 'scorm12' && (
+                <div className="pd-card">
+                  <label htmlFor="pd-status" className="pd-card-title">LMS status</label>
+                  <select id="pd-status" className="input" value={project.completion?.scorm12Status ?? ''} onChange={(e) => setCompletion({ scorm12Status: (e.target.value || undefined) as Scorm12StatusPair | undefined })}>
+                    <option value="">Automatic (passed or failed with a quiz, else completed)</option>
+                    <option value="passed-failed">Passed / Failed</option>
+                    <option value="passed-incomplete">Passed / Incomplete</option>
+                    <option value="completed-incomplete">Completed / Incomplete</option>
+                    <option value="completed-failed">Completed / Failed</option>
+                  </select>
+                  <div className="pd-help">What SCORM 1.2 reports when the learner finishes or passes, and when they fail. Incomplete lets a learner who failed try again.</div>
                 </div>
               )}
 

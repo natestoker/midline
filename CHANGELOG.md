@@ -2622,3 +2622,35 @@ Third batch from the Storyline gap map: quiz options.
 
 ## Not in the .story round trip yet
 None of these settings are read from or written to Storyline files yet.
+
+# 0.2.18-alpha
+
+Fourth batch from the Storyline gap map: LMS reporting, captions and
+narration speed.
+
+## LMS reporting
+- **Number of slides viewed** is a new completion rule in the Publish
+  dialog: the course completes once the learner has seen that many different
+  slides.
+- **LMS status** for SCORM 1.2, the same pairs Storyline offers: Passed /
+  Incomplete, Passed / Failed, Completed / Incomplete and Completed / Failed.
+  The first word is reported when the learner finishes or passes. The second
+  is reported when they fail. With Incomplete, a learner who fails stays
+  incomplete and can try again. Automatic, the default, does what Midline did
+  before.
+
+## Captions
+Course settings > Player > Captions sets where captions sit (bottom or top),
+their size, the text color, the box color and how see-through the box is.
+If the text and box colors are too close, the issues list and the Publish
+checks flag it.
+
+## Narration
+The narration dialog has a Speed setting (0.8x to 1.5x) for Kokoro text to
+speech. It is remembered, the same way the voice is.
+
+## Fixes
+- Color pickers can now carry an accessible name. The new caption colors
+  use it.
+- The narration dialog's "Record your own" heading is now an h3, which fixes
+  the heading order.

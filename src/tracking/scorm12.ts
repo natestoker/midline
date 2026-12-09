@@ -1,6 +1,7 @@
 import { InteractionSlots, clip, scormTimespan, toWire } from './interactions';
 import type { ResumeData, TrackingAdapter, TrackingEvent } from './adapter';
 import { decodeResume, encodeResume } from './adapter';
+import type { Scorm12StatusPair } from '../schema/types';
 
 // SCORM 1.2 adapter. The API-finder walks up the window chain because
 // LMSes inject the API object on a parent or opener frame. Every LMS call
@@ -32,7 +33,18 @@ function findApi(): Scorm12Api | null {
   return scan(window) ?? (window.opener ? scan(window.opener as Window) : null);
 }
 
+// The lesson_status to write for a pass (true) or a fail (false). null means
+// leave it alone, so it stays incomplete. Without a pair: passed / failed.
+export function statusFor(pair: Scorm12StatusPair | undefined, passed: boolean): string | null {
+  if (!pair) return passed ? 'passed' : 'failed';
+  const [win, lose] = pair.split('-');
+  if (passed) return win;
+  return lose === 'incomplete' ? null : lose;
+}
+
 export class Scorm12Adapter implements TrackingAdapter {
+  constructor(private pair?: Scorm12StatusPair) {}
+
   private api: Scorm12Api | null = null;
   private terminated = false;
   private startedAt = Date.now();
@@ -81,12 +93,17 @@ export class Scorm12Adapter implements TrackingAdapter {
         // the course depends on the score; otherwise leave status alone so
         // courses that merely report a score behave as before.
         if (event.gated) {
-          this.call(() => this.api!.LMSSetValue('cmi.core.lesson_status', event.passed ? 'passed' : 'failed'));
+          const s = statusFor(this.pair, event.passed);
+          if (s) this.call(() => this.api!.LMSSetValue('cmi.core.lesson_status', s));
         }
         this.call(() => this.api!.LMSCommit(''));
         break;
       case 'completed':
-        this.call(() => this.api!.LMSSetValue('cmi.core.lesson_status', event.passed ? 'passed' : 'completed'));
+        {
+          // Ungated completion has no pass or fail: it is the first word.
+          const s = this.pair ? statusFor(this.pair, event.passed ?? true) : event.passed ? 'passed' : 'completed';
+          if (s) this.call(() => this.api!.LMSSetValue('cmi.core.lesson_status', s));
+        }
         this.call(() => this.api!.LMSCommit(''));
         break;
     }

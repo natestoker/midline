@@ -25,7 +25,7 @@ import type { StateStyle } from '../schema/types';
 import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts } from '../shared/fonts';
 import { shadowStyle } from '../shared/shadow';
-import { parseVtt, cueAt } from './captions';
+import { parseVtt, cueAt, captionCss } from './captions';
 
 // Standalone runtime module (per brief): takes Project JSON plus a variable
 // store, renders current slide/layer/block state, wires triggers, re-renders
@@ -900,7 +900,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         </div>
       )}
       {activeCue && (
-        <div className="player-captions" aria-live="polite">
+        <div className="player-captions" aria-live="polite" style={captionCss(settings.captionStyle)}>
           <span>{activeCue.text}</span>
         </div>
       )}
