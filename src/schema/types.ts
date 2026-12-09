@@ -751,6 +751,14 @@ export interface SlideNavOverride {
   next?: NavOverride;
   back?: NavOverride;
   submit?: NavOverride;
+  // Storyline's per-slide player features. seek: the seekbar on this slide
+  // (absent = shown; 'readonly' shows it but it can't be dragged). gestures:
+  // false turns off swiping to the next or previous slide. menu, notes:
+  // false hides that player tab while this slide shows.
+  seek?: 'show' | 'readonly' | 'hide';
+  gestures?: boolean;
+  menu?: boolean;
+  notes?: boolean;
 }
 
 // Sentinel target meaning "the object this trigger fires on" (its
@@ -825,6 +833,15 @@ export interface PlayerSettings {
   // exist); set false to hide the button and always show captions on, or to
   // keep the transport bar minimal.
   captionsButton?: boolean;
+  // Learner controls, all off unless switched on: a volume control, a
+  // playback speed menu, a full screen button, a Notes tab showing the
+  // slide's notes, and swiping left or right on a touch screen for Next and
+  // Back.
+  volume?: boolean;
+  speed?: boolean;
+  fullscreen?: boolean;
+  notes?: boolean;
+  swipe?: boolean;
 }
 
 export type CompletionMode = 'allSlides' | 'explicit' | 'passed' | 'viewedAndPassed';

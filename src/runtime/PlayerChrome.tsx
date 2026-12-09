@@ -79,6 +79,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
       {shown('back') && (
         <button
           className="player-chrome-btn"
+          data-nav="back"
           disabled={forcedOff('back') || (slideIndex === 0 && !runtime.hasNavTrigger(-1)) || !runtime.isPlayerButtonEnabled('back')}
           onClick={() => go(-1)}
         >
@@ -92,6 +93,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
         <button
           className="player-chrome-btn accent"
           disabled={forcedOff('next') || (runtime.neighborSlideId(runtime.currentSlide().id, 1) === null && !runtime.hasNavTrigger(1)) || !runtime.isPlayerButtonEnabled('next')}
+          data-nav="next"
           aria-describedby={nextLocked ? 'player-next-reason' : undefined}
           onClick={() => go(1)}
         >

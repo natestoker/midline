@@ -2566,3 +2566,33 @@ closes it), and counts showing a hide-others layer as a way to close a layer.
   layer is saved as a Storyline layer that prevents clicks on the base.
   Hide others and hide base aren't saved yet; the save report says so.
   Media end, lose focus and set focus triggers are reported as not saved.
+
+# 0.2.16-alpha
+
+Second batch from the Storyline gap map: the player.
+
+## Learner controls
+Course settings > Player > Controls has five new switches, all off by
+default:
+- **Volume**: a mute button and a volume slider. It reaches narration and
+  every audio and video block, including ones that start later.
+- **Playback speed**: 0.75x to 2x, for the slide timeline and all media.
+- **Full screen** button.
+- **Notes tab**: shows the slide's notes, beside Resources and Glossary.
+- **Swipe for Next and Back** on touch screens. A swipe presses the player's
+  own button, so a locked or hidden Next can't be swiped past.
+
+## Per-slide player features
+The slide inspector's "Player buttons on this slide" section adds Storyline's
+per-slide settings: **Seekbar** (shown, read-only or hidden), **Swipe** off,
+**Menu tab** hidden and **Notes tab** hidden.
+
+## Storyline files
+- Opening a `.story` reads each slide's `navData`: a hidden seekbar, swipe
+  turned off, and the menu and notes tabs turned off. This fixes the round
+  trip losing the seekbar setting on every slide.
+- Saving writes them back. Slides used to be saved with the seekbar hidden
+  and swiping on everywhere; now the seekbar shows unless the slide hides it,
+  and swipe follows the slide. Storyline's read-only seekbar value hasn't been
+  seen in a real file yet, so a read-only seekbar is saved as a normal one and
+  the save report says so.

@@ -46,14 +46,15 @@ export function SlideProperties() {
       else if (t === 'gradient') s.background = { type: 'gradient', from: prev?.from ?? '#123b2b', to: prev?.to ?? '#0b1210', angle: prev?.angle ?? 135 };
       else s.background = { type: 'image', src: prev?.src ?? '', fit: prev?.fit ?? 'cover' };
     });
-  const setNav = (which: 'next' | 'back' | 'submit', v: string) =>
+  const setNav = (which: 'next' | 'back' | 'submit' | 'seek' | 'gestures' | 'menu' | 'notes', v: string) =>
     mutate((p) => {
       const s = p.slides.find((sl) => sl.id === slide.id);
       if (!s) return;
-      const nav = { ...(s.nav ?? {}) };
+      const nav: Record<string, unknown> = { ...(s.nav ?? {}) };
       if (v === '') delete nav[which];
+      else if (v === 'off') nav[which] = false;
       else nav[which] = v as NavOverride;
-      s.nav = Object.keys(nav).length ? nav : undefined;
+      s.nav = Object.keys(nav).length ? (nav as Slide['nav']) : undefined;
     });
 
   return (
@@ -190,7 +191,7 @@ export function SlideProperties() {
         </div>
       </Section>
 
-      <Section id="slide.player-buttons-on-this-slide" title="Player buttons on this slide" keywords="next back submit navigation nav" defaultOpen>
+      <Section id="slide.player-buttons-on-this-slide" title="Player buttons on this slide" keywords="next back submit navigation nav seekbar seek swipe gestures menu notes" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Next button">
@@ -201,6 +202,18 @@ export function SlideProperties() {
             </Field>
             <Field label="Submit button">
               <SelectInput value={slide.nav?.submit ?? ''} options={NAV_OVERRIDE_OPTIONS} onChange={(v) => setNav('submit', v)} />
+            </Field>
+            <Field label="Seekbar">
+              <SelectInput value={slide.nav?.seek ?? ''} options={[{ value: '', label: 'Shown' }, { value: 'readonly', label: 'Read-only' }, { value: 'hide', label: 'Hidden' }]} onChange={(v) => setNav('seek', v)} />
+            </Field>
+            <Field label="Swipe">
+              <SelectInput value={slide.nav?.gestures === false ? 'off' : ''} options={[{ value: '', label: 'Course setting' }, { value: 'off', label: 'Off on this slide' }]} onChange={(v) => setNav('gestures', v)} />
+            </Field>
+            <Field label="Menu tab">
+              <SelectInput value={slide.nav?.menu === false ? 'off' : ''} options={[{ value: '', label: 'Course setting' }, { value: 'off', label: 'Hidden on this slide' }]} onChange={(v) => setNav('menu', v)} />
+            </Field>
+            <Field label="Notes tab">
+              <SelectInput value={slide.nav?.notes === false ? 'off' : ''} options={[{ value: '', label: 'Course setting' }, { value: 'off', label: 'Hidden on this slide' }]} onChange={(v) => setNav('notes', v)} />
             </Field>
           </div>
         </div>

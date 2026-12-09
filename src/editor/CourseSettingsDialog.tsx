@@ -199,6 +199,11 @@ function PlayerSection() {
           )}
           <Toggle label="Course progress bar" checked={player.progressBar ?? false} onChange={(v) => set((pl) => { pl.progressBar = v || undefined; })} />
           <Toggle label="Closed captions button" hint="Only on slides that have captions" checked={player.captionsButton ?? true} onChange={(v) => set((pl) => { pl.captionsButton = v; })} />
+          <Toggle label="Volume" hint="Mute and a volume slider" checked={player.volume ?? false} onChange={(v) => set((pl) => { pl.volume = v || undefined; })} />
+          <Toggle label="Playback speed" hint="0.75x to 2x, for the timeline and all media" checked={player.speed ?? false} onChange={(v) => set((pl) => { pl.speed = v || undefined; })} />
+          <Toggle label="Full screen button" checked={player.fullscreen ?? false} onChange={(v) => set((pl) => { pl.fullscreen = v || undefined; })} />
+          <Toggle label="Notes tab" hint="Shows each slide's notes" checked={player.notes ?? false} onChange={(v) => set((pl) => { pl.notes = v || undefined; })} />
+          <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
         </Section>
         <Section label="Appearance">
           <Line label="Chrome">{select(player.chrome ?? 'dark', [['dark', 'Dark'], ['light', 'Light'], ['minimal', 'Minimal']], (v) => set((pl) => { pl.chrome = v as 'dark'; }))}</Line>
