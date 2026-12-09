@@ -49,7 +49,7 @@ export function scorm12Manifest(title: string, masteryScore?: number): string {
 `;
 }
 
-export function scorm2004Manifest(title: string, passingScore?: number): string {
+export function scorm2004Manifest(title: string, passingScore?: number, edition: 3 | 4 = 4): string {
   const id = slug(title);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="${id}-manifest" version="1"
@@ -66,7 +66,7 @@ export function scorm2004Manifest(title: string, passingScore?: number): string 
                       http://www.imsglobal.org/xsd/imsss imsss_v1p0.xsd">
   <metadata>
     <schema>ADL SCORM</schema>
-    <schemaversion>2004 4th Edition</schemaversion>
+    <schemaversion>2004 ${edition === 3 ? '3rd' : '4th'} Edition</schemaversion>
   </metadata>
   <organizations default="${id}-org">
     <organization identifier="${id}-org">

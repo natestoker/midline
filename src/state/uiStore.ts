@@ -1,3 +1,4 @@
+import type { StyleClip } from '../editor/formatPainter';
 import { create } from 'zustand';
 
 // Editor-only state. Deliberately separate from the project store: nothing in
@@ -20,9 +21,15 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts';
+export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts' | 'shortcuts';
 
 interface UiStore {
+  // Format painter: the copied look, and the block it came from while the
+  // painter waits for the next click.
+  styleClip: StyleClip | null;
+  painterSourceId: string | null;
+  setStyleClip: (c: StyleClip | null) => void;
+  setPainterSourceId: (id: string | null) => void;
   tool: Tool | null;
   setTool: (t: Tool | null) => void;
   // Editor color theme. 'system' follows the operating system. An editor
@@ -103,6 +110,10 @@ interface UiStore {
 }
 
 export const useUiStore = create<UiStore>((set) => ({
+  styleClip: null,
+  painterSourceId: null,
+  setStyleClip: (c) => set({ styleClip: c }),
+  setPainterSourceId: (id) => set({ painterSourceId: id }),
   tool: null,
   setTool: (t) => set({ tool: t }),
   theme: (() => {

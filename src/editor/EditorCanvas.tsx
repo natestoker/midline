@@ -1,3 +1,4 @@
+import { copySelectedStyle, pasteStyle } from './formatPainter';
 import { useEffect, useRef, useState } from 'react';
 import { Scaled } from '../shared/Scaled';
 import type { Block, Layer, ShapeProps } from '../schema/types';
@@ -109,6 +110,7 @@ export function BlockNode({
   const locked = isBlockLocked(block, layer);
   return (
     <div
+      data-block-id={block.id}
       className={`stage-block ${isSelected ? 'selected' : ''} ${isMultiSel && !isSelected ? 'co-selected' : ''} ${locked ? 'locked' : ''}`}
       style={{ left: block.x, top: block.y, width: block.w, height: block.h, ...previewStyle }}
       onPointerDown={(e) => (locked && startMarquee ? startMarquee(e) : startMove(e, block, layer))}
@@ -250,6 +252,7 @@ interface Marquee {
 }
 
 export function EditorCanvas() {
+  const painting = useUiStore((s) => !!s.painterSourceId);
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
   const select = useProjectStore((s) => s.select);
@@ -862,7 +865,7 @@ export function EditorCanvas() {
     // overlays (zoom, size/snap). Anything inside the scroller travels with
     // the pasteboard - which is exactly how the overlays ended up floating
     // over the slide before.
-    <div className="canvas-wrap">
+    <div className={`canvas-wrap${painting ? ' painting' : ''}`}>
     <div
       className={`canvas-area ${dropActive ? 'drop-active' : ''}`}
       ref={containerRef}
@@ -1009,6 +1012,9 @@ export function EditorCanvas() {
             {item('Copy', 'Ctrl+C', () => st.copyBlocks())}
             {item('Paste', 'Ctrl+V', () => st.pasteBlocks())}
             {item('Duplicate', 'Ctrl+D', () => st.duplicateBlocks())}
+            <hr />
+            {item('Copy style', 'Ctrl+Shift+C', () => copySelectedStyle())}
+            {useUiStore.getState().styleClip && item('Paste style', 'Ctrl+Shift+V', () => pasteStyle())}
             <hr />
             {item('Bring to front', '', () => st.moveBlockZ(b.id, 'front'))}
             {item('Send to back', '', () => st.moveBlockZ(b.id, 'back'))}

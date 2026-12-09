@@ -1,3 +1,4 @@
+import { copySelectedStyle, pasteStyle, watchPainter } from './formatPainter';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
@@ -20,6 +21,7 @@ import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import { TranslateDialog } from './TranslateDialog';
 import { CourseReport } from './CourseReport';
 import { CommandPalette } from './CommandPalette';
@@ -105,6 +107,8 @@ export function App() {
     return () => window.clearTimeout(saveTimer.current);
   }, [dirty, booted]);
 
+  useEffect(() => watchPainter(), []);
+
   // Global undo/redo keys.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -130,12 +134,26 @@ export function App() {
         ui.setTool(ui.tool === want ? null : want);
         return;
       }
+      // Shift+? opens the keyboard shortcuts list.
+      if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const ui = useUiStore.getState();
+        ui.setTool(ui.tool === 'shortcuts' ? null : 'shortcuts');
+        return;
+      }
+      // Ctrl+Shift+C / V: copy and paste an object's look (PowerPoint keys).
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !typing && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v')) {
+        e.preventDefault();
+        if (e.key.toLowerCase() === 'c') copySelectedStyle(); else pasteStyle();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
         if (e.shiftKey) useProjectStore.getState().redo();
         else useProjectStore.getState().undo();
       }
       if (e.key === 'Escape') {
+        useUiStore.getState().setPainterSourceId(null);
         setPreviewOpen(false);
         useUiStore.getState().setStoryViewOpen(false);
       }
@@ -204,6 +222,7 @@ export function App() {
       <CourseSettingsDialog />
       <FindReplaceDialog />
       <ReplaceFontsDialog />
+      <ShortcutsDialog />
       <TranslateDialog />
       <CourseReport />
       <CommandPalette />

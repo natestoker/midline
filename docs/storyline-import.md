@@ -45,7 +45,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | When Next / Previous is clicked (custom) | Next is pressed / Back is pressed |
 | Jump to slide (next, previous, a named slide) | Next slide / previous slide / go to slide |
 | Show layer, hide layer | Show layer / hide layer |
-| Adjust variable (set, add, subtract) | Set variable / adjust variable |
+| Adjust variable (set, add, subtract, multiply, divide by a number) | Set variable / adjust variable / variable math |
 | Change state of | Set state |
 | Lightbox slide, close lightbox | Open lightbox / close lightbox |
 | Play emphasis animation | Pulse block |
@@ -147,7 +147,9 @@ Written:
 - Your variables.
 - Triggers: click, slide loads, timeline ends, animation finishes, block
   enters, layer shown, hover, key press (arrows, letters, digits), custom Next; with jump to slide, next/previous slide,
-  show and hide layer, lightbox, set/adjust variable, set state, show/hide block,
+  show and hide layer, lightbox, set/adjust variable, multiply or divide a
+  number variable by a number (op="mult" / "div", opened in Storyline on
+  2026-12-09), set state, show/hide block,
   complete course, play a motion path, emphasize (as Teeter). Also "timeline
   reaches a cue" and "when these objects are all in a state". Conditions on
   variables using =, < or >, and on an object being (or not being) in a state.
@@ -238,7 +240,9 @@ Left out, and listed in the report:
 - Audio and video. Add narration in Storyline (Insert > Audio).
 - Actions with no Storyline equivalent are saved as Execute JavaScript
   triggers: Run JavaScript carries its code, Open URL becomes `window.open`,
-  Send email becomes a `mailto:` link opened the same way, and anything else becomes a comment describing the action.
+  Send email becomes a `mailto:` link opened the same way, variable math other
+  than multiply and divide (modulus, random, toggle, copy) becomes a GetVar /
+  SetVar line, and anything else becomes a comment describing the action.
 - Triggers on events with no confirmed Storyline form (double-click, cue
   point, mouse leave, Submit, right-click, mouse leaves the slide, swipe,
   timeline reaches a time).

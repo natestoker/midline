@@ -2740,3 +2740,36 @@ transitions.
 - **Six more slide transitions**: dissolve (blur), slide down, wipe from
   right, wipe from left, wipe up and circle. The three transition pickers
   now share one list.
+
+# 0.2.23-alpha
+
+Ninth batch from the Storyline gap map: editing tools and publish options.
+
+- **Format painter.** Arrange tab > Format painter copies the selected
+  object's look, and the next object you click takes it on: fill, border,
+  corner radius, line ends, text settings, shadow, reflection and (between
+  objects of the same type) state looks. Words, size and position stay put.
+  Esc puts the painter down. Copy style and Paste style do the same in two
+  steps (Ctrl+Shift+C and Ctrl+Shift+V) and paste onto several objects at
+  once. Both are on the canvas right-click menu and in Ctrl+K.
+- **Keyboard shortcuts window.** File > Keyboard shortcuts, or Shift+? when
+  you are not typing, lists every editor shortcut.
+- **SCORM 2004 3rd edition.** The Publish dialog has an edition choice for
+  SCORM 2004; 4th stays the default.
+- **Compress quality.** When the Publish checks offer to compress media, a
+  quality choice sits above them: High (2560 px pictures, 128 kbps audio),
+  Standard (1920 px, 96 kbps, as before) or Small (1280 px, 64 kbps). It is
+  saved with the course.
+- **Lock a slide in place in a question bank.** The padlock beside a bank
+  slide makes every learner get it, at its own spot in the bank's order;
+  the other places are drawn and shuffled around it. Locked slides count
+  toward the draw. Question banks are still left out when saving to
+  Storyline.
+- The bank name field now has an accessible name, and canvas objects in the
+  editor carry `data-block-id` so tests can click them.
+- **Multiply and divide save to Storyline as real variable triggers.** The
+  ladder Nathan opened on 2026-12-09 showed Storyline takes `op="mult"` and
+  `op="div"` (not `mul`), so "multiply / divide a number variable by a
+  number" is no longer saved as JavaScript, and Open Storyline reads both
+  back. Modulus, random, toggle and copy still travel as JavaScript until
+  their XML is confirmed.

@@ -1,3 +1,4 @@
+import { armPainter, copySelectedStyle, pasteStyle } from './formatPainter';
 import { makeTrueFalse } from '../schema/factory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
@@ -56,6 +57,10 @@ function buildCommands(): Command[] {
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as CSV or XLIFF' });
+  add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
+  add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
+  add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });
+  add('Edit', 'Paste style', () => pasteStyle(), { keys: 'Ctrl+Shift+V', words: 'format painter look' });
   add('Course', 'Course report', () => ui.setTool('report'), { hint: 'Everything to fix or check before publishing', words: 'issues checks accessibility test autopilot qa' });
   add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });

@@ -76,7 +76,7 @@ export async function buildPackage(project: Project, target: PublishTarget | 'ri
       zip.file('imsmanifest.xml', scorm12Manifest(project.title, manifestPassMark(project)));
       break;
     case 'scorm2004':
-      zip.file('imsmanifest.xml', scorm2004Manifest(project.title, manifestPassMark(project)));
+      zip.file('imsmanifest.xml', scorm2004Manifest(project.title, manifestPassMark(project), project.completion?.scorm2004Edition ?? 4));
       break;
     case 'xapi':
       zip.file('tincan.xml', tincanXml(project.title, activityIdFor(project.title)));

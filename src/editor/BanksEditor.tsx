@@ -29,7 +29,7 @@ export function BanksEditor() {
         return (
           <div key={bank.id} className="variable-card bank-card">
             <div className="trigger-row">
-              <TextInput value={bank.name} onChange={(v) => edit(bank.id, (b) => { b.name = v; }, false)} />
+              <TextInput ariaLabel="Bank name" value={bank.name} onChange={(v) => edit(bank.id, (b) => { b.name = v; }, false)} />
               <button
                 type="button" className="btn btn-ghost btn-icon btn-danger" title="Delete this bank (its slides stay in the course)" aria-label="Delete bank"
                 onClick={() => mutate((p) => { p.banks = (p.banks ?? []).filter((b) => b.id !== bank.id); })}
@@ -40,6 +40,7 @@ export function BanksEditor() {
             </Field>
             <p className="hint">0 means all {inCourse} of them. Now: {bank.draw > 0 && bank.draw < inCourse ? `${bank.draw} of ${inCourse}` : `all ${inCourse}`}.</p>
             <CheckboxInput label="Show them in random order" checked={bank.shuffle} onChange={(v) => edit(bank.id, (b) => { b.shuffle = v; })} />
+            <p className="hint">The padlock beside a slide locks it in place: every learner gets it, at that spot.</p>
             <div className="check-list bank-slides">
               {slides.map((s, i) => {
                 const owner = banks.find((o) => o.id !== bank.id && o.slideIds.includes(s.id));
@@ -56,6 +57,20 @@ export function BanksEditor() {
                       })}
                     />
                     {i + 1}. {s.name}{owner ? ` (in ${owner.name})` : ''}
+                    {members.has(s.id) && (
+                      <button
+                        type="button"
+                        className={`btn btn-ghost btn-icon bank-lock${bank.locked?.includes(s.id) ? ' on' : ''}`}
+                        aria-pressed={!!bank.locked?.includes(s.id)}
+                        aria-label={`Lock ${s.name} in place`}
+                        title="Locked: every learner gets this slide, at this place in the bank"
+                        onClick={(e) => { e.preventDefault(); edit(bank.id, (b) => {
+                          const set = new Set(b.locked ?? []);
+                          if (set.has(s.id)) set.delete(s.id); else set.add(s.id);
+                          b.locked = set.size ? b.slideIds.filter((id) => set.has(id)) : undefined;
+                        }); }}
+                      ><Lucide name={bank.locked?.includes(s.id) ? 'lock' : 'lock-open'} size={13} /></button>
+                    )}
                   </label>
                 );
               })}
