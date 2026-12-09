@@ -1140,6 +1140,9 @@ export function variableMath(
     case 'random': {
       const lo = Math.ceil(Math.min(by, Number(action.max ?? by)));
       const hi = Math.floor(Math.max(by, Number(action.max ?? by)));
+      // No whole number between the bounds (1.2 to 1.8): nothing to draw,
+      // the same as the Storyline export.
+      if (hi < lo) return undefined;
       out = lo + Math.floor(random() * (hi - lo + 1));
       break;
     }

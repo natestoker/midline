@@ -90,7 +90,7 @@ rt.completeCourse();
     m('1', 'multiply', { value: 3 }), m('2', 'divide', { value: 2 }), m('3', 'modulus', { value: 4 }), m('4', 'divide', { value: 0 }),
     m('5', 'toggle', {}, 'b'), m('6', 'copy', { fromVariableId: 'n' }, 's'), m('7', 'copy', { fromVariableId: 's' }, 'r'),
     m('8', 'random', { value: 3, max: 5 }, 'r'),
-    m('a', 'multiply', { value: 3 }, 'b'), m('c', 'toggle', {}, 'n'), m('d', 'random', { value: 1, max: 6 }, 's')
+    m('e', 'random', { value: 1.2, max: 1.8 }, 'r'), m('a', 'multiply', { value: 3 }, 'b'), m('c', 'toggle', {}, 'n'), m('d', 'random', { value: 1, max: 6 }, 's')
   ])], mvars));
   const v = (id: string) => r.getSnapshot().variables[id];
   r.keyPress('1'); eq('multiply', v('n'), 21);
@@ -108,6 +108,7 @@ rt.completeCourse();
   r.keyPress('a'); eq('multiply on a true/false does nothing', v('b'), false);
   r.keyPress('c'); eq('toggle on a number does nothing', v('n'), 2.5);
   r.keyPress('d'); eq('random on text does nothing', v('s'), '2.5');
+  const before = v('r'); r.keyPress('e'); eq('random with no whole number between the bounds does nothing', v('r'), before);
 }
 
 // Media end and lose focus fire their own triggers only
