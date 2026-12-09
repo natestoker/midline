@@ -25,7 +25,8 @@ const ALSO: Partial<Record<BlockType, string>> = {
   marker: 'marker icon popup label tooltip info',
   cursor: 'mouse cursor pointer click software demo screen',
   zoomRegion: 'zoom region magnify pan camera close up',
-  table: 'table grid rows columns cells spreadsheet'
+  table: 'table grid rows columns cells spreadsheet',
+  model3d: '3d model three gltf glb obj stl fbx object cad'
 };
 
 function buildCommands(): Command[] {

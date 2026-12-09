@@ -29,7 +29,7 @@ export interface AccProps {
 // focusable controls, which is both a WCAG failure and a trap for keyboard users.
 const INTERACTIVE = new Set<string>([
   'multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry',
-  'flashcards', 'tabs', 'slider', 'checklist', 'scenario', 'labeledGraphic', 'marker', 'table',
+  'flashcards', 'tabs', 'slider', 'checklist', 'scenario', 'labeledGraphic', 'marker', 'table', 'model3d',
   'video', 'audio', 'results', 'varDisplay', 'progress', 'timer', 'code', 'hotspot', 'button', 'likert',
   // A group is a container: each item inside decides for itself, so hiding
   // the group would hide all of them.

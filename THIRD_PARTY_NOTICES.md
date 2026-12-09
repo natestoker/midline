@@ -22,6 +22,7 @@ by hand. Update it when a dependency is added or removed.
 | @huggingface/transformers | Apache-2.0 | Pulled in by kokoro-js |
 | onnxruntime-web, onnxruntime-common | MIT | Pulled in by kokoro-js |
 | phonemizer | Apache-2.0 | Pulled in by kokoro-js |
+| three | MIT | 3D engine. Built into `dist/three-engine.js`, which goes into the editor and into published courses that contain a 3D model. Includes fflate (MIT), used by its FBX loader |
 
 Their own dependencies are MIT, BSD-3-Clause, Apache-2.0, ISC, BlueOak-1.0.0,
 Zlib or CC0. `sharp` and `sharp-libvips` (Apache-2.0 and LGPL-3.0-or-later)

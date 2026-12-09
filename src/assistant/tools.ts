@@ -75,6 +75,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
   resetBlock: 'blockId',
   pulseBlock: 'blockId, emphasis (pulse, bounce, shake, float)',
   playMotion: 'blockId',
+  model3d: 'blockId (a 3D model block), op (goToView, rotate, playAnimation, pauseAnimation, autoRotateOn, autoRotateOff, reset), viewId? (for goToView; left out = start view), degrees? (for rotate), clip?',
   goToSlide: 'slideId',
   goToScene: 'sceneId',
   nextSlide: '',
@@ -116,7 +117,7 @@ const BLOCK_TYPES = Object.keys(DEFAULT_BLOCK_SIZE) as BlockType[];
 const ADDABLE: BlockType[] = BLOCK_TYPES.filter((t) => t !== 'group');
 const CONDITION_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'notContains', 'startsWith', 'endsWith', 'between', 'isEmpty', 'notEmpty'];
 // Arrays in block props whose items each need an id of their own.
-const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels']);
+const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels', 'hotspots', 'views']);
 
 // ---- tool definitions --------------------------------------------------------
 

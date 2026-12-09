@@ -1,0 +1,36 @@
+import type { Model3dProps } from '../../schema/types';
+import type { ModelLook } from '../../three/engineApi';
+
+export function lookOf(p: Model3dProps): ModelLook {
+  return { src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background };
+}
+
+export function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Live model viewers in the player, by block id, so trigger actions can reach
+// them (the Player's effect handler calls controlModel).
+export interface ModelController {
+  goToView(viewId?: string): void;
+  rotate(degrees: number): void;
+  play(clip?: string): void;
+  pause(): void;
+  autoRotate(on: boolean): void;
+  reset(): void;
+}
+export const liveModels = new Map<string, ModelController>();
+
+export const MODEL_ACCEPT = '.glb,.gltf,.obj,.stl,.fbx,model/gltf-binary,model/gltf+json';
+
+export function formatFromName(name: string): Model3dProps['format'] {
+  const ext = name.split('.').pop()?.toLowerCase();
+  return ext === 'glb' || ext === 'gltf' || ext === 'obj' || ext === 'stl' || ext === 'fbx' ? ext : undefined;
+}
+
+// Rough size of an embedded model in bytes (base64 is 4/3 of the file).
+export function embeddedBytes(src: string): number {
+  if (!src.startsWith('data:')) return 0;
+  const comma = src.indexOf(',');
+  return Math.round(((src.length - comma - 1) * 3) / 4);
+}

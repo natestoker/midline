@@ -55,7 +55,8 @@ const ICON_NAMES: Record<string, string> = {
   results: 'chart-column',
   varDisplay: 'hash',
   labeledGraphic: 'map-pin',
-  scenario: 'git-fork'
+  scenario: 'git-fork',
+  model3d: 'box'
 };
 
 // One icon family (Lucide) across the editor.
@@ -253,6 +254,7 @@ export function RibbonInsert() {
           <div className="rbn-col">
             <MenuBtn icon="image" label="Image" items={[
               { label: 'Image', onClick: () => addBlock('image') },
+              { label: '3D model', onClick: () => addBlock('model3d') },
               { label: 'Free media library', onClick: () => useUiStore.getState().setTool('mediaLibrary') }
             ]} />
             <MenuBtn icon="video" label="Video" items={[

@@ -21,7 +21,7 @@ export interface TriggerIssue {
 
 const BLOCK_ACTIONS = new Set([
   'showBlock', 'hideBlock', 'toggleBlock', 'setState', 'playAudio', 'pauseAudio',
-  'pulseBlock', 'playMotion', 'resetBlock', 'stopMedia', 'setFocus'
+  'pulseBlock', 'playMotion', 'resetBlock', 'stopMedia', 'setFocus', 'model3d'
 ]);
 const LAYER_ACTIONS = new Set(['showLayer', 'hideLayer']);
 const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariable', 'mathVariable']);

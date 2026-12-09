@@ -4,7 +4,7 @@ import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { PublishTarget } from '../tracking';
-import { buildPackage, downloadBlob, packageFilename, playerRuntimeBytes, publishAvailable } from '../publish/packager';
+import { buildPackage, downloadBlob, packageFilename, playerRuntimeBytes, publishAvailable, threeEngineBytes, usesThree } from '../publish/packager';
 import { formatBytes, learnerSlideCount, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publish/checks';
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
@@ -88,7 +88,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   // Test course: the autopilot plays the course on demand (it is quick, but
   // not something to redo on every keystroke).
   const [autopilot, setAutopilot] = useState<AutopilotReport | null>(null);
-  const size = useMemo(() => sizeEstimate(project, playerRuntimeBytes()), [project]);
+  const size = useMemo(() => sizeEstimate(project, playerRuntimeBytes(), usesThree(project) ? threeEngineBytes() : 0), [project]);
   const nErr = checks.filter((c) => c.sev === 'error').length;
   const nWarn = checks.filter((c) => c.sev === 'warn').length;
   const nPass = checks.length - nErr - nWarn;
