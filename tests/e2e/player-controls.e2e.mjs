@@ -1,6 +1,6 @@
 // Learner controls (volume, speed, full screen, Notes tab, swipe) and the
-// per-slide player features (seekbar shown / read-only / hidden, swipe, menu,
-// notes), in the player and through Save as Storyline and back.
+// course-wide seekbar drag setting, the per-slide player features (seekbar
+// shown / hidden, swipe, menu, notes), in the player and through Save as Storyline and back.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { check, eq, finish, launch, demoProject, playerPage, editorPage, axeViolations } from './harness.mjs';
@@ -8,9 +8,10 @@ import { check, eq, finish, launch, demoProject, playerPage, editorPage, axeViol
 const JSZip = createRequire(import.meta.url)('jszip');
 const browser = await launch();
 const project = await demoProject((p) => {
-  Object.assign(p.player, { volume: true, speed: true, fullscreen: true, notes: true, swipe: true });
+  Object.assign(p.player, { volume: true, speed: true, fullscreen: true, notes: true, swipe: true, seekbar: 'afterComplete' });
   p.slides.forEach((s, i) => { s.timeline = { duration: 20, autoAdvance: false }; s.notes = `Notes for slide ${i + 1}.`; s.nav = { ...(s.nav ?? {}), next: 'show' }; });
-  p.slides[1].nav = { ...p.slides[1].nav, seek: 'readonly', gestures: false };
+  p.slides[1].timeline = { duration: 2, autoAdvance: false };
+  p.slides[1].nav = { ...p.slides[1].nav, gestures: false };
   p.slides[2].nav = { ...p.slides[2].nav, seek: 'hide', menu: false, notes: false };
 });
 const page = await playerPage(browser, project, { viewport: { width: 1300, height: 800 } });
@@ -36,9 +37,13 @@ await page.getByRole('button', { name: 'Mute' }).click();
 check('mute shows as pressed', (await page.getByRole('button', { name: 'Unmute' }).getAttribute('aria-pressed')) === 'true');
 await page.getByRole('button', { name: 'Unmute' }).click();
 
-// Slide 2: read-only seekbar, swipe off.
-await page.locator('[data-nav="next"]').click(); await page.waitForTimeout(500);
-check('a read-only seekbar is shown but disabled', await page.getByLabel('Seek the slide timeline').isDisabled());
+// Slide 1 has not played to the end, so its seekbar is locked.
+check('the seekbar is locked before the slide has played', await page.getByLabel('Seek the slide timeline').isDisabled());
+// Slide 2: a 2 second timeline unlocks the seekbar when it ends; swipe off.
+await page.locator('[data-nav="next"]').click(); await page.waitForTimeout(300);
+if (!(await page.locator('.player-play[aria-label="Pause"]').count())) { await page.locator('.player-play').click(); }
+await page.waitForTimeout(2600);
+check('the seekbar unlocks once the slide has played', await page.getByLabel('Seek the slide timeline').isEnabled());
 const swipe = async (dx) => {
   const box = await page.locator('.player-stage-area').boundingBox();
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -74,7 +79,6 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 const path = await download.path();
 await ed.waitForSelector('.story-report');
-check('the read-only seekbar is reported', (await ed.locator('.story-report').innerText()).includes('read-only seekbar'));
 await ed.locator('.story-report .btn-accent').click();
 const zip = await JSZip.loadAsync(readFileSync(path));
 const xml = (await Promise.all(Object.keys(zip.files).filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map((f) => zip.file(f).async('string')))).join('');

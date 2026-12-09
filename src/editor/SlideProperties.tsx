@@ -204,7 +204,7 @@ export function SlideProperties() {
               <SelectInput value={slide.nav?.submit ?? ''} options={NAV_OVERRIDE_OPTIONS} onChange={(v) => setNav('submit', v)} />
             </Field>
             <Field label="Seekbar">
-              <SelectInput value={slide.nav?.seek ?? ''} options={[{ value: '', label: 'Shown' }, { value: 'readonly', label: 'Read-only' }, { value: 'hide', label: 'Hidden' }]} onChange={(v) => setNav('seek', v)} />
+              <SelectInput value={slide.nav?.seek ?? ''} options={[{ value: '', label: 'Shown' }, { value: 'hide', label: 'Hidden' }]} onChange={(v) => setNav('seek', v)} />
             </Field>
             <Field label="Swipe">
               <SelectInput value={slide.nav?.gestures === false ? 'off' : ''} options={[{ value: '', label: 'Course setting' }, { value: 'off', label: 'Off on this slide' }]} onChange={(v) => setNav('gestures', v)} />

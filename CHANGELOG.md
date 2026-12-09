@@ -2581,10 +2581,13 @@ default:
 - **Notes tab**: shows the slide's notes, beside Resources and Glossary.
 - **Swipe for Next and Back** on touch screens. A swipe presses the player's
   own button, so a locked or hidden Next can't be swiped past.
+- **Seekbar**: learners can drag it, it is read-only, or they can drag it
+  once the slide has played to the end. Like Storyline, this is one setting
+  for the whole course.
 
 ## Per-slide player features
 The slide inspector's "Player buttons on this slide" section adds Storyline's
-per-slide settings: **Seekbar** (shown, read-only or hidden), **Swipe** off,
+per-slide settings: **Seekbar** (shown or hidden), **Swipe** off,
 **Menu tab** hidden and **Notes tab** hidden.
 
 ## Storyline files
@@ -2593,6 +2596,6 @@ per-slide settings: **Seekbar** (shown, read-only or hidden), **Swipe** off,
   trip losing the seekbar setting on every slide.
 - Saving writes them back. Slides used to be saved with the seekbar hidden
   and swiping on everywhere; now the seekbar shows unless the slide hides it,
-  and swipe follows the slide. Storyline's read-only seekbar value hasn't been
-  seen in a real file yet, so a read-only seekbar is saved as a normal one and
-  the save report says so.
+  and swipe follows the slide.
+- The course-wide seekbar setting is not read from or written to `.story`
+  files yet; its place in the file still has to be confirmed.

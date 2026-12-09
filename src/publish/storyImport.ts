@@ -1812,19 +1812,19 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     slide.background = bg ?? { type: 'color', color: '#FFFFFF' };
     const nav = kid(el, 'navData');
     if (nav) {
-      // Per-slide player features. seek is "true" or "false" in the files
-      // seen so far; any other value is taken as Storyline's read-only seekbar.
+      // Per-slide player features. seek is "true" or "false": Storyline's
+      // read-only seekbar is a player setting, not a per-slide one.
       const seek = nav.getAttribute('seek');
       const swipeOff = nav.getAttribute('nextGesture') === 'false' && nav.getAttribute('prevGesture') === 'false';
       const n: NonNullable<Slide['nav']> = {
         ...(nav.getAttribute('next') === 'false' ? { next: 'hide' as const } : {}),
         ...(nav.getAttribute('prev') === 'false' ? { back: 'hide' as const } : {}),
-        ...(seek === 'false' ? { seek: 'hide' as const } : seek && seek !== 'true' ? { seek: 'readonly' as const } : {}),
+        ...(seek === 'false' ? { seek: 'hide' as const } : {}),
         ...(swipeOff ? { gestures: false } : {}),
         ...(nav.getAttribute('menu') === 'false' ? { menu: false } : {}),
         ...(nav.getAttribute('notes') === 'false' && slide.notes ? { notes: false } : {})
       };
-      if (seek && seek !== 'true' && seek !== 'false') ctx.note(slide.name, `the seekbar setting "${seek}" was read as read-only`);
+      if (seek && seek !== 'true' && seek !== 'false') ctx.note(slide.name, `the seekbar setting "${seek}" was not recognized; the seekbar is shown`);
       if (Object.keys(n).length) slide.nav = n;
     }
     // Every block that is part of a choice needs a Selected state to toggle.

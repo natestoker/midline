@@ -341,6 +341,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // For buttonEmphasisTrigger === 'timelineEnd': a slide with no timeline has
   // nothing to wait for, so it counts as already "ended".
   const [timelineEnded, setTimelineEnded] = useState(!hasTimeline);
+  // Slides whose timeline has played to the end, for seekbar 'afterComplete'.
+  const completedSlidesRef = useRef(new Set<string>());
+  if (timelineEnded && hasTimeline) completedSlidesRef.current.add(slide.id);
   const resources = project.resources ?? [];
   const glossary = project.glossary ?? [];
 
@@ -920,8 +923,11 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               const uiDur = onLayer ? Math.max(0.1, layerDuration) : duration;
               const uiPlaying = onLayer ? layerPlaying : playing;
               const uiClock = () => (onLayer ? layerClockRef.current : clockRef.current);
-              // Storyline's per-slide seekbar: shown, read-only or hidden.
+              // Per slide the seekbar is shown or hidden; whether it can be
+              // dragged is a course-wide setting, as in Storyline.
               const seekMode = slide.nav?.seek ?? 'show';
+              const seekDrag = settings.seekbar ?? 'drag';
+              const seekLocked = seekDrag === 'readonly' || (seekDrag === 'afterComplete' && !completedSlidesRef.current.has(slide.id));
               return (
               <div className="player-controls">
                 {onLayer && (
@@ -938,7 +944,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 </button>
                 {seekMode !== 'hide' && <input
                   className="player-seek"
-                  disabled={seekMode === 'readonly'}
+                  disabled={seekLocked}
                   aria-label="Seek the slide timeline"
                   aria-valuetext={`${uiT.toFixed(1)} of ${uiDur.toFixed(1)} seconds`}
                   type="range"
