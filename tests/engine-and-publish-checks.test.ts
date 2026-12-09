@@ -1,6 +1,6 @@
 import { Runtime } from '../src/engine/runtime';
 import { slideTriggerIssues, projectTriggerIssues } from '../src/engine/validate';
-import { runChecks, sizeEstimate } from '../src/publish/checks';
+import { learnerSlideCount, runChecks, sizeEstimate } from '../src/publish/checks';
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -31,6 +31,22 @@ eq('other question unaffected', rt.attemptsExhausted('other'), false);
 const saved = rt.getResumeState();
 const r2 = new Runtime(mk([slide('s0', [blk('q')])], [], { completion: { mode: 'allSlides', maxAttempts: 2 } })); r2.restoreState(saved);
 eq('attempts survive resume', r2.attemptsExhausted('q'), true);
+// Codex on #32: an answer after the last attempt (a revisit) doesn't count.
+const seen: unknown[] = []; r2.onTrack((e: any) => { if (e.type === 'interaction') seen.push(e); });
+r2.reportInteraction('q', 'y', true);
+eq('no attempts left: the answer is not reported', seen.length, 0);
+// Codex on #33: slides to view counts what a learner can actually see.
+{
+  const sl = (id: string, extra: any = {}) => ({ ...slide(id, []), ...extra });
+  const pc = mk([sl('a'), sl('b'), sl('c'), sl('d'), sl('lb', { lightbox: true })], [], {
+    banks: [{ id: 'k', name: 'K', slideIds: ['b', 'c', 'd'], draw: 1, shuffle: false }],
+    completion: { mode: 'slideCount', slidesToView: 4 }
+  });
+  eq('a learner sees 2 of the 5 slides', learnerSlideCount(pc), 2);
+  eq('asking for more is a warning', runChecks(pc, 'scorm12').some((c) => c.title === 'Slides to view is more than a learner sees'), true);
+  pc.completion.slidesToView = 2;
+  eq('asking for what they see is fine', runChecks(pc, 'scorm12').some((c) => c.title === 'Slides to view is more than a learner sees'), false);
+}
 rt = new Runtime(mk([slide('s0', [blk('q')])]));
 for (let i = 0; i < 20; i++) rt.reportInteraction('q', 'x', false);
 eq('unlimited by default', rt.attemptsExhausted('q'), false);

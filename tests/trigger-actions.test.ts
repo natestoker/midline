@@ -89,7 +89,8 @@ rt.completeCourse();
   const r = new Runtime(mk([slide('s0', [
     m('1', 'multiply', { value: 3 }), m('2', 'divide', { value: 2 }), m('3', 'modulus', { value: 4 }), m('4', 'divide', { value: 0 }),
     m('5', 'toggle', {}, 'b'), m('6', 'copy', { fromVariableId: 'n' }, 's'), m('7', 'copy', { fromVariableId: 's' }, 'r'),
-    m('8', 'random', { value: 3, max: 5 }, 'r')
+    m('8', 'random', { value: 3, max: 5 }, 'r'),
+    m('a', 'multiply', { value: 3 }, 'b'), m('c', 'toggle', {}, 'n'), m('d', 'random', { value: 1, max: 6 }, 's')
   ])], mvars));
   const v = (id: string) => r.getSnapshot().variables[id];
   r.keyPress('1'); eq('multiply', v('n'), 21);
@@ -103,6 +104,10 @@ rt.completeCourse();
   const seen = new Set<unknown>();
   for (let i = 0; i < 200; i++) { r.keyPress('8'); seen.add(v('r')); }
   eq('random stays in range and hits both ends', [...seen].sort(), [3, 4, 5]);
+  // Codex on #30: an operation never changes a variable's type.
+  r.keyPress('a'); eq('multiply on a true/false does nothing', v('b'), false);
+  r.keyPress('c'); eq('toggle on a number does nothing', v('n'), 2.5);
+  r.keyPress('d'); eq('random on text does nothing', v('s'), '2.5');
 }
 
 // Media end and lose focus fire their own triggers only

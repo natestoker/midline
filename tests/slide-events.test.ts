@@ -27,7 +27,10 @@ const project: any = {
         trig('sl', 'onSwipe', add(100), { swipeDir: 'left' }),
         trig('su', 'onSwipe', add(1000), { swipeDir: 'up', conditions: [{ variableId: 'ok', operator: 'eq', value: true }] }),
         trig('tt', 'onTimelineTime', add(10000), { time: 2 }),
-        trig('t0', 'onTimelineTime', add(100000), { time: 0 })
+        trig('t0', 'onTimelineTime', add(100000), { time: 0 }),
+        // Codex on #35: disabled triggers never claim the event.
+        trig('rcOff', 'onRightClick', add(5), { sourceBlockId: 'b2', enabled: false }),
+        trig('sdOff', 'onSwipe', add(5), { swipeDir: 'down', enabled: false })
       ]
     },
     { id: 's2', name: 'Two', width: 1, height: 1, layers: [{ id: 'l2', name: 'Base', visibleByDefault: true, blocks: [] }], triggers: [] }
@@ -43,6 +46,8 @@ eq('mouse leaving the slide', n(), 11);
 eq('a swipe left trigger replaces swipe navigation', [rt.swipe('left'), n()], [true, 111]);
 eq('a swipe with no trigger falls back to navigation', [rt.swipe('right'), n()], [false, 111]);
 eq('a swipe up trigger whose condition fails does not count as handled', [rt.swipe('up'), n()], [false, 111]);
+eq('a disabled right-click trigger keeps the browser menu', [rt.hasRightClickTrigger('b2'), rt.rightClickBlock('b2'), n()], [false, false, 111]);
+eq('a disabled swipe trigger does not stop swipe navigation', [rt.swipe('down'), n()], [false, 111]);
 eq('swipe listeners by direction', [rt.hasSwipeTriggers(), rt.hasSwipeTriggers(['up', 'down']), rt.hasSwipeTriggers(['down'])], [true, true, false]);
 
 rt.timelineCrossings([], [], [], [0, 0.05]);

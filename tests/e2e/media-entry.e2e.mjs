@@ -51,7 +51,7 @@ const project = await demoProject((p) => {
       blk('hotspot', 'oval', 600, 300, 300, 200, { shape: 'oval', showHint: false, tooltip: '' }),
       blk('shape', 'flag', 1000, 600, 80, 60)
     ] }]
-  }];
+  }, { id: 's2', name: 'Other', width: 1280, height: 720, triggers: [], layers: [{ id: 'l2', name: 'Base', visibleByDefault: true, blocks: [] }] }];
 });
 const pg = await playerPage(browser, project);
 await pg.waitForTimeout(800);
@@ -90,6 +90,14 @@ await field.pressSequentially('-7');
 await pg.waitForTimeout(100);
 check('the variable holds the number', (await amount()).includes('-7'), await amount());
 eq('axe: numeric field', await axeViolations(pg, '[data-block-id="amount"]'), []);
+// Codex on #37: a typed 0 is still there after leaving the slide and coming back.
+await field.fill('');
+await field.pressSequentially('0');
+await pg.locator('[data-nav="next"]').click();
+await pg.waitForTimeout(1500);
+await pg.locator('[data-nav="back"]').click();
+await pg.waitForTimeout(1500);
+eq('a typed 0 comes back', await pg.locator('[data-block-id="amount"] input').inputValue(), '0');
 
 // Oval hotspot: a click in the box corner misses, the middle hits.
 const box = await pg.locator('[data-block-id="oval"]').boundingBox();

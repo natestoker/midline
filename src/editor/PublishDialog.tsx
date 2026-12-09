@@ -4,7 +4,7 @@ import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { PublishTarget } from '../tracking';
 import { buildPackage, downloadBlob, packageFilename, playerRuntimeBytes, publishAvailable } from '../publish/packager';
-import { formatBytes, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publish/checks';
+import { formatBytes, learnerSlideCount, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publish/checks';
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
@@ -70,7 +70,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const mode: CompletionMode = project.completion?.mode ?? 'allSlides';
   const autoScore = !!project.completion?.autoScore;
   const maxAttempts = project.completion?.maxAttempts ?? 0;
-  const slidesToView = project.completion?.slidesToView ?? project.slides.length;
+  const slidesToView = project.completion?.slidesToView ?? learnerSlideCount(project);
   const pass = passingScoreOf(project);
   const graded = gradedBlockIds(project).length;
   const info = TARGETS.find((t) => t.value === target)!;
@@ -231,11 +231,11 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                   <div className="pd-num">
                     <input
                       id="pd-slide-count"
-                      type="number" min={1} max={project.slides.length}
+                      type="number" min={1} max={learnerSlideCount(project)}
                       value={slidesToView}
-                      onChange={(e) => setCompletion({ slidesToView: Math.max(1, Math.min(project.slides.length, Math.round(Number(e.target.value) || 1))) })}
+                      onChange={(e) => setCompletion({ slidesToView: Math.max(1, Math.min(learnerSlideCount(project), Math.round(Number(e.target.value) || 1))) })}
                     />
-                    <span>of {project.slides.length}</span>
+                    <span>of {learnerSlideCount(project)} each learner sees</span>
                   </div>
                 </div>
               )}

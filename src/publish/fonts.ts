@@ -69,7 +69,10 @@ export function replaceFont(project: Project, from: string, to: string): number 
     if (hit) n++;
     return out.join(',');
   };
-  walk({ ...project, fonts: undefined, embeddedFonts: undefined, slides: project.slides, textStyles: project.textStyles, player: project.player }, (s, key) => {
+  // The whole project (slides, saved templates, styles, player ...), so every
+  // place fontsInCourse lists is reached. Nested objects are shared with the
+  // copy, so the walk changes them in place.
+  walk({ ...project, fonts: undefined, embeddedFonts: undefined }, (s, key) => {
     if (key === 'fontFamily') return swapList(s, name);
     if (!s.includes('font-family') && !/face\s*=/i.test(s)) return;
     return s

@@ -1051,7 +1051,7 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
         : a.op === 'divide' ? (by ? `${cur} / ${by}` : '')
         : a.op === 'modulus' ? (by ? `${cur} % ${by}` : '')
         : a.op === 'toggle' ? `!${cur}`
-        : a.op === 'random' ? `${Math.min(by, Number(a.max ?? by))} + Math.floor(Math.random() * ${Math.abs(Number(a.max ?? by) - by) + 1})`
+        : a.op === 'random' ? randomExpr(by, Number(a.max ?? by))
         : a.op === 'copy' && from ? `p.GetVar(${nm(from)})` : '';
       if (!expr) return 'a variable change with nothing to do';
       return { action: 'executeJavaScript', js: `var p = GetPlayer();\np.SetVar(${nm(v)}, ${expr});` };
@@ -1068,6 +1068,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
     }
   }
+}
+
+// Same inward rounding as the runtime: 1.5 to 3.5 draws 2 or 3.
+export function randomExpr(a: number, b: number): string {
+  const lo = Math.ceil(Math.min(a, b));
+  const hi = Math.floor(Math.max(a, b));
+  return hi < lo ? '' : `${lo} + Math.floor(Math.random() * ${hi - lo + 1})`;
 }
 
 const COND_OPS: Record<string, string> = { eq: 'eq', lt: 'lt', gt: 'gt', gte: 'gte' };

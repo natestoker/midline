@@ -346,6 +346,9 @@ export class Runtime {
   }
 
   reportInteraction(blockId: string, response: string, correct: boolean, detail?: InteractionDetail): void {
+    // No attempts left (say, after leaving the slide and coming back): the
+    // answer doesn't count. The question blocks also stop offering Submit.
+    if (this.attemptsExhausted(blockId)) return;
     const attempt = (this.attempts[blockId] = (this.attempts[blockId] ?? 0) + 1);
     this.track({
       type: 'interaction',
@@ -662,14 +665,15 @@ export class Runtime {
   // Right-click (or long press) on a block. Returns true when a trigger
   // listens for it, so the Player only swallows the browser's own menu then.
   rightClickBlock(blockId: string): boolean {
-    const matches = this.liveTriggers().filter((t) => t.event === 'onRightClick' && t.sourceBlockId === blockId);
+    const matches = this.liveTriggers().filter((t) => t.enabled !== false && t.event === 'onRightClick' && t.sourceBlockId === blockId);
     if (!matches.length) return false;
     this.whyBegin('rightClick', { blockId }); this.runTriggers(matches, 0); this.whyEnd(); this.emit();
     return true;
   }
 
   hasRightClickTrigger(blockId: string): boolean {
-    return this.liveTriggers().some((t) => t.event === 'onRightClick' && t.sourceBlockId === blockId);
+    // Disabled triggers don't count, so the browser menu stays for them.
+    return this.liveTriggers().some((t) => t.enabled !== false && t.event === 'onRightClick' && t.sourceBlockId === blockId);
   }
 
   mouseLeftSlide(): void {
@@ -680,7 +684,7 @@ export class Runtime {
   // Any swipe trigger on this slide, in any direction. When there is one the
   // Player listens for swipes even if swipe navigation is off.
   hasSwipeTriggers(dirs?: SwipeDir[]): boolean {
-    return this.liveTriggers().some((t) => t.event === 'onSwipe' && (!dirs || dirs.includes(t.swipeDir ?? 'left')));
+    return this.liveTriggers().some((t) => t.enabled !== false && t.event === 'onSwipe' && (!dirs || dirs.includes(t.swipeDir ?? 'left')));
   }
 
   // A touch swipe. Returns true when a trigger for that direction ran its
@@ -689,7 +693,7 @@ export class Runtime {
   swipe(dir: SwipeDir): boolean {
     const matches = this.liveTriggers().filter((t) => t.event === 'onSwipe' && (t.swipeDir ?? 'left') === dir);
     if (!matches.length) return false;
-    const handled = matches.some((t) => this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
+    const handled = matches.some((t) => t.enabled !== false && this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
     this.whyBegin('swipe', { swipeDir: dir }); this.runTriggers(matches, 0); this.whyEnd(); this.emit();
     return handled;
   }
@@ -1113,6 +1117,9 @@ export function variableMath(
   random: () => number = Math.random
 ): VariableValue | undefined {
   const current = read(action.variableId);
+  // Each operation keeps the variable's own type: number math only on
+  // numbers, toggle only on true / false. Anything else does nothing.
+  if (action.op === 'toggle' ? typeof current !== 'boolean' : action.op !== 'copy' && typeof current !== 'number') return undefined;
   const n = Number(current ?? 0) || 0;
   const by = Number(action.value ?? 0);
   let out: number;

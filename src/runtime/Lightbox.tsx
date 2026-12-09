@@ -105,6 +105,12 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
                     onPointerLeave={() => runtime.leaveBlock(block.id)}
                     onClick={clickable ? () => runtime.clickBlock(block.id) : undefined}
                     onDoubleClick={() => runtime.doubleClickBlock(block.id)}
+                    onContextMenu={(e) => {
+                      if (!runtime.hasRightClickTrigger(block.id)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      runtime.rightClickBlock(block.id);
+                    }}
                   >
                     <BlockFx emphasis={stateStyle?.emphasis ?? block.emphasis}>
                       <div style={{ width: '100%', height: '100%', ...shadowStyle(block) }}>

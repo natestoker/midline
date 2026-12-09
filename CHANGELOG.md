@@ -2773,3 +2773,30 @@ Ninth batch from the Storyline gap map: editing tools and publish options.
   number" is no longer saved as JavaScript, and Open Storyline reads both
   back. Modulus, random, toggle and copy still travel as JavaScript until
   their XML is confirmed.
+
+# 0.2.24-alpha
+
+Fixes from the Codex reviews of 0.2.16 to 0.2.22.
+
+- Variable math keeps a variable's type: number operations only on number
+  variables, toggle only on true/false. The trigger editor offers only the
+  operations that fit, and the runtime ignores one that doesn't.
+- Random whole numbers saved to Storyline round their bounds inward, the
+  same as the player (1.5 to 3.5 draws 2 or 3).
+- Mute reaches autoplay audio and video once the learner touches it.
+- A slide that turns the course menu off hides it even if it was open.
+- A question with no attempts left stays locked when the learner leaves the
+  slide and comes back: no Submit or Check, and a late answer isn't counted.
+- "Number of slides viewed" counts the slides a learner actually gets (no
+  lightboxes, no undrawn bank slides), and a publish check warns when the
+  number asked for is more than that.
+- Question import skips a row whose answer list has any choice that isn't
+  one of the row's choices, naming it, instead of keeping part of the key.
+- Replace fonts also reaches saved slide templates.
+- Disabled right-click and swipe triggers no longer block the browser menu
+  or swipe navigation, and right-click triggers work on lightbox slides.
+- With "ask before resuming" on, leaving the course before answering keeps
+  the saved progress instead of overwriting it with the first slide.
+- Unlisted Vimeo links keep privacy hashes that use any letters.
+- A numeric field shows a typed 0 again after leaving the slide and coming
+  back.

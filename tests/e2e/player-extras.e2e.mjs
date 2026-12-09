@@ -90,6 +90,10 @@ await web.waitForTimeout(900);
 check('a returning learner is asked', await web.locator('.player-resume').isVisible());
 eq('axe: resume prompt', await axeViolations(web, '.player-resume'), []);
 check('focus starts on Resume', await web.evaluate(() => document.activeElement?.textContent === 'Resume'));
+// Codex on #36: leaving before answering must not overwrite the progress.
+await web.reload({ waitUntil: 'domcontentloaded' });
+await web.waitForTimeout(900);
+check('leaving without answering asks again', await web.locator('.player-resume').isVisible());
 await web.getByRole('button', { name: 'Resume' }).click();
 await web.waitForTimeout(300);
 check('Resume goes back to the saved slide', (await web.locator('main.player-main').getAttribute('aria-label')).startsWith('Passwords'));
