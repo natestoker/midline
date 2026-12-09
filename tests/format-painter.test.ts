@@ -29,11 +29,23 @@ eq('shape to button: fill only where the button has it, no corner radius or line
 eq('state looks stay with their own type', button.stateStyles, undefined);
 
 applyStyle(button, copyStyle(text));
-eq('text to button: font size and family; the button has no color prop', [button.props.fontSize, button.props.fontFamily ?? null], [20, null]);
+eq('text to button: font size and family travel, color does not (buttons use textColor)', [button.props.fontSize, button.props.fontFamily ?? null, 'color' in button.props], [20, 'Lato', false]);
 const text2: any = { id: 'e', type: 'text', x: 0, y: 0, w: 10, h: 10, props: { html: '<p>Other</p>', fontSize: 12, align: 'center' } };
 applyStyle(text2, copyStyle(text));
 eq('text to text: type settings move, the words do not', [text2.props.fontSize, text2.props.align, text2.props.color, text2.props.fontFamily, text2.props.html], [20, 'left', '#222222', 'Lato', '<p>Other</p>']);
 eq('the copied look is a copy, not shared', (shapeB.props.lineEnd === shapeA.props.lineEnd), false);
+
+// Codex on #38: a type's optional looks.
+const freshBtn: any = { id: 'f', type: 'button', x: 0, y: 0, w: 10, h: 10, props: { label: 'New', variant: 'solid', fontSize: 16 } };
+applyStyle(freshBtn, copyStyle(shapeA));
+eq('a shape fill reaches a new button that has no fill of its own yet', freshBtn.props.fill, '#ff0000');
+const custom: any = { id: 'g', type: 'button', x: 0, y: 0, w: 10, h: 10, props: { label: 'Mine', variant: 'solid', fontSize: 16, fill: '#00ff00' } };
+applyStyle(custom, copyStyle(freshBtn2()));
+eq('a default button clears a custom button fill back to the theme', 'fill' in custom.props, false);
+function freshBtn2(): any { return { id: 'h', type: 'button', x: 0, y: 0, w: 10, h: 10, props: { label: 'Plain', variant: 'solid', fontSize: 16 } }; }
+const shapeC: any = { id: 'i', type: 'shape', x: 0, y: 0, w: 10, h: 10, props: { kind: 'rect', fill: '#123123', borderColor: '#000', borderWidth: 1, cornerRadius: 2 } };
+applyStyle(shapeC, copyStyle(freshBtn2()));
+eq('shape fill (required) stays when a button without fill is painted on', shapeC.props.fill, '#123123');
 
 function check(ok: boolean) { if (!ok) { fails++; console.log('FAIL something changed'); } else console.log('ok   something changed'); }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

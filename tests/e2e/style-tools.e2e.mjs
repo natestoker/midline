@@ -66,6 +66,12 @@ await ed.locator('[data-block-id="dstC"]').first().click();
 await ed.keyboard.press('Control+Shift+V');
 await ed.waitForTimeout(200);
 eq('Ctrl+Shift+C then Ctrl+Shift+V copies the look', await prop('dstC', 'fill'), '#cc2200');
+// Codex on #38: objects on a locked layer keep their look.
+await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.slides[0].layers[0].locked = true; }));
+await ed.evaluate(() => window.__forgeStore.getState().select({ blockId: 'dstB', blockIds: [] }));
+await ed.getByRole('button', { name: 'Paste style' }).click().catch(() => {});
+await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.slides[0].layers[0].locked = false; }));
+eq('paste style leaves an object on a locked layer alone', await prop('dstB', 'fill'), '#ffffff');
 check('Paste style is enabled once a look is copied', await ed.getByRole('button', { name: 'Paste style' }).isEnabled());
 
 // ---- keyboard shortcuts window ---------------------------------------------

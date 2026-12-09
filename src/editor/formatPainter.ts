@@ -38,10 +38,10 @@ export function applyStyle(b: Block, clip: StyleClip): number {
   for (const k of PROP_KEYS) {
     if (!(k in clip.props)) {
       // Same type: an optional look the source didn't have is cleared too.
-      if (same && k in p && optionalProp(k)) { delete p[k]; n++; }
+      if (same && k in p && optionalProp(b.type, k)) { delete p[k]; n++; }
       continue;
     }
-    if (!same && !(k in p)) continue;
+    if (!same && !(supports(b.type, k) ?? k in p)) continue;
     if (JSON.stringify(p[k]) !== JSON.stringify(clip.props[k])) { p[k] = structuredClone(clip.props[k]); n++; }
   }
   for (const k of BLOCK_KEYS) {
@@ -54,10 +54,34 @@ export function applyStyle(b: Block, clip: StyleClip): number {
   return n;
 }
 
+// The look settings each block type has (from its Props in types.ts):
+// `req` are always set, `opt` may be missing (the theme look). A setting
+// reaches a block of another type only when that type has it, set or not.
+// Types not listed fall back to what the block has now.
+const STYLE_KEYS: Partial<Record<Block['type'], { req: string[]; opt: string[] }>> = {
+  text: { req: ['fontSize', 'align'], opt: ['color', 'fontWeight', 'fontFamily', 'valign', 'lineHeight', 'letterSpacing', 'inset'] },
+  button: { req: ['variant', 'fontSize'], opt: ['fill', 'radius', 'textColor', 'fontWeight', 'fontFamily', 'letterSpacing'] },
+  shape: { req: ['fill', 'borderColor', 'borderWidth', 'cornerRadius'], opt: ['noFill', 'lineStart', 'lineEnd'] },
+  textEntry: { req: ['fontSize'], opt: ['fill', 'borderColor', 'textColor', 'fontFamily', 'inset'] },
+  varDisplay: { req: ['fontSize', 'align'], opt: ['color', 'labelStyle'] },
+  results: { req: ['fontSize', 'align'], opt: ['labelStyle'] },
+  timer: { req: ['fontSize'], opt: ['color'] },
+  progress: { req: [], opt: ['color', 'labelStyle'] },
+  tabs: { req: ['fontSize'], opt: ['labelStyle'] },
+  slider: { req: [], opt: ['labelStyle'] },
+  checklist: { req: [], opt: ['labelStyle'] }
+};
+const supports = (type: Block['type'], k: string): boolean | undefined => {
+  const t = STYLE_KEYS[type];
+  return t ? t.req.includes(k) || t.opt.includes(k) : undefined;
+};
 // Props every block of a type always has stay put when the source lacks
 // them; only optional looks are cleared.
 const REQUIRED = new Set(['fill', 'borderColor', 'borderWidth', 'cornerRadius', 'fontSize', 'align', 'variant']);
-const optionalProp = (k: string) => !REQUIRED.has(k);
+const optionalProp = (type: Block['type'], k: string) => {
+  const t = STYLE_KEYS[type];
+  return t ? t.opt.includes(k) : !REQUIRED.has(k);
+};
 
 // ---- editor commands --------------------------------------------------------
 
@@ -90,7 +114,11 @@ export function pasteStyle(ids?: string[]): number {
   let n = 0;
   st.mutate((p) => {
     const slide = p.slides.find((s) => s.id === st.selection.slideId);
-    for (const l of slide?.layers ?? []) for (const b of walkBlocks(l.blocks)) if (targets.has(b.id) && !b.locked) n += applyStyle(b, clip);
+    // Locked objects and objects on a locked layer can't be edited.
+    for (const l of slide?.layers ?? []) {
+      if (l.locked) continue;
+      for (const b of walkBlocks(l.blocks)) if (targets.has(b.id) && !b.locked) n += applyStyle(b, clip);
+    }
   });
   return n;
 }

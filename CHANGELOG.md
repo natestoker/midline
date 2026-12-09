@@ -2800,3 +2800,14 @@ Fixes from the Codex reviews of 0.2.16 to 0.2.22.
 - Unlisted Vimeo links keep privacy hashes that use any letters.
 - A numeric field shows a typed 0 again after leaving the slide and coming
   back.
+
+# 0.2.25-alpha
+
+Fixes from the Codex reviews of 0.2.23 and 0.2.24.
+
+- Format painter knows which looks each object type has. A shape's fill now
+  reaches a new button (whose fill was still the theme's), and painting a
+  plain button onto a recolored one puts the theme fill back.
+- Copy style and the format painter leave objects on a locked layer alone.
+- A random number whose bounds hold no whole number (1.2 to 1.8) now does
+  nothing in the player too, matching the Storyline export.
