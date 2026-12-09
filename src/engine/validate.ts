@@ -27,7 +27,7 @@ const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariabl
 
 const SOURCE_EVENTS = new Set([
   'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete',
-  'onMediaEnd', 'onLoseFocus'
+  'onMediaEnd', 'onLoseFocus', 'onRightClick'
 ]);
 
 function walk(blocks: Block[]): Block[] {

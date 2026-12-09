@@ -2,6 +2,7 @@ import { deriveAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Project } from '../schema/types';
+import { swipeDirection } from './swipe';
 import { Runtime } from '../engine/runtime';
 import { createForge, runAuthorJs } from '../engine/forge';
 import { WhyPanel } from './WhyPanel';
@@ -191,6 +192,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const motionTweenRef = useRef<Map<string, gsap.core.Tween>>(new Map());
   // Slide-clock time each non-base layer was revealed at (its clock's zero).
   const layerRevealRef = useRef<Map<string, number>>(new Map());
+  // Where each "resume when revisited" layer's own timeline stood when it
+  // last closed, for this visit to the slide.
+  const layerSavedTRef = useRef<Map<string, number>>(new Map());
   // Own-timeline layers: a second clock drives the ACTIVE layer (topmost
   // visible layer with layer.timeline). While it runs, the chrome seekbar and
   // play button control it, and its media sync against it.
@@ -387,7 +391,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           // A cue at 0 s is never crossed from below, so it fires on the
           // first forward tick from the start instead.
           const cues = (slide.timeline?.cues ?? []).filter((c) => (prev < c.time || (c.time <= 0 && prev <= 0)) && tt >= c.time).map((c) => c.id);
-          runtime.timelineCrossings(entered, animDone, cues);
+          runtime.timelineCrossings(entered, animDone, cues, [prev, tt]);
         }
       },
       onPlayState: (pl) => {
@@ -416,7 +420,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // itself being the fallback for everything else).
   const effectiveTransition = slide.transition ?? project.slideTransition ?? 'none';
   // New slide: forget layer reveal times so its layers start fresh clocks.
-  useEffect(() => { layerRevealRef.current.clear(); }, [slide.id]);
+  useEffect(() => { layerRevealRef.current.clear(); layerSavedTRef.current.clear(); }, [slide.id]);
 
   // The ACTIVE own-timeline layer: the topmost visible layer that has one.
   // Its clock starts at 0 when it appears; the chrome seekbar/play button
@@ -455,8 +459,18 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     });
     layerClockRef.current = clock;
     setLayerDuration(Math.max(1, lt.duration || 1));
-    clock.play();
-    return () => { clock.dispose(); };
+    const saved = layer.revisit === 'resume' ? layerSavedTRef.current.get(layer.id) : undefined;
+    if (saved !== undefined && saved > 0) {
+      clock.seek(saved);
+      // A layer that had already played to its end stays on its last frame.
+      if (saved < clock.duration - 0.01) clock.play();
+    } else {
+      clock.play();
+    }
+    return () => {
+      if (layer.revisit === 'resume') layerSavedTRef.current.set(layer.id, clock.time);
+      clock.dispose();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTlLayerId, slide.id]);
 
@@ -553,6 +567,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   }, [reflow, slide.id]);
   const settings = project.player ?? defaultPlayerSettings();
   const swipeOn = Boolean(settings.swipe) && slide.nav?.gestures !== false;
+  // Swipe triggers listen even where swipe navigation is off.
+  const swipeListen = swipeOn || runtime.hasSwipeTriggers();
   const notesShown = Boolean(settings.notes && slide.notes?.trim() && slide.nav?.notes !== false);
   const playerAccent = settings.accent ?? project.theme?.accent ?? '#3ddc97';
   // Whether the Next/Submit emphasis animation is actually allowed to run
@@ -731,15 +747,23 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           <div
             className={`player-stage-area${reflow ? ' reflow' : ''}`}
             ref={stageAreaRef}
-            onPointerDown={swipeOn ? (e) => { if (e.pointerType !== 'mouse') swipeRef.current = { x: e.clientX, y: e.clientY }; } : undefined}
-            onPointerUp={swipeOn ? (e) => {
+            // Swipes reach the player instead of scrolling the page: sideways
+            // always, up and down only when a trigger listens for them (and
+            // never in the scrolling phone column).
+            style={swipeListen ? { touchAction: runtime.hasSwipeTriggers(['up', 'down']) && !reflow ? 'none' : 'pan-y' } : undefined}
+            onPointerCancel={swipeListen ? () => { swipeRef.current = null; } : undefined}
+            onPointerDown={swipeListen ? (e) => { if (e.pointerType !== 'mouse') swipeRef.current = { x: e.clientX, y: e.clientY }; } : undefined}
+            onPointerUp={swipeListen ? (e) => {
               const st = swipeRef.current; swipeRef.current = null;
               if (!st || e.pointerType === 'mouse') return;
-              const dx = e.clientX - st.x, dy = e.clientY - st.y;
-              if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+              const dir = swipeDirection(e.clientX - st.x, e.clientY - st.y);
+              if (!dir) return;
+              // A swipe trigger whose conditions pass replaces the default.
+              if (runtime.swipe(dir)) return;
+              if (!swipeOn || (dir !== 'left' && dir !== 'right')) return;
               // Swipe left = Next. Press the player's own button, so a locked
               // or hidden button can't be swiped past.
-              const btn = containerRef.current?.querySelector<HTMLButtonElement>(`.player-chrome-bar [data-nav="${dx < 0 ? 'next' : 'back'}"]:not([disabled])`);
+              const btn = containerRef.current?.querySelector<HTMLButtonElement>(`.player-chrome-bar [data-nav="${dir === 'left' ? 'next' : 'back'}"]:not([disabled])`);
               btn?.click();
             } : undefined}
           >
@@ -747,6 +771,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           className={`player-stage${reflow ? ' reflow' : ''}`}
           ref={stageAnimRef}
           onPointerDownCapture={debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') runtime.mouseLeftSlide(); }}
           style={reflow ? slideBackgroundStyle(slide.background) : {
             width: slide.width,
             height: slide.height,
@@ -855,6 +880,13 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     onPointerUp={() => setDownId((d) => (d === block.id ? null : d))}
                     onClick={clickable ? () => runtime.clickBlock(block.id) : undefined}
                     onDoubleClick={() => runtime.doubleClickBlock(block.id)}
+                    onContextMenu={(e) => {
+                      // Only swallow the browser menu when a trigger wants it.
+                      if (!runtime.hasRightClickTrigger(block.id)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      runtime.rightClickBlock(block.id);
+                    }}
                   >
                     {/* FX layer: GSAP emphasis writes transform HERE, on an
                         element React does not re-style every tick, so the
@@ -927,7 +959,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               // dragged is a course-wide setting, as in Storyline.
               const seekMode = slide.nav?.seek ?? 'show';
               const seekDrag = settings.seekbar ?? 'drag';
-              const seekLocked = seekDrag === 'readonly' || (seekDrag === 'afterComplete' && !completedSlidesRef.current.has(slide.id));
+              const seekLocked = seekDrag === 'readonly' || (seekDrag === 'afterComplete' && !completedSlidesRef.current.has(slide.id))
+                || (onLayer && activeTlLayer?.allowSeek === false);
               return (
               <div className="player-controls">
                 {onLayer && (
@@ -1077,3 +1110,4 @@ function InfoPanelShell({ label, onClose, children }: { label: string; onClose: 
     </div>
   );
 }
+

@@ -238,8 +238,10 @@ Left out, and listed in the report:
 - Audio and video. Add narration in Storyline (Insert > Audio).
 - Actions with no Storyline equivalent are saved as Execute JavaScript
   triggers: Run JavaScript carries its code, Open URL becomes `window.open`,
-  and anything else becomes a comment describing the action.
+  Send email becomes a `mailto:` link opened the same way, and anything else becomes a comment describing the action.
 - Triggers on events with no confirmed Storyline form (double-click, cue
-  point, mouse leave, Submit).
+  point, mouse leave, Submit, right-click, mouse leaves the slide, swipe,
+  timeline reaches a time).
+- A layer's "resume" and "allow seeking" settings.
 - State styles, shadows, gradients, custom (pen) shapes, groups (saved
   ungrouped).

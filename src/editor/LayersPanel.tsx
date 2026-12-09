@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
+import type { Layer } from '../schema/types';
 
 // Storyline's layer properties, as small switches beside "default" and "modal".
 const LAYER_OPTIONS: { key: 'hideOthers' | 'hideBase' | 'blockBase'; label: string; title: string }[] = [
@@ -24,6 +25,12 @@ export function LayersPanel() {
   const layersCollapsed = useUiStore((s) => s.layersCollapsed);
   const [expanded, setExpanded] = useState(false);
   const toggleLayersCollapsed = useUiStore((s) => s.toggleLayersCollapsed);
+
+  const setLayerProp = (layerId: string, fn: (l: Layer) => void) =>
+    mutate((p) => {
+      const l = p.slides.find((sl) => sl.id === slide.id)?.layers.find((ly) => ly.id === layerId);
+      if (l) fn(l);
+    });
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -278,6 +285,26 @@ export function LayersPanel() {
                         <span>{o.label}</span>
                       </label>
                     ))}
+                  {layer.timeline && (
+                    <>
+                      <label className="checkbox tiny" title="When the layer is shown again, pick its timeline up where it stopped instead of starting over">
+                        <input
+                          type="checkbox"
+                          checked={layer.revisit === 'resume'}
+                          onChange={(e) => setLayerProp(layer.id, (l) => { l.revisit = e.target.checked ? 'resume' : undefined; })}
+                        />
+                        <span>resume</span>
+                      </label>
+                      <label className="checkbox tiny" title="Let learners drag the seekbar while this layer's timeline is playing">
+                        <input
+                          type="checkbox"
+                          checked={layer.allowSeek !== false}
+                          onChange={(e) => setLayerProp(layer.id, (l) => { l.allowSeek = e.target.checked ? undefined : false; })}
+                        />
+                        <span>allow seeking</span>
+                      </label>
+                    </>
+                  )}
                 </div>
               )}
             </div>
