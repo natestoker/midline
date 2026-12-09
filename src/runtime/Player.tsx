@@ -43,6 +43,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
 }) {
   // One Preview panel at a time: Live values or Why?.
   const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why'>(null);
+  // Saved progress waiting on the learner's answer ("Resume" setting = ask).
+  const [pendingResume, setPendingResume] = useState<Parameters<Runtime['restoreState']>[0] | null>(null);
   const showInspector = debugPanel === 'values';
   const runtime = useMemo(() => {
     const rt = new Runtime(project);
@@ -69,13 +71,20 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     // which may include 'completed'), then restore position.
     const resume = adapter.initialize(project.title);
     const off = runtime.onTrack((e) => adapter.handle(e));
-    if (resume) runtime.restoreState(resume);
+    // Course settings > Player > Resume: pick up (default), ask, or start over.
+    const resumeMode = project.player?.resume ?? 'always';
+    const offer = (r: NonNullable<typeof resume>) => {
+      if (resumeMode === 'never') return;
+      if (resumeMode === 'prompt') setPendingResume(r);
+      else runtime.restoreState(r);
+    };
+    if (resume) offer(resume);
     // Hosts that deliver resume data asynchronously (xAPI State API): apply it
     // only if nothing local was restored and the learner hasn't started yet.
     let alive = true;
     if (!resume && adapter.loadResume) {
       adapter.loadResume().then((remote) => {
-        if (alive && remote && runtime.viewedCount() <= 1) runtime.restoreState(remote);
+        if (alive && remote && runtime.viewedCount() <= 1) offer(remote);
       });
     }
     const save = () => adapter.saveResume(runtime.exportResume());
@@ -97,6 +106,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const containerRef = useRef<HTMLDivElement>(null);
   const stageAreaRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const sizeCapRef = useRef(2);
+  sizeCapRef.current = project.player?.size === 'optimal' ? 1 : 2;
   // A phone held upright: narrow and taller than wide. Measured on the player
   // itself, not the window, so the editor's phone preview behaves the same.
   const [narrow, setNarrow] = useState(false);
@@ -114,7 +125,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         (el.clientWidth - pad) / slide.width,
         (el.clientHeight - pad) / slide.height
       );
-      setScale(Math.max(0.1, Math.min(s, 2)));
+      // "Optimal size" never enlarges the slide past its authored size.
+      setScale(Math.max(0.1, Math.min(s, sizeCapRef.current)));
       const box = containerRef.current;
       if (box) {
         setNarrow(box.clientWidth < 600 && box.clientHeight > box.clientWidth);
@@ -318,7 +330,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [downId, setDownId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [ccOn, setCcOn] = useState(true);
-  const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | 'notes' | null>(null);
+  const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | 'notes' | 'transcript' | null>(null);
   // Learner playback controls (Course settings > Player turns them on).
   const [rate, setRate] = useState(playbackPrefs.rate);
   const [volume, setVolume] = useState(playbackPrefs.volume);
@@ -413,6 +425,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     return () => clock.dispose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide.id, hasTimeline]);
+  // Hold the slide while the resume question is up.
+  useEffect(() => { if (pendingResume) clockRef.current?.pause(); }, [pendingResume, slide.id]);
 
   // GSAP slide transition: animate the stage in whenever the slide changes.
   // A slide's own `transition` overrides the course-wide default when set -
@@ -570,6 +584,15 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // Swipe triggers listen even where swipe navigation is off.
   const swipeListen = swipeOn || runtime.hasSwipeTriggers();
   const notesShown = Boolean(settings.notes && slide.notes?.trim() && slide.nav?.notes !== false);
+  // Transcript: this slide's captions as plain text, when it has any.
+  const transcriptShown = Boolean(settings.transcript) && cues.length > 0;
+  // The author's own tabs; one pointing at a deleted slide or with no
+  // address is left off.
+  const customTabs = (settings.tabs ?? []).filter((tb) => tb.label.trim() && (tb.url?.trim() || project.slides.some((x) => x.id === tb.slideId && x.lightbox)));
+  const openTab = (tb: NonNullable<typeof settings.tabs>[number]) => {
+    if (tb.slideId) runtime.openLightbox(tb.slideId);
+    else if (tb.url) window.open(tb.url, '_blank', 'noopener');
+  };
   const playerAccent = settings.accent ?? project.theme?.accent ?? '#3ddc97';
   // Whether the Next/Submit emphasis animation is actually allowed to run
   // right now. 'always' (or unset) matches the old always-on behavior;
@@ -632,6 +655,12 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
 
   return (
     <div className={chromeClass} ref={containerRef} style={{ ['--player-accent' as string]: playerAccent, ...deriveAccent(playerAccent) } as React.CSSProperties}>
+      {pendingResume && !exited && (
+        <ResumePrompt
+          onResume={() => { runtime.restoreState(pendingResume); setPendingResume(null); }}
+          onRestart={() => { setPendingResume(null); clockRef.current?.play(); }}
+        />
+      )}
       {exited && (
         <div className="player-exit" role="dialog" aria-label="Course ended">
           <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: 'var(--player-accent)' }}><circle cx="12" cy="12" r="10" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
@@ -694,8 +723,18 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               Why?
             </button>
           )}
-          {(resources.length > 0 || glossary.length > 0 || notesShown) && (
+          {(resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0) && (
             <div className="player-info-tabs">
+              {transcriptShown && (
+                <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'transcript' ? null : 'transcript'))} aria-pressed={infoPanel === 'transcript'}>
+                  Transcript
+                </button>
+              )}
+              {customTabs.map((tb) => (
+                <button key={tb.id} className="player-info-btn" onClick={() => openTab(tb)}>
+                  {tb.label}
+                </button>
+              ))}
               {notesShown && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'notes' ? null : 'notes'))} aria-pressed={infoPanel === 'notes'}>
                   Notes
@@ -716,7 +755,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           {infoPanel && (
             <InfoPanelShell label={infoPanel} onClose={() => setInfoPanel(null)}>
               <div className="player-info-panel-head">
-                <span>{infoPanel === 'resources' ? 'Resources' : infoPanel === 'notes' ? 'Notes' : 'Glossary'}</span>
+                <span>{infoPanel === 'resources' ? 'Resources' : infoPanel === 'notes' ? 'Notes' : infoPanel === 'transcript' ? 'Transcript' : 'Glossary'}</span>
                 <button className="player-info-close" aria-label="Close" onClick={() => setInfoPanel(null)}>×</button>
               </div>
               <div className="player-info-panel-body">
@@ -729,6 +768,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 {infoPanel === 'notes' && (notesShown
                   ? <div className="player-notes">{(slide.notes ?? '').split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
                   : <p className="player-notes-empty">This slide has no notes.</p>)}
+                {infoPanel === 'transcript' && (transcriptShown
+                  ? <div className="player-transcript">{cues.map((c, i) => <p key={i}>{c.text.replace(/<[^>]+>/g, '')}</p>)}</div>
+                  : <p className="player-notes-empty">This slide has no captions.</p>)}
                 {infoPanel === 'glossary' && glossary.map((g) => (
                   <div key={g.id} className="player-glossary-term">
                     <div className="player-glossary-word">{g.term}</div>
@@ -1093,6 +1135,26 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   );
 }
 
+
+// Asks a returning learner whether to pick up where they left off. The
+// slide behind it waits (its timeline is paused) until they answer.
+function ResumePrompt({ onResume, onRestart }: { onResume: () => void; onRestart: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
+  useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('button')?.focus(); }, []);
+  return (
+    <div className="player-resume-backdrop">
+      <div className="player-resume" ref={ref} role="dialog" aria-modal="true" aria-labelledby="player-resume-title">
+        <h2 id="player-resume-title">Welcome back</h2>
+        <p>Do you want to pick up where you left off?</p>
+        <div className="player-resume-actions">
+          <button className="player-chrome-btn accent" onClick={onResume}>Resume</button>
+          <button className="player-chrome-btn" onClick={onRestart}>Start over</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // The Resources / Glossary side panel: closes on Escape, keeps keyboard focus
 // inside while open and returns it to the button that opened it.

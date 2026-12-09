@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
-import type { PlayerSettings, Project } from '../schema/types';
+import type { PlayerSettings, PlayerTab, Project } from '../schema/types';
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
@@ -165,6 +165,67 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
   );
 }
 
+// The author's own player tabs: each opens a web page or a lightbox slide.
+function CustomTabsSection({ player, set }: { player: PlayerSettings; set: (fn: (pl: PlayerSettings) => void) => void }) {
+  const slides = useProjectStore((s) => s.project.slides);
+  const lightboxes = slides.filter((x) => x.lightbox);
+  const tabs = player.tabs ?? [];
+  const update = (id: string, patch: Partial<PlayerTab>) => set((pl) => {
+    const tb = pl.tabs?.find((x) => x.id === id);
+    if (tb) Object.assign(tb, patch);
+  });
+  return (
+    <Section label="Custom tabs">
+      {tabs.map((tb, i) => (
+        <div key={tb.id} className="cs-tab-row" role="group" aria-label={`Tab ${i + 1}`}>
+          <TextInput ariaLabel={`Tab ${i + 1} label`} value={tb.label} onChange={(v) => update(tb.id, { label: v })} />
+          <select className="input" aria-label={`Tab ${i + 1} opens`} value={tb.slideId !== undefined ? 'slide' : 'url'}
+            onChange={(e) => update(tb.id, e.target.value === 'slide' ? { url: undefined, slideId: lightboxes[0]?.id ?? '' } : { slideId: undefined, url: 'https://' })}>
+            <option value="url">A web page</option>
+            <option value="slide" disabled={!lightboxes.length}>A lightbox slide</option>
+          </select>
+          {tb.slideId !== undefined
+            ? (
+              <select className="input" aria-label={`Tab ${i + 1} slide`} value={tb.slideId} onChange={(e) => update(tb.id, { slideId: e.target.value })}>
+                {!lightboxes.some((x) => x.id === tb.slideId) && <option value={tb.slideId}>Choose a slide</option>}
+                {lightboxes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            )
+            : <TextInput ariaLabel={`Tab ${i + 1} address`} value={tb.url ?? ''} onChange={(v) => update(tb.id, { url: v })} />}
+          <button type="button" className="cs-icon-btn danger" aria-label={`Remove tab ${tb.label || i + 1}`} title="Remove"
+            onClick={() => set((pl) => { pl.tabs = (pl.tabs ?? []).filter((x) => x.id !== tb.id); if (!pl.tabs.length) pl.tabs = undefined; })}>
+            <Lucide name="trash-2" size={15} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-ghost cs-inline" onClick={() => set((pl) => { pl.tabs = [...(pl.tabs ?? []), { id: uid('tab'), label: 'New tab', url: 'https://' }]; })}>
+        <Lucide name="plus" size={14} /> Add a tab
+      </button>
+      <p className="cs-note">Tabs sit beside Notes and Resources. A lightbox slide opens over the course; mark a slide as a lightbox in its slide settings.</p>
+    </Section>
+  );
+}
+
+function LogoLine({ logo, onChange }: { logo?: string; onChange: (v: string | undefined) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const onFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => onChange(String(reader.result));
+    reader.readAsDataURL(file);
+  };
+  return (
+    <div className="cs-line">
+      <div className="cs-line-text"><b>Logo</b><span>At the top of the course menu</span></div>
+      <div className="cs-line-control cs-logo">
+        <input ref={fileRef} type="file" accept="image/*" hidden aria-label="Logo image" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
+        {logo && <img src={logo} alt="" className="cs-logo-img" />}
+        <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>{logo ? 'Replace' : 'Add a logo'}</button>
+        {logo && <button type="button" className="btn btn-ghost" onClick={() => onChange(undefined)}>Remove logo</button>}
+      </div>
+    </div>
+  );
+}
+
 function PlayerSection() {
   const mutate = useProjectStore((s) => s.mutate);
   const project = useProjectStore((s) => s.project);
@@ -204,12 +265,16 @@ function PlayerSection() {
           {player.menu.show && (
             <Toggle label="Lock menu" hint="View only, no jumping ahead" checked={player.menu.locked ?? false} onChange={(v) => set((pl) => { pl.menu.locked = v || undefined; })} />
           )}
+          {player.menu.show && (
+            <Toggle label="Search in the menu" hint="Finds slides by title, text and notes" checked={player.menu.search ?? false} onChange={(v) => set((pl) => { pl.menu.search = v || undefined; })} />
+          )}
           <Toggle label="Course progress bar" checked={player.progressBar ?? false} onChange={(v) => set((pl) => { pl.progressBar = v || undefined; })} />
           <Toggle label="Closed captions button" hint="Only on slides that have captions" checked={player.captionsButton ?? true} onChange={(v) => set((pl) => { pl.captionsButton = v; })} />
           <Toggle label="Volume" hint="Mute and a volume slider" checked={player.volume ?? false} onChange={(v) => set((pl) => { pl.volume = v || undefined; })} />
           <Toggle label="Playback speed" hint="0.75x to 2x, for the timeline and all media" checked={player.speed ?? false} onChange={(v) => set((pl) => { pl.speed = v || undefined; })} />
           <Toggle label="Full screen button" checked={player.fullscreen ?? false} onChange={(v) => set((pl) => { pl.fullscreen = v || undefined; })} />
           <Toggle label="Notes tab" hint="Shows each slide's notes" checked={player.notes ?? false} onChange={(v) => set((pl) => { pl.notes = v || undefined; })} />
+          <Toggle label="Transcript tab" hint="The slide's captions as text, on slides that have captions" checked={player.transcript ?? false} onChange={(v) => set((pl) => { pl.transcript = v || undefined; })} />
           <label className="cs-field">
             <span>Seekbar</span>
             <select className="input" value={player.seekbar ?? 'drag'} onChange={(e) => set((pl) => { const v = e.target.value as NonNullable<typeof pl.seekbar>; pl.seekbar = v === 'drag' ? undefined : v; })}>
@@ -219,7 +284,9 @@ function PlayerSection() {
             </select>
           </label>
           <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
+          <Line label="When a learner comes back" hint="To a course with saved progress">{select(player.resume ?? 'always', [['always', 'Pick up where they left off'], ['prompt', 'Ask them'], ['never', 'Start over']], (v) => set((pl) => { pl.resume = v === 'always' ? undefined : (v as 'prompt'); }))}</Line>
         </Section>
+        <CustomTabsSection player={player} set={set} />
         <Section label="Captions">
           <Line label="Caption position">{select(player.captionStyle?.position ?? 'bottom', [['bottom', 'Bottom of the slide'], ['top', 'Top of the slide']], (v) => setCap({ position: v === 'top' ? 'top' : undefined }))}</Line>
           <Line label="Caption size">{select(String(player.captionStyle?.size ?? 17), [['14', 'Small'], ['17', 'Medium'], ['22', 'Large'], ['28', 'Extra large']], (v) => setCap({ size: v === '17' ? undefined : Number(v) }))}</Line>
@@ -243,6 +310,8 @@ function PlayerSection() {
             <div className="cs-nested"><EmphasisTriggerSection player={player} mutate={mutate as (fn: (p: Project) => void, history?: boolean) => void} /></div>
           )}
           <Line label="Button position">{select(player.navPosition ?? 'right', [['right', 'Bottom bar, right'], ['left', 'Bottom bar, left']], (v) => set((pl) => { pl.navPosition = v === 'right' ? undefined : 'left'; }))}</Line>
+          <Line label="Player size">{select(player.size ?? 'fill', [['fill', 'Fill the window'], ['optimal', 'Never larger than the slide']], (v) => set((pl) => { pl.size = v === 'fill' ? undefined : 'optimal'; }))}</Line>
+          <LogoLine logo={player.logo} onChange={(v) => set((pl) => { pl.logo = v; })} />
           <Line label="Course title">{select(player.titlePosition ?? 'bottom', [['bottom', 'Bottom bar'], ['top', 'Title bar above the slide'], ['hidden', 'Hidden']], (v) => set((pl) => { pl.titlePosition = v === 'bottom' ? undefined : (v as 'top'); }))}</Line>
           <div className="cs-line">
             <div className="cs-line-text"><b>Accent</b><span>{player.accent ? 'A color just for the player.' : 'Uses the course accent (Theme).'}</span></div>

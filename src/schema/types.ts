@@ -845,7 +845,9 @@ export interface PlayerSettings {
   next: PlayerButton;
   back: PlayerButton;
   submit: PlayerButton;
-  menu: { show: boolean; locked?: boolean }; // locked = view-only (no jumping)
+  // locked = view-only (no jumping); search = a box above the slide list
+  // that finds slides by title, text and notes.
+  menu: { show: boolean; locked?: boolean; search?: boolean };
   // Where Back/Next/Submit sit in the bottom bar. Default right.
   navPosition?: 'left' | 'right';
   // Course title placement. 'bottom' (default) in the chrome bar HUD;
@@ -890,6 +892,27 @@ export interface PlayerSettings {
   // Closed caption look. Every field optional; absent = white 17px text on
   // a 78% black box at the bottom of the slide.
   captionStyle?: CaptionStyle;
+  // A Transcript tab listing the current slide's captions as plain text.
+  transcript?: boolean;
+  // The author's own tabs beside Notes / Resources: each opens a web page or
+  // shows a lightbox slide.
+  tabs?: PlayerTab[];
+  // A logo (image data URL or address) at the top of the course menu.
+  logo?: string;
+  // What happens when a learner comes back to a course with saved progress.
+  // 'always' (default) picks up where they left off, 'prompt' asks first,
+  // 'never' starts over.
+  resume?: 'always' | 'prompt' | 'never';
+  // 'fill' (default) scales the slide to fill the window, up to twice its
+  // size; 'optimal' never enlarges it past its authored size.
+  size?: 'fill' | 'optimal';
+}
+
+export interface PlayerTab {
+  id: string;
+  label: string;
+  url?: string;      // opens in a new window
+  slideId?: string;  // a lightbox slide shown over the course
 }
 
 export interface CaptionStyle {
