@@ -22,9 +22,18 @@ const TRANSITION_OPTIONS = [
   { value: 'pageFlip', label: 'Page flip' }
 ];
 
+// Slide size presets. 9:16 is for phone-first (portrait) courses.
+const SIZE_PRESETS = [
+  { id: '16x9', label: '16:9 (1280 x 720)', w: 1280, h: 720 },
+  { id: '4x3', label: '4:3 (960 x 720)', w: 960, h: 720 },
+  { id: '9x16', label: '9:16 portrait (720 x 1280)', w: 720, h: 1280 },
+  { id: '1x1', label: '1:1 square (1080 x 1080)', w: 1080, h: 1080 }
+];
+
 export function SlideProperties() {
   const slide = useCurrentSlide();
   const mutate = useProjectStore((s) => s.mutate);
+  const allSlides = useProjectStore((s) => s.project.slides);
   const [audioOpen, setAudioOpen] = useState(false);
 
   if (!slide) return null;
@@ -85,6 +94,13 @@ export function SlideProperties() {
                 <span>Use as lightbox</span>
               </label>
             </Field>
+            <Field label="Size">
+              <SelectInput
+                value={SIZE_PRESETS.find((z) => z.w === slide.width && z.h === slide.height)?.id ?? ''}
+                options={[{ value: '', label: 'Custom' }, ...SIZE_PRESETS.map((z) => ({ value: z.id, label: z.label }))]}
+                onChange={(v) => { const z = SIZE_PRESETS.find((x) => x.id === v); if (z) mutate((p) => { const s = p.slides.find((sl) => sl.id === slide.id); if (s) { s.width = z.w; s.height = z.h; } }); }}
+              />
+            </Field>
             <Row>
             <Field label="Width">
               <NumberInput
@@ -99,6 +115,12 @@ export function SlideProperties() {
               />
             </Field>
             </Row>
+            {allSlides.some((s) => s.width !== slide.width || s.height !== slide.height) && (
+              <button type="button" className="btn btn-ghost" title="Give every slide this width and height. Objects keep their positions."
+                onClick={() => mutate((p) => { p.slides.forEach((s) => { s.width = slide.width; s.height = slide.height; }); })}>
+                Use this size on every slide
+              </button>
+            )}
           </div>
         </div>
       </Section>

@@ -19,6 +19,7 @@ import { Splitter } from './Splitter';
 import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
+import { ReplaceFontsDialog } from './ReplaceFontsDialog';
 import { TranslateDialog } from './TranslateDialog';
 import { CourseReport } from './CourseReport';
 import { CommandPalette } from './CommandPalette';
@@ -202,6 +203,7 @@ export function App() {
       <PenEditor />
       <CourseSettingsDialog />
       <FindReplaceDialog />
+      <ReplaceFontsDialog />
       <TranslateDialog />
       <CourseReport />
       <CommandPalette />
