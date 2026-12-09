@@ -139,8 +139,14 @@ Not a rewrite. Two places it would help: compile hot paths to WebAssembly (a fas
 ## Later: combine and subtract shapes
 The pen tool edits one path at a time. Union, subtract, intersect and exclude need a path-clipping library (small, but it flattens curves) and a design for compound paths with holes, which the shape block can't hold yet.
 
-## Later: 3D objects
-Let authors drop a 3D model onto a slide and make it interactive: GPU rendering (three.js or similar), the common model formats (glTF/GLB first, then OBJ and FBX), hotspots or markers on parts of the model, looping animation, lighting, zoom and orbit controls, triggers that move or change the model, and keyboard and screen reader access. Useful for technical, industrial, engineering and medical training. CourseForge's developer version has this, and Storyline 360 had it for a while before dropping it. Open questions: how it publishes inside a SCORM package without making it huge, and what it becomes when saved as Storyline (probably a web object).
+## 3D objects: what's next
+The first part shipped in 0.2.15 (the 3D Model block: formats, lighting, views, hotspots, animation, triggers, keyboard access, and the engine only in courses that use it). Still to do:
+- Save as Storyline as a web object (the published model plus the engine), instead of an outlined box.
+- Triggers on the model's own events: a hotspot opened, a view reached, the animation finished.
+- Show, hide or recolour parts of the model by name (a pump with its casing hidden).
+- Draco and KTX2 compressed files. They need decoder files that would have to travel with the course.
+- glTF files that point at separate .bin and texture files. Today the .gltf must be self-contained; a .glb always is.
+- A test with NVDA or JAWS on the 3D block, along with the rest of the player.
 
 ## Also queued
 `AUDIT.md` has what the November 2026 review found. Everything in it is done. What's left is checking on things I couldn't get at from the build environment. These two were deferred on purpose, to be picked up later:

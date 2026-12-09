@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Block, BlockType, Project, TextProps, TextStyle } from '../schema/types';
 import {
   cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide, dragDropVariableName, fillBlankVariableName,
-  mcVariableName, outerTagOf, reassignBlockIds, setOuterTag, textEntryVariableName, timerDoneVariableName, uid
+  mcVariableName, model3dDoneVariableName, outerTagOf, reassignBlockIds, setOuterTag, textEntryVariableName, timerDoneVariableName, uid
 } from '../schema/factory';
 
 // History design note (open question #1 from the brief):
@@ -542,6 +542,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       }
       if (type === 'timer') {
         p.variables.push({ id: uid('var'), name: timerDoneVariableName(block.id), type: 'boolean', defaultValue: false });
+      }
+      if (type === 'model3d') {
+        p.variables.push({ id: uid('var'), name: model3dDoneVariableName(block.id), type: 'boolean', defaultValue: false });
       }
       if (type === 'dragDrop') {
         p.variables.push({ id: uid('var'), name: dragDropVariableName(block.id), type: 'boolean', defaultValue: false });

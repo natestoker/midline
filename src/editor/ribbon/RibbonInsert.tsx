@@ -49,7 +49,8 @@ const ICON_NAMES: Record<string, string> = {
   results: 'chart-column',
   varDisplay: 'hash',
   labeledGraphic: 'map-pin',
-  scenario: 'git-fork'
+  scenario: 'git-fork',
+  model3d: 'box'
 };
 
 // One icon family (Lucide) across the editor.
@@ -220,6 +221,7 @@ export function RibbonInsert() {
             <MBtn icon="sequence" label="Sequence" onClick={() => addBlock('sequence')} />
             <MBtn icon="labeledGraphic" label="Labeled Graphic" onClick={() => addBlock('labeledGraphic')} />
             <MBtn icon="scenario" label="Scenario" onClick={() => addBlock('scenario')} />
+            <MBtn icon="model3d" label="3D Model" onClick={() => addBlock('model3d')} />
           </div>
         </div>
         <span className="ribbon-group-title">Interactive</span>

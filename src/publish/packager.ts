@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { googleFontsHref } from '../shared/fonts';
-import type { Project } from '../schema/types';
+import type { Block, Project } from '../schema/types';
 import type { PublishTarget } from '../tracking';
 import { completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { activityIdFor, scorm12Manifest, scorm2004Manifest, tincanXml } from './manifests';
@@ -9,6 +9,9 @@ import { riseReadme, riseSnippet } from './riseSnippet';
 // Baked at build time by the forgePlayerHtml vite plugin: the fully built,
 // single-file player.html as a string. Empty in dev mode.
 import playerHtml from 'virtual:player-html';
+// The 3D engine (three.js), built separately as a plain script. Only courses
+// with a 3D model carry it, so every other course stays its old size.
+import threeEngineJs from 'virtual:three-engine';
 
 export interface PublishResult {
   filename: string;
@@ -39,15 +42,33 @@ export function buildPublishedHtml(project: Project, target: PublishTarget | 'ri
     )
     .join('');
   const embeddedStyle = embeddedCss ? `<style>${embeddedCss}</style>\n` : '';
+  // '</script' inside the engine would end the tag early; '<\/' is the same
+  // string to JavaScript.
+  const engine = usesThree(project) && threeEngineJs
+    ? `<script>${threeEngineJs.replace(/<\/(script)/gi, '<\\/$1')}</script>\n`
+    : '';
   const inject =
     fontLink +
     embeddedStyle +
+    engine +
     `<script>window.FORGE_PUBLISH = { target: ${JSON.stringify(target)} };</script>\n` +
     `<script id="forge-project" type="application/json">${json}</script>\n`;
   // Insert right after <head> opens so the flag exists before the app boots.
   const marker = /<head>/i;
   if (marker.test(playerHtml)) return playerHtml.replace(marker, (m) => `${m}\n${inject}`);
   return inject + playerHtml;
+}
+
+// Does any slide hold a 3D model (inside groups too)?
+export function usesThree(project: Project): boolean {
+  const has = (blocks: Block[]): boolean => blocks.some((b) =>
+    b.type === 'model3d' || (b.type === 'group' && has((b.props as { blocks: Block[] }).blocks)));
+  return project.slides.some((s) => s.layers.some((l) => has(l.blocks)));
+}
+
+// Size of the 3D engine a course with a model carries (bytes).
+export function threeEngineBytes(): number {
+  return threeEngineJs.length > 0 ? threeEngineJs.length : 700_000;
 }
 
 function slugFile(title: string): string {

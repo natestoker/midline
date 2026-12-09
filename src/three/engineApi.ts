@@ -1,0 +1,98 @@
+// The contract between the 3D engine bundle (three.js plus viewer.ts) and
+// the code that uses it. Type-only, so importing it never pulls three into
+// the player bundle. The engine installs itself on window.__midlineThree.
+
+export type ModelFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'fbx';
+export type ModelLighting = 'studio' | 'soft' | 'dramatic' | 'flat';
+export type Vec3 = [number, number, number];
+
+// A camera position around the model: degrees of turn and tilt, and a zoom
+// multiplier where 1 frames the whole model.
+export interface ModelView { yaw: number; pitch: number; zoom: number }
+
+export interface ModelLook {
+  src: string;
+  format?: ModelFormat;
+  color?: string;       // material colour for OBJ / STL, which carry none
+  lighting: ModelLighting;
+  exposure?: number;
+  background?: string;  // absent = transparent
+}
+
+export interface EngineViewerOptions {
+  startView: ModelView;
+  allowOrbit?: boolean;
+  allowZoom?: boolean;
+  hotspotLayer?: HTMLElement; // children with data-hotspot-id are positioned
+  onFrame?: () => void;
+}
+
+export interface EngineViewer {
+  load(): Promise<{ clips: string[] }>;
+  setLook(look: ModelLook): void;
+  setInteraction(orbit: boolean, zoom: boolean): void;
+  setAutoRotate(on: boolean, degPerSec?: number): void;
+  readonly autoRotating: boolean;
+  playAnimation(name?: string, loop?: boolean): void;
+  pauseAnimation(): void;
+  readonly animating: boolean;
+  goToView(v: ModelView, animate?: boolean): void;
+  currentView(): ModelView;
+  nudge(dYaw: number, dPitch: number, zoomFactor?: number): void;
+  rotateModel(deg: number, animate?: boolean): void;
+  resetModel(): void;
+  setHotspots(list: { id: string; position: Vec3 }[]): void;
+  pick(clientX: number, clientY: number): Vec3 | null;
+  dispose(): void;
+}
+
+export interface PosterResult { url: string; pins: { id: string; x: number; y: number }[] }
+
+export interface MidlineThreeEngine {
+  version: string;
+  createViewer(container: HTMLElement, look: ModelLook, opts: EngineViewerOptions): EngineViewer;
+  // A still image of the model (the editor canvas), plus where each hotspot
+  // lands on it in percent of the image.
+  renderPoster(look: ModelLook, view: ModelView, width: number, height: number, hotspots?: { id: string; position: Vec3 }[]): Promise<PosterResult>;
+}
+
+declare global {
+  interface Window { __midlineThree?: MidlineThreeEngine }
+}
+
+export function getEngine(): MidlineThreeEngine | null {
+  return typeof window !== 'undefined' ? window.__midlineThree ?? null : null;
+}
+
+// The engine, waiting for it if needed. A published course carries it
+// inline; the standalone player.html next to dist/three-engine.js (the
+// editor's handoff page) fetches that file the first time a model shows.
+let sibling: Promise<MidlineThreeEngine | null> | null = null;
+export function ensureEngine(): Promise<MidlineThreeEngine | null> {
+  const now = getEngine();
+  if (now) return Promise.resolve(now);
+  // A published course carries the engine inline or has no model; it never
+  // fetches anything.
+  if (typeof document === 'undefined' || window.FORGE_PUBLISH) return Promise.resolve(null);
+  sibling ??= new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = new URL('three-engine.js', document.baseURI).href;
+    s.onload = () => resolve(getEngine());
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  });
+  return sibling;
+}
+
+// Does WebGL work here at all? (Some locked-down LMS browsers turn it off.)
+let webgl: boolean | null = null;
+export function webglAvailable(): boolean {
+  if (webgl !== null) return webgl;
+  try {
+    const c = document.createElement('canvas');
+    webgl = Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    webgl = false;
+  }
+  return webgl;
+}

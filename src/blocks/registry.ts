@@ -78,6 +78,9 @@ import { LabeledGraphicRuntime } from './labeledGraphic/Runtime';
 import { ScenarioCanvas } from './scenario/Canvas';
 import { ScenarioProperties } from './scenario/Properties';
 import { ScenarioRuntime } from './scenario/Runtime';
+import { Model3dCanvas } from './model3d/Canvas';
+import { Model3dProperties } from './model3d/Properties';
+import { Model3dRuntime } from './model3d/Runtime';
 
 export const BLOCKS: Record<BlockType, BlockDefinition> = {
   text: {
@@ -133,7 +136,8 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   results: { type: 'results', label: 'Results', glyph: 'RS', Canvas: ResultsCanvas, Properties: ResultsProperties, Runtime: ResultsRuntime },
   varDisplay: { type: 'varDisplay', label: 'Score / value', glyph: '%', Canvas: VarDisplayCanvas, Properties: VarDisplayProperties, Runtime: VarDisplayRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
-  scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime }
+  scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime },
+  model3d: { type: 'model3d', label: '3D model', glyph: '3D', Canvas: Model3dCanvas, Properties: Model3dProperties, Runtime: Model3dRuntime }
 };
 
 export const BLOCK_TYPES = Object.keys(BLOCKS) as BlockType[];
