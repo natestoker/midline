@@ -41,6 +41,11 @@ eq('the published font list follows', p.fonts, ['Roboto Slab', 'Lato']);
 eq('embedded font files are left alone', p.embeddedFonts[0].family, 'Open Sans');
 eq('<font face> works too', (replaceFont(p, 'lato', 'Inter'), p.slides[0].layers[0].blocks[0].props.html.includes('face="Inter"')), true);
 eq('nothing to replace returns 0', replaceFont(p, 'Comic Sans MS', 'Inter'), 0);
+// Codex on #34: a font only in a saved template is replaced there too.
+const pt = mk();
+pt.templates = [{ id: 'tp', name: 'T', slide: { id: 'ts', name: 'ts', width: 1, height: 1, triggers: [], layers: [{ id: 'tl', name: 'b', visibleByDefault: true, blocks: [blk('tb', 'button', { label: 'x', fontFamily: 'Pacifico' })] }] } }];
+eq('a template-only font is listed', fontsInCourse(pt).some((f) => f.family === 'Pacifico'), true);
+eq('and replaced in the template', [replaceFont(pt, 'Pacifico', 'Inter'), pt.templates[0].slide.layers[0].blocks[0].props.fontFamily], [1, 'Inter']);
 
 // Unused variables: only Leftover. Used by id, by %name%, by name in JS; the
 // block's own variable is never offered.
@@ -59,13 +64,15 @@ const csv = [
   'NUM,How many legs?,,10..20,',
   'NUM,Exactly five,,5,',
   'XX,Bad type,,,',
-  'MC,Wrong answer,A|B,C,'
+  'MC,Wrong answer,A|B,C,',
+  'MR,One mistyped,A|B,A|D,'
 ].join('\n');
 const { questions, warnings } = parseQuestions(csv);
 eq('good rows become questions', questions.map((q) => q.kind), ['mc', 'mc', 'mr', 'tf', 'fib', 'num', 'num']);
 eq('answers by text or number', [questions[0].answers, questions[1].answers, questions[2].answers, questions[3].answers], [['Red'], ['Two'], ['A', 'C'], ['True']]);
 eq('numeric ranges and exact numbers', [questions[5].numeric, questions[6].numeric], [{ op: 'between', a: 10, b: 20 }, { op: 'eq', a: 5 }]);
-eq('bad rows are reported by row number', warnings.map((w) => w.slice(0, 6)), ['Row 9:', 'Row 10']);
+eq('bad rows are reported by row number', warnings.map((w) => w.slice(0, 6)), ['Row 9:', 'Row 10', 'Row 11']);
+eq('a list with one mistyped answer is skipped, naming it', warnings[2].includes('"D"'), true);
 const out = questionSlides(questions, { width: 1280, height: 720 }, 4);
 eq('one slide per question, numbered on from the course', [out.slides.length, out.slides[0].name, out.slides[6].name], [7, 'Question 4', 'Question 10']);
 const mc = out.slides[0].layers[0].blocks[0];

@@ -45,6 +45,11 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why'>(null);
   // Saved progress waiting on the learner's answer ("Resume" setting = ask).
   const [pendingResume, setPendingResume] = useState<Parameters<Runtime['restoreState']>[0] | null>(null);
+  // While the learner hasn't answered the resume prompt, saving writes the
+  // stored progress back unchanged, so leaving early never wipes it.
+  const heldResumeRef = useRef<Parameters<Runtime['restoreState']>[0] | null>(null);
+  heldResumeRef.current = pendingResume;
+  const resumeToSave = () => heldResumeRef.current ?? runtime.exportResume();
   const showInspector = debugPanel === 'values';
   const runtime = useMemo(() => {
     const rt = new Runtime(project);
@@ -75,7 +80,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     const resumeMode = project.player?.resume ?? 'always';
     const offer = (r: NonNullable<typeof resume>) => {
       if (resumeMode === 'never') return;
-      if (resumeMode === 'prompt') setPendingResume(r);
+      if (resumeMode === 'prompt') { heldResumeRef.current = r; setPendingResume(r); }
       else runtime.restoreState(r);
     };
     if (resume) offer(resume);
@@ -87,7 +92,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         if (alive && remote && runtime.viewedCount() <= 1) offer(remote);
       });
     }
-    const save = () => adapter.saveResume(runtime.exportResume());
+    const save = () => adapter.saveResume(resumeToSave());
     const onVis = () => { if (document.visibilityState === 'hidden') save(); };
     const onHide = () => { save(); adapter.terminate(); };
     document.addEventListener('visibilitychange', onVis);
@@ -165,7 +170,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   }, [slide.id]);
   const exitCourse = () => {
     try {
-      adapter?.saveResume(runtime.exportResume());
+      adapter?.saveResume(resumeToSave());
       adapter?.terminate();
     } catch (err) {
       console.warn('Midline exit failed to reach the host', err);
@@ -328,13 +333,21 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [playing, setPlaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [downId, setDownId] = useState<string | null>(null);
-  const [navOpen, setNavOpen] = useState(false);
+  const [navOpenRaw, setNavOpen] = useState(false);
+  // A slide that turns the menu off hides an open menu too (there is no
+  // button there to close it); it comes back open on the next slide.
+  const navOpen = navOpenRaw && slide.nav?.menu !== false;
   const [ccOn, setCcOn] = useState(true);
   const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | 'notes' | 'transcript' | null>(null);
   // Learner playback controls (Course settings > Player turns them on).
   const [rate, setRate] = useState(playbackPrefs.rate);
   const [volume, setVolume] = useState(playbackPrefs.volume);
   const [muted, setMuted] = useState(playbackPrefs.muted);
+  // Autoplay media starts muted so browsers let it play; once the learner
+  // touches Mute, their choice reaches autoplay media as well.
+  const muteChosenRef = useRef(false);
+  const firstMuteRef = useRef(muted);
+  if (muted !== firstMuteRef.current) muteChosenRef.current = true;
   const [isFull, setIsFull] = useState(false);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   // Speed and volume reach every clock and every audio or video element,
@@ -346,7 +359,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     const apply = (el: HTMLMediaElement) => {
       if (el.playbackRate !== rate) el.playbackRate = rate;
       if (el.volume !== volume) el.volume = volume;
-      if (el.muted !== muted && !el.autoplay) el.muted = muted;
+      if (el.muted !== muted && (!el.autoplay || muteChosenRef.current)) el.muted = muted;
     };
     const root = containerRef.current;
     root?.querySelectorAll<HTMLMediaElement>('audio, video').forEach(apply);

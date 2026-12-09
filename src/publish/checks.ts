@@ -127,6 +127,22 @@ function suspendEstimate(project: Project): number {
   return JSON.stringify(state).length;
 }
 
+// How many slides each learner's run holds: lightbox slides and the bank
+// slides a learner isn't drawn are not in it.
+export function learnerSlideCount(project: Project): number {
+  const lightbox = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
+  const exists = new Set(project.slides.map((s) => s.id));
+  const claimed = new Set<string>();
+  let left = 0;
+  for (const bank of project.banks ?? []) {
+    const members = bank.slideIds.filter((id) => exists.has(id) && !lightbox.has(id) && !claimed.has(id));
+    members.forEach((id) => claimed.add(id));
+    const want = bank.draw > 0 && bank.draw < members.length ? Math.max(bank.draw, (bank.locked ?? []).filter((id) => members.includes(id)).length) : members.length;
+    left += members.length - Math.min(members.length, want);
+  }
+  return Math.max(1, project.slides.length - lightbox.size - left);
+}
+
 export function runChecks(project: Project, target: string): Check[] {
   const out: Check[] = [];
   const n = (i: number) => i + 1;
@@ -166,6 +182,13 @@ export function runChecks(project: Project, target: string): Check[] {
   }
   if (logic.length > 8) {
     out.push({ sev: 'warn', title: `${logic.length - 8} more trigger logic warnings`, detail: 'Fix the ones above, then check again.' });
+  }
+
+  // 1c. "Number of slides viewed" asking for more than a learner can see.
+  if (tracked && mode === 'slideCount') {
+    const can = learnerSlideCount(project);
+    const want = project.completion?.slidesToView ?? can;
+    if (want > can) out.push({ sev: 'warn', title: 'Slides to view is more than a learner sees', detail: `Completion asks for ${want} slides, but each learner gets ${can} (lightbox slides and undrawn bank slides don't count). The course will complete after ${can}.` });
   }
 
   // 2. Images a screen reader can't describe.

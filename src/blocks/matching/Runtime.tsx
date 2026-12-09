@@ -13,6 +13,8 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
   const [links, setLinks] = useState<Record<string, string>>({}); // leftId -> rightId
   const [checked, setChecked] = useState(false);
   const locked = runtime.attemptsExhausted(block.id);
+  // Back on the slide with no attempts left: nothing can be changed.
+  const frozen = checked || locked;
   const qid = useId();
   const feedbackRef = useFocusOnResult<HTMLDivElement>(checked);
 
@@ -23,9 +25,9 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [block.id]);
 
-  const pickLeft = (id: string) => { if (!checked) setActiveLeft((cur) => (cur === id ? null : id)); };
+  const pickLeft = (id: string) => { if (!frozen) setActiveLeft((cur) => (cur === id ? null : id)); };
   const pickRight = (rightId: string) => {
-    if (checked || !activeLeft) return;
+    if (frozen || !activeLeft) return;
     setLinks((l) => {
       const next = { ...l };
       // A right answer can only be linked once; clear any prior use.
@@ -53,7 +55,7 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
                 className="match-dd-select"
                 aria-label={`Match for ${p.left}`}
                 value={links[p.id] ?? ''}
-                disabled={checked}
+                disabled={frozen}
                 onChange={(e) => {
                   const v = e.target.value;
                   setLinks((l) => {
@@ -101,7 +103,9 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
       </div>
       )}
       {checked && <div className="sr-only" role="alert">{correct ? (props.feedbackCorrect || 'Correct!') : (props.feedbackIncorrect || 'Not quite - try again.')}</div>}
-      {!checked ? (
+      {!checked && locked ? (
+        <p className="attempts-note">No attempts left.</p>
+      ) : !checked ? (
         <button className="btn btn-accent match-submit" disabled={!allLinked} onClick={() => {
           setChecked(true);
           const response = props.pairs

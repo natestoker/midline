@@ -92,8 +92,10 @@ export function parseQuestions(text: string): { questions: ImportedQuestion[]; w
       if (q.choices.length < 2) { warnings.push(`Row ${line}: needs at least two choices, skipped.`); return; }
       // An answer may be the choice's text or its number (1 = first choice).
       const picks = split(answer).map((a) => (/^\d+$/.test(a) && Number(a) >= 1 && Number(a) <= q.choices.length && !q.choices.includes(a) ? q.choices[Number(a) - 1] : a));
-      q.answers = picks.filter((a) => q.choices.some((c) => c.toLowerCase() === a.toLowerCase())).map((a) => q.choices.find((c) => c.toLowerCase() === a.toLowerCase())!);
-      if (!q.answers.length) { warnings.push(`Row ${line}: the answer "${answer}" isn't one of the choices, skipped.`); return; }
+      const unknown = picks.filter((a) => !q.choices.some((c) => c.toLowerCase() === a.toLowerCase()));
+      // One mistyped answer would quietly change the answer key, so the row is skipped.
+      if (unknown.length || !picks.length) { warnings.push(`Row ${line}: the answer "${unknown[0] ?? answer}" isn't one of the choices, skipped.`); return; }
+      q.answers = picks.map((a) => q.choices.find((c) => c.toLowerCase() === a.toLowerCase())!);
       if (kind === 'mc' && q.answers.length > 1) { warnings.push(`Row ${line}: a one-answer question listed ${q.answers.length} answers; it was made a multiple-response question.`); q.kind = 'mr'; }
     } else if (kind === 'tf') {
       const a = answer.toLowerCase();

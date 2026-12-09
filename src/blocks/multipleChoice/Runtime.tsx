@@ -97,7 +97,7 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
               role={props.allowMultiple ? 'checkbox' : 'radio'}
               aria-checked={isSelected}
               onClick={() => toggle(c.id)}
-              disabled={result !== null}
+              disabled={result !== null || locked}
             >
               <span className={`mc-mark ${props.allowMultiple ? 'square' : 'round'} ${isSelected ? 'filled' : ''}`} aria-hidden="true">
                 {isRight ? <MarkIcon ok /> : isWrongPick ? <MarkIcon /> : String.fromCharCode(65 + (i % 26))}
@@ -110,7 +110,9 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
         })}
       </div>
       {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
-      {result === null ? (
+      {result === null && locked ? (
+        <p className="attempts-note">No attempts left.</p>
+      ) : result === null ? (
         <button className="mc-submit live" onClick={submit} disabled={selected.length === 0}>
           Submit
         </button>

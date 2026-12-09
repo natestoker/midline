@@ -240,6 +240,11 @@ const MATH_OPS: { value: VariableMathOp; label: string }[] = [
   { value: 'copy', label: 'Copy from another variable' }
 ];
 
+// The operations that make sense for a variable of this type.
+function mathOpsFor(type: string | undefined): { value: VariableMathOp; label: string }[] {
+  return MATH_OPS.filter((o) => o.value === 'copy' || (o.value === 'toggle' ? type === 'boolean' : type === 'number'));
+}
+
 const STATES: BlockState[] = ['normal', 'hover', 'down', 'selected', 'visited', 'disabled', 'hidden'];
 const EMPHASES = ['pulse', 'bounce', 'shake', 'float'] as const;
 
@@ -767,6 +772,11 @@ export function TriggersPanel() {
               const act = x.actions[ai] as unknown as Record<string, unknown>;
               act.variableId = v.id;
               if (act.type === 'setVariable') act.value = defaultValueFor(v);
+              if (act.type === 'mathVariable' && !mathOpsFor(v.type).some((o) => o.value === act.op)) {
+                const op = mathOpsFor(v.type)[0].value;
+                act.op = op;
+                if (op === 'copy') act.fromVariableId = variables.find((o) => o.id !== v.id)?.id ?? '';
+              }
             })
           })), { note: 'No variables yet. Create one in the Variables tab.' });
         case 'state': {
@@ -821,6 +831,8 @@ export function TriggersPanel() {
         case 'math': {
           const m = a as Extract<Action, { type: 'mathVariable' }>;
           const others = variables.filter((v) => v.id !== m.variableId);
+          const target = variables.find((v) => v.id === m.variableId);
+          const ops = target ? mathOpsFor(target.type) : MATH_OPS;
           return (
             <Tray title="Change it how" onClose={close}>
               <div className="tp-form">
@@ -828,7 +840,7 @@ export function TriggersPanel() {
                   const op = e.target.value as VariableMathOp;
                   setAction(t.id, ai, op === 'random' ? { op, value: 1, max: 10 } : op === 'copy' ? { op, fromVariableId: others[0]?.id ?? '' } : { op });
                 }}>
-                  {MATH_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {ops.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
                 {(m.op === 'multiply' || m.op === 'divide' || m.op === 'modulus') && (
                   <input className="input" type="number" aria-label="By" value={Number(m.value ?? 0)} onChange={(e) => setAction(t.id, ai, { value: Number(e.target.value) || 0 }, false)} />

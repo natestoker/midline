@@ -24,7 +24,7 @@ export function videoEmbed(src: string, o: { controls?: boolean; autoplay?: bool
     return { kind: 'youtube', id: yt, url: `https://www.youtube-nocookie.com/embed/${yt}?${q}` };
   }
   if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-    const m = /\/(?:video\/)?(\d{5,})(?:\/([0-9a-f]{6,}))?/.exec(u.pathname);
+    const m = /\/(?:video\/)?(\d{5,})(?:\/([A-Za-z0-9]{6,}))?/.exec(u.pathname);
     if (!m) return null;
     const q = new URLSearchParams();
     const hash = m[2] ?? u.searchParams.get('h');

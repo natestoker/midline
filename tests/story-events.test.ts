@@ -1,6 +1,6 @@
 import { Runtime } from '../src/engine/runtime';
 import { md5 } from '../src/publish/md5';
-import { partId } from '../src/publish/storyExport';
+import { partId, randomExpr } from '../src/publish/storyExport';
 
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -66,6 +66,10 @@ const cur = (rt: Runtime) => rt.getSnapshot().slideId;
   eq('a slide with no nav trigger leaves the buttons alone', (rt.enterSlide('s1'), [rt.hasNavTrigger(1), rt.pressNav(1)]), [false, false]);
   eq('a switched-off trigger does not count', new Runtime(mk([slide('s0', [trig('onNext', [{ type: 'completeCourse' }], { enabled: false })])])).hasNavTrigger(1), false);
 }
+
+// Codex on #30: exported random rounds its bounds inward like the runtime.
+eq('random 1.5 to 3.5 draws 2 or 3', randomExpr(3.5, 1.5), '2 + Math.floor(Math.random() * 2)');
+eq('no whole number between the bounds: nothing', randomExpr(1.2, 1.8), '');
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);
