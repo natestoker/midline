@@ -8,7 +8,7 @@ import { formatBytes, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publi
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
-import { compressMedia, getAtPath, setAtPath } from '../publish/compress';
+import { compressMedia, getAtPath, setAtPath, QUALITY } from '../publish/compress';
 import { gradedBlockIds, passingScoreOf } from '../engine/scoring';
 import type { CompletionMode, Scorm12StatusPair } from '../schema/types';
 import { Lucide } from './lucide';
@@ -115,7 +115,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
     setSqueeze({ key, pct: 0 });
     setMessage('');
     try {
-      const res = await compressMedia(original, (f) => setSqueeze({ key, pct: Math.round(f * 100) }), abort.signal);
+      const res = await compressMedia(original, (f) => setSqueeze({ key, pct: Math.round(f * 100) }), abort.signal, project.mediaQuality ?? 'standard');
       if (res.after < res.before) {
         // One undo step: replace just that file inside the project.
         mutate((p) => { setAtPath(p, c.compress!.path, res.dataUrl); });
@@ -253,6 +253,16 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                 </div>
               )}
 
+              {target === 'scorm2004' && (
+                <div className="pd-card">
+                  <label htmlFor="pd-edition" className="pd-card-title">SCORM 2004 edition</label>
+                  <select id="pd-edition" className="input" value={String(project.completion?.scorm2004Edition ?? 4)} onChange={(e) => setCompletion({ scorm2004Edition: e.target.value === '3' ? 3 : undefined })}>
+                    <option value="4">4th edition</option>
+                    <option value="3">3rd edition</option>
+                  </select>
+                  <div className="pd-help">Pick 3rd only if your LMS asks for it. The course works the same in both.</div>
+                </div>
+              )}
               <div className="pd-pair">
                 {target !== 'web' && (
                   <div className="pd-card">
@@ -316,6 +326,14 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                 <span className="pd-count warn" title="Warnings" aria-label={`${nWarn} warnings`}><Lucide name="triangle-alert" size={13} />{nWarn}</span>
                 <span className="pd-count pass" title="Checks passed" aria-label={`${nPass} passed`}><Lucide name="circle-check" size={13} />{nPass}</span>
               </div>
+              {checks.some((c) => c.compress) && (
+                <label className="pd-quality">
+                  <span>Compress quality</span>
+                  <select className="input" value={project.mediaQuality ?? 'standard'} onChange={(e) => mutate((p) => { p.mediaQuality = e.target.value === 'standard' ? undefined : (e.target.value as 'high'); })}>
+                    {(Object.keys(QUALITY) as (keyof typeof QUALITY)[]).map((k) => <option key={k} value={k}>{QUALITY[k].label}</option>)}
+                  </select>
+                </label>
+              )}
               <div className="pd-checks">
                 {squeezed.map((s, i) => (
                   <div key={'sq' + i} className="pd-check-row pass">

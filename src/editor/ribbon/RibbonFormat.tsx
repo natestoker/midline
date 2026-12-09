@@ -7,6 +7,8 @@ import { Block, ShapeProps, TextProps } from '../../schema/types';
 import { ShadowSection } from '../ShadowSection';
 
 import { Lucide } from '../lucide';
+import { useUiStore } from '../../state/uiStore';
+import { armPainter, copySelectedStyle, pasteStyle } from '../formatPainter';
 export function RibbonFormat() {
   const block = useSelectedBlock();
   const selection = useProjectStore((s) => s.selection);
@@ -38,6 +40,8 @@ export function RibbonFormat() {
         </div>
         <span className="ribbon-group-title">Align & Group</span>
       </div>
+
+      <StyleGroup />
 
       <div className="ribbon-group">
         <div className="ribbon-items" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
@@ -93,6 +97,7 @@ function MultiRibbonFormat({ ids }: { ids: string[] }) {
 
   return (
     <>
+      <StyleGroup multi />
       <div className="ribbon-group">
         <div className="ribbon-items">
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -139,6 +144,29 @@ function MultiRibbonFormat({ ids }: { ids: string[] }) {
         <span className="ribbon-group-title">Arrange</span>
       </div>
     </>
+  );
+}
+
+// Format painter, plus copy and paste of a look (Ctrl+Shift+C / V).
+function StyleGroup({ multi = false }: { multi?: boolean }) {
+  const armed = useUiStore((s) => !!s.painterSourceId);
+  const hasClip = useUiStore((s) => !!s.styleClip);
+  return (
+    <div className="ribbon-group">
+      <div className="ribbon-items" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+        {!multi && (
+          <button className={`btn${armed ? ' btn-accent' : ''}`} aria-pressed={armed} onClick={armPainter}
+            title="Copy this object's look, then click another object to give it the same look (Esc to cancel)">
+            <Lucide name="paintbrush" size={14} /> Format painter
+          </button>
+        )}
+        <div style={{ display: 'flex', gap: 4 }}>
+          {!multi && <button className="btn" onClick={() => copySelectedStyle()} title="Ctrl+Shift+C">Copy style</button>}
+          <button className="btn" disabled={!hasClip} onClick={() => pasteStyle()} title="Ctrl+Shift+V">Paste style</button>
+        </div>
+      </div>
+      <span className="ribbon-group-title">Style</span>
+    </div>
   );
 }
 

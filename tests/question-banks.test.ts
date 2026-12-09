@@ -84,5 +84,18 @@ eq('a slide in two banks appears once', new Set(order(rt)).size, order(rt).lengt
 rt = new Runtime(mk([bank({ slideIds: ['q1', 'ghost', 'q2'], draw: 0 })]));
 eq('missing slides in a bank are ignored', [order(rt).includes('ghost'), order(rt).includes('q1'), order(rt).includes('q2'), order(rt).length], [false, true, true, 8]);
 
+// Lock in place: locked members are always drawn and keep their bank place
+for (let i = 0; i < 30; i++) {
+  const o2 = order(new Runtime(mk([bank({ locked: ['q1', 'q6'], draw: 3, shuffle: true })])));
+  const d = o2.slice(1, 4);
+  if (d[0] !== 'q1' || d[2] !== 'q6' || !/^q[2-5]$/.test(d[1])) { eq('locked slides keep the first and last places', d, ['q1', '?', 'q6']); break; }
+  if (i === 29) eq('locked slides keep the first and last places', true, true);
+}
+const mids = new Set<string>();
+for (let i = 0; i < 40; i++) mids.add(order(new Runtime(mk([bank({ locked: ['q1', 'q6'], draw: 3 })])))[2]);
+eq('the free place is still drawn at random', mids.size > 1, true);
+eq('more locked than the draw: all locked come, nothing else', order(new Runtime(mk([bank({ locked: ['q2', 'q4', 'q5'], draw: 2 })]))).slice(1, -1), ['q2', 'q4', 'q5']);
+eq('a locked id that is not a member is ignored', order(new Runtime(mk([bank({ locked: ['intro'], draw: 0 })]))).length, 8);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

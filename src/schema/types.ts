@@ -952,6 +952,9 @@ export interface CompletionSettings {
   // SCORM 1.2 status words. Absent = passed/failed when finishing depends
   // on the score, otherwise completed (the behavior before this setting).
   scorm12Status?: Scorm12StatusPair;
+  // SCORM 2004 edition written in the manifest. Absent = 4th; some older
+  // LMSes only take 3rd. The runtime calls are the same in both.
+  scorm2004Edition?: 3 | 4;
   // Percent (0-100) needed to pass. Absent = 80, the old SCORM 2004 default.
   passingScore?: number;
   // When true, the score is the percent of graded questions (multiple choice,
@@ -978,7 +981,14 @@ export interface QuestionBank {
   slideIds: string[];
   draw: number;      // how many slides each learner gets; 0 (or >= pool size) = all of them
   shuffle: boolean;  // present the drawn slides in random order
+  // Slides every learner gets, kept at their own place in the bank's order
+  // (Storyline's "lock in place"): the draw and the shuffle only move the
+  // others around them.
+  locked?: string[];
 }
+
+// How hard the Compress buttons in the Publish dialog squeeze media.
+export type MediaQuality = 'high' | 'standard' | 'small';
 
 export interface Project {
   id: string;
@@ -1010,6 +1020,8 @@ export interface Project {
   // Reusable text styles (like paragraph/heading styles): capture a text
   // block's look once and apply it to others. Travels in the project file.
   textStyles?: TextStyle[];
+  // Compress quality in the Publish dialog. Absent = 'standard'.
+  mediaQuality?: MediaQuality;
 }
 
 // A named, reusable text style. Applying it copies these props onto a text

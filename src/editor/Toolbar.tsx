@@ -261,6 +261,10 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
                 <Lucide name="globe" size={15} /> Translate
               </button>
+              <div className="menu-sep" />
+              <button className="menu-item" title="Every keyboard shortcut in the editor (Shift+?)" onClick={() => { close(); useUiStore.getState().setTool('shortcuts'); }}>
+                <Lucide name="keyboard" size={15} /> Keyboard shortcuts
+              </button>
             </>
           )}
         </ToolbarMenu>

@@ -3971,6 +3971,8 @@ select.input { appearance: auto; }
 .pd-check-text { display: flex; flex-direction: column; gap: 3px; }
 
 .pd-checks-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.pd-quality { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--muted); }
+.pd-quality .input { width: auto; }
 .pd-count { display: inline-flex; align-items: center; gap: var(--sp-1); font: 500 12px var(--mono); }
 .pd-count.err { color: var(--pd-err); } .pd-count.warn { color: var(--pd-warn); } .pd-count.pass { color: var(--pd-accent); }
 .pd-checks { display: flex; flex-direction: column; background: var(--pd-card); border: 1px solid var(--pd-line); border-radius: var(--r-lg); overflow: hidden; }
@@ -4684,3 +4686,19 @@ label.cs-line { cursor: default; }
 @keyframes ml-wipe-out-b { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
 @keyframes ml-wipe-out-t { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 @media (prefers-reduced-motion: reduce) { [style*="ml-wipe-"] { animation-duration: 0.01s !important; } }
+
+/* Format painter armed: the next object clicked takes the copied look. */
+.canvas-wrap.painting, .canvas-wrap.painting * { cursor: copy !important; }
+
+/* Keyboard shortcuts dialog */
+.ks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3) var(--sp-4); }
+.ks-title { margin: 0 0 var(--sp-2); font-size: var(--fs-md); }
+.ks-list { margin: 0; }
+.ks-row { display: flex; gap: var(--sp-2); align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.ks-row dt { flex: none; min-width: 130px; }
+.ks-row dd { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.ks-row kbd { font-family: var(--mono); font-size: var(--fs-micro); padding: 1px 5px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--well); }
+
+.bank-slides .check-item { display: flex; align-items: center; gap: var(--sp-1); }
+.bank-lock { margin-left: auto; opacity: 0.55; }
+.bank-lock.on { opacity: 1; color: var(--accent); }

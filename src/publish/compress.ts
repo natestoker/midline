@@ -1,3 +1,4 @@
+import type { MediaQuality } from '../schema/types';
 import { encodeMp3 } from '../editor/audioBake';
 
 // In-browser media compression for the Publish checks. Everything stays on the
@@ -40,11 +41,19 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export async function compressMedia(dataUrl: string, onProgress?: ProgressFn, signal?: AbortSignal): Promise<CompressResult> {
+// What each quality level means. 'standard' is what Compress always did.
+export const QUALITY: Record<MediaQuality, { imageMax: number; imageQ: number; audioKbps: number; videoBps: number; label: string }> = {
+  high: { imageMax: 2560, imageQ: 0.92, audioKbps: 128, videoBps: 3_000_000, label: 'High: larger files, sharper' },
+  standard: { imageMax: 1920, imageQ: 0.82, audioKbps: 96, videoBps: 1_500_000, label: 'Standard' },
+  small: { imageMax: 1280, imageQ: 0.7, audioKbps: 64, videoBps: 700_000, label: 'Small: smallest files' }
+};
+
+export async function compressMedia(dataUrl: string, onProgress?: ProgressFn, signal?: AbortSignal, quality: MediaQuality = 'standard'): Promise<CompressResult> {
   const mime = mimeOf(dataUrl);
-  if (mime.startsWith('image/')) return compressImage(dataUrl, mime, onProgress);
-  if (mime.startsWith('audio/')) return compressAudio(dataUrl, onProgress);
-  if (mime.startsWith('video/')) return compressVideo(dataUrl, onProgress, signal);
+  const q = QUALITY[quality] ?? QUALITY.standard;
+  if (mime.startsWith('image/')) return compressImage(dataUrl, mime, onProgress, q);
+  if (mime.startsWith('audio/')) return compressAudio(dataUrl, onProgress, q);
+  if (mime.startsWith('video/')) return compressVideo(dataUrl, onProgress, signal, q);
   throw new Error(`This kind of file (${mime}) can't be compressed here.`);
 }
 
@@ -53,26 +62,28 @@ const keepSmaller = (original: string, next: string, kind: CompressResult['kind'
     ? { dataUrl: next, before: original.length, after: next.length, kind, note }
     : { dataUrl: original, before: original.length, after: original.length, kind, note: 'Already compact; kept as it was.' };
 
-async function compressImage(dataUrl: string, mime: string, onProgress?: ProgressFn): Promise<CompressResult> {
+type Q = (typeof QUALITY)[MediaQuality];
+
+async function compressImage(dataUrl: string, mime: string, onProgress: ProgressFn | undefined, q: Q): Promise<CompressResult> {
   if (mime === 'image/gif' || mime === 'image/svg+xml') {
     return { dataUrl, before: dataUrl.length, after: dataUrl.length, kind: 'image', note: 'Animated GIFs and SVGs are left as they are.' };
   }
   const img = new Image();
   img.src = dataUrl;
   await img.decode();
-  const MAX = 1920;
+  const MAX = q.imageMax;
   const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
   canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
   onProgress?.(0.8);
-  const out = canvas.toDataURL('image/webp', 0.82);
+  const out = canvas.toDataURL('image/webp', q.imageQ);
   onProgress?.(1);
   return keepSmaller(dataUrl, out, 'image');
 }
 
-async function compressAudio(dataUrl: string, onProgress?: ProgressFn): Promise<CompressResult> {
+async function compressAudio(dataUrl: string, onProgress: ProgressFn | undefined, q: Q): Promise<CompressResult> {
   const bytes = await (await fetch(dataUrl)).arrayBuffer();
   const AC: typeof AudioContext = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new AC();
@@ -99,14 +110,14 @@ async function compressAudio(dataUrl: string, onProgress?: ProgressFn): Promise<
     mono = (await off.startRendering()).getChannelData(0);
   }
   onProgress?.(0.7);
-  const mp3 = encodeMp3(mono, rate, 96);
+  const mp3 = encodeMp3(mono, rate, q.audioKbps);
   onProgress?.(0.95);
   const out = await blobToDataUrl(mp3);
   onProgress?.(1);
-  return keepSmaller(dataUrl, out, 'audio', 'Converted to 96 kbps mono MP3.');
+  return keepSmaller(dataUrl, out, 'audio', `Converted to ${q.audioKbps} kbps mono MP3.`);
 }
 
-async function compressVideo(dataUrl: string, onProgress?: ProgressFn, signal?: AbortSignal): Promise<CompressResult> {
+async function compressVideo(dataUrl: string, onProgress: ProgressFn | undefined, signal: AbortSignal | undefined, q: Q): Promise<CompressResult> {
   if (typeof MediaRecorder === 'undefined') throw new Error('This browser cannot re-encode video.');
   const video = document.createElement('video');
   video.src = dataUrl;
@@ -132,7 +143,7 @@ async function compressVideo(dataUrl: string, onProgress?: ProgressFn, signal?: 
   const stream: MediaStream = (video as HTMLVideoElement & { captureStream(): MediaStream }).captureStream();
   const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
   if (!type) throw new Error('This browser cannot record WebM video.');
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 1_500_000, audioBitsPerSecond: 96_000 });
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: q.videoBps, audioBitsPerSecond: q.audioKbps * 1000 });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });

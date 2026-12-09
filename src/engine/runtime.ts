@@ -269,13 +269,22 @@ export class Runtime {
         chosen = saved[bi];
       } else {
         const want = bank.draw > 0 && bank.draw < members.length ? bank.draw : members.length;
-        const pool = [...members];
+        const locked = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
+        const pool = members.filter((id) => !locked.has(id));
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
         }
-        chosen = pool.slice(0, want);
-        if (!bank.shuffle) chosen.sort((a, b) => members.indexOf(a) - members.indexOf(b));
+        const free = pool.slice(0, Math.max(0, want - locked.size));
+        if (!bank.shuffle) free.sort((a, b) => members.indexOf(a) - members.indexOf(b));
+        // Locked slides keep their place in the bank's order; the drawn ones
+        // fill the places around them.
+        chosen = [];
+        let k = 0;
+        for (const id of members) {
+          if (locked.has(id)) chosen.push(id);
+          else if (k < free.length) chosen.push(free[k++]);
+        }
       }
       draws.push(chosen);
       const positions = members.map((id) => slots.indexOf(id)).filter((p) => p >= 0).sort((a, b) => a - b);

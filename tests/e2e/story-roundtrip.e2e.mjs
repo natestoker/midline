@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540,
@@ -47,6 +47,7 @@ const project = {
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't9', event: 'onClick', sourceBlockId: 'b-card2', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'multiply', value: 3 }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', value: 2.5 }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -114,6 +115,8 @@ check('a Submit-button trigger is a slide click on the player Submit button', /<
 // Object-state conditions.
 const cond = /<data [^>]*event="OnClick" action="adjustVar"[\s\S]*?<\/data><condLst>([\s\S]*?)<\/condLst>/.exec(btnTrigs())?.[1] ?? '';
 check('"is selected" and "is not selected" are state conditions on the right objects', new RegExp(`dataType="state" andOr="and"><shapeState shapeG="${g('Card one')}" op="eq" name="Selected" />[\\s\\S]*dataType="state" andOr="and"><shapeState shapeG="${g('Card two')}" op="noteq" name="Selected" />`).test(cond), cond.slice(0, 700));
+// Ladder of 2026-12-09: Storyline opened op="mult" and op="div".
+check('multiply and divide are Storyline variable math, not JavaScript', new RegExp(`varG="[^"]+" op="mult" varVal1="" useVar="false" dblVal="3"`).test(xml) && /op="div" varVal1="" useVar="false" dblVal="2\.5"/.test(xml));
 check('the scoring mark writes no trigger of its own', !/Midline action with no Storyline equivalent/.test(xml));
 // Shapes.
 check('the star keeps its points and depth', /<prstGeom><star vertexSet="false" radius="0\.4" points="5" \/>/.test(xml), /<prstGeom><star[^>]*>/.exec(xml)?.[0]);
@@ -208,6 +211,7 @@ const alpha = await ed.evaluate(async (src) => {
   return [d[3], d[(c.width - 1) * 4 + 3]];
 }, by('Logo')?.props.src);
 eq('the near-white half turns see-through and the red half stays', alpha, [0, 255]);
+eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 eq('both resources come back', (back.resources ?? []).map((r) => [r.title, r.url.slice(0, 20)]), [['Handout', 'data:application/pdf'], ['Midline', 'https://example.com/']]);
 
 await browser.close();

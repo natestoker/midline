@@ -74,6 +74,11 @@ eq('axe: Course report, light', await axeViolations(page, '.cr-root'), []);
 if (process.env.SHOT) await page.locator('.modal-content').screenshot({ path: process.env.SHOT });
 await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
+await page.evaluate(() => window.__uiStore.getState().setTool('shortcuts'));
+await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+eq('axe: Keyboard shortcuts, light', await axeViolations(page, '[role="dialog"]'), []);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
 
 // ---- the switch on the View tab, and that the choice is remembered
 await page.locator('.ribbon-tab, [role="tab"]', { hasText: 'View' }).first().click();

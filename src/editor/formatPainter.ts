@@ -1,0 +1,123 @@
+import type { Block } from '../schema/types';
+
+// Format painter: copy one object's look and paint it onto others. Only the
+// look travels (colors, borders, type, shadow, reflection, state looks),
+// never content, size, position, timing or triggers. A prop is painted only
+// onto blocks that use it, so a shape's fill reaches a button but its corner
+// radius doesn't reach a text box.
+
+const PROP_KEYS = [
+  'fill', 'noFill', 'borderColor', 'borderWidth', 'cornerRadius', 'radius', 'variant',
+  'textColor', 'color', 'fontSize', 'fontWeight', 'fontFamily', 'align', 'valign',
+  'lineHeight', 'letterSpacing', 'inset', 'labelStyle', 'lineStart', 'lineEnd'
+] as const;
+const BLOCK_KEYS = ['shadow', 'reflection', 'stateStyles'] as const;
+
+export interface StyleClip {
+  type: Block['type'];
+  props: Record<string, unknown>;
+  block: Partial<Pick<Block, (typeof BLOCK_KEYS)[number]>>;
+}
+
+export function copyStyle(b: Block): StyleClip {
+  const p = b.props as unknown as Record<string, unknown>;
+  const props: Record<string, unknown> = {};
+  for (const k of PROP_KEYS) if (k in p) props[k] = structuredClone(p[k]);
+  const block: StyleClip['block'] = {};
+  for (const k of BLOCK_KEYS) if (b[k] !== undefined) (block as Record<string, unknown>)[k] = structuredClone(b[k]);
+  return { type: b.type, props, block };
+}
+
+// Mutates `b`. Returns how many settings changed.
+export function applyStyle(b: Block, clip: StyleClip): number {
+  const p = b.props as unknown as Record<string, unknown>;
+  const same = b.type === clip.type;
+  // Keys the target's own type uses: present on it now, or (same type) a key
+  // the source had set.
+  let n = 0;
+  for (const k of PROP_KEYS) {
+    if (!(k in clip.props)) {
+      // Same type: an optional look the source didn't have is cleared too.
+      if (same && k in p && optionalProp(k)) { delete p[k]; n++; }
+      continue;
+    }
+    if (!same && !(k in p)) continue;
+    if (JSON.stringify(p[k]) !== JSON.stringify(clip.props[k])) { p[k] = structuredClone(clip.props[k]); n++; }
+  }
+  for (const k of BLOCK_KEYS) {
+    const v = clip.block[k];
+    if (k === 'stateStyles' && !same) continue;
+    if (JSON.stringify(b[k]) === JSON.stringify(v)) continue;
+    if (v === undefined) delete b[k]; else (b as unknown as Record<string, unknown>)[k] = structuredClone(v);
+    n++;
+  }
+  return n;
+}
+
+// Props every block of a type always has stay put when the source lacks
+// them; only optional looks are cleared.
+const REQUIRED = new Set(['fill', 'borderColor', 'borderWidth', 'cornerRadius', 'fontSize', 'align', 'variant']);
+const optionalProp = (k: string) => !REQUIRED.has(k);
+
+// ---- editor commands --------------------------------------------------------
+
+import { selectedIds, useProjectStore, walkBlocks } from '../state/projectStore';
+import { useUiStore } from '../state/uiStore';
+
+function selectedBlocks(): Block[] {
+  const st = useProjectStore.getState();
+  const ids = selectedIds(st.selection);
+  const slide = st.project.slides.find((s) => s.id === st.selection.slideId);
+  if (!slide) return [];
+  return slide.layers.flatMap((l) => walkBlocks(l.blocks)).filter((b) => ids.includes(b.id));
+}
+
+export function copySelectedStyle(): boolean {
+  const b = selectedBlocks()[0];
+  if (!b) return false;
+  useUiStore.getState().setStyleClip(copyStyle(b));
+  useUiStore.getState().setToast({ message: `Copied the look of ${b.name || b.type}` });
+  return true;
+}
+
+// Paints the copied look onto these blocks (default: the selection) as one
+// undo step.
+export function pasteStyle(ids?: string[]): number {
+  const clip = useUiStore.getState().styleClip;
+  const st = useProjectStore.getState();
+  const targets = new Set(ids ?? selectedIds(st.selection));
+  if (!clip || !targets.size) return 0;
+  let n = 0;
+  st.mutate((p) => {
+    const slide = p.slides.find((s) => s.id === st.selection.slideId);
+    for (const l of slide?.layers ?? []) for (const b of walkBlocks(l.blocks)) if (targets.has(b.id) && !b.locked) n += applyStyle(b, clip);
+  });
+  return n;
+}
+
+// The Format painter button: copy now, paint on the next object picked.
+export function armPainter(): void {
+  const ui = useUiStore.getState();
+  if (ui.painterSourceId) { ui.setPainterSourceId(null); return; }
+  const b = selectedBlocks()[0];
+  if (!b) return;
+  ui.setStyleClip(copyStyle(b));
+  ui.setPainterSourceId(b.id);
+}
+
+// Called from App: when the painter is armed and the selection moves to
+// other blocks, paint them and put the painter down.
+export function watchPainter(): () => void {
+  return useProjectStore.subscribe((s, prev) => {
+    const ui = useUiStore.getState();
+    if (!ui.painterSourceId || s.selection === prev.selection) return;
+    const ids = selectedIds(s.selection).filter((id) => id !== ui.painterSourceId);
+    if (!ids.length) {
+      // Clicking empty stage puts the painter down without painting.
+      if (!selectedIds(s.selection).length) ui.setPainterSourceId(null);
+      return;
+    }
+    ui.setPainterSourceId(null);
+    queueMicrotask(() => pasteStyle(ids));
+  });
+}

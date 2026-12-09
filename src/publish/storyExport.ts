@@ -1035,10 +1035,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return v ? { action: 'executeJavaScript', js: `GetPlayer().SetVar(${JSON.stringify(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}, ${JSON.stringify(v.defaultValue)});` } : 'reset a deleted variable';
     }
     case 'mathVariable': {
-      // Storyline has these operations, but their XML hasn't been confirmed
-      // in a real file yet, so they travel as working JavaScript.
       const v = variable(a.variableId);
       if (!v) return 'change a deleted variable';
+      // Multiply and divide by a number: op="mult" and op="div", both opened
+      // in Storyline from ladder files (2026-12-09). The other operations'
+      // XML is not confirmed yet, so they travel as working JavaScript.
+      if ((a.op === 'multiply' || a.op === 'divide') && !a.fromVariableId && v.type === 'number' && (a.op === 'multiply' || Number(a.value ?? 0) !== 0)) {
+        return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" op="${a.op === 'multiply' ? 'mult' : 'div'}" varVal1="" useVar="false" dblVal="${n(Number(a.value ?? 0))}" boolVal="True"` };
+      }
       const nm = (x: Variable) => JSON.stringify(x.name.replace(/[^A-Za-z0-9_]/g, '_'));
       const cur = `p.GetVar(${nm(v)})`;
       const from = a.fromVariableId ? variable(a.fromVariableId) : undefined;
