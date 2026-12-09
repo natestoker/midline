@@ -1,6 +1,7 @@
 import type {
-  Action, Block, BlockState, Condition, Project, Slide, Trigger, VariableValue
+  Action, Block, BlockState, Condition, Project, Slide, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
+import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
@@ -45,7 +46,8 @@ export interface WhyStep {
 }
 export interface WhyEvent {
   id: number;
-  what: 'click' | 'doubleClick' | 'key' | 'submit' | 'next' | 'back';
+  what: 'click' | 'doubleClick' | 'rightClick' | 'swipe' | 'key' | 'submit' | 'next' | 'back';
+  swipeDir?: SwipeDir;
   slideId: string;
   blockId?: string;
   key?: string;
@@ -648,6 +650,41 @@ export class Runtime {
     if (matches.length) { this.whyBegin('doubleClick', { blockId }); this.runTriggers(matches, 0); this.whyEnd(); this.emit(); }
   }
 
+  // Right-click (or long press) on a block. Returns true when a trigger
+  // listens for it, so the Player only swallows the browser's own menu then.
+  rightClickBlock(blockId: string): boolean {
+    const matches = this.liveTriggers().filter((t) => t.event === 'onRightClick' && t.sourceBlockId === blockId);
+    if (!matches.length) return false;
+    this.whyBegin('rightClick', { blockId }); this.runTriggers(matches, 0); this.whyEnd(); this.emit();
+    return true;
+  }
+
+  hasRightClickTrigger(blockId: string): boolean {
+    return this.liveTriggers().some((t) => t.event === 'onRightClick' && t.sourceBlockId === blockId);
+  }
+
+  mouseLeftSlide(): void {
+    const matches = this.liveTriggers().filter((t) => t.event === 'onMouseLeaveSlide');
+    if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
+  }
+
+  // Any swipe trigger on this slide, in any direction. When there is one the
+  // Player listens for swipes even if swipe navigation is off.
+  hasSwipeTriggers(dirs?: SwipeDir[]): boolean {
+    return this.liveTriggers().some((t) => t.event === 'onSwipe' && (!dirs || dirs.includes(t.swipeDir ?? 'left')));
+  }
+
+  // A touch swipe. Returns true when a trigger for that direction ran its
+  // conditions and passed, which replaces the default swipe navigation (the
+  // same rule as onNext / onBack).
+  swipe(dir: SwipeDir): boolean {
+    const matches = this.liveTriggers().filter((t) => t.event === 'onSwipe' && (t.swipeDir ?? 'left') === dir);
+    if (!matches.length) return false;
+    const handled = matches.some((t) => this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
+    this.whyBegin('swipe', { swipeDir: dir }); this.runTriggers(matches, 0); this.whyEnd(); this.emit();
+    return handled;
+  }
+
   blockHasInteractionTrigger(blockId: string): boolean {
     return this.liveTriggers().some(
       (t) => (t.event === 'onClick' || t.event === 'onHover' || t.event === 'onMouseLeave' || t.event === 'onDoubleClick') && t.sourceBlockId === blockId
@@ -776,11 +813,17 @@ export class Runtime {
   }
 
   // The player's clock reports timeline threshold crossings each tick.
-  timelineCrossings(entered: string[], animDone: string[], cues: string[] = []): void {
-    if (!entered.length && !animDone.length && !cues.length) return;
+  // `span` is the [previous, current] playhead of a forward tick; a
+  // "timeline reaches N seconds" trigger fires when N falls inside it (0 s
+  // fires on the first tick from the start, like a cue at 0).
+  timelineCrossings(entered: string[], animDone: string[], cues: string[] = [], span?: [number, number]): void {
     const slide = this.currentSlide();
+    const crossed = (at: number) => !!span && (span[0] < at || (at <= 0 && span[0] <= 0)) && span[1] >= at;
+    const timed = span ? slide.triggers.some((t) => t.event === 'onTimelineTime') : false;
+    if (!entered.length && !animDone.length && !cues.length && !timed) return;
     const fired = slide.triggers.filter(
       (t) =>
+        (t.event === 'onTimelineTime' && crossed(t.time ?? 0)) ||
         (t.event === 'onBlockEnters' && t.sourceBlockId && entered.includes(t.sourceBlockId)) ||
         (t.event === 'onAnimationComplete' && t.sourceBlockId && animDone.includes(t.sourceBlockId)) ||
         (t.event === 'onCuePoint' && t.cueId && cues.includes(t.cueId))
@@ -936,6 +979,11 @@ export class Runtime {
       case 'openUrl':
         if (typeof window !== 'undefined') window.open(action.url, '_blank', 'noopener');
         break;
+      case 'sendEmail': {
+        const href = mailtoHref(action);
+        if (href && typeof window !== 'undefined') window.open(href, '_blank', 'noopener');
+        break;
+      }
       case 'toggleBlock': {
         const id = self(action.blockId);
         const visible = this.snapshot.blockVisible[id] ?? true;

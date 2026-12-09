@@ -73,6 +73,12 @@ eq('media end and lose focus',
   d(t('onMediaEnd', [{ type: 'setFocus', blockId: 'b2' }], { sourceBlockId: 'b1' })) + ' ' + d(t('onLoseFocus', [{ type: 'stopMedia', blockId: 'b1' }], { sourceBlockId: 'b2' })),
   'Move focus to Hint when Submit finishes playing. Stop Submit when Hint loses focus.');
 
+eq('right-click, swipe, timeline time and mouse-out sentences',
+  [d(t('onRightClick', [{ type: 'showLayer', layerId: 'l1' }], { sourceBlockId: 'b2' })), d(t('onSwipe', [{ type: 'nextSlide' }], { swipeDir: 'up' })),
+    d(t('onTimelineTime', [{ type: 'pauseTimeline' }], { time: 2.5 })), d(t('onMouseLeaveSlide', [{ type: 'sendEmail', to: 'a@b.co', subject: 'Help' }]))],
+  ['Show layer Feedback when Hint is right-clicked.', 'Go to the next slide when the learner swipes up.', 'Pause the timeline when the timeline reaches 2.5s.',
+    'Start an email to a@b.co with the subject "Help" when the pointer leaves the slide.']);
+
 // Every action type and event produces text with no ids, arrows or em dashes.
 const ACTIONS: any[] = [
   { type: 'showLayer', layerId: 'l1' }, { type: 'hideLayer', layerId: 'l1' }, { type: 'showBlock', blockId: 'b1' }, { type: 'hideBlock', blockId: 'b1' },
@@ -84,11 +90,12 @@ const ACTIONS: any[] = [
   { type: 'resetVariable', variableId: 'v1' }, { type: 'setScore', score: 50 }, { type: 'playAudio', blockId: 'b1' }, { type: 'pauseAudio', blockId: 'b1' },
   { type: 'pauseTimeline' }, { type: 'resumeTimeline' }, { type: 'seekTimeline', seconds: 4 }, { type: 'restartTimeline' },
   { type: 'setPlayerButton', button: 'submit', enabled: false }, { type: 'executeJs', code: 'x()' },
-  { type: 'stopMedia', blockId: 'b1' }, { type: 'setFocus', blockId: 'b1' },
+  { type: 'stopMedia', blockId: 'b1' }, { type: 'setFocus', blockId: 'b1' }, { type: 'sendEmail', to: 'help@example.com', subject: 'Hi' }, { type: 'sendEmail', to: '' },
   ...['multiply', 'divide', 'modulus', 'random', 'toggle', 'copy'].map((op) => ({ type: 'mathVariable', variableId: 'v1', op, value: 2, max: 6, fromVariableId: 'v2' }))
 ];
 const EVENTS = ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onBlockEnters', 'onAnimationComplete', 'onSlideLoad', 'onTimelineStart',
-  'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll', 'onMediaEnd', 'onLoseFocus'];
+  'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll', 'onMediaEnd', 'onLoseFocus',
+  'onRightClick', 'onMouseLeaveSlide', 'onSwipe', 'onTimelineTime'];
 const all = [...ACTIONS.map((a) => d(t('onClick', [a], { sourceBlockId: 'b1' }))), ...EVENTS.map((e) => d(t(e, [{ type: 'nextSlide' }], { sourceBlockId: 'b1', layerId: 'l1', cueId: 'c1', key: 'a' })))];
 eq('every action and event gives a full sentence', all.filter((s) => !/^[A-Z].+\.$/.test(s)), []);
 eq('no ids, arrows or em dashes in any sentence', all.filter((s) => /\b(b\d|l\d|s\d|v\d|c1)\b|→|—|undefined/.test(s)), []);

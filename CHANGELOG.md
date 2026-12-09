@@ -2673,3 +2673,26 @@ Fifth batch from the Storyline gap map: tools for the whole course.
 - **Slide size presets** in the slide inspector: 16:9, 4:3, 9:16 portrait and
   1:1. "Use this size on every slide" applies the current slide's size to all
   slides. Objects keep their positions.
+
+# 0.2.20-alpha
+
+Sixth batch from the Storyline gap map: more trigger events, a send email
+action and two layer settings.
+
+- **New trigger events.** An object can be right-clicked (or long-pressed on
+  touch). The slide has three more: the mouse leaves the slide, the learner
+  swipes left, right, up or down, and the timeline reaches a set number of
+  seconds. The browser's own right-click menu is only held back on objects
+  that have a right-click trigger.
+- **Swipe triggers replace swipe navigation** when their conditions pass,
+  the same way a Next trigger replaces the Next button. They work even when
+  swipe navigation is off. A slide with an up or down swipe trigger stops the
+  page scrolling under the stage, except in the phone column.
+- **Send email** action. It opens the learner's mail app with the address,
+  subject and message filled in. Saving to Storyline writes it as a mailto
+  link in an Execute JavaScript trigger.
+- **Layer settings** for layers with their own timeline: "resume" picks the
+  layer's timeline up where it stopped the last time it closed (for this
+  visit to the slide), and clearing "allow seeking" locks the seekbar while
+  the layer plays. Neither is written to Storyline yet; the save report
+  says so.

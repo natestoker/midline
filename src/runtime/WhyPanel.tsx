@@ -44,6 +44,8 @@ function headline(project: Project, e: WhyEvent): string {
   switch (e.what) {
     case 'click': return `You clicked ${findBlockName(project, e.blockId)}`;
     case 'doubleClick': return `You double-clicked ${findBlockName(project, e.blockId)}`;
+    case 'rightClick': return `You right-clicked ${findBlockName(project, e.blockId)}`;
+    case 'swipe': return `You swiped ${e.swipeDir ?? 'left'}`;
     case 'key': return `You pressed ${KEYS[e.key ?? ''] ?? (e.key ?? '').toUpperCase()}`;
     case 'submit': return 'You pressed Submit';
     case 'next': return 'You pressed Next';

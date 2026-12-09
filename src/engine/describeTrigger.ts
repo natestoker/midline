@@ -104,6 +104,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'openLightbox': return `open ${slideName(a.slideId)} as a lightbox`;
       case 'closeLightbox': return 'close the lightbox';
       case 'openUrl': return a.url ? `open ${a.url}` : 'open a link (no address set)';
+      case 'sendEmail': return a.to?.trim() ? `start an email to ${a.to.trim()}${a.subject ? ` with the subject "${a.subject}"` : ''}` : 'start an email (no address set)';
       case 'completeCourse': return 'complete the course';
       case 'exitCourse': return 'exit the course';
       case 'resetQuiz': return 'reset the quiz answers and score';
@@ -159,6 +160,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onLayerShown': return `when layer ${layerName(t.layerId)} is shown`;
       case 'onMediaEnd': return `when ${src} finishes playing`;
       case 'onLoseFocus': return `when ${src} loses focus`;
+      case 'onRightClick': return `when ${src} is right-clicked`;
+      case 'onMouseLeaveSlide': return 'when the pointer leaves the slide';
+      case 'onSwipe': return `when the learner swipes ${t.swipeDir ?? 'left'}`;
+      case 'onTimelineTime': return `when the timeline reaches ${Number((t.time ?? 0).toFixed(2))}s`;
       case 'onCuePoint': {
         const cue = (slide.timeline?.cues ?? []).find((c) => c.id === t.cueId)
           ?? slide.layers.flatMap((l) => l.timeline?.cues ?? []).find((c) => c.id === t.cueId);

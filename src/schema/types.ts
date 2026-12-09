@@ -568,6 +568,13 @@ export interface Layer {
   hideOthers?: boolean;
   hideBase?: boolean;
   blockBase?: boolean;
+  // Storyline's "When revisiting": 'resume' picks the layer's own timeline
+  // up where it was when the layer last closed; absent or 'reset' starts it
+  // from 0 every time it is shown.
+  revisit?: 'reset' | 'resume';
+  // false locks the seekbar while this layer's own timeline drives it
+  // (Storyline's "Allow seeking" box). Absent = the course seekbar setting.
+  allowSeek?: boolean;
   // The layer's own narration script (separate from the slide's speaker
   // notes), baked into layer.timeline.narrationSrc.
   notes?: string;
@@ -597,7 +604,11 @@ export type TriggerEvent =
   | 'onBack'               // the player Back button; replaces going to the previous slide
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
-  | 'onLoseFocus';         // keyboard focus leaves the source block (a text field, say)
+  | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
+  | 'onRightClick'         // source block right-clicked (or long-pressed on touch)
+  | 'onMouseLeaveSlide'    // the pointer leaves the slide
+  | 'onSwipe'              // a touch swipe on the slide (Trigger.swipeDir); replaces swipe navigation
+  | 'onTimelineTime';      // the slide timeline reaches Trigger.time seconds
 
 // Persistent block states an author or trigger can set. hover/down are
 // transient pointer states handled by the player, never stored here.
@@ -683,6 +694,8 @@ export type Action =
   | { type: 'resumeTimeline' }
   | { type: 'seekTimeline'; seconds: number }
   | { type: 'openUrl'; url: string }
+  // Opens the learner's mail app with a new message (a mailto: link).
+  | { type: 'sendEmail'; to: string; subject?: string; body?: string }
   | { type: 'toggleBlock'; blockId: string }
   | { type: 'restartTimeline' }
   | { type: 'nextSlide' }          // the slide after this one (no-op on the last)
@@ -703,6 +716,8 @@ export type Action =
 
 export type ActionType = Action['type'];
 
+export type SwipeDir = 'left' | 'right' | 'up' | 'down';
+
 export type VariableMathOp = 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
 
 export interface Trigger {
@@ -715,6 +730,8 @@ export interface Trigger {
   cueId?: string;           // onCuePoint
   layerId?: string;         // onLayerShown, or onTimelineEnd on a layer: which layer
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
+  swipeDir?: SwipeDir;      // onSwipe: which way the finger moved
+  time?: number;            // onTimelineTime: seconds into the slide timeline
   // Authoring switch: false skips the trigger in the player without deleting
   // it. Absent = on.
   enabled?: boolean;

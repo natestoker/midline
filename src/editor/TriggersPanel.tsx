@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { BlockState, ConditionOperator, VariableMathOp } from '../schema/types';
+import type { BlockState, ConditionOperator, SwipeDir, VariableMathOp } from '../schema/types';
 import type {
   Action, ActionType, Block, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
@@ -137,6 +137,13 @@ const KEY_OPTIONS = [
   ...'0123456789'.split('').map((c) => ({ value: c, label: c }))
 ];
 
+const SWIPE_DIRS: { value: SwipeDir; label: string; icon: string }[] = [
+  { value: 'left', label: 'Swipe left', icon: 'arrow-left' },
+  { value: 'right', label: 'Swipe right', icon: 'arrow-right' },
+  { value: 'up', label: 'Swipe up', icon: 'arrow-up' },
+  { value: 'down', label: 'Swipe down', icon: 'arrow-down' }
+];
+
 // ---- events -----------------------------------------------------------------
 
 interface EventDef { label: string; short: string; icon: string; scope: 'block' | 'slide' }
@@ -150,6 +157,7 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onAnimationComplete: { label: 'finishes animating in', short: 'finishes animating', icon: 'activity', scope: 'block' },
   onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
   onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },
+  onRightClick: { label: 'is right-clicked', short: 'right-clicked', icon: 'mouse-pointer-2', scope: 'block' },
   onSlideLoad: { label: 'loads', short: 'loads', icon: 'presentation', scope: 'slide' },
   onTimelineStart: { label: 'timeline starts', short: 'timeline starts', icon: 'play', scope: 'slide' },
   onTimelineEnd: { label: 'timeline ends', short: 'timeline ends', icon: 'timer', scope: 'slide' },
@@ -159,6 +167,9 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onBack: { label: 'Back is pressed', short: 'Back pressed', icon: 'skip-back', scope: 'slide' },
   onLayerShown: { label: 'a layer is shown', short: 'layer shown', icon: 'layers', scope: 'slide' },
   onCuePoint: { label: 'timeline reaches a cue', short: 'reaches a cue', icon: 'flag', scope: 'slide' },
+  onTimelineTime: { label: 'timeline reaches a time', short: 'reaches a time', icon: 'timer', scope: 'slide' },
+  onSwipe: { label: 'is swiped (touch)', short: 'swiped', icon: 'hand', scope: 'slide' },
+  onMouseLeaveSlide: { label: 'the mouse leaves the slide', short: 'mouse leaves', icon: 'pointer', scope: 'slide' },
   onVariableChange: { label: 'a variable changes', short: 'variable changes', icon: 'variable', scope: 'slide' },
   onStateAll: { label: 'blocks all reach a state', short: 'blocks reach a state', icon: 'list-checks', scope: 'slide' }
 };
@@ -169,7 +180,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -196,6 +207,7 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   openLightbox: { verb: 'open lightbox', icon: 'maximize', group: G_NAV, params: ['lightbox'] },
   closeLightbox: { verb: 'close lightbox', icon: 'x', group: G_NAV, params: [] },
   openUrl: { verb: 'open URL', icon: 'link', group: G_NAV, params: ['url'] },
+  sendEmail: { verb: 'send email to', icon: 'mail', group: G_NAV, params: ['email'] },
   completeCourse: { verb: 'complete course', icon: 'circle-check', group: G_NAV, params: [] },
   exitCourse: { verb: 'exit course', icon: 'log-out', group: G_NAV, params: [] },
   resetQuiz: { verb: 'reset quiz answers and score', icon: 'rotate-ccw', group: G_VARS, params: [] },
@@ -336,6 +348,7 @@ export function TriggersPanel() {
       case 'pulseBlock': return { type, blockId: '', emphasis: 'pulse' };
       case 'seekTimeline': return { type, seconds: 0 };
       case 'openUrl': return { type, url: 'https://' };
+      case 'sendEmail': return { type, to: '' };
       case 'executeJs': return { type, code: '// forge.setVariable("name", value); forge.nextSlide();\n' };
       case 'closeLightbox': return { type };
       case 'completeCourse': case 'exitCourse': case 'resetQuiz': case 'markCorrect': case 'markIncorrect': case 'pauseTimeline': case 'resumeTimeline':
@@ -461,6 +474,7 @@ export function TriggersPanel() {
       case 'seconds': return { text: `${Number(anyA.seconds)}s` };
       case 'url': { const u = String(anyA.url ?? ''); return u.length > 2 && u !== 'https://' ? { text: u } : { text: 'enter URL…', empty: true }; }
       case 'code': return { text: 'edit code' };
+      case 'email': { const to = String(anyA.to ?? '').trim(); return to ? { text: to } : { text: 'enter address…', empty: true }; }
       case 'math': {
         const m = a as Extract<Action, { type: 'mathVariable' }>;
         const from = variables.find((x) => x.id === m.fromVariableId);
@@ -561,6 +575,8 @@ export function TriggersPanel() {
             if (k !== 'onCuePoint') x.cueId = undefined;
             if (k === 'onCuePoint') x.cueId = x.cueId ?? slide.timeline?.cues?.[0]?.id;
             if (k !== 'onVariableChange') x.watchVariableId = undefined;
+            if (k === 'onSwipe') x.swipeDir = x.swipeDir ?? 'left'; else x.swipeDir = undefined;
+            if (k === 'onTimelineTime') x.time = x.time ?? 1; else x.time = undefined;
             if (k === 'onLayerShown') x.layerId = x.layerId ?? slide.layers[1]?.id; else x.layerId = undefined;
             if (k === 'onStateAll') { x.watchState = x.watchState ?? 'selected'; x.watchBlockIds = x.watchBlockIds ?? []; }
           })
@@ -571,6 +587,22 @@ export function TriggersPanel() {
           label: k.label, icon: 'keyboard', selected: (t.key ?? 'Enter') === k.value,
           pick: () => edit(t.id, (x) => { x.key = k.value; })
         })));
+      case 'swipe':
+        return list('Swipe direction', SWIPE_DIRS.map((d) => ({
+          label: d.label, icon: d.icon, selected: (t.swipeDir ?? 'left') === d.value,
+          pick: () => edit(t.id, (x) => { x.swipeDir = d.value; })
+        })));
+      case 'time':
+        return (
+          <Tray title="Timeline time" onClose={close}>
+            <div className="tp-form">
+              <input className="input" type="number" min={0} step={0.1} aria-label="Seconds into the timeline" value={t.time ?? 0}
+                onChange={(e) => edit(t.id, (x) => { x.time = Math.max(0, Number(e.target.value) || 0); }, false)} />
+              <span className="tp-form-and">seconds</span>
+            </div>
+            {!slide.timeline && <p className="tp-tray-note">This slide has no timeline yet, so this trigger never fires.</p>}
+          </Tray>
+        );
       case 'cue': {
         const cues = slide.timeline?.cues ?? [];
         return list('Choose cue', cues.map((c) => ({
@@ -826,6 +858,17 @@ export function TriggersPanel() {
               </div>
             </Tray>
           );
+        case 'email':
+          return (
+            <Tray title="Email" onClose={close}>
+              <div className="tp-form">
+                <input className="input" type="email" aria-label="Email to" value={String(anyA.to ?? '')} placeholder="help@example.com" onChange={(e) => setAction(t.id, ai, { to: e.target.value }, false)} />
+                <input className="input" aria-label="Email subject" value={String(anyA.subject ?? '')} placeholder="Subject (optional)" onChange={(e) => setAction(t.id, ai, { subject: e.target.value || undefined }, false)} />
+                <textarea className="input textarea" rows={3} aria-label="Email message" value={String(anyA.body ?? '')} placeholder="Message (optional)" onChange={(e) => setAction(t.id, ai, { body: e.target.value || undefined }, false)} />
+                <p className="tp-tray-note">Opens the learner's own mail app with this message ready to send. Nothing is sent for them.</p>
+              </div>
+            </Tray>
+          );
         case 'code':
           return (
             <Tray title="JavaScript" onClose={close}>
@@ -903,6 +946,16 @@ export function TriggersPanel() {
                   {t.event === 'onKeyPress' && (
                     <Chip icon="keyboard" chevron active={isOpen(t.id, 'key')} onClick={() => toggleOpen(t.id, 'key')}>
                       {KEY_OPTIONS.find((k) => k.value === (t.key ?? 'Enter'))?.label ?? t.key}
+                    </Chip>
+                  )}
+                  {t.event === 'onSwipe' && (
+                    <Chip icon="hand" chevron active={isOpen(t.id, 'swipe')} onClick={() => toggleOpen(t.id, 'swipe')}>
+                      {SWIPE_DIRS.find((d) => d.value === (t.swipeDir ?? 'left'))?.label}
+                    </Chip>
+                  )}
+                  {t.event === 'onTimelineTime' && (
+                    <Chip icon="timer" chevron active={isOpen(t.id, 'time')} onClick={() => toggleOpen(t.id, 'time')}>
+                      {`at ${(t.time ?? 0).toFixed(1)}s`}
                     </Chip>
                   )}
                   {t.event === 'onCuePoint' && (() => {

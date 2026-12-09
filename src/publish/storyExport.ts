@@ -8,6 +8,7 @@ import { SHAPE_PATHS, SHAPE_POINTS, nodesFromPoints, nodesFromPresetPath } from 
 import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
+import { mailtoHref } from '../engine/mailto';
 
 // Save a project as an Articulate Storyline 360 file.
 //
@@ -1048,6 +1049,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (!expr) return 'a variable change with nothing to do';
       return { action: 'executeJavaScript', js: `var p = GetPlayer();\np.SetVar(${nm(v)}, ${expr});` };
     }
+    case 'sendEmail': {
+      // Storyline's own "Send email to" action has an XML form nobody has
+      // confirmed yet; a mailto link from JavaScript does the same thing.
+      const href = mailtoHref(a);
+      if (!href) return 'an email action with no address';
+      return { action: 'executeJavaScript', js: `window.open(${JSON.stringify(href)}, '_blank');` };
+    }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
@@ -1784,6 +1792,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const lg = ctx.layerG.get(layer.id)!;
     // Storyline has both settings; where its file keeps them isn't confirmed yet.
     if (layer.hideOthers || layer.hideBase) warn(ctx, `layer "${layer.name}": "${layer.hideOthers ? 'hide other layers' : 'hide base objects'}" was not saved; set it in Storyline's layer properties`);
+    if (layer.revisit === 'resume') warn(ctx, `layer "${layer.name}": "resume when revisited" was not saved; set "When revisiting" in Storyline's layer properties`);
+    if (layer.allowSeek === false) warn(ctx, `layer "${layer.name}": seeking is off in Midline but not in the saved file; clear "Allow seeking" in Storyline's layer properties`);
     const lMs = Math.max(5000, Math.round((layer.timeline?.duration ?? 5) * 1000), await prepareAudio(ctx, layer, null));
     const shapes = await shapeList(ctx, layer, lMs, blockTrigs);
     const lt = layerTrigs.get(layer.id);
