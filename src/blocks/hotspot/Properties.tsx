@@ -1,11 +1,18 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { HotspotProps } from '../../schema/types';
-import { CheckboxInput, Field, TextInput } from '../../editor/fields';
+import { CheckboxInput, Field, SelectInput, TextInput } from '../../editor/fields';
 
 export function HotspotProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as HotspotProps;
   return (
     <>
+      <Field label="Shape">
+        <SelectInput
+          value={props.shape ?? 'rect'}
+          options={[{ value: 'rect', label: 'Rectangle' }, { value: 'oval', label: 'Oval' }]}
+          onChange={(v) => onUpdateProps((p: HotspotProps) => { p.shape = v === 'oval' ? 'oval' : undefined; })}
+        />
+      </Field>
       <Field label="Tooltip (optional)">
         <TextInput value={props.tooltip} onChange={(v) => onUpdateProps((p: HotspotProps) => { p.tooltip = v; })} />
       </Field>

@@ -9,16 +9,13 @@ import { ColorInput, SelectInput, TextInput } from './fields';
 import { EmphasisTriggerSection } from './GlobalSettings';
 import { BanksEditor } from './BanksEditor';
 import { Lucide } from './lucide';
+import { TRANSITION_OPTIONS } from '../shared/transitions';
 
 // One dialog for everything that belongs to the course as a whole: theme,
 // player, resources, glossary and question banks. Settings apply as they
 // change (each is one undo step), so the footer has a single Done button.
 
-const TRANSITIONS = [
-  ['none', 'None'], ['fade', 'Fade'], ['slide', 'Slide (subtle)'], ['slideLeft', 'Slide from right'],
-  ['slideRight', 'Slide from left'], ['slideUp', 'Slide up'], ['zoom', 'Zoom in'], ['zoomOut', 'Zoom out'],
-  ['flip', 'Flip'], ['pageFlip', 'Page flip']
-].map(([value, label]) => ({ value, label }));
+const TRANSITIONS = TRANSITION_OPTIONS;
 
 const walk = (blocks: any[]): any[] => blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk(b.props.blocks)] : [b]));
 

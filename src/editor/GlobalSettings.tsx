@@ -1,3 +1,4 @@
+import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { selectedIds, useCurrentSlide, useProjectStore, useSelectedBlock, walkBlocks } from '../state/projectStore';
 import type { Block, ButtonProps, ConditionOperator, PlayerSettings, Project, ShapeProps, Slide, TextProps } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
@@ -12,18 +13,6 @@ import { defaultVariableValue, ValueInput } from './TriggersPanel';
 import { useState } from 'react';
 
 import { Lucide } from './lucide';
-const TRANSITION_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'fade', label: 'Fade' },
-  { value: 'slide', label: 'Slide (subtle)' },
-  { value: 'slideLeft', label: 'Slide from right' },
-  { value: 'slideRight', label: 'Slide from left' },
-  { value: 'slideUp', label: 'Slide up' },
-  { value: 'zoom', label: 'Zoom in' },
-  { value: 'zoomOut', label: 'Zoom out' },
-  { value: 'flip', label: 'Flip' },
-  { value: 'pageFlip', label: 'Page flip' }
-];
 
 const EMPHASIS_OPERATORS: { value: ConditionOperator; label: string }[] = [
   { value: 'eq', label: 'equals' },

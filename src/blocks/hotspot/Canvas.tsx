@@ -5,7 +5,7 @@ import type { HotspotProps } from '../../schema/types';
 export function HotspotCanvas({ block }: CanvasRendererProps) {
   const props = block.props as HotspotProps;
   return (
-    <div className="hotspot-canvas">
+    <div className={`hotspot-canvas${props.shape === 'oval' ? ' oval' : ''}`}>
       <span>HOTSPOT{props.showHint ? ' (hint on)' : ''}</span>
     </div>
   );

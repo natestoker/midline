@@ -7,20 +7,9 @@ import { NAV_OVERRIDE_OPTIONS } from '../runtime/PlayerChrome';
 import { BakeNarration } from './BakeNarration';
 import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
+import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
 
-const TRANSITION_OPTIONS = [
-  { value: 'none', label: 'None' },
-  { value: 'fade', label: 'Fade' },
-  { value: 'slide', label: 'Slide (subtle)' },
-  { value: 'slideLeft', label: 'Slide from right' },
-  { value: 'slideRight', label: 'Slide from left' },
-  { value: 'slideUp', label: 'Slide up' },
-  { value: 'zoom', label: 'Zoom in' },
-  { value: 'zoomOut', label: 'Zoom out' },
-  { value: 'flip', label: 'Flip' },
-  { value: 'pageFlip', label: 'Page flip' }
-];
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
 const SIZE_PRESETS = [

@@ -115,6 +115,9 @@ export interface HotspotProps {
   // learners can discover it; off by default for true hidden hotspots.
   showHint: boolean;
   tooltip: string;
+  // 'oval' clicks only inside the ellipse that fits the box. Absent = the
+  // whole rectangle.
+  shape?: 'rect' | 'oval';
 }
 
 export type ShapeKind =
@@ -172,6 +175,9 @@ export interface VideoProps {
   loop: boolean;
   // Still frame shown before playback (data URL or URL).
   poster?: string;
+  // Clicking the picture plays or pauses it (Storyline 3.110). Only used
+  // when the controls are hidden; the browser's controls already do this.
+  pauseOnClick?: boolean;
   // Raw WebVTT caption text. Stored as text (not a data: URL) so it stays
   // serializable in the project and dodges the browser's CORS restriction on
   // <track> data URLs - the renderer wraps it in a Blob URL on the fly.
@@ -193,6 +199,9 @@ export interface TextEntryProps {
   placeholder: string;
   fontSize: number;
   multiline: boolean;
+  // Numeric entry (Storyline's numeric field): only numbers can be typed,
+  // and the variable holds a number (0 while empty).
+  numeric?: boolean;
   // Write into this variable instead of the block's own txt_<id>_value one
   // (Storyline's text entry fields are bound to an author variable, which
   // other text then shows as %Name%).
@@ -809,7 +818,8 @@ export const SELF_TARGET = 'self';
 
 export type SlideTransition =
   | 'none' | 'fade' | 'slide' | 'slideLeft' | 'slideRight' | 'slideUp'
-  | 'zoom' | 'zoomOut' | 'flip' | 'pageFlip';
+  | 'zoom' | 'zoomOut' | 'flip' | 'pageFlip'
+  | 'slideDown' | 'wipeLeft' | 'wipeRight' | 'wipeUp' | 'circle' | 'blur';
 
 export interface GuideLine {
   id: string;
