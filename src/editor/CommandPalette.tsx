@@ -39,6 +39,7 @@ function buildCommands(): Command[] {
   add('Edit', 'Undo', () => ps.undo(), { keys: 'Ctrl+Z' });
   add('Edit', 'Redo', () => ps.redo(), { keys: 'Ctrl+Shift+Z' });
   add('Edit', 'Find and replace', () => ui.setTool('find'), { keys: 'Ctrl+H' });
+  add('Edit', 'Replace fonts', () => ui.setTool('fonts'), { words: 'font typeface swap' });
   add('Edit', 'Copy selected blocks', () => ps.copyBlocks());
   add('Edit', 'Paste blocks', () => ps.pasteBlocks());
   add('Edit', 'Duplicate selected blocks', () => ps.duplicateBlocks());

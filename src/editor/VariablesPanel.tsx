@@ -7,12 +7,15 @@ import { SelectInput } from './fields';
 import { ValueInput } from './TriggersPanel';
 import { variableOwner } from '../shared/variableLabel';
 import { blockDisplayName } from '../shared/blockName';
+import { useMemo } from 'react';
+import { unusedVariables } from '../engine/unusedVariables';
 
 export function VariablesPanel() {
   const variables = useProjectStore((s) => s.project.variables);
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
 
+  const unused = useMemo(() => unusedVariables(project), [project]);
   const withOwner = variables.map((v) => ({ v, owner: variableOwner(project, v) }));
   const mine = withOwner.filter((x) => !x.owner).map((x) => x.v);
   const owned = withOwner.filter((x): x is { v: Variable; owner: NonNullable<ReturnType<typeof variableOwner>> } => !!x.owner);
@@ -43,6 +46,18 @@ export function VariablesPanel() {
           <Lucide name="plus" size={14} /> Variable
         </button>
       </div>
+      {unused.length > 0 && (
+        <div className="vp-unused">
+          <span className="hint">Not used anywhere: {unused.map((v) => v.name).join(', ')}</span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => { const ids = new Set(unused.map((v) => v.id)); mutate((p) => { p.variables = p.variables.filter((v) => !ids.has(v.id)); }); }}
+          >
+            Remove unused ({unused.length})
+          </button>
+        </div>
+      )}
 
       {variables.length === 0 && (
         <p className="empty-note">

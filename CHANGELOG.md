@@ -2654,3 +2654,22 @@ speech. It is remembered, the same way the voice is.
   use it.
 - The narration dialog's "Record your own" heading is now an h3, which fixes
   the heading order.
+
+# 0.2.19-alpha
+
+Fifth batch from the Storyline gap map: tools for the whole course.
+
+- **Import questions (CSV)** in the File menu. Each row of a spreadsheet
+  becomes a question slide: multiple choice, multiple response, true/false,
+  fill-in-the-blank or numeric. Rows that can't be read are listed by row
+  number. The format is described in `docs/question-import.md`.
+- **Replace fonts** in the File menu and command search. It lists every font
+  the course uses and swaps one for another everywhere: text, buttons,
+  labels and text styles. A Google font picked as the replacement is loaded
+  in the published course.
+- **Remove unused variables** in the Variables panel. It only offers
+  variables the author made that nothing uses, checking triggers,
+  conditions, widgets, %Name% references and code that names the variable.
+- **Slide size presets** in the slide inspector: 16:9, 4:3, 9:16 portrait and
+  1:1. "Use this size on every slide" applies the current slide's size to all
+  slides. Objects keep their positions.

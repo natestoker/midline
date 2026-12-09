@@ -80,6 +80,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   const [publishOpen, setPublishOpen] = useState(false);
   const pptxRef = useRef<HTMLInputElement>(null);
   const storyRef = useRef<HTMLInputElement>(null);
+  const questionsRef = useRef<HTMLInputElement>(null);
   // The command search asks for the Publish dialog with an event, since the
   // dialog's open state lives here.
   useEffect(() => {
@@ -241,6 +242,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" onClick={() => { close(); pptxRef.current?.click(); }}>
                 <Icon.pptx /> Import PPTX
               </button>
+              <button className="menu-item" title="Add question slides from a spreadsheet saved as CSV" onClick={() => { close(); questionsRef.current?.click(); }}>
+                <Lucide name="file-text" size={15} /> Import questions (CSV)
+              </button>
               <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
                 <Lucide name="upload" size={15} /> Open Storyline (.story)
               </button>
@@ -250,6 +254,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <div className="menu-sep" />
               <button className="menu-item" title="Find and replace text across the course (Ctrl+H)" onClick={() => { close(); useUiStore.getState().setTool('find'); }}>
                 <Lucide name="search" size={15} /> Find and replace
+              </button>
+              <button className="menu-item" title="Swap one font for another across the course" onClick={() => { close(); useUiStore.getState().setTool('fonts'); }}>
+                <Lucide name="type" size={15} /> Replace fonts
               </button>
               <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
                 <Lucide name="globe" size={15} /> Translate
@@ -276,6 +283,30 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         <button className="btn btn-accent" onClick={() => setPublishOpen(true)} title="Package the course for SCORM / web">
           Publish
         </button>
+        <input
+          ref={questionsRef}
+          type="file"
+          accept=".csv,.tsv,.txt,text/csv"
+          aria-label="Questions file"
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            const { parseQuestions, questionSlides } = await import('../publish/questionImport');
+            const { questions, warnings } = parseQuestions(await file.text());
+            if (questions.length) {
+              const ps = useProjectStore.getState();
+              const first = ps.project.slides[0];
+              const { slides, variables } = questionSlides(questions, { width: first?.width ?? 1280, height: first?.height ?? 720 }, ps.project.slides.length + 1);
+              ps.mutate((p) => { p.slides.push(...slides); p.variables.push(...variables); });
+              ps.select({ slideId: slides[0].id, layerId: slides[0].layers[0].id, blockId: null, blockIds: [] });
+            }
+            const msg = `Added ${questions.length} question ${questions.length === 1 ? 'slide' : 'slides'} from ${file.name}.`;
+            if (warnings.length) alert(`${msg}\n\n${warnings.slice(0, 12).join('\n')}${warnings.length > 12 ? `\n...and ${warnings.length - 12} more` : ''}`);
+            else useUiStore.getState().setToast({ message: msg });
+          }}
+        />
         <input
           ref={storyRef}
           type="file"
