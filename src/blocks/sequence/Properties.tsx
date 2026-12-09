@@ -1,6 +1,7 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { SequenceProps } from '../../schema/types';
-import { Field, TextInput } from '../../editor/fields';
+import { Field, SelectInput, TextInput } from '../../editor/fields';
+import { AttemptsField } from '../AttemptsField';
 import { uid } from '../../schema/factory';
 
 export function SequenceProperties({ block, onUpdateProps }: PropertiesRendererProps) {
@@ -27,6 +28,14 @@ export function SequenceProperties({ block, onUpdateProps }: PropertiesRendererP
       <button className="btn" onClick={() => onUpdateProps((p: SequenceProps) => { p.items.push({ id: uid('seq'), text: 'New step' }); })}>+ Step</button>
 
       <div className="divider" />
+      <Field label="Layout">
+        <SelectInput
+          value={props.layout ?? 'arrows'}
+          options={[{ value: 'arrows', label: 'Move up and down' }, { value: 'dropdown', label: 'Drop-down position numbers' }]}
+          onChange={(v) => onUpdateProps((p: SequenceProps) => { p.layout = v === 'dropdown' ? 'dropdown' : undefined; })}
+        />
+      </Field>
+      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.maxAttempts = v; })} />
       <Field label="Correct feedback">
         <TextInput value={props.feedbackCorrect} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.feedbackCorrect = v; })} />
       </Field>

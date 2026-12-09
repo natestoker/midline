@@ -1,3 +1,4 @@
+import { makeTrueFalse } from '../schema/factory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
@@ -29,6 +30,7 @@ function buildCommands(): Command[] {
   (Object.keys(BLOCKS) as BlockType[]).filter((t) => t !== 'group').forEach((t) =>
     add('Insert', `Insert ${BLOCKS[t].label.toLowerCase()}`, () => { ui.setRibbonTab('insert'); ps.addBlock(t); }, { words: ALSO[t] }));
 
+  add('Insert', 'Insert true/false question', () => { ui.setRibbonTab('insert'); ps.addBlock('multipleChoice', makeTrueFalse); }, { words: 'quiz true false yes no' });
   add('Slides', 'Add a slide', () => ps.addSlide());
   add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
   ps.project.slides.forEach((s, i) =>

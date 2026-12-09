@@ -11,7 +11,7 @@ import type { InteractionDetail } from './adapter';
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
 export const idOf = (i: number): string => ID_CHARS[i];
 
-export type WireKind = 'choice' | 'fill-in' | 'matching' | 'sequencing' | 'other';
+export type WireKind = 'choice' | 'fill-in' | 'matching' | 'sequencing' | 'numeric' | 'other';
 
 export interface WireInteraction {
   kind: WireKind;
@@ -67,6 +67,18 @@ export function toWire(d: InteractionDetail, syntax: 'scorm12' | 'delimited'): W
         response: d.learner,
         correct: d.correct.map((c) => prefix + c)
       };
+    }
+    case 'numeric': {
+      // SCORM 2004 and xAPI: "min[:]max" with either end left empty. SCORM
+      // 1.2 only has a single number, so only an exact answer is written.
+      const { min, max } = d;
+      let correct: string[] = [];
+      if (syntax === 'scorm12') {
+        if (min !== null && min === max) correct = [String(min)];
+      } else if (min !== null || max !== null) {
+        correct = [`${min ?? ''}[:]${max ?? ''}`];
+      }
+      return { kind: 'numeric', response: d.learner, correct };
     }
     default:
       return null;

@@ -2,6 +2,7 @@ import type { PropertiesRendererProps } from '../blockApi';
 import type { MultipleChoiceProps } from '../../schema/types';
 import { CheckboxInput, Field, TextArea, TextInput } from '../../editor/fields';
 import { mcVariableName, uid } from '../../schema/factory';
+import { AttemptsField } from '../AttemptsField';
 
 export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as MultipleChoiceProps;
@@ -86,6 +87,13 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
           })
         }
       />
+
+      <CheckboxInput
+        checked={props.shuffle ?? false}
+        label="Shuffle choices"
+        onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.shuffle = v || undefined; })}
+      />
+      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.maxAttempts = v; })} />
 
       <Field label="Feedback (correct)">
         <TextInput

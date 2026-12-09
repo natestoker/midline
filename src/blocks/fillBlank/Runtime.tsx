@@ -4,6 +4,7 @@ import { useFocusOnResult } from '../../shared/useFocusOnResult';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { FillBlankProps } from '../../schema/types';
 import { fillBlankVariableName } from '../../schema/factory';
+import { checkNumeric, numericRange, parseNumber } from '../../engine/numeric';
 
 export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as FillBlankProps;
@@ -15,6 +16,18 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
 
   const check = () => {
     if (!value.trim()) return;
+    if (props.numeric) {
+      const rule = props.numeric;
+      const correct = checkNumeric(rule, value);
+      setResult(correct);
+      runtime.setVariableByName(fillBlankVariableName(block.id), correct);
+      const n = parseNumber(value);
+      const range = numericRange(rule);
+      runtime.reportInteraction(block.id, value, correct, Number.isFinite(n)
+        ? { kind: 'numeric', description: props.question, learner: String(n), min: range ? range[0] : null, max: range ? range[1] : null }
+        : { kind: 'other', description: props.question });
+      return;
+    }
     const norm = (s: string) => (props.caseSensitive ? s.trim() : s.trim().toLowerCase());
     const correct = props.correctAnswers.some((a) => norm(a) === norm(value));
     setResult(correct);
@@ -43,7 +56,8 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
           className="fb-input"
           aria-label="Your answer"
           value={value}
-          placeholder="Type your answer"
+          placeholder={props.numeric ? 'Type a number' : 'Type your answer'}
+          inputMode={props.numeric ? 'decimal' : undefined}
           disabled={result === true || locked}
           onChange={(e) => { setValue(e.target.value); if (result !== null) setResult(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') check(); }}

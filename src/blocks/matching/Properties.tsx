@@ -1,6 +1,7 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { MatchingProps, MatchPair } from '../../schema/types';
-import { Field, TextInput } from '../../editor/fields';
+import { Field, SelectInput, TextInput } from '../../editor/fields';
+import { AttemptsField } from '../AttemptsField';
 import { uid } from '../../schema/factory';
 
 export function MatchingProperties({ block, onUpdateProps }: PropertiesRendererProps) {
@@ -25,6 +26,14 @@ export function MatchingProperties({ block, onUpdateProps }: PropertiesRendererP
         </div>
       ))}
       <button className="btn" onClick={() => onUpdateProps((p: MatchingProps) => { p.pairs.push({ id: uid('pair'), left: '', right: '' }); })}>+ Add pair</button>
+      <Field label="Layout">
+        <SelectInput
+          value={props.layout ?? 'connect'}
+          options={[{ value: 'connect', label: 'Click to connect' }, { value: 'dropdown', label: 'Drop-down lists' }]}
+          onChange={(v) => onUpdateProps((p: MatchingProps) => { p.layout = v === 'dropdown' ? 'dropdown' : undefined; })}
+        />
+      </Field>
+      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MatchingProps) => { p.maxAttempts = v; })} />
       <Field label="Correct feedback">
         <TextInput value={props.feedbackCorrect} onChange={(v) => onUpdateProps((p: MatchingProps) => { p.feedbackCorrect = v; })} />
       </Field>

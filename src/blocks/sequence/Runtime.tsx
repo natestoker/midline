@@ -27,6 +27,12 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
   const locked = runtime.attemptsExhausted(block.id);
   const qid = useId();
   const [moved, setMoved] = useState('');
+  // Drop-down layout: the position number picked for each item (1-based).
+  const [picks, setPicks] = useState<Record<string, number | undefined>>({});
+  const dropdown = props.layout === 'dropdown';
+  // Rows are listed in a shuffled order so the list isn't the answer.
+  const [display] = useState<string[]>(() => shuffled(props.items.map((i) => i.id)));
+  const allPicked = props.items.every((it) => picks[it.id]);
   const feedbackRef = useFocusOnResult<HTMLDivElement>(result === true);
 
   const moveRow = (idx: number, dir: -1 | 1) => {
@@ -43,7 +49,19 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
   };
 
   const check = () => {
-    const correct = order.every((id, i) => props.items[i]?.id === id);
+    if (dropdown) {
+      // Rank by the picked numbers; ties keep authored order. A duplicate
+      // number can't put every item in its own place, so it grades wrong.
+      const ranked = [...props.items].sort((a, b) => (picks[a.id] ?? 99) - (picks[b.id] ?? 99)).map((i) => i.id);
+      const unique = new Set(props.items.map((it) => picks[it.id])).size === props.items.length;
+      setOrder(ranked);
+      return grade(ranked, unique);
+    }
+    grade(order, true);
+  };
+
+  const grade = (order: string[], valid: boolean) => {
+    const correct = valid && order.every((id, i) => props.items[i]?.id === id);
     setResult(correct);
     runtime.setVariableByName(sequenceVariableName(block.id), correct);
     const answer = order.map((id) => props.items.find((i) => i.id === id)?.text ?? id).join(' > ');
@@ -56,7 +74,7 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
     });
   };
 
-  const reset = () => { setOrder(shuffled(props.items.map((i) => i.id))); setResult(null); };
+  const reset = () => { setOrder(shuffled(props.items.map((i) => i.id))); setPicks({}); setResult(null); };
   const itemOf = (id: string) => props.items.find((i) => i.id === id);
 
   return (
@@ -64,7 +82,30 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
       <p className="seq-question" id={qid}>{props.question}</p>
       <div className="sr-only" role="status" aria-live="polite">{result === null ? moved : ''}</div>
       {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
-      {order.map((id, i) => {
+      {props.layout === 'dropdown' ? (
+        // Drop-down layout: items stay where they are and each gets a
+        // position number. order[] still holds the learner's ranking.
+        display.map((id) => {
+          const it = itemOf(id);
+          if (!it) return null;
+          const graded = result !== null ? (picks[it.id] === props.items.indexOf(it) + 1 ? 'ok' : 'no') : '';
+          return (
+            <div key={it.id} className={`seq-row live seq-dd-row ${graded}`}>
+              <select
+                className="seq-dd-select"
+                aria-label={`Position of "${it.text}"`}
+                value={picks[it.id] ?? ''}
+                disabled={result === true || locked}
+                onChange={(e) => { setPicks((pk) => ({ ...pk, [it.id]: e.target.value ? Number(e.target.value) : undefined })); if (result !== null) setResult(null); }}
+              >
+                <option value="">-</option>
+                {props.items.map((_, n) => <option key={n} value={n + 1}>{n + 1}</option>)}
+              </select>
+              <span className="seq-text">{it.text}</span>
+            </div>
+          );
+        })
+      ) : order.map((id, i) => {
         const it = itemOf(id);
         if (!it) return null;
         const graded = result !== null ? (props.items[i]?.id === id ? 'ok' : 'no') : '';
@@ -79,12 +120,12 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
           </div>
         );
       })}
-      {result !== true && !locked && <button className="seq-check" onClick={check}>Check</button>}
+      {result !== true && !locked && <button className="seq-check" onClick={check} disabled={dropdown && !allPicked}>Check</button>}
       {result !== null && (
         <div className={`seq-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>
           <FeedbackMark correct={!!result} />
           <span>{result ? props.feedbackCorrect : props.feedbackIncorrect}</span>
-          {!result && !locked && <button className="seq-retry" onClick={reset}>Shuffle & retry</button>}
+          {!result && !locked && <button className="seq-retry" onClick={reset}>{dropdown ? 'Try again' : 'Shuffle & retry'}</button>}
           {locked && !result && <p className="attempts-note">No attempts left.</p>}
         </div>
       )}

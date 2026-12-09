@@ -36,12 +36,40 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
     setActiveLeft(null);
   };
 
+  // In the drop-down layout the same answer may be picked twice; that is
+  // simply wrong for one of the rows, as in Storyline.
   const allLinked = props.pairs.every((p) => links[p.id]);
   const correct = props.pairs.every((p) => links[p.id] === p.id);
 
   return (
     <div className="match-block runtime" role="group" aria-labelledby={qid}>
       <div className="match-question" id={qid}>{props.question}</div>
+      {props.layout === 'dropdown' ? (
+        <div className="match-dd">
+          {props.pairs.map((p) => (
+            <div key={p.id} className={`match-dd-row ${checked ? (links[p.id] === p.id ? 'right' : 'wrong') : ''}`}>
+              <span className="match-dd-left">{p.left}</span>
+              <select
+                className="match-dd-select"
+                aria-label={`Match for ${p.left}`}
+                value={links[p.id] ?? ''}
+                disabled={checked}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setLinks((l) => {
+                    const next = { ...l };
+                    if (!v) delete next[p.id]; else next[p.id] = v;
+                    return next;
+                  });
+                }}
+              >
+                <option value="">Choose...</option>
+                {rights.map((r) => <option key={r.id} value={r.id}>{r.text}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="match-cols">
         <div className="match-col">
           {props.pairs.map((p) => (
@@ -71,6 +99,7 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
           })}
         </div>
       </div>
+      )}
       {checked && <div className="sr-only" role="alert">{correct ? (props.feedbackCorrect || 'Correct!') : (props.feedbackIncorrect || 'Not quite - try again.')}</div>}
       {!checked ? (
         <button className="btn btn-accent match-submit" disabled={!allLinked} onClick={() => {

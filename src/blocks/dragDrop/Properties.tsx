@@ -2,6 +2,7 @@ import type { PropertiesRendererProps } from '../blockApi';
 import type { DragDropProps } from '../../schema/types';
 import { Field, SelectInput, TextInput } from '../../editor/fields';
 import { uid } from '../../schema/factory';
+import { AttemptsField } from '../AttemptsField';
 
 export function DragDropProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as DragDropProps;
@@ -45,6 +46,7 @@ export function DragDropProperties({ block, onUpdateProps }: PropertiesRendererP
       <button className="btn" onClick={() => onUpdateProps((p: DragDropProps) => { p.items.push({ id: uid('itm'), text: 'New item', targetId: p.targets[0].id }); })}>+ Item</button>
 
       <div className="divider" />
+      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: DragDropProps) => { p.maxAttempts = v; })} />
       <Field label="Correct feedback">
         <TextInput value={props.feedbackCorrect} onChange={(v) => onUpdateProps((p: DragDropProps) => { p.feedbackCorrect = v; })} />
       </Field>

@@ -1,3 +1,4 @@
+import { makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -28,6 +29,7 @@ const ICON_NAMES: Record<string, string> = {
   button: 'rectangle-horizontal',
   hotspot: 'mouse-pointer-click',
   multipleChoice: 'circle-dot',
+  trueFalse: 'circle-check',
   matching: 'arrow-left-right',
   fillBlank: 'text-cursor',
   dragDrop: 'move',
@@ -210,6 +212,7 @@ export function RibbonInsert() {
             <MBtn icon="button" label="Button" onClick={() => addBlock('button')} />
             <MBtn icon="hotspot" label="Hotspot" onClick={() => addBlock('hotspot')} />
             <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
+            <MBtn icon="trueFalse" label="True/False" onClick={() => addBlock('multipleChoice', makeTrueFalse)} />
             <MBtn icon="matching" label="Match" onClick={() => addBlock('matching')} />
             <MBtn icon="fillBlank" label="Fill Blank" onClick={() => addBlock('fillBlank')} />
             <MBtn icon="dragDrop" label="Drag & Drop" onClick={() => addBlock('dragDrop')} />
