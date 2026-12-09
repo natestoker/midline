@@ -365,9 +365,17 @@ export class Runtime {
     return typeof n === 'number' && n > 0 ? Math.floor(n) : 0;
   }
 
+  // Attempts allowed for one question: its own maxAttempts when set
+  // (0 = unlimited), otherwise the course setting.
+  maxAttemptsFor(blockId: string): number {
+    const own = (this.findBlock(blockId)?.props as { maxAttempts?: number } | undefined)?.maxAttempts;
+    if (typeof own === 'number' && own >= 0) return Math.floor(own);
+    return this.maxAttempts();
+  }
+
   // True once a question has been answered as many times as allowed.
   attemptsExhausted(blockId: string): boolean {
-    const max = this.maxAttempts();
+    const max = this.maxAttemptsFor(blockId);
     return max > 0 && (this.attempts[blockId] ?? 0) >= max;
   }
 

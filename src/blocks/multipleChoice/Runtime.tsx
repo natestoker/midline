@@ -20,6 +20,23 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
   const locked = runtime.attemptsExhausted(block.id);
   const feedbackRef = useFocusOnResult<HTMLDivElement>(result !== null);
   const qid = useId();
+  // Shuffled once per visit (the block mounts again when the slide is
+  // entered again). Ids, not texts, so editing a choice can't break it.
+  const [order] = useState<string[]>(() => {
+    const ids = props.choices.map((c) => c.id);
+    if (!props.shuffle) return ids;
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    return ids;
+  });
+  const shown = props.shuffle
+    ? [...props.choices].sort((a, b) => {
+        const ia = order.indexOf(a.id); const ib = order.indexOf(b.id);
+        return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+      })
+    : props.choices;
 
   const toggle = (id: string) => {
     if (result !== null) return;
@@ -66,7 +83,7 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
       <p className="mc-question" id={qid}>{props.question}</p>
       {props.allowMultiple && <p className="mc-hint">Choose all that apply.</p>}
       <div className="mc-choices">
-        {props.choices.map((c, i) => {
+        {shown.map((c, i) => {
           const isSelected = selected.includes(c.id);
           // After Submit each choice shows how it was marked, with an icon and
           // not colour alone: the right answer, and a wrong pick.

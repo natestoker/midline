@@ -2599,3 +2599,26 @@ per-slide settings: **Seekbar** (shown or hidden), **Swipe** off,
   and swipe follows the slide.
 - The course-wide seekbar setting is not read from or written to `.story`
   files yet; its place in the file still has to be confirmed.
+
+# 0.2.17-alpha
+
+Third batch from the Storyline gap map: quiz options.
+
+## New question settings
+- **True/False** on the Insert tab (and in command search) adds a
+  two-choice question with True marked correct.
+- **Shuffle choices** on multiple choice questions puts the choices in a new
+  order each time the learner comes to the slide.
+- **Attempts** on every graded question type: Course setting (the default,
+  which is Publish > Max attempts), Unlimited, or 1 to 10 for this question.
+- **Numeric answers** for fill-in-the-blank: Answer type > Number, then
+  equal to, not equal to, between (inclusive), greater or less than, or or
+  equal to. Learners can type "1,234", "3,5" or "-2". The LMS gets a
+  numeric interaction: SCORM 2004 and xAPI get the accepted range; SCORM 1.2
+  only has room for an exact answer, so a range is reported without one.
+- **Drop-down layouts**: matching can show a list of answers beside each
+  item, and sequence can have the learner pick a position number for each
+  step instead of moving rows. Sequence rows are listed shuffled.
+
+## Not in the .story round trip yet
+None of these settings are read from or written to Storyline files yet.

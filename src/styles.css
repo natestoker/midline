@@ -3086,6 +3086,15 @@ select.input { appearance: auto; }
 .match-feedback { padding: 8px 12px; border-radius: 6px; font-size: 13px; }
 .match-feedback.ok { background: var(--c-correct-surface); color: var(--c-correct); }
 .match-feedback.no { background: var(--c-incorrect-surface); color: var(--c-incorrect); }
+.match-dd { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.match-dd-row {
+  display: flex; align-items: center; gap: 12px; padding: 6px 10px;
+  border: 1px solid #3b463f; border-radius: 8px; background: #181d19; color: #d9e0da; font-size: 13px;
+}
+.match-dd-row.right { border-color: var(--c-correct-border); box-shadow: inset 4px 0 0 var(--c-correct-border); }
+.match-dd-row.wrong { border-color: var(--c-incorrect-border); box-shadow: inset 4px 0 0 var(--c-incorrect-border); }
+.match-dd-left { flex: 1; }
+.match-dd-select { flex: 1; min-height: 32px; padding: 4px 8px; border: 1px solid #3b463f; border-radius: 6px; background: #0f1310; color: #d9e0da; font: inherit; }
 .match-pair-edit { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .match-arrow { color: var(--muted); flex: none; }
 
@@ -3443,6 +3452,7 @@ select.input { appearance: auto; }
   border-radius: 8px;
   color: #1c211d;
 }
+.seq-dd-select { min-width: 52px; min-height: 30px; padding: 2px 6px; border: 1px solid #9aa79c; border-radius: 6px; background: #ffffff; color: #1c211d; font: inherit; }
 .seq-row.ok { border-color: #1fa871; background: rgba(var(--accent-rgb), 0.12); }
 .seq-row.no { border-color: #ff6b5e; background: rgba(255, 107, 94, 0.08); }
 .seq-num {

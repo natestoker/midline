@@ -75,6 +75,11 @@ export interface MultipleChoiceProps {
   allowMultiple: boolean;
   feedbackCorrect: string;
   feedbackIncorrect: string;
+  // Show the choices in a new random order each time the slide is entered.
+  shuffle?: boolean;
+  // Attempts allowed for this question; overrides Publish > Max attempts.
+  // 0 = unlimited, absent = use the course setting.
+  maxAttempts?: number;
 }
 
 export interface MatchPair { id: string; left: string; right: string; }
@@ -83,6 +88,10 @@ export interface MatchingProps {
   pairs: MatchPair[];        // left items matched to right items
   feedbackCorrect: string;
   feedbackIncorrect: string;
+  // 'connect' (default): click a left item, then a right one.
+  // 'dropdown': each left item has a list of the right items.
+  layout?: 'connect' | 'dropdown';
+  maxAttempts?: number;
 }
 
 export interface ButtonProps {
@@ -219,7 +228,15 @@ export interface FillBlankProps {
   fontSize: number;
   feedbackCorrect: string;
   feedbackIncorrect: string;
+  // When set, the answer is a number checked against this rule and
+  // correctAnswers is ignored.
+  numeric?: NumericRule;
+  maxAttempts?: number;
 }
+
+export type NumericOp = 'eq' | 'ne' | 'between' | 'gt' | 'gte' | 'lt' | 'lte';
+// between is inclusive of both a and b.
+export interface NumericRule { op: NumericOp; a: number; b?: number; }
 
 // Progress widget: a bar or ring driven by course progress (viewed slides)
 // or a 0..100 number variable.
@@ -252,6 +269,7 @@ export interface DragDropProps {
   targets: DragDropTarget[];
   feedbackCorrect: string;
   feedbackIncorrect: string;
+  maxAttempts?: number;
 }
 
 // Tabs / accordion: a set of labeled panels of HTML content. 'tabs' shows a
@@ -283,6 +301,10 @@ export interface SequenceProps {
   items: SequenceItem[];
   feedbackCorrect: string;
   feedbackIncorrect: string;
+  // 'arrows' (default): move rows up and down. 'dropdown': pick a position
+  // number for each item.
+  layout?: 'arrows' | 'dropdown';
+  maxAttempts?: number;
 }
 
 // Slider: a labeled range input. Every change writes the number variable

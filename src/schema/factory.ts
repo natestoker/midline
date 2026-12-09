@@ -1,4 +1,5 @@
 import type {
+  MultipleChoiceProps,
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
 
@@ -595,4 +596,18 @@ export function createDemoProject(): Project {
   s6.triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: s6Finish.id, conditions: [], actions: [{ type: 'completeCourse' }] });
 
   return project;
+}
+
+// True / false preset: a single-answer multiple choice with two choices,
+// True marked correct. Used by Insert > True/False and command search.
+export function makeTrueFalse(b: Block): void {
+  const t = uid('ch');
+  const f = uid('ch');
+  const p = b.props as MultipleChoiceProps;
+  p.question = 'True or false: this statement is correct.';
+  p.choices = [{ id: t, text: 'True' }, { id: f, text: 'False' }];
+  p.correctChoiceIds = [t];
+  p.allowMultiple = false;
+  b.name = 'True/False';
+  b.h = Math.min(b.h, 320);
 }
