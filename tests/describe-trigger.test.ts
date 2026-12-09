@@ -66,6 +66,13 @@ eq('between and empty',
   d(t('onVariableChange', [{ type: 'exitCourse' }], { watchVariableId: 'v1', conditions: [{ variableId: 'v1', operator: 'between', value: 1, value2: 5 }, { variableId: 'v2', operator: 'notEmpty' }] })),
   'Exit the course when Score changes, if Score is between 1 and 5 and LearnerName is not empty.');
 
+eq('variable math reads as words',
+  d(t('onClick', [{ type: 'mathVariable', variableId: 'v1', op: 'random', value: 1, max: 6 }, { type: 'mathVariable', variableId: 'v1', op: 'copy', fromVariableId: 'v2' }], { sourceBlockId: 'b1' })),
+  'Set Score to a random whole number from 1 to 6 and set Score to the value of LearnerName when Submit is clicked.');
+eq('media end and lose focus',
+  d(t('onMediaEnd', [{ type: 'setFocus', blockId: 'b2' }], { sourceBlockId: 'b1' })) + ' ' + d(t('onLoseFocus', [{ type: 'stopMedia', blockId: 'b1' }], { sourceBlockId: 'b2' })),
+  'Move focus to Hint when Submit finishes playing. Stop Submit when Hint loses focus.');
+
 // Every action type and event produces text with no ids, arrows or em dashes.
 const ACTIONS: any[] = [
   { type: 'showLayer', layerId: 'l1' }, { type: 'hideLayer', layerId: 'l1' }, { type: 'showBlock', blockId: 'b1' }, { type: 'hideBlock', blockId: 'b1' },
@@ -76,10 +83,12 @@ const ACTIONS: any[] = [
   { type: 'markIncorrect' }, { type: 'setVariable', variableId: 'v1', value: 3 }, { type: 'adjustVariable', variableId: 'v1', delta: 1 },
   { type: 'resetVariable', variableId: 'v1' }, { type: 'setScore', score: 50 }, { type: 'playAudio', blockId: 'b1' }, { type: 'pauseAudio', blockId: 'b1' },
   { type: 'pauseTimeline' }, { type: 'resumeTimeline' }, { type: 'seekTimeline', seconds: 4 }, { type: 'restartTimeline' },
-  { type: 'setPlayerButton', button: 'submit', enabled: false }, { type: 'executeJs', code: 'x()' }
+  { type: 'setPlayerButton', button: 'submit', enabled: false }, { type: 'executeJs', code: 'x()' },
+  { type: 'stopMedia', blockId: 'b1' }, { type: 'setFocus', blockId: 'b1' },
+  ...['multiply', 'divide', 'modulus', 'random', 'toggle', 'copy'].map((op) => ({ type: 'mathVariable', variableId: 'v1', op, value: 2, max: 6, fromVariableId: 'v2' }))
 ];
 const EVENTS = ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onBlockEnters', 'onAnimationComplete', 'onSlideLoad', 'onTimelineStart',
-  'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll'];
+  'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll', 'onMediaEnd', 'onLoseFocus'];
 const all = [...ACTIONS.map((a) => d(t('onClick', [a], { sourceBlockId: 'b1' }))), ...EVENTS.map((e) => d(t(e, [{ type: 'nextSlide' }], { sourceBlockId: 'b1', layerId: 'l1', cueId: 'c1', key: 'a' })))];
 eq('every action and event gives a full sentence', all.filter((s) => !/^[A-Z].+\.$/.test(s)), []);
 eq('no ids, arrows or em dashes in any sentence', all.filter((s) => /\b(b\d|l\d|s\d|v\d|c1)\b|→|—|undefined/.test(s)), []);

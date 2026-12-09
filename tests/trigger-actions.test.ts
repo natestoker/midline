@@ -77,4 +77,59 @@ runAuthorJs('this is not js', createForge(rt), {});
 console.error = origErr;
 eq('script errors are logged, not thrown', logged, 2);
 rt.completeCourse();
+// Variable math (Storyline's multiply, divide, modulus, random, toggle, copy)
+{
+  const mvars = [
+    { id: 'n', name: 'n', type: 'number', defaultValue: 7 },
+    { id: 'b', name: 'b', type: 'boolean', defaultValue: false },
+    { id: 's', name: 's', type: 'string', defaultValue: 'x' },
+    { id: 'r', name: 'r', type: 'number', defaultValue: 0 }
+  ];
+  const m = (key: string, op: string, extra: any = {}, variableId = 'n') => trig('onKeyPress', [{ type: 'mathVariable', variableId, op, ...extra }], { key });
+  const r = new Runtime(mk([slide('s0', [
+    m('1', 'multiply', { value: 3 }), m('2', 'divide', { value: 2 }), m('3', 'modulus', { value: 4 }), m('4', 'divide', { value: 0 }),
+    m('5', 'toggle', {}, 'b'), m('6', 'copy', { fromVariableId: 'n' }, 's'), m('7', 'copy', { fromVariableId: 's' }, 'r'),
+    m('8', 'random', { value: 3, max: 5 }, 'r')
+  ])], mvars));
+  const v = (id: string) => r.getSnapshot().variables[id];
+  r.keyPress('1'); eq('multiply', v('n'), 21);
+  r.keyPress('2'); eq('divide', v('n'), 10.5);
+  r.keyPress('3'); eq('modulus', v('n'), 2.5);
+  r.keyPress('4'); eq('divide by zero leaves the value', v('n'), 2.5);
+  r.keyPress('5'); eq('toggle', v('b'), true);
+  r.keyPress('5'); eq('toggle back', v('b'), false);
+  r.keyPress('6'); eq('copy a number into text keeps text', v('s'), '2.5');
+  r.keyPress('7'); eq('copy text into a number keeps a number', v('r'), 2.5);
+  const seen = new Set<unknown>();
+  for (let i = 0; i < 200; i++) { r.keyPress('8'); seen.add(v('r')); }
+  eq('random stays in range and hits both ends', [...seen].sort(), [3, 4, 5]);
+}
+
+// Media end and lose focus fire their own triggers only
+{
+  const r = new Runtime(mk([slide('s0', [
+    trig('onMediaEnd', [{ type: 'setScore', score: 11 }], { sourceBlockId: 'b_s0' }),
+    trig('onLoseFocus', [{ type: 'setScore', score: 22 }], { sourceBlockId: 'b_s0' })
+  ])]));
+  r.mediaEnded('other'); eq('media end on another block does nothing', r.getScore(), null);
+  r.mediaEnded('b_s0'); eq('media end fires', r.getScore(), 11);
+  r.blockLostFocus('b_s0'); eq('lose focus fires', r.getScore(), 22);
+}
+
+// Layer options: hide other layers
+{
+  const layer = (id: string, extra: any = {}) => ({ id, name: id, visibleByDefault: false, blocks: [], ...extra });
+  const s0: any = slide('s0', [
+    trig('onKeyPress', [{ type: 'showLayer', layerId: 'a' }], { key: 'a' }),
+    trig('onKeyPress', [{ type: 'showLayer', layerId: 'b' }], { key: 'b' }),
+    trig('onKeyPress', [{ type: 'showLayer', layerId: 'c' }], { key: 'c' })
+  ]);
+  s0.layers.push(layer('a'), layer('b'), layer('c', { hideOthers: true }));
+  const r = new Runtime(mk([s0]));
+  r.keyPress('a'); r.keyPress('b');
+  eq('plain layers stack', ['a', 'b', 'c'].map((id) => r.isLayerVisible(id)), [true, true, false]);
+  r.keyPress('c');
+  eq('a hide-others layer hides the rest but not the base', ['l_s0', 'a', 'b', 'c'].map((id) => r.isLayerVisible(id)), [true, false, false, true]);
+}
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

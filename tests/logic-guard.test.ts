@@ -65,6 +65,10 @@ eq('a hide trigger clears it',
 eq('a jump from a block on the layer clears it',
   kinds(mk([slide('a', [blk('b1')], [opener, trig('onClick', [{ type: 'nextSlide' }], { sourceBlockId: 'close' })], [modal]), slide('b', [])])), []);
 eq('a plain layer with no hide is fine', kinds(mk([slide('a', [blk('b1')], [opener], [pop])])), []);
+eq('a block-base layer nobody hides is flagged too', kinds(mk([slide('a', [blk('b1')], [opener], [{ ...pop, blockBase: true }])])), ['layerNoClose']);
+eq('showing a hide-others layer counts as hiding it',
+  kinds(mk([slide('a', [blk('b1')], [opener, trig('onClick', [{ type: 'showLayer', layerId: 'M' }], { sourceBlockId: 'x' })],
+    [modal, { id: 'M', name: 'Other', visibleByDefault: false, blocks: [], hideOthers: true }])])), []);
 
 // 4. variable never changes
 const v = { id: 'v', name: 'Unlocked', type: 'boolean', defaultValue: false };

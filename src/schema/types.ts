@@ -539,6 +539,13 @@ export interface Layer {
   timeline?: SlideTimeline;
   // While this layer is visible, pause the base timeline (resumes on hide).
   pauseBase?: boolean;
+  // Storyline's layer properties. hideOthers: showing this layer hides every
+  // other non-base layer. hideBase: the base layer's objects are hidden while
+  // this layer shows. blockBase: layers under this one can't be clicked or
+  // tabbed to, like a modal layer but without dimming them.
+  hideOthers?: boolean;
+  hideBase?: boolean;
+  blockBase?: boolean;
   // The layer's own narration script (separate from the slide's speaker
   // notes), baked into layer.timeline.narrationSrc.
   notes?: string;
@@ -566,7 +573,9 @@ export type TriggerEvent =
   | 'onKeyPress'           // a keyboard key (Trigger.key) is pressed on this slide
   | 'onNext'               // the player Next button; replaces going to the next slide
   | 'onBack'               // the player Back button; replaces going to the previous slide
-  | 'onLayerShown';        // a layer (Trigger.layerId) is shown
+  | 'onLayerShown'         // a layer (Trigger.layerId) is shown
+  | 'onMediaEnd'           // the source audio or video block plays to its end
+  | 'onLoseFocus';         // keyboard focus leaves the source block (a text field, say)
 
 // Persistent block states an author or trigger can set. hover/down are
 // transient pointer states handled by the player, never stored here.
@@ -638,6 +647,14 @@ export type Action =
   | { type: 'setPlayerButton'; button: 'next' | 'back' | 'submit'; enabled: boolean; hidden?: boolean }
   | { type: 'playAudio'; blockId: string }
   | { type: 'pauseAudio'; blockId: string }
+  // playAudio / pauseAudio work on video blocks too; stop also rewinds.
+  | { type: 'stopMedia'; blockId: string }
+  // Move keyboard focus (and the screen reader) to a block.
+  | { type: 'setFocus'; blockId: string }
+  // Storyline's other variable operations. multiply, divide and modulus use
+  // `value`; random picks a whole number from `value` to `max` inclusive;
+  // toggle flips a true/false variable; copy takes `fromVariableId`'s value.
+  | { type: 'mathVariable'; variableId: string; op: VariableMathOp; value?: number; max?: number; fromVariableId?: string }
   | { type: 'pulseBlock'; blockId: string; emphasis: 'pulse' | 'bounce' | 'shake' | 'float' }
   | { type: 'playMotion'; blockId: string }
   | { type: 'pauseTimeline' }
@@ -663,6 +680,8 @@ export type Action =
   | { type: 'closeLightbox' };        // save progress, end the session, close the window if allowed
 
 export type ActionType = Action['type'];
+
+export type VariableMathOp = 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
 
 export interface Trigger {
   id: string;

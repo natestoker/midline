@@ -3,6 +3,13 @@ import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
 
+// Storyline's layer properties, as small switches beside "default" and "modal".
+const LAYER_OPTIONS: { key: 'hideOthers' | 'hideBase' | 'blockBase'; label: string; title: string }[] = [
+  { key: 'hideOthers', label: 'hide others', title: 'Hide other slide layers when this one is shown' },
+  { key: 'hideBase', label: 'hide base', title: 'Hide the objects on the base layer while this layer shows' },
+  { key: 'blockBase', label: 'block base', title: 'Stop clicks reaching the layers under this one, without dimming them (modal dims as well)' }
+];
+
 export function LayersPanel() {
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
@@ -251,6 +258,26 @@ export function LayersPanel() {
                   >
                     <Lucide name="trash-2" size={14} />
                   </button>
+                </div>
+              )}
+              {!isBase && (
+                <div className="layer-opts" onClick={(e) => e.stopPropagation()}>
+                  {LAYER_OPTIONS.map((o) => (
+                      <label key={o.key} className="checkbox tiny" title={o.title}>
+                        <input
+                          type="checkbox"
+                          checked={!!layer[o.key]}
+                          onChange={(e) =>
+                            mutate((p) => {
+                              const s = p.slides.find((sl) => sl.id === slide.id);
+                              const l = s?.layers.find((ly) => ly.id === layer.id);
+                              if (l) l[o.key] = e.target.checked || undefined;
+                            })
+                          }
+                        />
+                        <span>{o.label}</span>
+                      </label>
+                    ))}
                 </div>
               )}
             </div>
