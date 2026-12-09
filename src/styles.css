@@ -1829,6 +1829,13 @@ select.input { appearance: auto; }
 .hotspot-runtime.hint {
   animation: hotspot-pulse 2.2s ease-in-out infinite;
 }
+.hotspot-canvas.oval, .hotspot-runtime.oval { border-radius: 50%; }
+/* An oval hotspot only takes clicks inside its ellipse: the block box lets
+   them through, and the rounded hotspot catches them (browsers hit-test
+   the rounded corners), and they still bubble to the block's handlers. */
+.player-block:has(.hotspot-runtime.oval) { pointer-events: none; }
+.hotspot-runtime.oval { pointer-events: auto; }
+.player-block.clickable .hotspot-runtime.oval { cursor: pointer; }
 @keyframes hotspot-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); }
   50% { box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0.25); }

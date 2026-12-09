@@ -9,6 +9,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
+import { videoEmbed } from '../blocks/video/embed';
 
 // Save a project as an Articulate Storyline 360 file.
 //
@@ -645,6 +646,8 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     if (b.type !== 'video') continue;
     const vp = b.props as unknown as { src?: string; captionsVtt?: string };
     if (!vp.src) continue;
+    const ext = videoEmbed(vp.src);
+    if (ext) { warn(ctx, `a ${ext.kind === 'youtube' ? 'YouTube' : 'Vimeo'} video was left as an outlined box; add it in Storyline with Insert > Video > Video from Website`); continue; }
     const v = await videoFor(ctx, vp.src, b.name || 'Video', vp.captionsVtt ?? null);
     if (!v) { warn(ctx, 'a video is not MP4 (or could not be read) and was left as an outlined box; insert it again in Storyline'); continue; }
     ctx.blockVideo.set(b.id, v);
@@ -1674,8 +1677,11 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'textEntry') {
       // Bound to the block's own text variable when the project has it.
-      const tp0 = b.props as unknown as { variableId?: string };
-      const own = tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
+      const tp0 = b.props as unknown as { variableId?: string; numeric?: boolean };
+      // Storyline's numeric entry is a different object whose form isn't
+      // confirmed; save a text field on a text variable of its own instead.
+      if (tp0.numeric) warn(ctx, `"${b.name || 'a numeric entry field'}" was saved as a text entry field; replace it with a numeric entry in Storyline`);
+      const own = tp0.numeric ? undefined : tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
       let varG = own ? ctx.varG.get(own.id) : undefined;
       if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `TextEntry${ctx.extraVars.length + 1}` }); }
       const tp = b.props as unknown as { placeholder?: string; fontSize?: number; multiline?: boolean; fill?: string; textColor?: string; fontFamily?: string; borderColor?: string; inset?: { top: number; right: number; bottom: number; left: number } };

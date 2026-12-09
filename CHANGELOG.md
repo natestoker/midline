@@ -2716,3 +2716,27 @@ settings > Player and off until switched on.
   the slide, so a small course doesn't blow up on a big screen.
 
 None of these is written to Storyline when saving a .story file.
+
+# 0.2.22-alpha
+
+Eighth batch from the Storyline gap map: media, data entry and
+transitions.
+
+- **YouTube and Vimeo videos.** Paste a YouTube or Vimeo link into a video
+  block's source and it plays in the platform's own player (YouTube's
+  privacy-enhanced one). Show controls, autoplay (muted) and loop carry
+  over, and a YouTube start time in the link is kept. The editor shows a
+  labelled box instead of loading the player, so it stays offline. Saving to
+  Storyline leaves an outlined box and says to add the video from the
+  website.
+- **Click the video to play or pause**, for videos with the controls hidden
+  (Storyline 3.110).
+- **Numeric entry.** "Numbers only" on a text entry field refuses letters,
+  shows a number keypad on phones and keeps a number in its variable (0 while
+  empty), so conditions can compare it. Saving to Storyline writes a text
+  entry field and says so.
+- **Oval hotspots.** A hotspot can be an oval; clicks outside the ellipse
+  miss.
+- **Six more slide transitions**: dissolve (blur), slide down, wipe from
+  right, wipe from left, wipe up and circle. The three transition pickers
+  now share one list.

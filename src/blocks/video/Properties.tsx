@@ -1,6 +1,7 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { VideoProps } from '../../schema/types';
 import { CheckboxInput, Field, ImagePicker, TextArea, TextInput } from '../../editor/fields';
+import { videoEmbed } from './embed';
 
 export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as VideoProps;
@@ -20,18 +21,26 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
     reader.readAsText(file);
   };
 
+  const embed = videoEmbed(props.src);
   return (
     <>
       <Field label="Source (URL or upload)">
         <ImagePicker accept="video/*" src={props.src} onChange={(v) => onUpdateProps((p: VideoProps) => { p.src = v; })} />
       </Field>
+      {embed
+        ? <p className="hint">{embed.kind === 'youtube' ? 'YouTube' : 'Vimeo'} video. It plays in the platform's own player and needs a connection. Captions come from the platform, and play, pause and "finishes playing" triggers don't reach it.</p>
+        : <p className="hint">A YouTube or Vimeo link works here too.</p>}
       <Field label="Poster image (shown before play)">
         <ImagePicker accept="image/*" src={props.poster ?? ''} onChange={(v) => onUpdateProps((p: VideoProps) => { p.poster = v || undefined; })} />
       </Field>
       <CheckboxInput label="Show controls" checked={props.controls} onChange={(v) => onUpdateProps((p: VideoProps) => { p.controls = v; })} />
       <CheckboxInput label="Autoplay (muted)" checked={props.autoplay} onChange={(v) => onUpdateProps((p: VideoProps) => { p.autoplay = v; })} />
       <CheckboxInput label="Loop" checked={props.loop} onChange={(v) => onUpdateProps((p: VideoProps) => { p.loop = v; })} />
+      {!embed && !props.controls && (
+        <CheckboxInput label="Click the video to play or pause" checked={props.pauseOnClick ?? false} onChange={(v) => onUpdateProps((p: VideoProps) => { p.pauseOnClick = v || undefined; })} />
+      )}
 
+      {!embed && <>
       <div className="divider" />
       <h4 className="panel-subtitle">Captions (WebVTT)</h4>
       <label className="field">
@@ -61,6 +70,7 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
           </Field>
         </div>
       )}
+      </>}
       <p className="hint">Uploads embed inside the published file. Keep video short or host it and paste the URL. Captions need controls on (the CC button toggles them).</p>
     </>
   );
