@@ -620,6 +620,18 @@ export class Runtime {
     if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
   }
 
+  // The Player reports an audio or video block that played to its end, and
+  // focus leaving a block (a text field losing focus, say).
+  mediaEnded(blockId: string): void {
+    const matches = this.liveTriggers().filter((t) => t.event === 'onMediaEnd' && t.sourceBlockId === blockId);
+    if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
+  }
+
+  blockLostFocus(blockId: string): void {
+    const matches = this.liveTriggers().filter((t) => t.event === 'onLoseFocus' && t.sourceBlockId === blockId);
+    if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
+  }
+
   doubleClickBlock(blockId: string): void {
     const matches = this.liveTriggers().filter(
       (t) => t.event === 'onDoubleClick' && t.sourceBlockId === blockId
@@ -855,9 +867,15 @@ export class Runtime {
     switch (action.type) {
       case 'showLayer': {
         const wasShown = this.snapshot.layerVisible[action.layerId] === true;
+        const layers = this.currentSlide().layers;
+        const shown = layers.find((l) => l.id === action.layerId);
+        // "Hide other slide layers": every other layer except the base goes.
+        const others = shown?.hideOthers
+          ? Object.fromEntries(layers.slice(1).filter((l) => l.id !== action.layerId).map((l) => [l.id, false]))
+          : {};
         this.snapshot = {
           ...this.snapshot,
-          layerVisible: { ...this.snapshot.layerVisible, [action.layerId]: true }
+          layerVisible: { ...this.snapshot.layerVisible, ...others, [action.layerId]: true }
         };
         // "When this layer is shown" triggers (Storyline: when the layer's
         // timeline starts). Only on the hidden -> shown edge.
@@ -927,6 +945,8 @@ export class Runtime {
         break;
       case 'playAudio':
       case 'pauseAudio':
+      case 'stopMedia':
+      case 'setFocus':
       case 'pulseBlock':
       case 'playMotion':
         // Carry a blockId; resolve "self" before handing to the Player so the
@@ -956,6 +976,11 @@ export class Runtime {
       case 'resetVariable': {
         const v = this.project.variables.find((vr) => vr.id === action.variableId);
         if (v) this.setVariable(v.id, v.defaultValue, depth);
+        break;
+      }
+      case 'mathVariable': {
+        const next = variableMath(action, (id) => this.snapshot.variables[id] ?? this.project.variables.find((vr) => vr.id === id)?.defaultValue);
+        if (next !== undefined) this.setVariable(action.variableId, next, depth);
         break;
       }
       case 'openLightbox':
@@ -1011,4 +1036,41 @@ export class Runtime {
     queued.forEach((a) => fn(a));
     return () => { if (this.effectHandler === fn) this.effectHandler = null; };
   }
+}
+
+// The value a mathVariable action leaves in its variable, or undefined when
+// there is nothing sensible to do (dividing by zero, a missing source).
+// Numbers stay numbers; a result that isn't finite is dropped.
+export function variableMath(
+  action: Extract<Action, { type: 'mathVariable' }>,
+  read: (variableId: string) => VariableValue | undefined,
+  random: () => number = Math.random
+): VariableValue | undefined {
+  const current = read(action.variableId);
+  const n = Number(current ?? 0) || 0;
+  const by = Number(action.value ?? 0);
+  let out: number;
+  switch (action.op) {
+    case 'toggle': return !(current === true || current === 'true');
+    case 'copy': {
+      if (!action.fromVariableId) return undefined;
+      const v = read(action.fromVariableId);
+      if (v === undefined) return undefined;
+      // Keep the target's own type: a number copied into text becomes text.
+      if (typeof current === 'number') return Number(v) || 0;
+      if (typeof current === 'boolean') return v === true || v === 'true';
+      return String(v);
+    }
+    case 'multiply': out = n * by; break;
+    case 'divide': if (by === 0) return undefined; out = n / by; break;
+    case 'modulus': if (by === 0) return undefined; out = n % by; break;
+    case 'random': {
+      const lo = Math.ceil(Math.min(by, Number(action.max ?? by)));
+      const hi = Math.floor(Math.max(by, Number(action.max ?? by)));
+      out = lo + Math.floor(random() * (hi - lo + 1));
+      break;
+    }
+    default: return undefined;
+  }
+  return Number.isFinite(out) ? out : undefined;
 }

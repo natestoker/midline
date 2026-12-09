@@ -3985,6 +3985,10 @@ select.input { appearance: auto; }
   box-shadow: 0 0 0 1px var(--border);
 }
 .layer-name { min-width: 60px; }
+/* Storyline's layer properties: their own line, only on the active row. */
+.layer-item .layer-opts { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding-left: 26px; }
+.layer-item.active .layer-opts { display: flex; }
+.layer-opts .checkbox.tiny { white-space: nowrap; }
 
 /* Timeline header: nothing wraps; the long hint lives in a tooltip icon. */
 .timeline-length { white-space: nowrap; }

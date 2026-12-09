@@ -112,9 +112,23 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'setVariable': return `set ${varName(a.variableId)} to ${quote(a.value)}`;
       case 'adjustVariable': return a.delta < 0 ? `subtract ${-a.delta} from ${varName(a.variableId)}` : `add ${a.delta} to ${varName(a.variableId)}`;
       case 'resetVariable': return `reset ${varName(a.variableId)}`;
+      case 'mathVariable': {
+        const v = varName(a.variableId);
+        switch (a.op) {
+          case 'multiply': return `multiply ${v} by ${a.value ?? 0}`;
+          case 'divide': return `divide ${v} by ${a.value ?? 0}`;
+          case 'modulus': return `set ${v} to the remainder after dividing it by ${a.value ?? 0}`;
+          case 'random': return `set ${v} to a random whole number from ${a.value ?? 0} to ${a.max ?? a.value ?? 0}`;
+          case 'toggle': return `switch ${v} between true and false`;
+          case 'copy': return `set ${v} to the value of ${varName(a.fromVariableId)}`;
+          default: return `change ${v}`;
+        }
+      }
       case 'setScore': return `set the score to ${a.score}`;
       case 'playAudio': return `play ${blockName(a.blockId)}`;
       case 'pauseAudio': return `pause ${blockName(a.blockId)}`;
+      case 'stopMedia': return `stop ${blockName(a.blockId)}`;
+      case 'setFocus': return `move focus to ${blockName(a.blockId)}`;
       case 'pauseTimeline': return 'pause the timeline';
       case 'resumeTimeline': return 'resume the timeline';
       case 'seekTimeline': return `jump the timeline to ${a.seconds}s`;
@@ -143,6 +157,8 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onBack': return 'when Back is pressed';
       case 'onKeyPress': return t.key ? `when the ${KEY_NAMES[t.key] ?? t.key.toUpperCase()} key is pressed` : 'when a key is pressed (no key chosen)';
       case 'onLayerShown': return `when layer ${layerName(t.layerId)} is shown`;
+      case 'onMediaEnd': return `when ${src} finishes playing`;
+      case 'onLoseFocus': return `when ${src} loses focus`;
       case 'onCuePoint': {
         const cue = (slide.timeline?.cues ?? []).find((c) => c.id === t.cueId)
           ?? slide.layers.flatMap((l) => l.timeline?.cues ?? []).find((c) => c.id === t.cueId);

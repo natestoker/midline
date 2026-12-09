@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { BlockState, ConditionOperator } from '../schema/types';
+import type { BlockState, ConditionOperator, VariableMathOp } from '../schema/types';
 import type {
   Action, ActionType, Block, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
@@ -148,6 +148,8 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onDoubleClick: { label: 'is double-clicked', short: 'double-clicked', icon: 'mouse-pointer-2', scope: 'block' },
   onBlockEnters: { label: 'enters the frame', short: 'enters the frame', icon: 'play', scope: 'block' },
   onAnimationComplete: { label: 'finishes animating in', short: 'finishes animating', icon: 'activity', scope: 'block' },
+  onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
+  onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },
   onSlideLoad: { label: 'loads', short: 'loads', icon: 'presentation', scope: 'slide' },
   onTimelineStart: { label: 'timeline starts', short: 'timeline starts', icon: 'play', scope: 'slide' },
   onTimelineEnd: { label: 'timeline ends', short: 'timeline ends', icon: 'timer', scope: 'slide' },
@@ -167,7 +169,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -202,17 +204,29 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   setVariable: { verb: 'set variable', icon: 'variable', group: G_VARS, params: ['variable', 'value'] },
   adjustVariable: { verb: 'adjust variable', icon: 'variable', group: G_VARS, params: ['variable', 'delta'] },
   resetVariable: { verb: 'reset variable', icon: 'rotate-ccw', group: G_VARS, params: ['variable'] },
+  mathVariable: { verb: 'change variable', icon: 'variable', group: G_VARS, params: ['variable', 'math'] },
   setScore: { verb: 'set score', icon: 'hash', group: G_VARS, params: ['score'] },
-  playAudio: { verb: 'play audio', icon: 'volume-2', group: G_MEDIA, params: ['audio'] },
-  pauseAudio: { verb: 'pause audio', icon: 'volume-x', group: G_MEDIA, params: ['audio'] },
+  playAudio: { verb: 'play media', icon: 'volume-2', group: G_MEDIA, params: ['audio'] },
+  pauseAudio: { verb: 'pause media', icon: 'volume-x', group: G_MEDIA, params: ['audio'] },
+  stopMedia: { verb: 'stop media', icon: 'square', group: G_MEDIA, params: ['audio'] },
   pauseTimeline: { verb: 'pause timeline', icon: 'pause', group: G_MEDIA, params: [] },
   resumeTimeline: { verb: 'resume timeline', icon: 'play', group: G_MEDIA, params: [] },
   seekTimeline: { verb: 'seek timeline to', icon: 'timer', group: G_MEDIA, params: ['seconds'] },
   restartTimeline: { verb: 'restart timeline', icon: 'rotate-ccw', group: G_MEDIA, params: [] },
   setPlayerButton: { verb: 'player button', icon: 'sliders-horizontal', group: G_PLAYER, params: ['button', 'enabled'] },
+  setFocus: { verb: 'set focus to', icon: 'text-cursor', group: G_PLAYER, params: ['block'] },
   executeJs: { verb: 'run JavaScript', icon: 'code', group: G_PLAYER, params: ['code'] }
 };
 const ACTION_ORDER = Object.keys(ACTIONS) as ActionType[];
+
+const MATH_OPS: { value: VariableMathOp; label: string }[] = [
+  { value: 'multiply', label: 'Multiply by' },
+  { value: 'divide', label: 'Divide by' },
+  { value: 'modulus', label: 'Remainder after dividing by' },
+  { value: 'random', label: 'Random whole number' },
+  { value: 'toggle', label: 'Toggle true / false' },
+  { value: 'copy', label: 'Copy from another variable' }
+];
 
 const STATES: BlockState[] = ['normal', 'hover', 'down', 'selected', 'visited', 'disabled', 'hidden'];
 const EMPHASES = ['pulse', 'bounce', 'shake', 'float'] as const;
@@ -265,7 +279,8 @@ export function TriggersPanel() {
   const selBlock = blocks.find(({ block }) => block.id === selectedBlockId)?.block ?? null;
   const objectMode = scopeSetting === 'object' && !!selBlock;
   const canReorder = !objectMode && !grouped;
-  const audioBlocks = blocks.filter(({ block }) => block.type === 'audio');
+  // Media actions work on audio and video blocks.
+  const audioBlocks = blocks.filter(({ block }) => block.type === 'audio' || block.type === 'video');
   const variables = project.variables;
   const slideIndex = project.slides.findIndex((s) => s.id === slide.id);
 
@@ -305,7 +320,7 @@ export function TriggersPanel() {
   const newAction = (type: ActionType): Action => {
     switch (type) {
       case 'showLayer': case 'hideLayer': return { type, layerId: '' };
-      case 'showBlock': case 'hideBlock': case 'toggleBlock': case 'resetBlock': case 'playMotion':
+      case 'showBlock': case 'hideBlock': case 'toggleBlock': case 'resetBlock': case 'playMotion': case 'setFocus':
         return { type, blockId: '' };
       case 'goToSlide': return { type, slideId: '' };
       case 'openLightbox': return { type, slideId: '' };
@@ -315,8 +330,9 @@ export function TriggersPanel() {
       case 'setScore': return { type, score: 100 };
       case 'setState': return { type, blockId: '', state: 'selected' };
       case 'setPlayerButton': return { type, button: 'next', enabled: false };
-      case 'playAudio': case 'pauseAudio':
+      case 'playAudio': case 'pauseAudio': case 'stopMedia':
         return { type, blockId: audioBlocks.length === 1 ? audioBlocks[0].block.id : '' };
+      case 'mathVariable': return { type, variableId: '', op: 'multiply', value: 2 };
       case 'pulseBlock': return { type, blockId: '', emphasis: 'pulse' };
       case 'seekTimeline': return { type, seconds: 0 };
       case 'openUrl': return { type, url: 'https://' };
@@ -445,6 +461,19 @@ export function TriggersPanel() {
       case 'seconds': return { text: `${Number(anyA.seconds)}s` };
       case 'url': { const u = String(anyA.url ?? ''); return u.length > 2 && u !== 'https://' ? { text: u } : { text: 'enter URL…', empty: true }; }
       case 'code': return { text: 'edit code' };
+      case 'math': {
+        const m = a as Extract<Action, { type: 'mathVariable' }>;
+        const from = variables.find((x) => x.id === m.fromVariableId);
+        switch (m.op) {
+          case 'multiply': return { text: `times ${m.value ?? 0}` };
+          case 'divide': return { text: `divided by ${m.value ?? 0}` };
+          case 'modulus': return { text: `remainder after dividing by ${m.value ?? 0}` };
+          case 'random': return { text: `random ${m.value ?? 0} to ${m.max ?? m.value ?? 0}` };
+          case 'toggle': return { text: 'toggle true/false' };
+          case 'copy': return from ? { text: `= ${variableLabel(project, from)}` } : { text: m.fromVariableId ? 'deleted variable' : 'choose variable…', empty: !m.fromVariableId, deleted: !!m.fromVariableId };
+          default: return { text: 'choose…', empty: true };
+        }
+      }
     }
   };
 
@@ -757,6 +786,38 @@ export function TriggersPanel() {
               </div>
             </Tray>
           );
+        case 'math': {
+          const m = a as Extract<Action, { type: 'mathVariable' }>;
+          const others = variables.filter((v) => v.id !== m.variableId);
+          return (
+            <Tray title="Change it how" onClose={close}>
+              <div className="tp-form">
+                <select className="input" aria-label="Operation" value={m.op} onChange={(e) => {
+                  const op = e.target.value as VariableMathOp;
+                  setAction(t.id, ai, op === 'random' ? { op, value: 1, max: 10 } : op === 'copy' ? { op, fromVariableId: others[0]?.id ?? '' } : { op });
+                }}>
+                  {MATH_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+                {(m.op === 'multiply' || m.op === 'divide' || m.op === 'modulus') && (
+                  <input className="input" type="number" aria-label="By" value={Number(m.value ?? 0)} onChange={(e) => setAction(t.id, ai, { value: Number(e.target.value) || 0 }, false)} />
+                )}
+                {m.op === 'random' && (
+                  <>
+                    <input className="input" type="number" aria-label="From" value={Number(m.value ?? 0)} onChange={(e) => setAction(t.id, ai, { value: Number(e.target.value) || 0 }, false)} />
+                    <span className="tp-form-and">to</span>
+                    <input className="input" type="number" aria-label="To" value={Number(m.max ?? 0)} onChange={(e) => setAction(t.id, ai, { max: Number(e.target.value) || 0 }, false)} />
+                  </>
+                )}
+                {m.op === 'copy' && (
+                  <select className="input" aria-label="Copy from" value={m.fromVariableId ?? ''} onChange={(e) => setAction(t.id, ai, { fromVariableId: e.target.value })}>
+                    <option value="" disabled>Choose a variable</option>
+                    {others.map((v) => <option key={v.id} value={v.id}>{variableLabel(project, v)}</option>)}
+                  </select>
+                )}
+              </div>
+            </Tray>
+          );
+        }
         case 'url':
           return (
             <Tray title="URL to open" onClose={close}>

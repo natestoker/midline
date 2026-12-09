@@ -2526,3 +2526,43 @@ Fixed after Storyline refused or misread them:
 
 ## Roadmap
 - Added "Later: 3D objects".
+
+# 0.2.15-alpha
+
+First batch from the Storyline gap map: the small trigger, variable and layer
+features Storyline authors reach for that Midline didn't have.
+
+## Triggers and variables
+- **Change variable** is a new action with Storyline's other operations:
+  multiply, divide, remainder, a random whole number between two values,
+  toggle true / false, and copy from another variable. Dividing by zero leaves
+  the value alone. A copy keeps the target's type (a number copied into text
+  becomes text).
+- **When media finishes playing**: a new event on audio and video blocks.
+- **When an object loses focus**: a new event, for checking a typed answer
+  when the learner leaves the field.
+- **Set focus to**: moves keyboard focus (and the screen reader) to a block,
+  or to the field or button inside it.
+- **Play, pause and stop media** work on video blocks as well as audio. Stop
+  also rewinds.
+
+## Layers
+Three of Storyline's layer properties, as switches on the selected layer:
+- **Hide others**: showing this layer hides every other layer except the base.
+- **Hide base**: the base layer's objects are hidden while this layer shows
+  (its audio and timing carry on).
+- **Block base**: layers under this one can't be clicked or tabbed to, like
+  modal but without dimming them.
+
+Logic Guard treats a block-base layer like a modal one (flagged when nothing
+closes it), and counts showing a hide-others layer as a way to close a layer.
+
+## Storyline files
+- Opening a `.story`: a toggle on a true/false variable now becomes the new
+  toggle action instead of a JavaScript line.
+- Saving as Storyline: variable changes are written as Execute JavaScript that
+  does the same thing, because the XML for Storyline's multiply, divide,
+  random and copy hasn't been checked against a real file yet. A block-base
+  layer is saved as a Storyline layer that prevents clicks on the base.
+  Hide others and hide base aren't saved yet; the save report says so.
+  Media end, lose focus and set focus triggers are reported as not saved.

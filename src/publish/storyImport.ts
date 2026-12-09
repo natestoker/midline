@@ -1358,7 +1358,7 @@ function convertTrigger(
       if (!v) actions = unsupported('it changes a built-in Storyline variable');
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
       else if (v.type === 'number' && (op === 'add' || op === 'sub')) actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'sub' ? -1 : 1) }];
-      else if (v.type === 'boolean' && (op === 'not' || op === 'tog')) actions = [{ type: 'executeJs', code: `forge.set(${JSON.stringify(v.name)}, !forge.get(${JSON.stringify(v.name)}));` }];
+      else if (v.type === 'boolean' && (op === 'not' || op === 'tog')) actions = [{ type: 'mathVariable', variableId: v.id, op: 'toggle' }];
       else actions = unsupported(`variable operation "${op}" on ${v.name}`);
       break;
     }

@@ -1030,6 +1030,24 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       const v = variable(a.variableId);
       return v ? { action: 'executeJavaScript', js: `GetPlayer().SetVar(${JSON.stringify(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}, ${JSON.stringify(v.defaultValue)});` } : 'reset a deleted variable';
     }
+    case 'mathVariable': {
+      // Storyline has these operations, but their XML hasn't been confirmed
+      // in a real file yet, so they travel as working JavaScript.
+      const v = variable(a.variableId);
+      if (!v) return 'change a deleted variable';
+      const nm = (x: Variable) => JSON.stringify(x.name.replace(/[^A-Za-z0-9_]/g, '_'));
+      const cur = `p.GetVar(${nm(v)})`;
+      const from = a.fromVariableId ? variable(a.fromVariableId) : undefined;
+      const by = Number(a.value ?? 0);
+      const expr = a.op === 'multiply' ? `${cur} * ${by}`
+        : a.op === 'divide' ? (by ? `${cur} / ${by}` : '')
+        : a.op === 'modulus' ? (by ? `${cur} % ${by}` : '')
+        : a.op === 'toggle' ? `!${cur}`
+        : a.op === 'random' ? `${Math.min(by, Number(a.max ?? by))} + Math.floor(Math.random() * ${Math.abs(Number(a.max ?? by) - by) + 1})`
+        : a.op === 'copy' && from ? `p.GetVar(${nm(from)})` : '';
+      if (!expr) return 'a variable change with nothing to do';
+      return { action: 'executeJavaScript', js: `var p = GetPlayer();\np.SetVar(${nm(v)}, ${expr});` };
+    }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
@@ -1764,10 +1782,12 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   let layers = '';
   for (const [i, layer] of slide.layers.slice(1).entries()) {
     const lg = ctx.layerG.get(layer.id)!;
+    // Storyline has both settings; where its file keeps them isn't confirmed yet.
+    if (layer.hideOthers || layer.hideBase) warn(ctx, `layer "${layer.name}": "${layer.hideOthers ? 'hide other layers' : 'hide base objects'}" was not saved; set it in Storyline's layer properties`);
     const lMs = Math.max(5000, Math.round((layer.timeline?.duration ?? 5) * 1000), await prepareAudio(ctx, layer, null));
     const shapes = await shapeList(ctx, layer, lMs, blockTrigs);
     const lt = layerTrigs.get(layer.id);
-    layers += `<sldLayer g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="true" seek="auto" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt ? `<trigLst>${lt}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></sldLayer>`;
+    layers += `<sldLayer g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="true" seek="auto" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt ? `<trigLst>${lt}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></sldLayer>`;
   }
   const bg = SLIDE_BG;
   const nav = `${customNext ? '' : defaultNext(g)}${customBack ? '' : defaultPrev(g)}`;

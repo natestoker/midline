@@ -218,9 +218,24 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // the timeline clock, and one-shot emphasis pulses.
   useEffect(() => {
     return runtime.onEffect((action) => {
-      if (action.type === 'playAudio' || action.type === 'pauseAudio') {
-        const el = document.querySelector(`[data-block-id="${action.blockId}"] audio`) as HTMLAudioElement | null;
-        if (el) { if (action.type === 'playAudio') el.play().catch(() => {}); else el.pause(); }
+      if (action.type === 'playAudio' || action.type === 'pauseAudio' || action.type === 'stopMedia') {
+        // Audio and video blocks alike (the action names predate video).
+        const el = document.querySelector(`[data-block-id="${action.blockId}"] :is(audio, video)`) as HTMLMediaElement | null;
+        if (el) {
+          if (action.type === 'playAudio') el.play().catch(() => {});
+          else { el.pause(); if (action.type === 'stopMedia') el.currentTime = 0; }
+        }
+      } else if (action.type === 'setFocus') {
+        // Focus the block's own control when it has one (a text field, a
+        // button), otherwise the block itself, so a screen reader reads it.
+        const wrap = document.querySelector(`[data-block-id="${action.blockId}"]`) as HTMLElement | null;
+        if (wrap) {
+          const inner = wrap.querySelector<HTMLElement>('input, textarea, select, button, a[href], video[controls], audio[controls], [tabindex]:not([tabindex="-1"])');
+          const target = inner ?? wrap;
+          if (!inner && !wrap.hasAttribute('tabindex')) wrap.setAttribute('tabindex', '-1');
+          // After React has applied this event's changes (a block just shown).
+          window.setTimeout(() => target.focus(), 0);
+        }
       } else if (action.type === 'pauseTimeline') {
         clockRef.current?.pause();
       } else if (action.type === 'resumeTimeline') {
@@ -271,6 +286,24 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   }, [runtime]);
   const prevTRef = useRef(0);
   const stageAnimRef = useRef<HTMLDivElement>(null);
+  // "Media completes" and "loses focus" triggers. Media 'ended' doesn't
+  // bubble, so it is caught on the way down (capture) at the stage.
+  useEffect(() => {
+    const stage = stageAnimRef.current;
+    if (!stage) return;
+    const idOf = (e: Event) => (e.target as HTMLElement | null)?.closest?.('[data-block-id]')?.getAttribute('data-block-id');
+    const onEnded = (e: Event) => { const id = idOf(e); if (id) runtime.mediaEnded(id); };
+    const onFocusOut = (e: FocusEvent) => {
+      const id = idOf(e);
+      if (!id) return;
+      // Focus moving inside the same block (between two of its fields) isn't leaving it.
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-block-id]')?.getAttribute('data-block-id');
+      if (to !== id) runtime.blockLostFocus(id);
+    };
+    stage.addEventListener('ended', onEnded, true);
+    stage.addEventListener('focusout', onFocusOut);
+    return () => { stage.removeEventListener('ended', onEnded, true); stage.removeEventListener('focusout', onFocusOut); };
+  }, [runtime, slide.id]);
   const [playing, setPlaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [downId, setDownId] = useState<string | null>(null);
@@ -541,7 +574,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     const id = top?.dataset.blockId;
     if (!id || !runtime.blockHasInteractionTrigger(id)) return;
     if (top.closest('[inert]')) {
-      const modal = slide.layers.reduce<string | undefined>((acc, l, i) => (l.modal && i > 0 && runtime.isLayerVisible(l.id) ? l.id : acc), undefined);
+      const modal = slide.layers.reduce<string | undefined>((acc, l, i) => ((l.modal || l.blockBase) && i > 0 && runtime.isLayerVisible(l.id) ? l.id : acc), undefined);
       runtime.noteBlockedClick(id, 'layer', modal);
     } else if (runtime.getBlockState(id) === 'disabled') {
       runtime.noteBlockedClick(id, 'disabled');
@@ -669,7 +702,13 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         {slide.layers.map((layer, layerIndex) => {
           const layerVisible = runtime.isLayerVisible(layer.id);
           // Topmost visible modal layer: everything under it is dimmed and inert.
-          const modalIndex = slide.layers.reduce((acc, l, i) => (l.modal && i > 0 && runtime.isLayerVisible(l.id) ? i : acc), -1);
+          // A layer that only blocks the base (Storyline's "prevent clicking")
+          // makes the layers under it inert without the dimming.
+          const modalIndex = slide.layers.reduce((acc, l, i) => ((l.modal || l.blockBase) && i > 0 && runtime.isLayerVisible(l.id) ? i : acc), -1);
+          const dims = modalIndex > 0 && Boolean(slide.layers[modalIndex].modal);
+          // "Hide objects on base layer" while such a layer shows. Kept in the
+          // page (inert, invisible) so base media and timing carry on.
+          const baseHidden = layerIndex === 0 && slide.layers.some((l, i) => i > 0 && l.hideBase && runtime.isLayerVisible(l.id));
           // Layers have their own clock, Storyline-style: it starts the moment
           // the layer is revealed (a hidden layer shown by a hotspot at t=5
           // plays its entrances THEN, not "already played at t=0"). Track the
@@ -694,9 +733,10 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             <div
               key={layer.id}
               className="player-layer"
-              {...(layerIndex < modalIndex || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
+              style={baseHidden ? { visibility: 'hidden' } : undefined}
+              {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >
-              {layerIndex === modalIndex && <div className="player-modal-backdrop" />}
+              {layerIndex === modalIndex && dims && <div className="player-modal-backdrop" />}
               {(reflow ? reflowOrder(layer.blocks).filter((b) => !isDecorative(b, slide) && !(settings.next.show && isPlainNextButton(b, slide, runtime.neighborSlideId(slide.id, 1)))) : layer.blocks).map((block) => {
                 if (!runtime.isBlockVisible(block.id)) return null;
                 const def = BLOCKS[block.type];

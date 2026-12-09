@@ -112,7 +112,9 @@ export function logicFindings(project: Project): LogicFinding[] {
 
     // 2 and 3. Layers.
     const shows = (layerId: string) => allActions.some(({ a }) => a.type === 'showLayer' && a.layerId === layerId);
-    const hides = (layerId: string) => allActions.some(({ a }) => a.type === 'hideLayer' && a.layerId === layerId);
+    // Showing a layer set to "hide other layers" hides this one too.
+    const hides = (layerId: string) => allActions.some(({ a }) => (a.type === 'hideLayer' && a.layerId === layerId)
+      || (a.type === 'showLayer' && a.layerId !== layerId && slide.layers.some((l) => l.id === a.layerId && l.hideOthers)));
     slide.layers.forEach((layer, i) => {
       if (i === 0) return;
       const mentioned = code.includes(layer.name) || code.includes(layer.id);
@@ -126,7 +128,7 @@ export function logicFindings(project: Project): LogicFinding[] {
       }
       // A modal layer blocks the slide behind it. If nothing on it hides it
       // or leaves the slide, the learner is stuck until they find Next.
-      if (!layer.modal || mentioned || hides(layer.id)) return;
+      if (!(layer.modal || layer.blockBase) || mentioned || hides(layer.id)) return;
       const onLayer = new Set(walk(layer.blocks).map((b) => b.id));
       const exit = slide.triggers.filter(live).some((t) =>
         t.sourceBlockId && onLayer.has(t.sourceBlockId) && t.actions.some((a) => JUMPS.has(a.type) || a.type === 'completeCourse'));
@@ -172,7 +174,7 @@ export function logicFindings(project: Project): LogicFinding[] {
   // condition always gives the same answer.
   const written = blockWritten(project);
   const changes = (id: string) => allActions.some(({ a }) =>
-    (a.type === 'setVariable' || a.type === 'adjustVariable' || a.type === 'resetVariable') && a.variableId === id);
+    (a.type === 'setVariable' || a.type === 'adjustVariable' || a.type === 'resetVariable' || a.type === 'mathVariable') && a.variableId === id);
   for (const v of project.variables) {
     if (written.has(v.id) || changes(v.id) || allCode.includes(v.name)) continue;
     const reader = allTriggers.find(({ t }) => t.conditions.some((c) => !c.blockId && !c.score && c.variableId === v.id)

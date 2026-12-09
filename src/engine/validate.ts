@@ -20,13 +20,14 @@ export interface TriggerIssue {
 
 const BLOCK_ACTIONS = new Set([
   'showBlock', 'hideBlock', 'toggleBlock', 'setState', 'playAudio', 'pauseAudio',
-  'pulseBlock', 'playMotion', 'resetBlock'
+  'pulseBlock', 'playMotion', 'resetBlock', 'stopMedia', 'setFocus'
 ]);
 const LAYER_ACTIONS = new Set(['showLayer', 'hideLayer']);
-const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariable']);
+const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariable', 'mathVariable']);
 
 const SOURCE_EVENTS = new Set([
-  'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete'
+  'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete',
+  'onMediaEnd', 'onLoseFocus'
 ]);
 
 function walk(blocks: Block[]): Block[] {
@@ -115,6 +116,7 @@ function actionIssue(
     check('slide', a.slideId, have.lightboxes, 'lightbox slide');
   } else if (VARIABLE_ACTIONS.has(a.type)) {
     check('variable', (a as { variableId?: string }).variableId, have.variables, 'variable');
+    if (a.type === 'mathVariable' && a.op === 'copy') check('variable', a.fromVariableId, have.variables, 'variable to copy from');
   }
 }
 
