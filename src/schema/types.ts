@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'model3d';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -330,6 +330,39 @@ export interface LabeledGraphicProps {
   markers: GraphicMarker[];
 }
 
+// 3D model: a glTF / GLB, OBJ, STL or FBX file rendered with three.js.
+// Positions and views are in model space (the model centred on the origin
+// and scaled to radius 1), so they hold when the block is resized.
+export interface Model3dHotspot {
+  id: string;
+  title: string;
+  body: string;
+  position: [number, number, number];
+}
+export interface Model3dView { yaw: number; pitch: number; zoom: number }
+export interface Model3dNamedView extends Model3dView { id: string; name: string }
+export interface Model3dProps {
+  src: string;                                    // data URL or URL; empty = placeholder
+  format?: 'glb' | 'gltf' | 'obj' | 'stl' | 'fbx'; // absent = sniffed from the file
+  fileName?: string;
+  alt: string;                                    // what the model shows, for screen readers
+  color?: string;                                 // OBJ / STL material colour
+  lighting: 'studio' | 'soft' | 'dramatic' | 'flat';
+  exposure?: number;                              // 1 = normal
+  background?: string;                            // absent = transparent
+  startView: Model3dView;
+  views: Model3dNamedView[];                      // named camera views for triggers
+  allowOrbit: boolean;
+  allowZoom: boolean;
+  autoRotate: boolean;
+  autoRotateSpeed?: number;                       // degrees per second; absent = 20
+  animation?: string;                             // clip name; absent = the first clip
+  animationAutoplay: boolean;
+  animationLoop: boolean;
+  showControls: boolean;                          // reset view and pause buttons in the player
+  hotspots: Model3dHotspot[];
+}
+
 // Branching scenario: passages of dialogue/story, each with choice buttons
 // jumping to another passage (or ending). Reaching an ending sets
 // sc_{blockId}_done; the chosen path is reported for tracking.
@@ -380,7 +413,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | Model3dProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -
@@ -660,7 +693,13 @@ export type Action =
   | { type: 'markIncorrect' }
   | { type: 'resetQuiz' }             // forget every answer, attempt and the score (a "Play again" button)
   | { type: 'openLightbox'; slideId: string }  // show a lightbox slide as a popup over this one
-  | { type: 'closeLightbox' };        // save progress, end the session, close the window if allowed
+  | { type: 'closeLightbox' }
+  // Drive a 3D model block. goToView takes viewId (absent = the start view);
+  // rotate turns the model by `degrees` around its vertical axis; play takes
+  // an optional clip name.
+  | { type: 'model3d'; blockId: string; op: Model3dOp; viewId?: string; degrees?: number; clip?: string };
+
+export type Model3dOp = 'goToView' | 'rotate' | 'playAnimation' | 'pauseAnimation' | 'autoRotateOn' | 'autoRotateOff' | 'reset';        // save progress, end the session, close the window if allowed
 
 export type ActionType = Action['type'];
 

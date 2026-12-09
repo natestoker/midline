@@ -11,7 +11,13 @@ import autoprefixer from 'autoprefixer';
 // FORGE_ENTRY. Build order matters: player FIRST, because the editor build
 // bakes the finished player.html in as a string (the publish pipeline
 // embeds project JSON into it and wraps it per target).
-const entry = process.env.FORGE_ENTRY === 'player' ? 'player' : 'main';
+//
+// The 3D engine (three.js plus src/three/viewer.ts) is a third build,
+// FORGE_ENTRY=engine, run before the other two. It writes
+// dist/three-engine.js, a plain script that installs window.__midlineThree.
+// The player never bundles three; the editor bakes the engine in as a string
+// and the publish step adds it only to courses that contain a 3D model.
+const entry = process.env.FORGE_ENTRY === 'player' ? 'player' : process.env.FORGE_ENTRY === 'engine' ? 'engine' : 'main';
 
 function forgePlayerHtml(): Plugin {
   const virtualId = 'virtual:player-html';
@@ -33,13 +39,44 @@ function forgePlayerHtml(): Plugin {
   };
 }
 
+function forgeThreeEngine(): Plugin {
+  const virtualId = 'virtual:three-engine';
+  const resolvedId = '\0' + virtualId;
+  return {
+    name: 'forge-three-engine',
+    resolveId(id) {
+      return id === virtualId ? resolvedId : undefined;
+    },
+    load(id) {
+      if (id !== resolvedId) return undefined;
+      const path = resolve(__dirname, 'dist/three-engine.js');
+      return existsSync(path)
+        ? `export default ${JSON.stringify(readFileSync(path, 'utf-8'))};`
+        : 'export default "";';
+    }
+  };
+}
+
 // The release number shown in the editor (src/version.ts).
 const pkgVersion = (JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8')) as { version: string }).version;
 
-export default defineConfig({
+const engineConfig = defineConfig({
+  define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+  build: {
+    emptyOutDir: true,
+    lib: {
+      entry: resolve(__dirname, 'src/three/engine.ts'),
+      formats: ['iife'],
+      name: 'MidlineThreeEngine',
+      fileName: () => 'three-engine.js'
+    }
+  }
+});
+
+const appConfig = defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkgVersion) },
-  plugins: [react(), viteSingleFile(), forgePlayerHtml()],
+  plugins: [react(), viteSingleFile(), forgePlayerHtml(), forgeThreeEngine()],
   css: {
     postcss: {
       plugins: [
@@ -49,7 +86,7 @@ export default defineConfig({
     },
   },
   build: {
-    emptyOutDir: entry === 'player',
+    emptyOutDir: false,
     rollupOptions: {
       input: resolve(__dirname, entry === 'player' ? 'player.html' : 'index.html'),
       // kokoro-js is loaded from a CDN at runtime (see audioBake); never bundle it.
@@ -57,3 +94,5 @@ export default defineConfig({
     }
   }
 });
+
+export default entry === 'engine' ? engineConfig : appConfig;

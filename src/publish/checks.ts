@@ -39,32 +39,36 @@ function walk(blocks: Block[]): Block[] {
 }
 const slideBlocks = (s: Slide) => s.layers.flatMap((l) => walk(l.blocks));
 
-export interface Media { kind: 'media' | 'image' | 'font'; bytes: number; slideIndex: number | null; mime: string; path: (string | number)[] }
+export interface Media { kind: 'media' | 'image' | 'font' | 'model'; bytes: number; slideIndex: number | null; mime: string; path: (string | number)[] }
 
 // Every embedded file travels as a data URL inside the project JSON, so the
 // size of the package is mostly the length of those strings.
 export function collectMedia(project: Project): { media: Media[]; dataBytes: number } {
   const media: Media[] = [];
   let dataBytes = 0;
-  const visit = (v: unknown, slideIndex: number | null, path: (string | number)[]) => {
+  const visit = (v: unknown, slideIndex: number | null, path: (string | number)[], inModel = false) => {
     if (typeof v === 'string') {
       if (v.startsWith('data:')) {
         const mime = v.slice(5, v.indexOf(';') > 0 ? v.indexOf(';') : v.indexOf(',')) || 'application/octet-stream';
-        const kind = mime.startsWith('image/') ? 'image' : mime.startsWith('audio/') || mime.startsWith('video/') ? 'media' : mime.includes('font') ? 'font' : 'media';
+        const kind = inModel && !mime.startsWith('image/') ? 'model'
+          : mime.startsWith('image/') ? 'image' : mime.startsWith('audio/') || mime.startsWith('video/') ? 'media' : mime.includes('font') ? 'font' : 'media';
         media.push({ kind, bytes: v.length, slideIndex, mime, path });
         dataBytes += v.length;
       }
       return;
     }
-    if (Array.isArray(v)) { v.forEach((x, i) => visit(x, slideIndex, [...path, i])); return; }
-    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) visit(x, slideIndex, [...path, k]);
+    if (Array.isArray(v)) { v.forEach((x, i) => visit(x, slideIndex, [...path, i], inModel)); return; }
+    if (v && typeof v === 'object') {
+      const model = inModel || (v as { type?: unknown }).type === 'model3d';
+      for (const [k, x] of Object.entries(v)) visit(x, slideIndex, [...path, k], model);
+    }
   };
   project.slides.forEach((s, i) => visit(s, i, ['slides', i]));
   for (const [k, v] of Object.entries(project)) if (k !== 'slides') visit(v, null, [k]);
   return { media, dataBytes };
 }
 
-export function sizeEstimate(project: Project, runtimeBytes: number): { parts: SizePart[]; total: number } {
+export function sizeEstimate(project: Project, runtimeBytes: number, engineBytes = 0): { parts: SizePart[]; total: number } {
   const { media, dataBytes } = collectMedia(project);
   const sum = (k: Media['kind']) => media.filter((m) => m.kind === k).reduce((a, m) => a + m.bytes, 0);
   const json = JSON.stringify(project).length;
@@ -73,6 +77,7 @@ export function sizeEstimate(project: Project, runtimeBytes: number): { parts: S
     { label: 'Images', bytes: sum('image'), color: '#6fb3f2' },
     { label: 'Fonts', bytes: sum('font'), color: '#c79bf2' },
     { label: 'Player runtime', bytes: runtimeBytes, color: '#f2b84b' },
+    ...(sum('model') || engineBytes ? [{ label: '3D models and engine', bytes: sum('model') + engineBytes, color: '#f28b6f' }] : []),
     { label: 'Slides and data', bytes: Math.max(0, json - dataBytes), color: '#8a919c' }
   ];
   return { parts, total: parts.reduce((a, p) => a + p.bytes, 0) };
@@ -186,6 +191,24 @@ export function runChecks(project: Project, target: string): Check[] {
     });
   } else if (project.slides.some((s) => slideBlocks(s).some((b) => b.type === 'image'))) {
     out.push({ sev: 'pass', title: 'All images have alt text' });
+  }
+
+  // 2a. 3D models with no description. The model is a picture a screen
+  // reader cannot see; the description is all it has to say.
+  const noDesc: { slide: Slide; block: Block }[] = [];
+  for (const s of project.slides) {
+    for (const b of slideBlocks(s)) {
+      const p = b.props as { src?: string; alt?: string };
+      if (b.type === 'model3d' && p.src && !p.alt?.trim() && b.aria !== 'exclude' && !b.accLabel?.trim()) noDesc.push({ slide: s, block: b });
+    }
+  }
+  if (noDesc.length) {
+    out.push({
+      sev: 'warn',
+      title: `${noDesc.length} 3D model${noDesc.length === 1 ? '' : 's'} without a description`,
+      detail: noDesc.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + '. Say what the model shows, for screen reader users.',
+      fix: { label: 'Add a description', slideId: noDesc[0].slide.id, blockId: noDesc[0].block.id }
+    });
   }
 
   // 2b. Videos with no captions (WCAG 1.2.2).

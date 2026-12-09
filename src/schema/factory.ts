@@ -104,7 +104,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   varDisplay: { w: 260, h: 130 },
   results: { w: 440, h: 260 },
   labeledGraphic: { w: 560, h: 380 },
-  scenario: { w: 560, h: 360 }
+  scenario: { w: 560, h: 360 },
+  model3d: { w: 560, h: 400 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -228,6 +229,14 @@ export function defaultProps(type: BlockType): BlockProps {
       };
     case 'slider':
       return { label: 'How confident are you?', min: 0, max: 10, step: 1, defaultValue: 5, showValue: true };
+    case 'model3d':
+      return {
+        src: '', alt: '', lighting: 'studio',
+        startView: { yaw: 30, pitch: 15, zoom: 1 }, views: [],
+        allowOrbit: true, allowZoom: true, autoRotate: false,
+        animationAutoplay: true, animationLoop: true, showControls: true,
+        hotspots: []
+      };
     case 'labeledGraphic':
       return {
         src: '',
@@ -317,6 +326,9 @@ export function checklistDoneVariableName(blockId: string): string {
 }
 export function labeledGraphicDoneVariableName(blockId: string): string {
   return `lg_${blockId}_done`;
+}
+export function model3dDoneVariableName(blockId: string): string {
+  return `m3d_${blockId}_done`;
 }
 export function scenarioDoneVariableName(blockId: string): string {
   return `sc_${blockId}_done`;

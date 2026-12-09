@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { BlockState, ConditionOperator } from '../schema/types';
+import type { BlockState, ConditionOperator, Model3dOp, Model3dProps } from '../schema/types';
 import type {
   Action, ActionType, Block, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
@@ -70,6 +70,7 @@ function blockIcon(type: string): string {
     case 'code': return 'code';
     case 'slider': return 'sliders-horizontal';
     case 'checklist': return 'list-checks';
+    case 'model3d': return 'box';
     default: return 'box';
   }
 }
@@ -167,7 +168,8 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox'
+  | 'model' | 'modelOp' | 'modelView' | 'degrees';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -209,10 +211,30 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   resumeTimeline: { verb: 'resume timeline', icon: 'play', group: G_MEDIA, params: [] },
   seekTimeline: { verb: 'seek timeline to', icon: 'timer', group: G_MEDIA, params: ['seconds'] },
   restartTimeline: { verb: 'restart timeline', icon: 'rotate-ccw', group: G_MEDIA, params: [] },
+  model3d: { verb: '3D model', icon: 'box', group: G_MEDIA, params: ['model', 'modelOp'] },
   setPlayerButton: { verb: 'player button', icon: 'sliders-horizontal', group: G_PLAYER, params: ['button', 'enabled'] },
   executeJs: { verb: 'run JavaScript', icon: 'code', group: G_PLAYER, params: ['code'] }
 };
 const ACTION_ORDER = Object.keys(ACTIONS) as ActionType[];
+
+// The chips an action shows. Most are fixed; a 3D model action adds the view
+// or the angle its operation needs.
+function paramsFor(a: Action): Param[] {
+  if (a.type !== 'model3d') return ACTIONS[a.type].params;
+  if (a.op === 'goToView') return ['model', 'modelOp', 'modelView'];
+  if (a.op === 'rotate') return ['model', 'modelOp', 'degrees'];
+  return ['model', 'modelOp'];
+}
+
+const MODEL_OPS: { op: Model3dOp; label: string }[] = [
+  { op: 'goToView', label: 'move the camera to a view' },
+  { op: 'rotate', label: 'turn the model' },
+  { op: 'playAnimation', label: 'play its animation' },
+  { op: 'pauseAnimation', label: 'pause its animation' },
+  { op: 'autoRotateOn', label: 'start turning on its own' },
+  { op: 'autoRotateOff', label: 'stop turning on its own' },
+  { op: 'reset', label: 'reset it to the start view' }
+];
 
 const STATES: BlockState[] = ['normal', 'hover', 'down', 'selected', 'visited', 'disabled', 'hidden'];
 const EMPHASES = ['pulse', 'bounce', 'shake', 'float'] as const;
@@ -266,6 +288,7 @@ export function TriggersPanel() {
   const objectMode = scopeSetting === 'object' && !!selBlock;
   const canReorder = !objectMode && !grouped;
   const audioBlocks = blocks.filter(({ block }) => block.type === 'audio');
+  const modelBlocks = blocks.filter(({ block }) => block.type === 'model3d');
   const variables = project.variables;
   const slideIndex = project.slides.findIndex((s) => s.id === slide.id);
 
@@ -318,6 +341,7 @@ export function TriggersPanel() {
       case 'playAudio': case 'pauseAudio':
         return { type, blockId: audioBlocks.length === 1 ? audioBlocks[0].block.id : '' };
       case 'pulseBlock': return { type, blockId: '', emphasis: 'pulse' };
+      case 'model3d': return { type, blockId: modelBlocks.length === 1 ? modelBlocks[0].block.id : '', op: 'goToView' };
       case 'seekTimeline': return { type, seconds: 0 };
       case 'openUrl': return { type, url: 'https://' };
       case 'executeJs': return { type, code: '// forge.setVariable("name", value); forge.nextSlide();\n' };
@@ -445,14 +469,30 @@ export function TriggersPanel() {
       case 'seconds': return { text: `${Number(anyA.seconds)}s` };
       case 'url': { const u = String(anyA.url ?? ''); return u.length > 2 && u !== 'https://' ? { text: u } : { text: 'enter URL…', empty: true }; }
       case 'code': return { text: 'edit code' };
+      case 'model': {
+        const id = anyA.blockId as string;
+        if (!id) return { text: 'choose model…', empty: true };
+        const b = blockById(id);
+        return b ? { text: blockLabel(b) } : { text: 'deleted model', deleted: true };
+      }
+      case 'modelOp': return { text: MODEL_OPS.find((m) => m.op === anyA.op)?.label ?? 'choose…' };
+      case 'modelView': {
+        const id = anyA.viewId as string | undefined;
+        if (!id) return { text: 'start view' };
+        const b = blockById(anyA.blockId as string);
+        const v = (b?.props as Model3dProps | undefined)?.views?.find((x) => x.id === id);
+        return v ? { text: v.name } : { text: 'deleted view', deleted: true };
+      }
+      case 'degrees': return { text: `by ${Number(anyA.degrees ?? 90)} degrees` };
     }
   };
 
   const actionSummary = (t: Trigger, a: Action | undefined): string => {
     if (!a) return 'no actions yet';
     const def = ACTIONS[a.type];
-    const first = def.params[0] ? paramText(t, a, def.params[0]) : null;
-    const rest = def.params[1] ? paramText(t, a, def.params[1]) : null;
+    const ps = paramsFor(a);
+    const first = ps[0] ? paramText(t, a, ps[0]) : null;
+    const rest = ps[1] ? paramText(t, a, ps[1]) : null;
     return [def.verb, first && !first.empty ? first.text : '', rest && !rest.empty ? rest.text : ''].filter(Boolean).join(' ');
   };
 
@@ -721,6 +761,33 @@ export function TriggersPanel() {
             { label: 'enabled', selected: anyA.enabled === true, pick: () => setAction(t.id, ai, { enabled: true }) },
             { label: 'disabled', selected: anyA.enabled === false, pick: () => setAction(t.id, ai, { enabled: false }) }
           ]);
+        case 'model':
+          return list('Choose 3D model', modelBlocks.map(({ block, layerName }) => ({
+            label: `${blockLabel(block)} (${layerName})`, icon: 'box', selected: anyA.blockId === block.id,
+            pick: () => setAction(t.id, ai, { blockId: block.id, viewId: undefined })
+          })), { note: 'No 3D models on this slide yet. Insert one from the Media group.' });
+        case 'modelOp':
+          return list('What it does', MODEL_OPS.map((m) => ({
+            label: m.label, selected: anyA.op === m.op,
+            pick: () => setAction(t.id, ai, m.op === 'rotate' ? { op: m.op, degrees: Number(anyA.degrees ?? 90) || 90 } : { op: m.op })
+          })));
+        case 'modelView': {
+          const b = blockById(anyA.blockId as string);
+          const views = (b?.props as Model3dProps | undefined)?.views ?? [];
+          return list('Camera view', [
+            { label: 'Start view', selected: !anyA.viewId, pick: () => setAction(t.id, ai, { viewId: undefined }) },
+            ...views.map((v) => ({ label: v.name, selected: anyA.viewId === v.id, pick: () => setAction(t.id, ai, { viewId: v.id }) }))
+          ], { note: '' });
+        }
+        case 'degrees':
+          return (
+            <Tray title="Turn by (degrees, negative turns left)" onClose={close}>
+              <div className="tp-form">
+                <input className="input" type="number" step={15} value={Number(anyA.degrees ?? 90)} onChange={(e) => setAction(t.id, ai, { degrees: Number(e.target.value) || 0 }, false)} />
+                <p className="tp-tray-note">Save more camera views from the model's Format panel.</p>
+              </div>
+            </Tray>
+          );
         case 'emphasis':
           return list('Emphasis', EMPHASES.map((e) => ({ label: e, selected: anyA.emphasis === e, pick: () => setAction(t.id, ai, { emphasis: e }) })));
         case 'value': {
@@ -920,7 +987,7 @@ export function TriggersPanel() {
                     <span className="tp-word">{ai ? 'AND' : 'THEN'}</span>
                     <div className="tp-chips">
                       <Chip icon={def.icon} strong active={isOpen(t.id, 'actType', ai)} onClick={() => toggleOpen(t.id, 'actType', ai)}>{def.verb}</Chip>
-                      {def.params.map((p) => {
+                      {paramsFor(a).map((p) => {
                         const pt = paramText(t, a, p);
                         return (
                           <Chip

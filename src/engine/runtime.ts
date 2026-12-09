@@ -929,6 +929,7 @@ export class Runtime {
       case 'pauseAudio':
       case 'pulseBlock':
       case 'playMotion':
+      case 'model3d':
         // Carry a blockId; resolve "self" before handing to the Player so the
         // live-effect handler always sees a concrete id.
         this.emitEffect({ ...action, blockId: self(action.blockId) });

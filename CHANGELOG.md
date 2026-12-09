@@ -2526,3 +2526,40 @@ Fixed after Storyline refused or misread them:
 
 ## Roadmap
 - Added "Later: 3D objects".
+
+# 0.2.15-alpha
+
+## 3D models
+- New block: **3D Model** (Insert > Interactive). It takes a .glb, .gltf
+  (self-contained), .obj, .stl or .fbx file and draws it with three.js on the
+  learner's GPU. Learners drag to turn it and scroll or pinch to zoom.
+- **Look**: four lighting presets (Studio, Soft, Dramatic, Flat), exposure, a
+  background colour or none, and a colour for OBJ and STL files, which carry
+  no materials of their own.
+- **Views**: turn the model in the Format panel's live preview, then "Use as
+  start view" or "Save view". Saved views have names and a trigger can move
+  the camera to one.
+- **Hotspots**: press + Hotspot and click the model where it goes. Hotspots
+  are numbered buttons that stay stuck to that spot as the model turns, dim
+  when the spot is round the back, and open a card with a title and text.
+  Opening every one sets `m3d_<block id>_done`, which is registered when the
+  block is inserted.
+- **Motion**: an optional slow turn, and the file's own animation, played on
+  load and looped or not. The animation list comes from the file.
+- **Triggers**: one new action, "3D model", that moves the camera to a view,
+  turns the model by some degrees, plays or pauses its animation, starts or
+  stops the slow turn, or resets it. Each reads as a plain sentence in the
+  trigger summary. A slide-load trigger waits for the model to finish loading.
+- **Access**: the model is a focusable element named by its description, with
+  the keys in its label. Arrow keys turn it (Shift for 45 degrees), plus and
+  minus zoom, Home resets. Learners who ask their system for reduced motion
+  get a still model, and a pause button is there whenever something moves.
+  Publish checks warn about a model with no description.
+- **Size**: three.js is built separately (`dist/three-engine.js`, about 750 KB,
+  195 KB gzipped) and only goes into a published course that has a 3D model.
+  Courses without one are the same size as before. The size breakdown in the
+  Publish dialog shows models and the engine on their own line.
+- The editor canvas shows a still image of each model, drawn by one shared
+  renderer, so a course full of models does not run out of WebGL contexts.
+- Save as Storyline leaves an outlined box where a model was, with a warning,
+  for now.

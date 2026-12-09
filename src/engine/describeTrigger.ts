@@ -53,7 +53,14 @@ function makeNames(slide: Slide, project: Project) {
     return v ? variableLabel(project, v) : '(deleted variable)';
   };
 
-  return { blockName, layerName, slideName, varName };
+  const viewName = (blockId: string | undefined, viewId: string | undefined): string => {
+    if (!viewId) return 'its start view';
+    const views = (blocks.get(blockId ?? '')?.props as { views?: { id: string; name: string }[] } | undefined)?.views;
+    const v = views?.find((x) => x.id === viewId);
+    return v ? `the view ${v.name}` : '(deleted view)';
+  };
+
+  return { blockName, layerName, slideName, varName, viewName };
 }
 
 // One condition as words: "Score is at least 80". Shared with the Preview
@@ -84,7 +91,7 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
 }
 
 export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
-  const { blockName, layerName, slideName, varName } = makeNames(slide, project);
+  const { blockName, layerName, slideName, varName, viewName } = makeNames(slide, project);
 
   const action = (a: Action): string => {
     switch (a.type) {
@@ -121,6 +128,19 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'restartTimeline': return 'restart the timeline';
       case 'setPlayerButton': return `${a.enabled ? 'enable' : a.hidden ? 'hide' : 'disable'} the ${a.button === 'next' ? 'Next' : a.button === 'back' ? 'Back' : 'Submit'} button`;
       case 'executeJs': return 'run JavaScript';
+      case 'model3d': {
+        const m = blockName(a.blockId);
+        switch (a.op) {
+          case 'goToView': return `move the camera on ${m} to ${viewName(a.blockId, a.viewId)}`;
+          case 'rotate': { const deg = a.degrees ?? 90; return `turn ${m} ${Math.abs(deg)} degrees to the ${deg < 0 ? 'left' : 'right'}`; }
+          case 'playAnimation': return `play the animation of ${m}`;
+          case 'pauseAnimation': return `pause the animation of ${m}`;
+          case 'autoRotateOn': return `start ${m} turning on its own`;
+          case 'autoRotateOff': return `stop ${m} turning on its own`;
+          case 'reset': return `reset ${m} to its start view`;
+          default: return `control ${m}`;
+        }
+      }
       default: return String((a as { type: string }).type);
     }
   };

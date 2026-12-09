@@ -1,4 +1,5 @@
 import { deriveAccent } from '../shared/accent';
+import { liveModels } from '../blocks/model3d/shared';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Project } from '../schema/types';
@@ -235,6 +236,19 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         clockRef.current?.seek(0);
         clockRef.current?.play();
         runtime.timelineStarted();
+      } else if (action.type === 'model3d') {
+        const m = liveModels.get(action.blockId);
+        if (m) {
+          switch (action.op) {
+            case 'goToView': m.goToView(action.viewId); break;
+            case 'rotate': m.rotate(action.degrees ?? 90); break;
+            case 'playAnimation': m.play(action.clip); break;
+            case 'pauseAnimation': m.pause(); break;
+            case 'autoRotateOn': m.autoRotate(true); break;
+            case 'autoRotateOff': m.autoRotate(false); break;
+            case 'reset': m.reset(); break;
+          }
+        }
       } else if (action.type === 'pulseBlock') {
         const el = document.querySelector(`[data-block-id="${action.blockId}"] .block-fx`) as HTMLElement | null;
         if (el) {
