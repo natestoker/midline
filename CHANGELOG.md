@@ -2696,3 +2696,23 @@ action and two layer settings.
   visit to the slide), and clearing "allow seeking" locks the seekbar while
   the layer plays. Neither is written to Storyline yet; the save report
   says so.
+
+# 0.2.21-alpha
+
+Seventh batch from the Storyline gap map: player extras. All are in Course
+settings > Player and off until switched on.
+
+- **Transcript tab.** Lists the current slide's captions as plain text, on
+  slides that have captions.
+- **Search in the menu.** A search box above the slide list finds slides by
+  title, on-slide text and notes. Every word typed has to match.
+- **Custom tabs.** Tabs of the author's own beside Notes and Resources. Each
+  opens a web page or shows a lightbox slide.
+- **Logo** at the top of the course menu.
+- **When a learner comes back**: pick up where they left off (the old
+  behavior), ask them first, or start over. The question is a small dialog
+  that pauses the slide behind it until they answer.
+- **Player size**: fill the window (the old behavior), or never larger than
+  the slide, so a small course doesn't blow up on a big screen.
+
+None of these is written to Storyline when saving a .story file.

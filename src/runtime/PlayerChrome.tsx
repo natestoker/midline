@@ -1,5 +1,7 @@
 import type { NavOverride, Project, PlayerSettings } from '../schema/types';
 import type { Runtime } from '../engine/runtime';
+import { useMemo, useState } from 'react';
+import { slideMatches, slideSearchIndex } from './menuSearch';
 
 // Player chrome, split in two:
 // - PlayerSideNav: the hamburger-toggled left drawer holding ONLY the
@@ -15,13 +17,31 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
   settings: PlayerSettings;
   onNavigate?: () => void;
 }) {
+  const [query, setQuery] = useState('');
+  const index = useMemo(() => (settings.menu.search ? slideSearchIndex(project) : null), [project, settings.menu.search]);
+  const slides = runtime.effectiveSlides().map((s, i) => ({ s, i }));
+  const shown = index && query.trim() ? slides.filter(({ s }) => slideMatches(index, s.id, query)) : slides;
   return (
     <div className="player-sidenav-inner">
+      {settings.logo && <img className="player-menu-logo" src={settings.logo} alt="" />}
       <div className="player-menu-head">
         <span>Contents</span>
       </div>
+      {index && (
+        <div className="player-menu-search">
+          <input
+            type="search"
+            className="player-menu-search-input"
+            aria-label="Search the course"
+            placeholder="Search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query.trim() && <p className="player-menu-search-count" role="status">{shown.length === 0 ? 'No slides match' : `${shown.length} ${shown.length === 1 ? 'slide matches' : 'slides match'}`}</p>}
+        </div>
+      )}
       <div className="player-sidenav-list">
-        {runtime.effectiveSlides().map((s, i) => (
+        {shown.map(({ s, i }) => (
           <button
             key={s.id}
             className={`player-menu-item ${i === slideIndex ? 'active' : ''}`}
