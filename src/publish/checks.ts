@@ -7,6 +7,7 @@ import type { TriggerIssue } from '../engine/validate';
 import { encodeResume } from '../tracking/adapter';
 import type { CompactResume } from '../tracking/adapter';
 import { isCompressible } from './compress';
+import { contrast, parseHex } from '../shared/accent';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
 // Errors block publishing (the course would be broken); warnings do not.
@@ -313,6 +314,17 @@ export function runChecks(project: Project, target: string): Check[] {
   }
   const fonts = (project.fonts?.length ?? 0) + new Set((project.embeddedFonts ?? []).map((f) => f.family)).size;
   if (fonts > 0) out.push({ sev: 'pass', title: `${fonts} font ${fonts === 1 ? 'family' : 'families'} included` });
+
+  // Caption colours the author picked: text on the caption box. Only judged
+  // when the box is mostly opaque, since a see-through box sits on unknown
+  // slide content.
+  const cap = project.player?.captionStyle;
+  if (cap && (cap.color || cap.background) && (cap.opacity ?? 0.78) >= 0.5) {
+    const fg = parseHex(cap.color ?? '#ffffff');
+    const bg = parseHex(cap.background ?? '#000000');
+    const ratio = fg && bg ? contrast(fg, bg) : 21;
+    if (ratio < 4.5) out.push({ sev: 'warn', title: 'Caption text is hard to read', detail: `The caption text and box colors have a contrast of ${ratio.toFixed(1)}:1; 4.5:1 is the minimum. Change them in Course settings > Player > Captions.` });
+  }
 
   const order: Record<Severity, number> = { error: 0, warn: 1, pass: 2 };
   return out.map((c, i) => ({ c, i })).sort((a, b) => order[a.c.sev] - order[b.c.sev] || a.i - b.i).map((x) => x.c);

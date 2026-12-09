@@ -6,7 +6,7 @@
 export const DEFAULT_ACCENT = '#3ddc97';
 const SURFACE = '#171b18'; // editor panel background
 
-function parseHex(hex: string): [number, number, number] | null {
+export function parseHex(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
   let h = m[1];

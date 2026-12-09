@@ -94,6 +94,21 @@ export function rememberVoice(id: string): void {
   try { localStorage.setItem(LAST_VOICE_KEY, id); } catch { /* ignore */ }
 }
 
+// Speaking speed, like Storyline's text-to-speech speed. Kokoro takes a
+// multiplier; 1 is the voice's normal pace. Remembered like the voice.
+export const TTS_SPEEDS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+const LAST_SPEED_KEY = 'midline:ttsSpeed';
+export function lastUsedSpeed(): number {
+  try {
+    const v = Number(localStorage.getItem(LAST_SPEED_KEY));
+    if (TTS_SPEEDS.includes(v)) return v;
+  } catch { /* ignore */ }
+  return 1;
+}
+export function rememberSpeed(v: number): void {
+  try { localStorage.setItem(LAST_SPEED_KEY, String(v)); } catch { /* ignore */ }
+}
+
 const MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 let ttsPromise: Promise<KokoroTTSType> | null = null;
 
@@ -215,7 +230,7 @@ export interface SentenceTiming { text: string; start: number; end: number; }
 // Synthesize speech to a mono Float32 buffer with Kokoro. Also returns each
 // sentence's start/end in seconds (relative to the untrimmed buffer) so the
 // caller can build caption cues.
-export async function synthesize(text: string, voiceId: string, onProgress?: (pct: number) => void):
+export async function synthesize(text: string, voiceId: string, onProgress?: (pct: number) => void, speed = 1):
   Promise<{ data: Float32Array; sampleRate: number; sentences: SentenceTiming[] }> {
   const tts = await loadTts(onProgress);
 
@@ -238,7 +253,7 @@ export async function synthesize(text: string, voiceId: string, onProgress?: (pc
     onProgress?.(Math.round((i / sentences.length) * 100));
     await nextPaint();
     const s = sentences[i];
-    const out = await tts.generate(s, { voice: voiceId as never });
+    const out = await tts.generate(s, { voice: voiceId as never, speed });
     if (out.sampling_rate) {
       sampleRate = out.sampling_rate as number;
     }
@@ -287,9 +302,10 @@ export function buildVtt(sentences: SentenceTiming[], shift = 0): string {
 export async function bakeSpeech(opts: {
   text: string;
   voiceId: string;
+  speed?: number;
   onProgress?: (pct: number) => void;
 }): Promise<BakeResult> {
-  const { data, sampleRate, sentences } = await synthesize(opts.text, opts.voiceId, opts.onProgress);
+  const { data, sampleRate, sentences } = await synthesize(opts.text, opts.voiceId, opts.onProgress, opts.speed ?? 1);
   const trimmed = trimSilence(data, sampleRate);
   const blob = encodeMp3(trimmed.data, sampleRate);
   const dataUrl = await blobToDataUrl(blob);
@@ -313,9 +329,9 @@ export function downloadBake(result: BakeResult, baseName: string): void {
 // Synthesize a short sample of a voice and return a playable WAV data URL,
 // so the author can hear a voice before baking a whole slide. Uses the same
 // cached model as baking.
-export async function previewVoice(voiceId: string, onProgress?: (pct: number) => void): Promise<string> {
+export async function previewVoice(voiceId: string, onProgress?: (pct: number) => void, speed = 1): Promise<string> {
   const sample = 'This is how the narration will sound in your course.';
-  const { data, sampleRate } = await synthesize(sample, voiceId, onProgress);
+  const { data, sampleRate } = await synthesize(sample, voiceId, onProgress, speed);
   const trimmed = trimSilence(data, sampleRate);
   const blob = encodeWav(trimmed.data, sampleRate);
   return blobToDataUrl(blob);

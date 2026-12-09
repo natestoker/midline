@@ -239,7 +239,7 @@ export function SlideProperties() {
         <Modal title={`Narration - ${slide.name}`} onClose={() => setAudioOpen(false)} width="min(860px, 92vw)">
           <BakeNarration slideId={slide.id} />
           <div className="divider" />
-          <h4 className="panel-subtitle">Record your own</h4>
+          <h3 className="panel-subtitle">Record your own</h3>
           <VoiceRecorder
             onRecorded={(dataUrl) =>
               mutate((p) => {

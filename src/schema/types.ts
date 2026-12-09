@@ -870,16 +870,38 @@ export interface PlayerSettings {
   // 'readonly' never; 'afterComplete' once the slide's timeline has played
   // to the end, on that visit or a later one.
   seekbar?: 'drag' | 'readonly' | 'afterComplete';
+  // Closed caption look. Every field optional; absent = white 17px text on
+  // a 78% black box at the bottom of the slide.
+  captionStyle?: CaptionStyle;
 }
 
-export type CompletionMode = 'allSlides' | 'explicit' | 'passed' | 'viewedAndPassed';
+export interface CaptionStyle {
+  position?: 'bottom' | 'top';
+  size?: number;        // px at slide scale
+  color?: string;       // text
+  background?: string;  // box colour
+  opacity?: number;     // box opacity 0..1
+}
+
+export type CompletionMode = 'allSlides' | 'slideCount' | 'explicit' | 'passed' | 'viewedAndPassed';
+
+// What SCORM 1.2's single lesson_status says, as Storyline's LMS reporting
+// pairs it: the first word when the learner finishes (or passes), the
+// second when they fail. 'incomplete' as the second word leaves a failing
+// learner at incomplete so they can try again.
+export type Scorm12StatusPair = 'passed-incomplete' | 'passed-failed' | 'completed-incomplete' | 'completed-failed';
 
 export interface CompletionSettings {
   // allSlides: complete when every slide has been viewed.
   // explicit: complete only via a completeCourse trigger action.
   // passed: complete once the score reaches passingScore.
   // viewedAndPassed: every slide viewed AND the score reaches passingScore.
+  // slideCount: complete once slidesToView different slides have been seen.
   mode: CompletionMode;
+  slidesToView?: number;
+  // SCORM 1.2 status words. Absent = passed/failed when finishing depends
+  // on the score, otherwise completed (the behavior before this setting).
+  scorm12Status?: Scorm12StatusPair;
   // Percent (0-100) needed to pass. Absent = 80, the old SCORM 2004 default.
   passingScore?: number;
   // When true, the score is the percent of graded questions (multiple choice,

@@ -48,7 +48,7 @@ function StandalonePlayer() {
   // Editor handoff / file-picker playback stays adapterless so authors
   // always preview from a clean state with no resume surprises.
   const [adapter] = useState<TrackingAdapter | undefined>(() =>
-    window.FORGE_PUBLISH ? createAdapter(window.FORGE_PUBLISH.target) : undefined
+    window.FORGE_PUBLISH ? createAdapter(window.FORGE_PUBLISH.target, { scorm12Status: project?.completion?.scorm12Status }) : undefined
   );
 
   if (!project) {

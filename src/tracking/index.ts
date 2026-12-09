@@ -4,6 +4,7 @@ import { Scorm12Adapter } from './scorm12';
 import { Scorm2004Adapter } from './scorm2004';
 import { XapiAdapter } from './xapi';
 import { StorylineAdapter } from './storyline';
+import type { Scorm12StatusPair } from '../schema/types';
 
 export type PublishTarget = 'web' | 'scorm12' | 'scorm2004' | 'xapi' | 'storyline';
 
@@ -22,9 +23,9 @@ class WebAdapter implements TrackingAdapter {
   terminate(): void { /* noop */ }
 }
 
-export function createAdapter(target: PublishTarget): TrackingAdapter {
+export function createAdapter(target: PublishTarget, opts: { scorm12Status?: Scorm12StatusPair } = {}): TrackingAdapter {
   switch (target) {
-    case 'scorm12': return new Scorm12Adapter();
+    case 'scorm12': return new Scorm12Adapter(opts.scorm12Status);
     case 'scorm2004': return new Scorm2004Adapter();
     case 'xapi': return new XapiAdapter();
     case 'storyline': return new StorylineAdapter();
