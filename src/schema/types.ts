@@ -856,10 +856,13 @@ export interface Slide {
 //  textEntry: the text typed in a text entry block matches an answer.
 //  shortcutKey: pressing the key is right, any other key is wrong; graded
 //    on the key press, with no Submit.
-export type SlideQuestionKind = 'pickOne' | 'pickMany' | 'dragDrop' | 'textEntry' | 'shortcutKey';
+//  hotspot: the learner clicks anywhere on the slide; right when the click
+//    lands in a choice marked correct. A click outside every choice is a
+//    wrong answer. Keyboard users pick a choice area like pick one.
+export type SlideQuestionKind = 'pickOne' | 'pickMany' | 'dragDrop' | 'textEntry' | 'shortcutKey' | 'hotspot';
 export interface SlideQuestionChoice {
   blockId: string;
-  correct?: boolean;   // pickOne, pickMany
+  correct?: boolean;   // pickOne, pickMany, hotspot
   targetId?: string;   // dragDrop: the object this one belongs on
 }
 export interface SlideQuestion {

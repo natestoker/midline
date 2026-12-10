@@ -46,6 +46,9 @@ function answers(slide: Slide): string[] {
     if (q.kind === 'pickOne' || q.kind === 'pickMany') {
       const right = q.choices.filter((c) => c.correct).map((c) => name(c.blockId));
       if (right.length) out.push(`Pick ${q.kind === 'pickOne' ? 'one' : 'many'}: ${right.join('; ')}`);
+    } else if (q.kind === 'hotspot') {
+      const right = q.choices.filter((c) => c.correct).map((c) => name(c.blockId));
+      if (right.length) out.push(`Hotspot: a click in ${right.join(' or ')}`);
     } else if (q.kind === 'dragDrop') {
       const pairs = q.choices.filter((c) => c.targetId).map((c) => `${name(c.blockId)} on ${name(c.targetId!)}`);
       if (pairs.length) out.push(`Drag and drop: ${pairs.join('; ')}`);

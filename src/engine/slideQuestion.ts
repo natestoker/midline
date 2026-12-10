@@ -8,7 +8,8 @@ export const QUESTION_KINDS: { value: SlideQuestionKind; label: string; hint: st
   { value: 'pickMany', label: 'Pick many', hint: 'The learner selects every right object.' },
   { value: 'dragDrop', label: 'Drag and drop', hint: 'The learner drags objects onto their targets.' },
   { value: 'textEntry', label: 'Text entry', hint: 'The learner types an answer in a text entry field.' },
-  { value: 'shortcutKey', label: 'Shortcut key', hint: 'The learner presses a key.' }
+  { value: 'shortcutKey', label: 'Shortcut key', hint: 'The learner presses a key.' },
+  { value: 'hotspot', label: 'Hotspot', hint: 'The learner clicks a spot on the slide; the choices are the areas that count.' }
 ];
 
 function walk(blocks: Block[]): Block[] {
@@ -39,7 +40,7 @@ export function questionTargets(slide: Slide, q: SlideQuestion): string[] {
   return [...slideBlockMap(slide).keys()].filter((id) => ids.has(id));
 }
 
-const pick = (q: SlideQuestion) => q.kind === 'pickOne' || q.kind === 'pickMany';
+const pick = (q: SlideQuestion) => q.kind === 'pickOne' || q.kind === 'pickMany' || q.kind === 'hotspot';
 
 // What is wrong with a question as authored, in plain words. Empty = ready.
 export function questionProblems(slide: Slide): string[] {
@@ -51,7 +52,8 @@ export function questionProblems(slide: Slide): string[] {
   const layers = new Set(slide.layers.slice(1).map((l) => l.id));
   if (raw.choices.length !== q.choices.length) out.push('an answer object was deleted');
   if (pick(q)) {
-    if (q.choices.length < 2) out.push('it needs at least two choices');
+    if (q.kind !== 'hotspot' && q.choices.length < 2) out.push('it needs at least two choices');
+    if (q.kind === 'hotspot' && !q.choices.length) out.push('it has no hotspot areas');
     const right = q.choices.filter((c) => c.correct).length;
     if (!right) out.push('no choice is marked correct');
     if (q.kind === 'pickOne' && right > 1) out.push('more than one choice is marked correct; a pick one question takes one');

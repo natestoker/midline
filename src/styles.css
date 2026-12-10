@@ -4832,6 +4832,9 @@ label.cs-line { cursor: default; }
 .player-block.q-wrong::after { content: "\2715"; background: #c2362f; }
 .player-question-notice { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 30; padding: 8px 14px; border-radius: 8px; background: #1c211d; color: #fff; font: 600 14px/1.3 system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); pointer-events: none; }
 .player-question-notice:not(.on) { display: none; }
+/* Hotspot question: where the learner clicked. */
+.player-hotspot-mark { position: absolute; z-index: 29; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 3px solid #fff; background: rgba(28, 33, 29, 0.55); box-shadow: 0 0 0 2px #1c211d, 0 2px 8px rgba(0, 0, 0, 0.4); pointer-events: none; }
+.player-hotspot-mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; }
 .player-block.clickable[role="checkbox"]:focus-visible, .player-block.clickable[role="radio"]:focus-visible { outline: 2px solid var(--player-accent, #2f9e6e); outline-offset: 3px; }
 
 /* Slide inspector: Question (freeform). */

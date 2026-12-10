@@ -717,6 +717,10 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
 
   const phone = narrow ? phoneLayoutFor(slide) : null;
   const reflow = phone?.mode === 'reflow' && !runtime.getLightbox();
+  // A hotspot question takes clicks anywhere on the slide (not in the phone
+  // reflow, where keyboard and tap picks of its areas still work).
+  const hotspotOpen = !reflow && runtime.hotspotOpen();
+  const hotspotMark = runtime.hotspotMark();
   // In the phone column an entrance plays when its block scrolls into view
   // (and the timeline has reached it), not while it sits below the fold.
   // Blocks that come into view together are staggered top to bottom.
@@ -1007,6 +1011,14 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           ref={stageAnimRef}
           onPointerDownCapture={debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') runtime.mouseLeftSlide(); }}
+          onClickCapture={hotspotOpen ? (e) => {
+            // A hotspot question takes a pointer click anywhere on the slide.
+            // Keyboard clicks (detail 0) go on to the focused area as usual.
+            if (e.detail === 0) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            e.stopPropagation();
+            runtime.hotspotClick((e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
+          } : undefined}
           style={reflow ? slideBackgroundStyle(slide.background) : {
             width: slide.width,
             height: slide.height,
@@ -1014,6 +1026,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             ...slideBackgroundStyle(slide.background)
           }}
         >
+        {hotspotMark && !reflow && (
+          <div className="player-hotspot-mark" aria-hidden="true" style={{ left: hotspotMark.x, top: hotspotMark.y }} />
+        )}
         {reviewInfo && (
           <div className="player-review-banner" role="status">
             <span className="player-review-count">Review {reviewInfo.index + 1} of {reviewInfo.total}</span>
