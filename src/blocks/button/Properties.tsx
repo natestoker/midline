@@ -9,6 +9,14 @@ export function ButtonProperties({ block, onUpdateProps }: PropertiesRendererPro
       <Field label="Label">
         <TextInput value={props.label} onChange={(v) => onUpdateProps((p: ButtonProps) => { p.label = v; })} />
       </Field>
+      <Field label="Draw as">
+        <SelectInput
+          value={props.control ?? 'button'}
+          options={[{ value: 'button', label: 'Button' }, { value: 'checkbox', label: 'Check box' }, { value: 'radio', label: 'Radio button' }]}
+          onChange={(v) => onUpdateProps((p: ButtonProps) => { p.control = v === 'button' ? undefined : (v as ButtonProps['control']); })}
+        />
+      </Field>
+      {props.control === 'radio' && <p className="hint">Put radio buttons in one button set (Object, Button set) so choosing one clears the others.</p>}
       <Row>
         <Field label="Style">
           <SelectInput

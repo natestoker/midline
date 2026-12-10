@@ -4817,3 +4817,12 @@ label.cs-line { cursor: default; }
 .player-review-result.correct { color: #1b7f4b; }
 .player-review-result.incorrect { color: #b42318; }
 .player-review-result.unanswered { color: #5b6660; }
+
+/* Check box and radio button faces (button block, Draw as). */
+.btn-block-ctl-face { display: flex; align-items: center; gap: 0.5em; width: 100%; height: 100%; padding: 0 4px; line-height: 1.25; text-align: left; }
+.btn-block-ctl-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 2px solid currentColor; border-radius: 4px; box-sizing: border-box; }
+.btn-block-ctl-face.radio .btn-block-ctl-mark { border-radius: 50%; }
+.btn-block-ctl-dot { width: 52%; height: 52%; border-radius: 50%; }
+.btn-block-ctl-label { min-width: 0; }
+.player-block.set-selected { outline: 3px solid var(--player-accent, #2f9e6e); outline-offset: 2px; border-radius: 6px; }
+.player-block.clickable[role="checkbox"]:focus-visible, .player-block.clickable[role="radio"]:focus-visible { outline: 2px solid var(--player-accent, #2f9e6e); outline-offset: 3px; }

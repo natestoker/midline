@@ -135,6 +135,10 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Button sets, check boxes and radio buttons, in a form Storyline already
+  opens: each member gets a Selected state, and each set member gets a click
+  trigger that changes the other members back to Normal. They are not real
+  Storyline button sets or check box objects; the report says so.
 - Submit, review and reset results (`SubmitQuizSL`, `ReviewQuizSL`,
   `ResetQuizSL`), each with `<customData g>` naming the course's results
   slide, as CourseCraft's catalog of real files shows. Without a results

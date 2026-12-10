@@ -1041,7 +1041,12 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 if (pState === 'hidden') return null;
                 const disabled = pState === 'disabled';
                 const acc = accessibilityFor(block);
-                const clickable = !disabled && (runtime.blockHasInteractionTrigger(block.id) || Boolean(block.stateStyles?.selected || block.stateStyles?.visited));
+                const control = block.type === 'button' ? (block.props as { control?: 'checkbox' | 'radio' }).control : undefined;
+                const clickable = !disabled && (runtime.blockHasInteractionTrigger(block.id) || Boolean(block.stateStyles?.selected || block.stateStyles?.visited || block.buttonSet || control));
+                // Check boxes, radio buttons and button set members say whether
+                // they are on; a set member with no Selected look gets an outline.
+                const toggles = clickable && Boolean(control || block.buttonSet || block.stateStyles?.selected);
+                const on = pState === 'selected';
                 const tState = hasTimeline || ownTl ? blockStateAt(layerClockT, block.timing, layerDur, block.motion, a11yOn.reduceMotion) : null;
                 const attachedAudio = block.audio?.src;
                 const timedMedia = (hasTimeline || ownTl) && block.timing &&
@@ -1061,7 +1066,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                   <div
                     key={block.id}
                     data-block-id={block.id}
-                    className={`player-block ${clickable ? 'clickable' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
+                    className={`player-block ${clickable ? 'clickable' : ''}${block.buttonSet && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
                     ref={entrance && !seen.has(block.id) ? (el) => { if (el) revealObserver.current?.observe(el); } : undefined}
                     style={reflow ? {
                       // One column: natural height, full width. Timed blocks fade
@@ -1080,7 +1085,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                       ...(disabled ? { cursor: 'default' } : {})
                     }}
                     tabIndex={clickable || draggable ? 0 : undefined}
-                    role={clickable || draggable ? 'button' : undefined}
+                    role={control && clickable ? control : clickable || draggable ? 'button' : undefined}
+                    aria-checked={control && clickable ? on : undefined}
+                    aria-pressed={toggles && !control ? on : undefined}
                     aria-roledescription={draggable ? 'draggable' : undefined}
                     aria-disabled={disabled || undefined}
                     aria-hidden={(acc.hidden && !draggable) || undefined}
