@@ -2964,3 +2964,27 @@ gap.
   targets in `shape > dropLst`, as CourseCraft's notes on real files
   describe) is read and written. Drag over is written as `OnDragOver` by
   analogy; no sample file has one yet, so it needs opening in Storyline.
+
+# 0.2.32-alpha
+
+Submit, review, reset and print results, the fifth medium Storyline gap.
+
+- New trigger actions: **submit results** (scores the quiz now from the
+  answers given, even when the course does not score as the learner goes),
+  **review results**, **reset results** (the old reset quiz, which now also
+  clears each question's picked answers and the slides kept for revisit) and
+  **print results**.
+- **Review**: the learner walks the question slides again. Each shows the
+  answer that was given, read only, with the right answer marked, under a
+  banner that says "Review 2 of 5" and whether it was correct, incorrect or
+  not answered. Next after the last question returns to where review began.
+- **Print** opens the browser's print dialog for a plain page with the
+  score, the pass mark and each question's result.
+- The **results block** can show Review, Retry and Print buttons (Inspect,
+  with their labels, which find and replace and translation see). Retry
+  resets the results and goes to the first question.
+- Answers are now kept for every graded question whether or not the course
+  scores as it goes, so submit and review have something to work from.
+- **Storyline files**: `SubmitQuizSL`, `ReviewQuizSL` and `ResetQuizSL` are
+  read and written with `<customData>` naming the results slide. Review used
+  to import as a jump to the first question. Not yet opened in Storyline.

@@ -1408,12 +1408,8 @@ function convertTrigger(
     // "Reset results" starts the quiz over. "Review results" walks the quiz
     // again; the nearest thing here is going back to its first question.
     case 'ResetQuizSL': actions = [{ type: 'resetQuiz' }]; break;
-    case 'ReviewQuizSL': {
-      const first = ctx.firstQuestionSlide;
-      actions = first ? [{ type: 'goToSlide', slideId: first }] : unsupported('there is no question slide to review');
-      if (first) ctx.note(slideName, 'a Review Quiz button now jumps to the first question (there is no review mode)');
-      break;
-    }
+    case 'ReviewQuizSL': actions = [{ type: 'reviewResults' }]; break;
+    case 'SubmitQuizSL': actions = [{ type: 'submitResults' }]; break;
     case 'Move': {
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
       const ids = targets(other?.getAttribute('moveG'));

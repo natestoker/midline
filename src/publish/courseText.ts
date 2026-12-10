@@ -24,14 +24,14 @@ export interface TextUnit {
 // Property names that hold text a learner reads. `html` is rich text.
 const TEXT_KEYS = new Set([
   'html', 'label', 'tooltip', 'heading', 'body', 'question', 'text', 'title', 'front', 'back',
-  'speaker', 'feedbackCorrect', 'feedbackIncorrect', 'passMessage', 'failMessage', 'noScoreMessage',
+  'speaker', 'feedbackCorrect', 'feedbackIncorrect', 'passMessage', 'failMessage', 'noScoreMessage', 'reviewLabel', 'retryLabel', 'printLabel',
   'left', 'right', 'placeholder', 'alt', 'suffix', 'prefix', 'caption', 'description', 'prompt'
 ]);
 // Whole block types, and props inside others, that are never course text.
 const SKIP_TYPES = new Set(['code']);
 const FIELD_LABEL: Record<string, string> = {
   html: 'text', feedbackCorrect: 'correct feedback', feedbackIncorrect: 'incorrect feedback',
-  passMessage: 'pass message', failMessage: 'fail message', noScoreMessage: 'no-score message', alt: 'alt text'
+  passMessage: 'pass message', failMessage: 'fail message', noScoreMessage: 'no-score message', reviewLabel: 'review button', retryLabel: 'retry button', printLabel: 'print button', alt: 'alt text'
 };
 
 type Path = (string | number)[];

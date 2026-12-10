@@ -15,6 +15,13 @@ export function ResultsCanvas({ block }: CanvasRendererProps) {
       <div className="rs-score pass" style={{ fontSize: props.fontSize }}>{sample}%</div>
       {props.showPassMark && <div className="rs-passmark">Pass mark: {pass}%</div>}
       <p className="rs-message pass">{props.passMessage}</p>
+      {(props.showReview || props.showRetry || props.showPrint) && (
+        <div className="rs-actions">
+          {props.showReview && <span className="rs-btn">{props.reviewLabel || 'Review'}</span>}
+          {props.showRetry && <span className="rs-btn">{props.retryLabel || 'Retry'}</span>}
+          {props.showPrint && <span className="rs-btn">{props.printLabel || 'Print'}</span>}
+        </div>
+      )}
     </div>
   );
 }

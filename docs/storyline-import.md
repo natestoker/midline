@@ -100,9 +100,9 @@ pass mark becomes the course's pass mark with automatic scoring on.
 Freeform questions that keep their Storyline shapes are graded by two trigger
 actions, "mark this slide's question correct" and "incorrect", so they count
 toward the score like a quiz block. Points text (`%Quiz1.ScorePoints%`,
-`%Quiz1.PassPoints%`) reads `%ScorePoints%` and `%PassPoints%`. Reset Quiz
-becomes "reset quiz answers and score". Review Quiz jumps to the first
-question, since there is no review mode.
+`%Quiz1.PassPoints%`) reads `%ScorePoints%` and `%PassPoints%`. Submit Results,
+Review Results and Reset Results (`SubmitQuizSL`, `ReviewQuizSL`,
+`ResetQuizSL`) become Midline's submit, review and reset results actions.
 
 Converted quiz blocks are scaled to the slide (twice the size on a 1920-wide
 slide), because their text is a fixed size.
@@ -135,6 +135,12 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Submit, review and reset results (`SubmitQuizSL`, `ReviewQuizSL`,
+  `ResetQuizSL`), each with `<customData g>` naming the course's results
+  slide, as CourseCraft's catalog of real files shows. Without a results
+  block there is no slide to name, so the trigger is left out and the report
+  says so. Print results travels as Execute JavaScript (`window.print()`).
+  Not yet opened in Storyline.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in
   `shape > dropLst`) and drag over triggers (`OnDragOver`, unconfirmed).
 - Conditions on built-in variables (Project.Progress and the others Midline
