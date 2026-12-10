@@ -3106,3 +3106,14 @@ British spellings. Nothing else changes.
   files use, not yet opened by us in Storyline). "Stops overlapping" has no
   known form, so it is left out and the save report says so. Both are read
   from .story files.
+
+# 0.2.40-alpha
+
+- **Contrast check.** The issues list (and the Publish checks and course
+  report) now flag learner text that is hard to read against what is behind
+  it: under 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold), as WCAG
+  1.4.3 asks. Each text gets its own row with the ratio and a Show button.
+  It judges text blocks (inline colors included) and buttons with their own
+  text color, against the solid shape directly under the text or the
+  slide's color or gradient (the worse end). Text over a picture or video,
+  or on a see-through color, is skipped rather than guessed.
