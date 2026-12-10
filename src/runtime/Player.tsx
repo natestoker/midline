@@ -1,3 +1,4 @@
+import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -295,6 +296,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         runAuthorJs(action.code, createForge(runtime), gsap);
       } else if (action.type === 'exitCourse') {
         exitCourse();
+      } else if (action.type === 'printResults') {
+        printHtml(resultsPrintHtml(project, runtime.getScore(), runtime.questionResults()));
       } else if (action.type === 'restartTimeline') {
         clockRef.current?.seek(0);
         clockRef.current?.play();
@@ -369,6 +372,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [downId, setDownId] = useState<string | null>(null);
   // Freeform drag (drag over / drop on triggers). Pointer drags track the
   // start point; the keyboard picks a block up and steps between its targets.
+  const reviewInfo = runtime.reviewInfo();
   const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
   const suppressClick = useRef<string | null>(null);
   const [kbDrag, setKbDrag] = useState<{ id: string; i: number; origin: { x: number; y: number } } | null>(null);
@@ -982,6 +986,16 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             ...slideBackgroundStyle(slide.background)
           }}
         >
+        {reviewInfo && (
+          <div className="player-review-banner" role="status">
+            <span className="player-review-count">Review {reviewInfo.index + 1} of {reviewInfo.total}</span>
+            {reviewInfo.results.map((q) => (
+              <span key={q.blockId} className={`player-review-result ${q.result}`}>
+                {reviewInfo.results.length > 1 ? `${questionLabel(project, q)}: ` : ''}{q.result === 'correct' ? 'Correct' : q.result === 'incorrect' ? 'Incorrect' : 'Not answered'}
+              </span>
+            ))}
+          </div>
+        )}
         {slide.layers.map((layer, layerIndex) => {
           const layerVisible = runtime.isLayerVisible(layer.id);
           // Topmost visible modal layer: everything under it is dimmed and inert.

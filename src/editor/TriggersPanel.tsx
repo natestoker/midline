@@ -219,7 +219,10 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   sendEmail: { verb: 'send email to', icon: 'mail', group: G_NAV, params: ['email'] },
   completeCourse: { verb: 'complete course', icon: 'circle-check', group: G_NAV, params: [] },
   exitCourse: { verb: 'exit course', icon: 'log-out', group: G_NAV, params: [] },
-  resetQuiz: { verb: 'reset quiz answers and score', icon: 'rotate-ccw', group: G_VARS, params: [] },
+  submitResults: { verb: 'submit results', icon: 'circle-check', group: G_VARS, params: [] },
+  reviewResults: { verb: 'review results', icon: 'eye', group: G_VARS, params: [] },
+  resetQuiz: { verb: 'reset results', icon: 'rotate-ccw', group: G_VARS, params: [] },
+  printResults: { verb: 'print results', icon: 'file-text', group: G_VARS, params: [] },
   markCorrect: { verb: "mark this slide's question correct", icon: 'circle-check', group: G_VARS, params: [] },
   markIncorrect: { verb: "mark this slide's question incorrect", icon: 'x', group: G_VARS, params: [] },
   setVariable: { verb: 'set variable', icon: 'variable', group: G_VARS, params: ['variable', 'value'] },
@@ -367,7 +370,7 @@ export function TriggersPanel() {
       case 'sendEmail': return { type, to: '' };
       case 'executeJs': return { type, code: '// forge.setVariable("name", value); forge.nextSlide();\n' };
       case 'closeLightbox': return { type };
-      case 'completeCourse': case 'exitCourse': case 'resetQuiz': case 'markCorrect': case 'markIncorrect': case 'pauseTimeline': case 'resumeTimeline':
+      case 'completeCourse': case 'exitCourse': case 'resetQuiz': case 'submitResults': case 'reviewResults': case 'printResults': case 'markCorrect': case 'markIncorrect': case 'pauseTimeline': case 'resumeTimeline':
       case 'restartTimeline': case 'nextSlide': case 'prevSlide': case 'restartSlide':
         return { type };
     }

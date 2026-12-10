@@ -22,6 +22,13 @@ export function ResultsRuntime({ block, runtime }: RuntimeRendererProps) {
           <p className={`rs-message ${passed ? 'pass' : 'fail'}`}>{passed ? props.passMessage : props.failMessage}</p>
         </>
       )}
+      {(props.showReview || props.showRetry || props.showPrint) && (
+        <div className="rs-actions" onClick={(e) => e.stopPropagation()}>
+          {props.showReview && score !== null && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('review')}>{props.reviewLabel || 'Review'}</button>}
+          {props.showRetry && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('retry')}>{props.retryLabel || 'Retry'}</button>}
+          {props.showPrint && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('print')}>{props.printLabel || 'Print'}</button>}
+        </div>
+      )}
     </div>
   );
 }

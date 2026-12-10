@@ -409,6 +409,13 @@ export interface ResultsProps {
   showPassMark: boolean;
   fontSize: number;       // score size
   align: 'left' | 'center' | 'right';
+  // Buttons under the score, as on a Storyline results slide.
+  showReview?: boolean;   // walk the questions again, read only
+  showRetry?: boolean;    // reset results and go back to the first question
+  showPrint?: boolean;    // print the results
+  reviewLabel?: string;
+  retryLabel?: string;
+  printLabel?: string;
 }
 
 export type BlockProps =
@@ -739,7 +746,10 @@ export type Action =
   // quiz block to do it. One question per slide.
   | { type: 'markCorrect' }
   | { type: 'markIncorrect' }
-  | { type: 'resetQuiz' }             // forget every answer, attempt and the score (a "Play again" button)
+  | { type: 'resetQuiz' }             // reset results: forget every answer, attempt and the score (a "Play again" button)
+  | { type: 'submitResults' }         // score the quiz now from the answers given so far (Storyline's Submit results)
+  | { type: 'reviewResults' }         // walk the question slides again, read only, each showing how it was answered
+  | { type: 'printResults' }          // print the score and each question's result
   | { type: 'openLightbox'; slideId: string }  // show a lightbox slide as a popup over this one
   | { type: 'closeLightbox' };        // save progress, end the session, close the window if allowed
 

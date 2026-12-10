@@ -32,6 +32,12 @@ export function ResultsProperties({ block, onUpdateProps }: PropertiesRendererPr
         />
       </Field>
       <CheckboxInput label="Show the pass mark" checked={props.showPassMark} onChange={(v) => set((p) => { p.showPassMark = v; })} />
+      <CheckboxInput label="Review button" checked={!!props.showReview} onChange={(v) => set((p) => { p.showReview = v; })} />
+      {props.showReview && <Field label="Review label"><TextInput value={props.reviewLabel ?? 'Review'} onChange={(v) => set((p) => { p.reviewLabel = v; })} /></Field>}
+      <CheckboxInput label="Retry button" checked={!!props.showRetry} onChange={(v) => set((p) => { p.showRetry = v; })} />
+      {props.showRetry && <Field label="Retry label"><TextInput value={props.retryLabel ?? 'Retry'} onChange={(v) => set((p) => { p.retryLabel = v; })} /></Field>}
+      <CheckboxInput label="Print button" checked={!!props.showPrint} onChange={(v) => set((p) => { p.showPrint = v; })} />
+      {props.showPrint && <Field label="Print label"><TextInput value={props.printLabel ?? 'Print'} onChange={(v) => set((p) => { p.printLabel = v; })} /></Field>}
       <p className="hint">
         Shows the course score and compares it with the pass mark set in Publish. Turn on
         Calculate from answers there, or use a Set score trigger, so there is a score to show.

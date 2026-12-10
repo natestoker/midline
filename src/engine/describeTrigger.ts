@@ -118,7 +118,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'sendEmail': return a.to?.trim() ? `start an email to ${a.to.trim()}${a.subject ? ` with the subject "${a.subject}"` : ''}` : 'start an email (no address set)';
       case 'completeCourse': return 'complete the course';
       case 'exitCourse': return 'exit the course';
-      case 'resetQuiz': return 'reset the quiz answers and score';
+      case 'resetQuiz': return 'reset the results';
+      case 'submitResults': return 'submit the results';
+      case 'reviewResults': return 'review the results';
+      case 'printResults': return 'print the results';
       case 'markCorrect': return "mark this slide's question correct";
       case 'markIncorrect': return "mark this slide's question incorrect";
       case 'setVariable': return `set ${varName(a.variableId)} to ${quote(a.value)}`;

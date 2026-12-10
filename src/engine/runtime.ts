@@ -28,6 +28,9 @@ function walk(blocks: Block[]): Block[] {
   );
 }
 
+// One graded question and how the learner did, for review and print.
+export interface QuestionResult { blockId: string; slideId: string; result: 'correct' | 'incorrect' | 'unanswered' }
+
 export interface RuntimeSnapshot {
   slideId: string;
   layerVisible: Record<string, boolean>;
@@ -129,6 +132,11 @@ export class Runtime {
   private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number; dragOffset?: Record<string, { x: number; y: number }> }> = {};
   private dragOverId: Record<string, string | null> = {};
   private kept: Record<string, Record<string, unknown>> = {};
+  // Review results: the question slides to walk and where review started,
+  // plus each answered question's learner state (what `kept` held), so a
+  // slide shows the answer again even when it would normally start fresh.
+  private review: { slides: string[]; from: string } | null = null;
+  private answerKept: Record<string, Record<string, unknown>> = {};
   private resumedAt: number | null = null;
   private playerButtons = { next: true, back: true, submit: true };
   private playerButtonsHidden = { next: false, back: false, submit: false };
@@ -395,6 +403,12 @@ export class Runtime {
   // The slide before or after one, in the learner's order. For a slide that is
   // not in the order, the nearest one by position in the course.
   neighborSlideId(slideId: string, delta: 1 | -1): string | null {
+    if (this.review) {
+      // Review walks the question slides; Next after the last goes back to
+      // where review started.
+      const i = this.review.slides.indexOf(slideId);
+      if (i >= 0) return this.review.slides[i + delta] ?? (delta === 1 ? this.review.from : null);
+    }
     const at = this.order.indexOf(slideId);
     if (at >= 0) return this.order[at + delta] ?? null;
     const pos = (id: string) => this.project.slides.findIndex((s) => s.id === id);
@@ -445,11 +459,9 @@ export class Runtime {
       ...(detail ? { detail } : {})
     });
     // Question blocks read attemptsExhausted on render, so tell them.
+    this.answers[blockId] = correct;
     this.emit();
-    if (this.project.completion?.autoScore) {
-      this.answers[blockId] = correct;
-      this.recomputeAutoScore();
-    }
+    if (this.project.completion?.autoScore) this.recomputeAutoScore();
   }
 
   // How many slides the learner has seen. The player uses this to decide
@@ -474,6 +486,8 @@ export class Runtime {
 
   // True once a question has been answered as many times as allowed.
   attemptsExhausted(blockId: string): boolean {
+    // In review every question is read only and shows its right answer.
+    if (this.reviewInfo()) return true;
     const max = this.maxAttemptsFor(blockId);
     return max > 0 && (this.attempts[blockId] ?? 0) >= max;
   }
@@ -481,6 +495,47 @@ export class Runtime {
   // Score = percent of graded questions whose latest answer is correct.
   // Unanswered questions count against the learner, so the score climbs as
   // they work through the course rather than starting at 100.
+  // Submit results: score the quiz now from the latest answers, whether or
+  // not the course scores as the learner goes.
+  submitResults(): void {
+    this.recomputeAutoScore();
+  }
+
+  // The learner's result on each graded question, in the learner's slide
+  // order, for review and print. Slides a bank draw left out are not listed.
+  questionResults(): QuestionResult[] {
+    const ids = new Set(gradedBlockIds(this.project, new Set(this.order)));
+    const out: QuestionResult[] = [];
+    for (const slideId of this.order) {
+      const slide = this.project.slides.find((s) => s.id === slideId);
+      if (!slide) continue;
+      const here = [...slide.layers.flatMap((l) => walk(l.blocks)).map((b) => b.id), slideQuestionId(slide.id)].filter((id) => ids.has(id));
+      for (const blockId of here) out.push({ blockId, slideId, result: blockId in this.answers ? (this.answers[blockId] ? 'correct' : 'incorrect') : 'unanswered' });
+    }
+    return out;
+  }
+
+  // Review results: walk the question slides read only, then come back.
+  startReview(depth = 0): void {
+    const slides = [...new Set(this.questionResults().map((q) => q.slideId))];
+    if (!slides.length) return;
+    // Hold on to every answered question's learner state, the slide being
+    // left included, so the questions show their answers.
+    for (const id of Object.keys(this.answers)) if (this.kept[id]) this.answerKept[id] = this.kept[id];
+    this.review = { slides, from: this.snapshot.slideId };
+    this.enterSlide(slides[0], depth);
+  }
+
+  // Where review is: this slide's place in the walk and its questions'
+  // results, or null when not reviewing this slide.
+  reviewInfo(): { index: number; total: number; results: QuestionResult[] } | null {
+    if (!this.review) return null;
+    const slideId = this.snapshot.slideId;
+    const index = this.review.slides.indexOf(slideId);
+    if (index < 0) return null;
+    return { index, total: this.review.slides.length, results: this.questionResults().filter((q) => q.slideId === slideId) };
+  }
+
   private recomputeAutoScore(): void {
     if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
     const total = this.gradedIds.length;
@@ -656,6 +711,8 @@ export class Runtime {
     const slide = this.project.slides.find((s) => s.id === slideId);
     if (!slide) return;
     const moving = slideId !== this.snapshot.slideId;
+    // Leaving the question slides (Next past the last, or a jump) ends review.
+    if (this.review && !this.review.slides.includes(slideId)) this.review = null;
     if (moving) {
       this.leaveEpoch++;
       this.rememberSlide(this.snapshot.slideId);
@@ -676,7 +733,11 @@ export class Runtime {
       for (const b of walk(layer.blocks)) {
         if (saved?.blockStates[b.id]) this.blockStates[b.id] = saved.blockStates[b.id];
         else delete this.blockStates[b.id];
-        if (!saved) delete this.kept[b.id];
+        if (!saved) {
+          if (this.kept[b.id] && b.id in this.answers) this.answerKept[b.id] = this.kept[b.id];
+          if (this.review && this.answerKept[b.id]) this.kept[b.id] = { ...this.answerKept[b.id] };
+          else delete this.kept[b.id];
+        }
       }
     }
     if (!saved) delete this.slideMemory[slideId];
@@ -1013,6 +1074,8 @@ export class Runtime {
   // button over with an onNext / onBack trigger whose conditions pass; then
   // those run and the default move is skipped. Returns true when handled.
   pressNav(dir: 1 | -1): boolean {
+    // Review owns Next and Back (the walk between question slides).
+    if (this.reviewInfo()) return false;
     const all = this.navTriggers(dir);
     const matches = all.filter((t) => this.conditionsPass(t.conditions, t.conditionLogic ?? 'and'));
     if (all.length) {
@@ -1141,6 +1204,19 @@ export class Runtime {
         if (this.leaveEpoch !== epoch) break;
       }
     }
+  }
+
+  // A results block's buttons: Review, Retry (reset results, then the first
+  // question) and Print, run as one learner event.
+  resultsButton(kind: 'review' | 'retry' | 'print'): void {
+    if (kind === 'review') this.applyAction({ type: 'reviewResults' }, 0);
+    else if (kind === 'print') this.applyAction({ type: 'printResults' }, 0);
+    else {
+      const first = this.questionResults()[0]?.slideId;
+      this.applyAction({ type: 'resetQuiz' }, 0);
+      if (first) this.enterSlide(first, 0);
+    }
+    this.emit();
   }
 
   private applyAction(action: Action, depth: number, sourceBlockId?: string): void {
@@ -1304,7 +1380,22 @@ export class Runtime {
         this.attempts = {};
         this.lastScore = 0;
         this.scoreSet = false;
+        this.review = null;
+        // The questions start fresh too, even on a slide set to resume.
+        for (const id of gradedBlockIds(this.project)) { delete this.kept[id]; delete this.answerKept[id]; }
+        this.lastCorrect = false;
+        this.slideMemory = {};
         this.emit();
+        break;
+      case 'submitResults':
+        this.submitResults();
+        break;
+      case 'reviewResults':
+        this.startReview(depth);
+        break;
+      case 'printResults':
+        // Printing needs the page, which the Player owns.
+        this.emitEffect(action);
         break;
       case 'executeJs':
       case 'exitCourse':

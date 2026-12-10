@@ -95,7 +95,7 @@ const ACTIONS: any[] = [
   { type: 'toggleBlock', blockId: 'b1' }, { type: 'setState', blockId: 'b1', state: 'disabled' }, { type: 'resetBlock', blockId: 'b1' },
   { type: 'pulseBlock', blockId: 'b1', emphasis: 'shake' }, { type: 'playMotion', blockId: 'b1' }, { type: 'goToSlide', slideId: 's0' }, { type: 'goToScene', sceneId: 'sc1' }, { type: 'goToScene', sceneId: 'gone' },
   { type: 'nextSlide' }, { type: 'prevSlide' }, { type: 'restartSlide' }, { type: 'openLightbox', slideId: 's2' }, { type: 'closeLightbox' },
-  { type: 'openUrl', url: 'https://example.com' }, { type: 'openFile', resourceId: 'r1' }, { type: 'openFile', resourceId: '' }, { type: 'completeCourse' }, { type: 'exitCourse' }, { type: 'resetQuiz' }, { type: 'markCorrect' },
+  { type: 'openUrl', url: 'https://example.com' }, { type: 'openFile', resourceId: 'r1' }, { type: 'openFile', resourceId: '' }, { type: 'completeCourse' }, { type: 'exitCourse' }, { type: 'resetQuiz' }, { type: 'submitResults' }, { type: 'reviewResults' }, { type: 'printResults' }, { type: 'markCorrect' },
   { type: 'markIncorrect' }, { type: 'setVariable', variableId: 'v1', value: 3 }, { type: 'adjustVariable', variableId: 'v1', delta: 1 },
   { type: 'resetVariable', variableId: 'v1' }, { type: 'setScore', score: 50 }, { type: 'playAudio', blockId: 'b1' }, { type: 'pauseAudio', blockId: 'b1' },
   { type: 'pauseTimeline' }, { type: 'resumeTimeline' }, { type: 'seekTimeline', seconds: 4 }, { type: 'restartTimeline' },
