@@ -255,6 +255,22 @@ export function runChecks(authored: Project, target: string): Check[] {
     });
   }
 
+  // 2b2. Narrated slides with no captions (WCAG 1.2.2). Narration is the
+  // slide's own narration or a hidden audio track on its timeline; a short
+  // sound effect on a visible audio object is not counted.
+  const silent = project.slides.filter((s) => !s.timeline?.captionsVtt?.trim() && (
+    Boolean(s.timeline?.narrationSrc) ||
+    (s.layers[0]?.blocks ?? []).some((b) => b.type === 'audio' && b.timing && (b.props as { src?: string; hideInPlayer?: boolean }).src && (b.props as { hideInPlayer?: boolean }).hideInPlayer)
+  ));
+  if (silent.length) {
+    out.push({
+      sev: 'warn',
+      title: `${silent.length} narrated slide${silent.length === 1 ? ' has' : 's have'} no captions`,
+      detail: silent.slice(0, 3).map((x) => `Slide ${slideNo(x.id)}`).join(', ') + '. Captions are needed for learners who are deaf or hard of hearing. Open the slide\'s Captions settings to generate them from the narration.',
+      fix: { label: 'Go to slide', slideId: silent[0].id }
+    });
+  }
+
   // 2c. Clickable objects a screen reader can only call "Hotspot".
   const unnamed: { slide: Slide; block: Block }[] = [];
   for (const s of project.slides) {

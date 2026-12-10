@@ -30,6 +30,7 @@ are installed by the tree for Node use and are not part of the browser build.
 | Item | License | Notes |
 | --- | --- | --- |
 | Kokoro-82M v1.0 ONNX model and voices (`onnx-community/Kokoro-82M-v1.0-ONNX`) | Apache-2.0 | Downloaded from Hugging Face when an author first uses text to speech |
+| Whisper base speech recognition, ONNX builds (`Xenova/whisper-base.en`, `Xenova/whisper-base`) | Apache-2.0 | Downloaded from Hugging Face when an author first generates captions. Run with @huggingface/transformers (Apache-2.0), loaded from jsDelivr |
 | Inter, JetBrains Mono | SIL Open Font License 1.1 | From Google Fonts |
 | Material Symbols Outlined | Apache-2.0 | From Google Fonts |
 

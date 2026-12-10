@@ -24,7 +24,7 @@ export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProp
         <CheckboxInput label="Show controls" checked={props.controls} onChange={(v) => onUpdateProps((p: AudioProps) => { p.controls = v; })} />
       )}
       {timed ? (
-        <p className="hint">On the timeline this plays automatically when its bar is reached, follows the seekbar, and pauses with the slide - like any timed object. Drag its bar to set when it starts.</p>
+        <p className="hint">On the timeline this plays automatically when its bar is reached, follows the seekbar, and pauses with the slide - like any timed object. Drag its bar to set when it starts. To caption it, open Captions in the Slide settings.</p>
       ) : (
         <CheckboxInput label="Autoplay" checked={props.autoplay} onChange={(v) => onUpdateProps((p: AudioProps) => { p.autoplay = v; })} />
       )}

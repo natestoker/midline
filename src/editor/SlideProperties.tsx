@@ -11,6 +11,7 @@ import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
 import { FocusOrderSection } from './FocusOrderSection';
 import { QuestionSection } from './QuestionSection';
+import { CaptionsSection } from './CaptionsSection';
 import { masterSlides, masterUseCount, realSlides } from '../engine/masters';
 
 
@@ -234,7 +235,7 @@ export function SlideProperties() {
               <button className="btn btn-ghost btn-danger" onClick={() => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.timeline = undefined; })}>
                 Remove timeline
               </button>
-              <span className={`cc-badge ${hasCaptions ? 'on' : 'off'}`} title={hasCaptions ? 'This slide has closed captions - they play over the stage and the CC button shows in the player.' : 'No captions yet. Bake narration from notes (Audio) to auto-generate them, or paste WebVTT.'}>
+              <span className={`cc-badge ${hasCaptions ? 'on' : 'off'}`} title={hasCaptions ? 'This slide has closed captions - they play over the stage and the CC button shows in the player.' : 'No captions yet. Open Captions below to generate them from the slide\'s sound, or bake narration from notes (Audio).'}>
                 <b>CC</b> {hasCaptions ? 'on this slide' : 'none yet'}
               </span>
             </>
@@ -273,6 +274,8 @@ export function SlideProperties() {
       {!slide.master && <QuestionSection slide={slide} />}
 
       {!slide.master && <FocusOrderSection slide={slide} />}
+
+      {!slide.master && <CaptionsSection slide={slide} />}
 
       {!slide.master && <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
         <div className="insp-items">

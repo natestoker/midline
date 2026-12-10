@@ -2608,6 +2608,19 @@ select.input { appearance: auto; }
   background: rgba(var(--accent-rgb), 0.05);
 }
 .bake-message { color: var(--accent); }
+.caption-maker { display: flex; flex-direction: column; gap: var(--sp-1); }
+.caption-maker-row { display: flex; gap: var(--sp-2); align-items: center; }
+.caption-maker-row .input { flex: 1; min-width: 0; }
+.caption-maker-status { margin: 0; font-size: var(--fs-sm); color: var(--text); min-height: 1em; }
+.caption-maker-status:empty { display: none; }
+.caption-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.caption-file { cursor: pointer; }
+.caption-file:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.caption-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.caption-row { display: flex; flex-direction: column; gap: var(--sp-1); }
+.caption-times { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-micro); color: var(--muted); }
+.caption-times .input-number { width: 72px; }
+.caption-times .btn { margin-left: auto; }
 .caption-status {
   font-size: 12px;
   padding: 6px 10px;
