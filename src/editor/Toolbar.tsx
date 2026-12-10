@@ -255,6 +255,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Find and replace text across the course (Ctrl+H)" onClick={() => { close(); useUiStore.getState().setTool('find'); }}>
                 <Lucide name="search" size={15} /> Find and replace
               </button>
+              <button className="menu-item" title="Read through all the course text with the spell checker on (F7)" onClick={() => { close(); useUiStore.getState().setTool('spelling'); }}>
+                <Lucide name="list-checks" size={15} /> Spelling
+              </button>
               <button className="menu-item" title="Swap one font for another across the course" onClick={() => { close(); useUiStore.getState().setTool('fonts'); }}>
                 <Lucide name="type" size={15} /> Replace fonts
               </button>

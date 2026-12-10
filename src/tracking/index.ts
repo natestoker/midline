@@ -4,9 +4,10 @@ import { Scorm12Adapter } from './scorm12';
 import { Scorm2004Adapter } from './scorm2004';
 import { XapiAdapter } from './xapi';
 import { StorylineAdapter } from './storyline';
+import { AiccAdapter } from './aicc';
 import type { Scorm12StatusPair } from '../schema/types';
 
-export type PublishTarget = 'web' | 'scorm12' | 'scorm2004' | 'xapi' | 'storyline';
+export type PublishTarget = 'web' | 'scorm12' | 'scorm2004' | 'xapi' | 'aicc' | 'storyline';
 
 // Web target: no host to talk to; resume via localStorage so a learner
 // refreshing a plain hosted course does not lose their place.
@@ -28,6 +29,7 @@ export function createAdapter(target: PublishTarget, opts: { scorm12Status?: Sco
     case 'scorm12': return new Scorm12Adapter(opts.scorm12Status);
     case 'scorm2004': return new Scorm2004Adapter();
     case 'xapi': return new XapiAdapter();
+    case 'aicc': return new AiccAdapter(opts.scorm12Status);
     case 'storyline': return new StorylineAdapter();
     default: return new WebAdapter();
   }

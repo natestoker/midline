@@ -1,7 +1,7 @@
 import { Runtime } from '../src/engine/runtime';
 import { encodeResume, decodeResume } from '../src/tracking/adapter';
 import { learnerSlideCount, runChecks } from '../src/publish/checks';
-import { bankKeepsAll } from '../src/engine/banks';
+import { bankWant, bankKeepsAll } from '../src/engine/banks';
 
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -128,6 +128,7 @@ g2.restoreState(decodeResume(encodeResume(gsaved.exportResume()))!);
 eq('groups: resume keeps the draw', order(g2), order(gsaved));
 eq('a bank of groups that keeps everything stays put for Logic Guard', bankKeepsAll(bank({ groups: [{ id: 'g', name: 'x', slideIds: ['q1'], draw: 0 }] }), ['q1', 'q2']), true);
 eq('a bank of groups that drops slides does not', bankKeepsAll(grouped(), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']), false);
+eq('an empty group already turns off the bank-wide draw count', bankWant(bank({ draw: 2, groups: [{ id: 'g', name: 'New', slideIds: [], draw: 0 }] }), ['q1', 'q2', 'q3', 'q4']), 4);
 const warnTitles = runChecks(mk([bank({ groups: [{ id: 'g', name: 'Empty', slideIds: [], draw: 1 }, { id: 'h', name: 'Small', slideIds: ['q1'], draw: 3 }] })]), 'web').map((c) => c.title);
 eq('checks: an empty group and an over-drawn group are flagged', [warnTitles.some((t) => t.includes('"Empty"') && t.includes('no slides')), warnTitles.some((t) => t.includes('"Small"') && t.includes('draws 3'))], [true, true]);
 

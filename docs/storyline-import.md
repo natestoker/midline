@@ -198,6 +198,8 @@ Other blocks:
 | Text entry | A Storyline text-entry field writing to a text variable |
 | Video | A Storyline video with a poster frame and captions. MP4 only; other formats stay an outlined box |
 | Slider, timer, code | A web object: a small page in a frame. The slider writes its value, and a countdown its "done" flag, to Storyline variables. These run in the published course, not in Storyline's slide preview |
+| Code block showing a folder or an address | A Storyline web object: the folder's files, or a small page that frames the address |
+| Equations in text | Plain text `\(LaTeX\)` or `\[LaTeX\]`, flagged in the report (Storyline's own equation editor is not written) |
 
 These and the two above are written from forms found in real Storyline
 files but have not yet been opened in Storyline.

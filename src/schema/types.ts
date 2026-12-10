@@ -221,6 +221,13 @@ export interface CodeProps {
   html: string;
   css: string;
   js: string;
+  // A web object instead of the code above (Storyline: Insert > Web
+  // Object): a web page at an address, or a folder of files packed into the
+  // course (shared/webFolder.ts). Shown in a frame.
+  web?: { kind: 'url'; url: string } | { kind: 'folder'; name: string; entry: string; files: Record<string, string> };
+  // Let the web object reach the course page (same origin: its storage,
+  // cookies and the player). Off by default: it runs locked down.
+  webTrusted?: boolean;
 }
 
 export interface GroupProps {

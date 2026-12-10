@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { buildSite } from '../../shared/webFolder';
 import gsap from 'gsap';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { CodeProps } from '../../schema/types';
@@ -9,7 +10,34 @@ import { createForge } from '../../engine/forge';
 // with a scoped API. CSS is prefixed to the block wrapper so styles cannot
 // leak into the course chrome.
 
-export function CodeRuntime({ block, runtime }: RuntimeRendererProps) {
+// A web object: a page at an address, or a packed folder. Locked down
+// (scripts and forms only, its own origin) unless the author trusts it.
+const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads';
+function WebObjectFrame({ block }: { block: RuntimeRendererProps['block'] }) {
+  const props = block.props as CodeProps;
+  const web = props.web!;
+  const srcDoc = useMemo(() => (web.kind === 'folder' ? buildSite(web).html : undefined), [web]);
+  return (
+    <iframe
+      className="web-object-frame"
+      title={block.accLabel || block.name || 'Web object'}
+      src={web.kind === 'url' ? web.url : undefined}
+      srcDoc={srcDoc}
+      sandbox={props.webTrusted ? `${SANDBOX} allow-same-origin` : SANDBOX}
+      allow="fullscreen; autoplay; clipboard-write"
+      allowFullScreen
+      loading="lazy"
+      style={{ width: '100%', height: '100%', border: 0, display: 'block', background: 'transparent' }}
+    />
+  );
+}
+
+export function CodeRuntime(p: RuntimeRendererProps) {
+  if ((p.block.props as CodeProps).web) return <WebObjectFrame block={p.block} />;
+  return <CodeBlock {...p} />;
+}
+
+function CodeBlock({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as CodeProps;
   const rootRef = useRef<HTMLDivElement>(null);
 

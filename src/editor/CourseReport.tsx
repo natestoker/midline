@@ -20,6 +20,7 @@ const TARGETS = [
   { value: 'scorm12', label: 'SCORM 1.2' },
   { value: 'scorm2004', label: 'SCORM 2004' },
   { value: 'xapi', label: 'xAPI' },
+  { value: 'aicc', label: 'AICC' },
   { value: 'web', label: 'Web' }
 ];
 

@@ -52,7 +52,7 @@ await page.keyboard.press('Enter'); await page.waitForTimeout(300);
 check('picking an item up moves focus to a Place button', await page.evaluate(() => document.activeElement?.classList.contains('dd-place')));
 await page.keyboard.press('Enter'); await page.waitForTimeout(400);
 check('placing it returns focus to the item', await page.evaluate(() => document.activeElement?.classList.contains('dd-item')));
-check('and says where it went', /placed in/.test(await page.locator('.dd-block .sr-only').innerText()));
+check('and says where it went', /placed in/.test(await page.locator('.dd-block [role="status"]').innerText()));
 
 // ---- editor dialogs
 const ed = await editorPage(browser);

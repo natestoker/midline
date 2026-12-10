@@ -20,7 +20,7 @@ import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
 import { isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
 import { blockDisplayName } from '../shared/blockName';
-import { runEmphasis } from '../blocks/emphasis';
+import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
 import { gsap } from 'gsap';
 import type { StateStyle } from '../schema/types';
@@ -319,6 +319,12 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           const m = blk.motion;
           const easeFn = gsap.parseEase(m.ease) ?? ((n: number) => n);
           motionTweenRef.current.get(action.blockId)?.kill();
+          if (motionReduced()) {
+            // Reduce motion: no travel, the object lands where the path ends.
+            const end = motionOffsetAt(m, m.start + m.duration, easeFn);
+            gsap.set(el, { x: end.x, y: end.y });
+            return;
+          }
           const proxy = { p: 0 };
           const tw = gsap.to(proxy, {
             p: 1, duration: Math.max(0.05, m.duration), ease: 'none',
@@ -645,6 +651,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const settings = project.player ?? defaultPlayerSettings();
   a11yMenuRef.current = Boolean(settings.accessibilityMenu);
   const a11yOn: A11yPrefs = settings.accessibilityMenu ? a11y : { ...A11Y_DEFAULTS, reduceMotion: reduceMotionNow };
+  // GSAP emphasis and motion paths read this; CSS animation reads the class.
+  useEffect(() => { setReducedMotion(a11yOn.reduceMotion); }, [a11yOn.reduceMotion]);
   const swipeOn = Boolean(settings.swipe) && slide.nav?.gestures !== false;
   // Swipe triggers listen even where swipe navigation is off.
   const swipeListen = swipeOn || runtime.hasSwipeTriggers();
@@ -943,7 +951,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 const disabled = pState === 'disabled';
                 const acc = accessibilityFor(block);
                 const clickable = !disabled && (runtime.blockHasInteractionTrigger(block.id) || Boolean(block.stateStyles?.selected || block.stateStyles?.visited));
-                const tState = hasTimeline || ownTl ? blockStateAt(layerClockT, block.timing, layerDur, block.motion) : null;
+                const tState = hasTimeline || ownTl ? blockStateAt(layerClockT, block.timing, layerDur, block.motion, a11yOn.reduceMotion) : null;
                 const attachedAudio = block.audio?.src;
                 const timedMedia = (hasTimeline || ownTl) && block.timing &&
                   (block.type === 'audio' || block.type === 'video' || Boolean(attachedAudio));

@@ -2,14 +2,15 @@ import { useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { applyTranslations, collectText, toCsv, toXliff, translationsFromCsv, translationsFromXliff } from '../publish/courseText';
+import { toDocx, translationsFromDocx } from '../publish/wordTranslate';
 import { Modal } from './Modal';
 
 // Translation round trip: export every piece of course text to a file a
-// translator fills in (CSV for a spreadsheet, XLIFF for translation tools),
+// translator fills in (Word, CSV for a spreadsheet, XLIFF for translation tools),
 // then import it to swap the text in place. Import is one undo step.
-function download(name: string, text: string, type: string) {
+function download(name: string, text: string | Uint8Array, type: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.href = URL.createObjectURL(new Blob([text as BlobPart], { type }));
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -33,9 +34,12 @@ function Inner() {
 
   const onFile = async (file: File) => {
     try {
-      const text = await file.text();
-      const map = /<xliff\b/i.test(text) ? translationsFromXliff(text) : translationsFromCsv(text);
-      if (!map.size) { setResult({ ok: false, text: 'No translations found in that file. Fill in the translation column (CSV) or the target elements (XLIFF) first.' }); return; }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // A .docx is a zip: it starts with "PK".
+      const word = bytes[0] === 0x50 && bytes[1] === 0x4b;
+      const text = word ? '' : new TextDecoder().decode(bytes);
+      const map = word ? await translationsFromDocx(bytes) : /<xliff\b/i.test(text) ? translationsFromXliff(text) : translationsFromCsv(text);
+      if (!map.size) { setResult({ ok: false, text: 'No translations found in that file. Fill in the Translation column (Word or CSV) or the target elements (XLIFF) first.' }); return; }
       let res = { applied: 0, missing: [] as string[] };
       mutate((p) => { res = applyTranslations(p, map); });
       setResult({
@@ -55,8 +59,9 @@ function Inner() {
         <p className="tr-lead">{units.length} pieces of text, about {words.toLocaleString()} words.</p>
         <ol className="tr-steps">
           <li>
-            <strong>Export the text.</strong> CSV opens in Excel or Google Sheets. XLIFF is for translation tools.
+            <strong>Export the text.</strong> Word gives a translator a table to fill in, the way Storyline does. CSV opens in Excel or Google Sheets. XLIFF is for translation tools.
             <span className="tr-actions">
+              <button type="button" className="btn" onClick={async () => download(`${base}-text.docx`, await toDocx(units, project.title), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')}>Export Word</button>
               <button type="button" className="btn" onClick={() => download(`${base}-text.csv`, toCsv(units), 'text/csv;charset=utf-8')}>Export CSV</button>
               <button type="button" className="btn" onClick={() => download(`${base}-text.xlf`, toXliff(units, project.title), 'application/xliff+xml')}>Export XLIFF</button>
             </span>
@@ -70,7 +75,7 @@ function Inner() {
           </li>
         </ol>
         {result && <p className={`tr-result ${result.ok ? 'ok' : 'err'}`} role="status">{result.text}</p>}
-        <input ref={fileRef} type="file" accept=".csv,.xlf,.xliff,text/csv" hidden
+        <input ref={fileRef} type="file" accept=".docx,.csv,.xlf,.xliff,text/csv" hidden
           aria-label="Translated file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
       </div>
     </Modal>

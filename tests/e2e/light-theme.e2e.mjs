@@ -85,6 +85,29 @@ eq('axe: Keyboard shortcuts, light', await axeViolations(page, '[role="dialog"]'
 await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
 
+// ---- Spelling (F7) and the equation popover, light
+await page.locator('body').press('F7');
+await page.waitForSelector('.sp-list');
+eq('axe: Spelling dialog, light', await axeViolations(page, '.modal-content'), []);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+{
+  const textId = await page.evaluate(() => {
+    const st = window.__forgeStore.getState();
+    const s = st.project.slides.find((sl) => sl.layers[0].blocks.some((b) => b.type === 'text'));
+    st.selectSlide?.(s.id); st.select({ slideId: s.id, blockId: null });
+    return s.layers[0].blocks.find((b) => b.type === 'text').id;
+  });
+  await page.waitForTimeout(300);
+  await page.locator(`[data-block-id="${textId}"] .text-block`).dblclick();
+  await page.getByRole('button', { name: 'Insert equation' }).click();
+  await page.getByLabel('Equation in LaTeX').fill('x^2');
+  eq('axe: equation popover, light', await axeViolations(page, '.rte-math'), []);
+  await page.getByLabel('Equation in LaTeX').press('Escape');
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.waitForTimeout(200);
+}
+
 // ---- the switch on the View tab, and that the choice is remembered
 await page.locator('.ribbon-tab, [role="tab"]', { hasText: 'View' }).first().click();
 await page.waitForTimeout(150);

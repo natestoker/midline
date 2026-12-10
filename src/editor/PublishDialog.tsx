@@ -21,6 +21,8 @@ const TARGETS: { value: DialogTarget; name: string; sub: string; icon: string; n
   { value: 'scorm12', name: 'SCORM 1.2', sub: 'Broadest LMS support', icon: 'package' },
   { value: 'scorm2004', name: 'SCORM 2004', sub: '4th edition', icon: 'package-check' },
   { value: 'xapi', name: 'xAPI', sub: 'Statements to an LRS', icon: 'radio-tower' },
+  { value: 'aicc', name: 'AICC', sub: 'HACP, for older LMSes', icon: 'library',
+    note: 'AICC reports status, score, time and resume data. Question-by-question results are not sent. The course must be hosted where it can reach the LMS address it is given.' },
   { value: 'storyline', name: 'Storyline web object', sub: 'Embed in a .story', icon: 'app-window',
     note: 'Results are posted to the Storyline page that embeds this course (bridge code below). The Storyline course decides what the LMS records.' },
   { value: 'rise', name: 'Rise', sub: 'ZIP for a Rise Code block', icon: 'layout-list',
@@ -239,7 +241,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
               )}
-              {target === 'scorm12' && (
+              {(target === 'scorm12' || target === 'aicc') && (
                 <div className="pd-card">
                   <label htmlFor="pd-status" className="pd-card-title">LMS status</label>
                   <select id="pd-status" className="input" value={project.completion?.scorm12Status ?? ''} onChange={(e) => setCompletion({ scorm12Status: (e.target.value || undefined) as Scorm12StatusPair | undefined })}>
@@ -249,7 +251,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                     <option value="completed-incomplete">Completed / Incomplete</option>
                     <option value="completed-failed">Completed / Failed</option>
                   </select>
-                  <div className="pd-help">What SCORM 1.2 reports when the learner finishes or passes, and when they fail. Incomplete lets a learner who failed try again.</div>
+                  <div className="pd-help">What {target === 'aicc' ? 'AICC' : 'SCORM 1.2'} reports when the learner finishes or passes, and when they fail. Incomplete lets a learner who failed try again.</div>
                 </div>
               )}
 

@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
@@ -123,6 +123,7 @@ interface Para { runs: Run[]; align: string; list: '' | 'ul' | 'ol'; before?: nu
 // numbers) they are written as on the slide being saved.
 let scoreRefs: Record<string, string> = {};
 let usedStandInScore = false;
+let mathCount = 0; // equations written as LaTeX text in this save
 function mapScoreRefs(html: string): string {
   return html.replace(/%([A-Za-z_]\w*)%/g, (m, name: string) => {
     const to = scoreRefs[name];
@@ -136,6 +137,14 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
   const html = mapScoreRefs(rawHtml);
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
   const root = doc.body.firstElementChild as HTMLElement;
+  // An equation is MathML, which Storyline text can't hold: write its LaTeX
+  // between \( \) (or \[ \] on its own line) so nothing is lost.
+  root.querySelectorAll('.ml-math').forEach((el) => {
+    const latex = (el as HTMLElement).dataset.latex ?? el.textContent ?? '';
+    const shown = (el as HTMLElement).dataset.display === '1' ? `\\[${latex}\\]` : `\\(${latex}\\)`;
+    el.replaceWith(doc.createTextNode(shown));
+    mathCount++;
+  });
   const paras: Para[] = [];
   let cur: Para | null = null;
   let lead = 0; // the indent of the list being walked, px
@@ -523,11 +532,26 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
   return null;
 }
 
+// A code block that is itself a web object: its folder as it is, or a page
+// that frames the address. Storyline opens index.html at the zip's root.
+function webBlockFiles(b: Block): { label: string; files: Record<string, string | Uint8Array> } | null {
+  const web = (b.props as CodeProps).web;
+  if (!web) return null;
+  if (web.kind === 'url') {
+    const url = web.url.replace(/"/g, '%22');
+    return { label: 'Web page', files: { 'index.html': `<!doctype html><html><head><meta charset="utf-8"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style></head><body><iframe src="${url}" allow="fullscreen; autoplay" allowfullscreen></iframe></body></html>` } };
+  }
+  const files: Record<string, string | Uint8Array> = {};
+  for (const [path, url] of Object.entries(web.files)) files[path] = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (ch) => ch.charCodeAt(0));
+  if (!('index.html' in files)) files['index.html'] = `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=${encodeURI(web.entry)}">`;
+  return { label: web.name || 'Web object', files };
+}
+
 async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Promise<string | null> {
-  const w = widgetHtml(ctx, b);
+  const w = webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
   if (!w) return null;
   const inner = new JSZip();
-  inner.file('index.html', w.html, { createFolders: false });
+  for (const [path, data] of Object.entries(w.files)) inner.file(path, data);
   const bytes = await inner.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   const g = guid();
   const asset = { g, file: `${partId(g)}.bin`, bytes, hash: md5(bytes), name: `${(b.name || w.label).replace(/[\\/:*?"<>|]/g, '_')}.zip` };
@@ -1917,6 +1941,8 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   // The score step depends on how many questions the whole course has.
   if (usedStandInScore) ctx.needsScore = true;
   usedStandInScore = false; scoreRefs = {};
+  if (mathCount) warn(ctx, `${mathCount} equation${mathCount === 1 ? ' was' : 's were'} saved as LaTeX text: Storyline's own equations can't be written yet, so rebuild ${mathCount === 1 ? 'it' : 'them'} with Insert > Equation in Storyline`);
+  mathCount = 0;
   const keepScore = ctx.needsScore && !project.variables.some((v) => v.name === 'Score');
   // Whole numbers only, shared out so a full set of right answers is 100.
   const count = Math.max(1, ctx.questionCount);

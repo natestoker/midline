@@ -40,6 +40,7 @@ function buildCommands(): Command[] {
   add('Edit', 'Undo', () => ps.undo(), { keys: 'Ctrl+Z' });
   add('Edit', 'Redo', () => ps.redo(), { keys: 'Ctrl+Shift+Z' });
   add('Edit', 'Find and replace', () => ui.setTool('find'), { keys: 'Ctrl+H' });
+  add('Edit', 'Spelling', () => ui.setTool('spelling'), { keys: 'F7', hint: 'Check spelling and repeated words across the course' });
   add('Edit', 'Replace fonts', () => ui.setTool('fonts'), { words: 'font typeface swap' });
   add('Edit', 'Copy selected blocks', () => ps.copyBlocks());
   add('Edit', 'Paste blocks', () => ps.pasteBlocks());
@@ -56,7 +57,7 @@ function buildCommands(): Command[] {
   add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
-  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as CSV or XLIFF' });
+  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF' });
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
   add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
   add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });

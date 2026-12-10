@@ -7,7 +7,7 @@ import { Modal } from './Modal';
 const GROUPS: { title: string; keys: [string, string][] }[] = [
   { title: 'File and search', keys: [
     ['Ctrl+S', 'Save the project file'], ['Ctrl+Shift+S', 'Save as a new file'],
-    ['Ctrl+K', 'Search commands'], ['Ctrl+H', 'Find and replace text'], ['Shift+?', 'Show this list']
+    ['Ctrl+K', 'Search commands'], ['Ctrl+H', 'Find and replace text'], ['F7', 'Spelling'], ['Shift+?', 'Show this list']
   ] },
   { title: 'Edit', keys: [
     ['Ctrl+Z', 'Undo'], ['Ctrl+Shift+Z', 'Redo'],

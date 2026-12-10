@@ -109,3 +109,43 @@ export function tincanXml(title: string, activityId: string): string {
 export function activityIdFor(title: string): string {
   return `https://elearnforge.local/course/${slug(title)}`;
 }
+
+// AICC course structure files (CMI001 v4): one course, one assignable unit
+// that launches index.html over HACP. Comma-separated files quote every
+// value; a quote inside a value is doubled.
+export function aiccFiles(title: string, masteryScore?: number): Record<string, string> {
+  const id = slug(title).slice(0, 40);
+  const q = (s: string) => `"${s.replace(/"/g, '""').replace(/[\r\n]+/g, ' ')}"`;
+  const row = (cells: string[]) => cells.map(q).join(',');
+  const crlf = (lines: string[]) => lines.join('\r\n') + '\r\n';
+  return {
+    'course.crs': crlf([
+      '[Course]',
+      'Course_Creator=Midline',
+      `Course_ID=${id}`,
+      'Course_System=Midline',
+      `Course_Title=${title.replace(/[\r\n]+/g, ' ')}`,
+      'Level=1',
+      'Max_Fields_CST=2',
+      'Total_AUs=1',
+      'Total_Blocks=0',
+      'Version=4.0',
+      '[Course_Behavior]',
+      'Max_Normal=99',
+      '[Course_Description]',
+      title.replace(/[\r\n]+/g, ' ')
+    ]),
+    'course.au': crlf([
+      row(['System_ID', 'Type', 'Command_Line', 'File_Name', 'Max_Score', 'Mastery_Score', 'Max_Time_Allowed', 'Time_Limit_Action', 'System_Vendor', 'Core_Vendor', 'Web_Launch', 'AU_Password']),
+      row(['A1', '', '', 'index.html', '100', masteryScore === undefined ? '' : String(masteryScore), '', '', 'Midline', '', '', ''])
+    ]),
+    'course.des': crlf([
+      row(['System_ID', 'Developer_ID', 'Title', 'Description']),
+      row(['A1', id, title, title])
+    ]),
+    'course.cst': crlf([
+      row(['Block', 'Member']),
+      row(['root', 'A1'])
+    ])
+  };
+}

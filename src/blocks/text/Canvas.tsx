@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
 import { ensureFont, fontStack, substituteFont, weightFromName } from '../../shared/fonts';
+import { getMathRenderer } from '../../shared/mathHook';
 
 // Inline rich text via contentEditable with a small formatting toolbar.
 // Double-click to edit; a floating toolbar offers bold/italic/underline,
@@ -87,6 +88,23 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
   // The format <select> steals focus when opened, collapsing the live
   // selection, so we restore this range before applying formatBlock.
   const savedRange = useRef<Range | null>(null);
+  // Equation popover: LaTeX in, MathML out (editor only, see mathHook).
+  const mathRender = getMathRenderer();
+  const [math, setMath] = useState<{ latex: string; display: boolean; target: HTMLElement | null } | null>(null);
+  const insertMath = () => {
+    if (!math || !mathRender || !math.latex.trim()) { setMath(null); return; }
+    const html = mathRender(math.latex.trim(), math.display);
+    ref.current?.focus();
+    if (math.target && ref.current?.contains(math.target)) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      math.target.replaceWith(tmp.firstChild!);
+    } else {
+      restoreRange();
+      exec('insertHTML', html + '\u200B');
+    }
+    setMath(null);
+  };
 
   useEffect(() => {
     if (editing && ref.current) {
@@ -171,7 +189,42 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
             title="Link"
           >{'\u{1F517}'}</button>
           <button onClick={() => exec('removeFormat')} title="Clear formatting">{'\u2717'}</button>
+          {mathRender && (
+            <>
+              <span className="rte-sep" />
+              <button onClick={() => { saveRange(); setMath({ latex: '', display: false, target: null }); }} title="Insert an equation (LaTeX)" aria-label="Insert equation">{'\u221A'}x</button>
+            </>
+          )}
         </div>
+        {math && (
+          <div className="rte-math" role="group" aria-label="Equation" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+            <textarea
+              className="input rte-math-input"
+              autoFocus
+              rows={2}
+              spellCheck={false}
+              aria-label="Equation in LaTeX"
+              placeholder={'\\frac{a}{b} + x^2'}
+              value={math.latex}
+              onChange={(e) => setMath({ ...math, latex: e.target.value })}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); insertMath(); }
+                if (e.key === 'Escape') { e.preventDefault(); setMath(null); ref.current?.focus(); }
+              }}
+              onBlur={(e) => {
+                // Leaving the text altogether from here still saves it.
+                const wrap = e.currentTarget.closest('.text-edit-wrap');
+                if (wrap && e.relatedTarget && wrap.contains(e.relatedTarget as Node)) return;
+                setMath(null);
+                commit();
+              }}
+            />
+            {math.latex.trim() && <div className="rte-math-preview" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mathRender!(math.latex, math.display) }} />}
+            <label className="rte-math-display"><input type="checkbox" checked={math.display} onChange={(e) => setMath({ ...math, display: e.target.checked })} /> On its own line</label>
+            <button type="button" className="btn btn-sm btn-accent" onClick={insertMath}>{math.target ? 'Update' : 'Insert'}</button>
+          </div>
+        )}
         <div
           ref={ref}
           className="text-block editing"
@@ -184,6 +237,11 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
           onKeyDown={(e) => e.stopPropagation()}
           onKeyUp={saveRange}
           onMouseUp={saveRange}
+          onDoubleClick={(e) => {
+            // Double-click an equation to change it.
+            const hit = (e.target as HTMLElement).closest('.ml-math') as HTMLElement | null;
+            if (hit && mathRender) { e.preventDefault(); setMath({ latex: hit.dataset.latex ?? '', display: hit.dataset.display === '1', target: hit }); }
+          }}
           onBlur={(e) => {
             // Interacting with the toolbar (the format select) blurs the
             // editable; don't commit/teardown while focus is still inside our
