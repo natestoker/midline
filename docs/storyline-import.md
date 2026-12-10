@@ -27,7 +27,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
 | States: Hover, Down, Visited, Selected, Disabled | State styles (fill, outline, text colour) |
 | Initial state Hidden | A "slide loads: hide block" trigger |
-| Variables you made | Variables. Built-in ones (Player., Project., Slide.) are left behind |
+| Variables you made | Variables. Built-in ones (Player., Project., Slide.) are not copied as variables; conditions that test Project., Scene., Slide., Menu., Question.Correct or Player.DisplayCaptions keep testing them |
 | Notes | Speaker notes |
 | Hidden Next / Previous | Per-slide navigation override |
 
@@ -134,6 +134,9 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Conditions on built-in variables (Project.Progress and the others Midline
+  knows), pointed at the blank project's own built-in variable. Not yet
+  opened in Storyline.
 - Scenes, with their names, in story.xml, the menu tree and the file
   summary. The first scene keeps the blank project's scene id, which the
   story names as its primary scene. Go to scene is written as a jump to the

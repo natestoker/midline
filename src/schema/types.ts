@@ -672,6 +672,10 @@ export interface Condition {
   // 100, 0 before anything is scored) with a number operator and `value`.
   // This is how a result slide shows its pass or fail layer.
   score?: boolean;
+  // Built-in condition: the name of a Storyline built-in variable
+  // (Project.Progress, Slide.ElapsedTime ...; see engine/builtins.ts),
+  // compared with `value` like a variable. variableId is '' then.
+  builtIn?: string;
   // Older v1 projects stored { equals }. The runtime and UI treat a missing
   // operator as 'eq' with `value` falling back to `equals` for migration.
   operator?: ConditionOperator;

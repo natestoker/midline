@@ -1,3 +1,4 @@
+import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type {
@@ -416,6 +417,10 @@ interface Ctx {
   layerByG: Map<string, string>;       // sldLayer g -> our layer id
   blocksByG: Map<string, string[]>;    // shape g -> our block ids
   varByG: Map<string, Variable>;
+  // Built-in variables (Project.Progress ...) by g, for conditions.
+  builtInByG?: Map<string, string>;
+  // Scene g to Midline scene id (filled before triggers are read).
+  sceneByG?: Map<string, string>;
   captions: string | null;             // caption text of the last sound read (WebVTT)
   nativeIntr: Set<string>;             // questions rebuilt as a quiz block
   firstQuestionSlide: string | null;   // our id of the first slide holding a question
@@ -1346,6 +1351,12 @@ function convertTrigger(
       else actions = unsupported('the slide it jumps to was not found');
       break;
     }
+    case 'jumpToScene': {
+      const jump = kid(data, 'scene')?.getAttribute('jumpG') ?? '';
+      const id = ctx.sceneByG?.get(jump);
+      actions = id ? [{ type: 'goToScene', sceneId: id }] : unsupported('the scene it jumps to was not found');
+      break;
+    }
     case 'showSubSlide': case 'hideSubSlide': {
       const lay = kid(data, 'sldLayer');
       const lg = lay?.getAttribute('showG') ?? lay?.getAttribute('hideG') ?? (owner.kind === 'layer' ? owner.g : null);
@@ -1465,6 +1476,12 @@ function convertTrigger(
       // "Score at least the pass mark", or a score against a number.
       const againstPass = ctx.scoreVars.get(c.getAttribute('varG2') ?? '') === 'pass';
       conditions.push({ variableId: '', score: true, operator, value: againstPass ? ctx.passScore ?? 80 : num(c, 'floatVal1') });
+    } else if (ctx.builtInByG?.has(c.getAttribute('varG') ?? '') && c.getAttribute('dataType') !== 'var') {
+      const name = ctx.builtInByG.get(c.getAttribute('varG') ?? '')!;
+      const type = builtInDef(name)!.type;
+      const value: VariableValue = type === 'boolean' ? (c.getAttribute('boolVal') ?? '').toLowerCase() === 'true' || num(c, 'floatVal1') === 1
+        : type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
+      conditions.push({ variableId: '', builtIn: name, operator, value });
     } else {
       ctx.note(slideName, 'a trigger condition on a built-in Storyline variable was dropped');
     }
@@ -1650,6 +1667,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   // Variables: only the author's own. Built-ins (Player., Project. ...) stay behind.
   const variables: Variable[] = [];
   for (const v of kids(kid(story, 'varLst'), 'var')) {
+    if (v.getAttribute('type') === 'builtIn') {
+      const name = v.getAttribute('name') ?? '';
+      if (builtInDef(name)) (ctx.builtInByG ??= new Map()).set(v.getAttribute('g') ?? '', name);
+      continue;
+    }
     if (v.getAttribute('type') !== 'user') continue;
     const dt = v.getAttribute('dataType');
     const raw = v.getAttribute('val') ?? '';
@@ -1746,6 +1768,16 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+  }
+
+  // Scenes: kept when the file has more than one (a single scene is just
+  // Storyline's default container). Made before triggers so Jump to scene
+  // can name them.
+  const scenes: { id: string; name: string }[] = [];
+  ctx.sceneByG = new Map();
+  for (const { slide, scene, sceneG } of parsed) {
+    if (!ctx.sceneByG.has(sceneG)) { const id = uid('scene'); ctx.sceneByG.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
+    slide.sceneId = ctx.sceneByG.get(sceneG);
   }
 
   const seenPicks = new Set<string>();
@@ -1898,16 +1930,12 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     for (const [msg, count] of notes) warnings.push(`${slide}: ${msg}${count > 1 ? ` (${count} times)` : ''}`);
   }
 
-  // Scenes: kept when the file has more than one (a single scene is just
-  // Storyline's default container).
-  const sceneIds = new Map<string, string>();
-  const scenes: { id: string; name: string }[] = [];
-  for (const { slide, scene, sceneG } of parsed) {
-    if (!slides.includes(slide)) continue;
-    if (!sceneIds.has(sceneG)) { const id = uid('scene'); sceneIds.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
-    slide.sceneId = sceneIds.get(sceneG);
+  if (scenes.length < 2) {
+    // One scene: Jump to scene is a jump to the first slide.
+    for (const s of slides) for (const t of s.triggers) t.actions = t.actions.map((a) => (a.type === 'goToScene' && slides[0] ? { type: 'goToSlide', slideId: slides[0].id } : a));
+    for (const s of slides) delete s.sceneId;
+    scenes.length = 0;
   }
-  if (scenes.length < 2) for (const s of slides) delete s.sceneId;
 
   const resources = await importResources(ctx);
   // Jump to file names that match a packed resource use that file; the rest

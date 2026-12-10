@@ -70,7 +70,7 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
   if (c.blockId) {
     return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
   }
-  const subject = c.score ? 'the score' : varName(c.variableId);
+  const subject = c.builtIn ? c.builtIn : c.score ? 'the score' : varName(c.variableId);
   switch (c.operator ?? 'eq') {
     case 'eq': return `${subject} is ${quote(value)}`;
     case 'ne': return `${subject} is not ${quote(value)}`;

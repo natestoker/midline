@@ -1,3 +1,4 @@
+import { builtInDef } from './builtins';
 import type { Action, Block, Project, Slide, Trigger } from '../schema/types';
 import { SELF_TARGET } from '../schema/types';
 
@@ -79,6 +80,8 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
     t.conditions.forEach((c, i) => {
       if (c.blockId) {
         if (!blocks.has(c.blockId)) add('condition', 'block', 'deleted', 'A condition block was deleted.', i);
+      } else if (c.builtIn) {
+        if (!builtInDef(c.builtIn)) add('condition', 'variable', 'deleted', `${c.builtIn} is not a built-in Midline knows.`, i);
       } else if (c.score) {
         // The score is always there.
       } else if (!c.variableId) {

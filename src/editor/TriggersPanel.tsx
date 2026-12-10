@@ -13,6 +13,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { SelectInput } from './fields';
 import { variableLabel } from '../shared/variableLabel';
 import { Lucide } from './lucide';
+import { BUILT_INS, builtInDef } from '../engine/builtins';
 
 // Triggers panel. Each trigger reads as a sentence: WHEN <source> <event>,
 // IF <conditions>, THEN <actions>. Every part is a chip; clicking a chip opens
@@ -90,14 +91,16 @@ function coerce(v: Variable | undefined, raw: string): VariableValue {
   return raw;
 }
 
-function ValueInput({ variable, value, onChange }: {
+function ValueInput({ variable, value, onChange, label = 'Value' }: {
   variable: Variable | undefined;
   value: VariableValue;
   onChange: (v: VariableValue) => void;
+  label?: string;
 }) {
   if (variable?.type === 'boolean') {
     return (
       <SelectInput
+        ariaLabel={label}
         value={String(value)}
         options={[{ value: 'true', label: 'true' }, { value: 'false', label: 'false' }]}
         onChange={(raw) => onChange(raw === 'true')}
@@ -108,6 +111,7 @@ function ValueInput({ variable, value, onChange }: {
     return (
       <input
         className="input"
+        aria-label={label}
         type="number"
         value={Number(value)}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -117,6 +121,7 @@ function ValueInput({ variable, value, onChange }: {
   return (
     <input
       className="input"
+      aria-label={label}
       type="text"
       value={String(value)}
       onChange={(e) => onChange(e.target.value)}
@@ -527,8 +532,10 @@ export function TriggersPanel() {
       return { text: `${blockLabel(b)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`, bad: false };
     }
     const v = variables.find((x) => x.id === c.variableId);
-    if (!v && !c.score) return { text: c.variableId ? 'deleted variable' : 'choose variable…', bad: true };
-    const vname = c.score ? 'Quiz score' : variableLabel(project, v!);
+    const bi = c.builtIn ? builtInDef(c.builtIn) : undefined;
+    if (c.builtIn && !bi) return { text: 'unknown built-in', bad: true };
+    if (!v && !c.score && !bi) return { text: c.variableId ? 'deleted variable' : 'choose variable…', bad: true };
+    const vname = bi ? bi.name : c.score ? 'Quiz score' : variableLabel(project, v!);
     const op = c.operator ?? 'eq';
     const opLabel = OPERATORS.find((o) => o.value === op)?.label ?? op;
     const val = (x: VariableValue | undefined) => (typeof x === 'string' ? `"${x}"` : String(x ?? ''));
@@ -662,23 +669,33 @@ export function TriggersPanel() {
         const c = t.conditions[ci];
         if (!c) return null;
         // The score behaves like a number variable in this form.
-        const variable = c.score ? ({ id: '', name: 'Quiz score', type: 'number', defaultValue: 0 } as Variable) : variables.find((v) => v.id === c.variableId);
-        const subject = c.score ? 'score:' : c.blockId ? `blk:${c.blockId}` : `var:${c.variableId}`;
+        const bi = c.builtIn ? builtInDef(c.builtIn) : undefined;
+        const variable = bi ? ({ id: '', name: bi.name, type: bi.type, defaultValue: bi.type === 'number' ? 0 : bi.type === 'boolean' ? false : '' } as Variable)
+          : c.score ? ({ id: '', name: 'Quiz score', type: 'number', defaultValue: 0 } as Variable) : variables.find((v) => v.id === c.variableId);
+        const subject = c.builtIn ? `bi:${c.builtIn}` : c.score ? 'score:' : c.blockId ? `blk:${c.blockId}` : `var:${c.variableId}`;
         return (
           <Tray title="Edit condition" onClose={close}>
             <div className="tp-form">
               <SelectInput
+                ariaLabel="What to test"
                 value={subject}
                 options={[
-                  ...(c.variableId || c.blockId || c.score ? [] : [{ value: 'var:', label: 'Choose…' }]),
+                  ...(c.variableId || c.blockId || c.score || c.builtIn ? [] : [{ value: 'var:', label: 'Choose…' }]),
                   { value: 'score:', label: 'Quiz score (percent)' },
                   ...variables.map((v) => ({ value: `var:${v.id}`, label: variableLabel(project, v) })),
+                  ...BUILT_INS.map((b) => ({ value: `bi:${b.name}`, label: `${b.name}: ${b.label}` })),
                   ...blocks.map(({ block, layerName }) => ({ value: `blk:${block.id}`, label: `state of ${blockLabel(block)} (${layerName})` }))
                 ]}
                 onChange={(raw) => edit(t.id, (x) => {
                   const cc = x.conditions[ci];
                   cc.score = undefined;
-                  if (raw === 'score:') {
+                  delete cc.builtIn;
+                  if (raw.startsWith('bi:')) {
+                    const def = builtInDef(raw.slice(3));
+                    cc.builtIn = raw.slice(3); cc.variableId = ''; cc.blockId = undefined; cc.blockState = undefined;
+                    cc.operator = def?.type === 'number' ? 'gte' : 'eq';
+                    cc.value = def?.type === 'number' ? 0 : def?.type === 'boolean' ? true : ''; cc.value2 = undefined; delete cc.equals;
+                  } else if (raw === 'score:') {
                     cc.score = true; cc.variableId = ''; cc.blockId = undefined; cc.blockState = undefined;
                     cc.operator = 'gte'; cc.value = 80; cc.value2 = undefined; delete cc.equals;
                   } else if (raw.startsWith('blk:')) {
@@ -707,6 +724,7 @@ export function TriggersPanel() {
               ) : (
                 <>
                   <SelectInput
+                    ariaLabel="Comparison"
                     value={c.operator ?? 'eq'}
                     options={OPERATORS.filter((op) => op.types.includes(variable?.type ?? 'string')).map((op) => ({ value: op.value, label: op.label }))}
                     onChange={(v) => edit(t.id, (x) => { x.conditions[ci].operator = v as ConditionOperator; })}
@@ -723,6 +741,7 @@ export function TriggersPanel() {
                           <span className="tp-form-and">and</span>
                           <ValueInput
                             variable={variable}
+                            label="Upper value"
                             value={c.value2 ?? ''}
                             onChange={(v) => edit(t.id, (x) => { x.conditions[ci].value2 = v; }, false)}
                           />

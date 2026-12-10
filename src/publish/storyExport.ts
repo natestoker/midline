@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
+import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
@@ -294,6 +295,8 @@ function entranceXml(a: AnimSpec | undefined): string {
 // ---------- export context ----------
 interface Ctx {
   project: Project;
+  // Built-in variable name to its g in the shell's story.xml.
+  builtInG?: Map<string, string>;
   w: number; h: number;
   warnings: Map<string, number>;
   slideG: Map<string, string>;
@@ -1129,6 +1132,16 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
       out += `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${ZERO}" varG2="${ZERO}" dataType="state" andOr="${logic}"><shapeState shapeG="${shapeG}" op="${c.operator === 'ne' ? 'noteq' : 'eq'}" name="${name}" /></trigCond>`;
       continue;
     }
+    if (c.builtIn) {
+      // A built-in: the shell's own variable, compared like a user variable.
+      const g = ctx.builtInG?.get(c.builtIn);
+      const def = builtInDef(c.builtIn);
+      if (!g || !def || !op) return null;
+      const value = c.value ?? c.equals;
+      const num = def.type === 'number' ? Number(value) || 0 : 0;
+      out += `<trigCond ${gv()} lightBox="false" op="${op}" strVal1="${def.type === 'string' ? xa(String(value ?? '')) : ''}" strVal2="" floatVal1="${n(num)}" floatVal2="0" boolVal="${def.type === 'boolean' && value ? 'True' : ''}" varG="${g}" varG2="${ZERO}" dataType="value" andOr="${logic}"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
+      continue;
+    }
     if (!v || !op) return null;
     const value = c.value ?? c.equals;
     const num = v.type === 'number' ? Number(value) || 0 : 0;
@@ -1909,6 +1922,7 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
     }
   }
   project.variables.forEach((v) => ctx.varG.set(v.id, guid()));
+  ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   fontScale = 960 / ctx.w;
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };

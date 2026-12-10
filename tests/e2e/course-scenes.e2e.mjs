@@ -111,5 +111,24 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 eq('scenes come back on import', await shape(), [['Basics', ['One', 'Two']], ['Practice', ['Three', 'Four']]]);
 
+// Storyline's own Jump to scene (action jumpToScene, scene@jumpG) opens as Go to scene.
+const oneFile = Object.keys(zip.files).find((n) => /^story\/slides\/slide\w*\.xml$/.test(n) && zip.files[n] && n);
+let patched = false;
+for (const n of Object.keys(zip.files).filter((x) => /^story\/slides\/slide\w*\.xml$/.test(x))) {
+  const x = await read(n);
+  if (!x.includes(`jumpG="${threeG}"`)) continue;
+  zip.file(n, x.replace(/action="jumpToSlide" actSubType="spec"([\s\S]*?)<slide jumpG="[^"]+" showNav="false" \/><scene \/>/, `action="jumpToScene" actSubType="spec"$1<slide showNav="false" /><scene jumpG="${scenes[1][0]}" />`));
+  patched = true;
+}
+check('the test file now uses Jump to scene', patched && !!oneFile);
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Scenes2.story', mimeType: 'application/octet-stream', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+await ed.waitForSelector('.story-report');
+await ed.locator('.story-report .btn-accent').click();
+eq('Jump to scene opens as Go to scene Practice', await ed.evaluate(() => {
+  const p = window.__forgeStore.getState().project;
+  const a = p.slides[0].triggers.flatMap((t) => t.actions).find((x) => x.type === 'goToScene');
+  return a ? p.scenes.find((sc) => sc.id === a.sceneId)?.name : null;
+}), 'Practice');
+
 await browser.close();
 finish();

@@ -2,7 +2,8 @@ import type {
   Action, Block, BlockState, Condition, Project, Slide, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
-import { sceneGroups } from './scenes';
+import { groupByScene, sceneGroups, sceneOf } from './scenes';
+import { builtInDef } from './builtins';
 import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
@@ -108,6 +109,13 @@ export class Runtime {
   // and flushed to the first subscriber so nothing is lost.
   private pendingEvents: TrackingEvent[] = [];
   private viewedSlideIds = new Set<string>();
+  // For the built-in elapsed-time variables: time banked per slide and per
+  // scene on leaving, plus when the course started.
+  private readonly startedAt = Date.now();
+  private slideSpent: Record<string, number> = {};
+  private sceneSpent: Record<string, number> = {};
+  private lastCorrect = false;
+  private captionsOn = true;
   private blockStates: Record<string, BlockState> = {};
   // Slide revisit (Storyline's "When revisiting"). What a slide looked like
   // when the learner left it, kept for this session only, so a slide set to
@@ -163,11 +171,60 @@ export class Runtime {
       case 'Time': return new Date().toLocaleTimeString();
       case 'RandomNumber': return String(1 + Math.floor(Math.random() * 100));
       default: {
+        if (builtInDef(name)) return String(this.builtInValue(name));
         const v = this.project.variables.find((vr) => vr.name === name);
         if (!v) return null;
         return String(this.snapshot.variables[v.id] ?? v.defaultValue);
       }
     }
+  }
+
+  // Storyline built-in variables (see builtins.ts). Progress counts viewed
+  // slides, like Storyline, not the position in the course.
+  builtInValue(name: string): VariableValue {
+    const slide = this.currentSlide();
+    const order = this.order;
+    const viewed = order.filter((id) => this.viewedSlideIds.has(id));
+    const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+    const groups = groupByScene(this.project, order, (id) => id);
+    const here = groups.find((g) => g.items.includes(slide.id)) ?? { scene: null, items: order };
+    const sceneIds = [...new Set(groups.map((g) => g.scene?.id ?? ''))];
+    const sceneSlides = groups.filter((g) => g.scene === here.scene).flatMap((g) => g.items);
+    const now = Date.now();
+    const sceneKey = here.scene?.id ?? '';
+    switch (name) {
+      case 'Project.Progress': case 'Menu.Progress': return pct(viewed.length, order.length);
+      case 'Project.SlidesViewed': case 'Menu.SlidesViewed': return viewed.length;
+      case 'Project.TotalSlides': case 'Menu.TotalSlides': return order.length;
+      case 'Project.SlideNumber': case 'Menu.SlideNumber': return Math.max(0, this.slidePosition(slide.id)) + 1;
+      case 'Project.SlideTitle': case 'Menu.SlideTitle': return slide.name;
+      case 'Project.SceneNumber': return sceneIds.indexOf(sceneKey) + 1;
+      case 'Project.TotalScenes': return sceneIds.length;
+      case 'Project.ScenesViewed': return new Set(groups.filter((g) => g.items.some((id) => this.viewedSlideIds.has(id))).map((g) => g.scene?.id ?? '')).size;
+      case 'Project.ElapsedTime': return now - this.startedAt;
+      case 'Scene.Progress': return pct(sceneSlides.filter((id) => this.viewedSlideIds.has(id)).length, sceneSlides.length);
+      case 'Scene.SlidesViewed': return sceneSlides.filter((id) => this.viewedSlideIds.has(id)).length;
+      case 'Scene.TotalSlides': return sceneSlides.length;
+      case 'Scene.SlideNumber': return sceneSlides.indexOf(slide.id) + 1;
+      case 'Scene.ElapsedTime': return (this.sceneSpent[sceneKey] ?? 0) + (now - this.slideEnteredAt);
+      case 'Slide.ElapsedTime': return (this.slideSpent[slide.id] ?? 0) + (now - this.slideEnteredAt);
+      case 'Question.Correct': return this.lastCorrect;
+      case 'Player.DisplayCaptions': return this.captionsOn;
+      default: return 0;
+    }
+  }
+
+  // The player tells the runtime when the learner turns captions on or off.
+  setCaptionsOn(on: boolean): void { this.captionsOn = on; }
+
+  // Bank the time spent on the slide being left (or restarted).
+  private bankTime(): void {
+    const id = this.snapshot?.slideId;
+    if (!id) return;
+    const spent = Math.max(0, Date.now() - this.slideEnteredAt);
+    this.slideSpent[id] = (this.slideSpent[id] ?? 0) + spent;
+    const sc = sceneOf(this.project, id)?.id ?? '';
+    this.sceneSpent[sc] = (this.sceneSpent[sc] ?? 0) + spent;
   }
 
   private points(): { score: number; max: number; pass: number } {
@@ -372,6 +429,7 @@ export class Runtime {
     // answer doesn't count. The question blocks also stop offering Submit.
     if (this.attemptsExhausted(blockId)) return;
     const attempt = (this.attempts[blockId] = (this.attempts[blockId] ?? 0) + 1);
+    this.lastCorrect = correct;
     this.track({
       type: 'interaction',
       blockId,
@@ -597,6 +655,7 @@ export class Runtime {
       this.leaveEpoch++;
       this.rememberSlide(this.snapshot.slideId);
     }
+    this.bankTime();
     this.lightboxId = null;
     // Coming back to a slide set to resume puts it back the way it was left.
     // Restart slide (the same slide again) always starts it fresh.
@@ -966,7 +1025,7 @@ export class Runtime {
         const match = this.getBlockState(c.blockId) === (c.blockState ?? 'visited');
         return (c.operator ?? 'eq') === 'ne' ? !match : match;
       }
-      const actual = c.score ? (this.scoreSet ? this.lastScore : 0) : this.snapshot.variables[c.variableId];
+      const actual = c.builtIn ? this.builtInValue(c.builtIn) : c.score ? (this.scoreSet ? this.lastScore : 0) : this.snapshot.variables[c.variableId];
       const expected = c.value !== undefined ? c.value : c.equals;
       const s = (v: unknown) => String(v ?? '').toLowerCase();
       switch (c.operator ?? 'eq') {

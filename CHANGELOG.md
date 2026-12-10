@@ -2917,3 +2917,26 @@ Scenes, the second medium Storyline gap.
 - **Storyline files**: scenes and their names are read and written, along
   with the menu tree and file summary entries Storyline keeps for them. Not
   yet opened in Storyline.
+
+# 0.2.30-alpha
+
+Built-in variables in conditions, the third medium Storyline gap.
+
+- **Storyline built-in variables** can be tested in any trigger condition
+  (pick them under "What to test"): Project.Progress, SlidesViewed,
+  TotalSlides, SlideNumber, SlideTitle, SceneNumber, ScenesViewed,
+  TotalScenes and ElapsedTime; Scene.Progress, SlidesViewed, TotalSlides,
+  SlideNumber and ElapsedTime; Slide.ElapsedTime; the Menu versions;
+  Question.Correct; Player.DisplayCaptions. Progress counts viewed slides,
+  as Storyline does. Elapsed times are in milliseconds and add up across
+  visits.
+- The same names work as **%references%** in text, for example
+  "%Project.Progress%% done".
+- **Storyline files**: conditions on these built-ins are read (they used to
+  be dropped with a note) and written against the blank project's own
+  built-in variables. Not yet opened in Storyline.
+- Storyline's Jump to scene trigger now opens as Go to scene (it was
+  reported as unsupported). The action name and its `scene jumpG` come from
+  CourseCraft's notes on real files.
+- The condition tray's fields now have accessible names (What to test,
+  Comparison, Value).

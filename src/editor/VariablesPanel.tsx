@@ -144,6 +144,13 @@ export function VariablesPanel() {
         %ScorePercent%, %Date%, %Time%, %RandomNumber%. Example:
         "Slide %SlideNumber% of %TotalSlides%".
       </p>
+      <p className="hint">
+        Storyline's built-in variables work too, in text and in trigger
+        conditions: %Project.Progress%, %Project.SlidesViewed%,
+        %Scene.Progress%, %Scene.SlideNumber%, %Slide.ElapsedTime% (ms),
+        %Question.Correct%, %Player.DisplayCaptions% and the rest of the
+        Project, Scene, Menu and Slide list.
+      </p>
     </div>
   );
 }
