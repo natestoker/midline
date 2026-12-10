@@ -27,7 +27,7 @@ import type { Emphasis } from '../blocks/emphasis';
 import { gsap } from 'gsap';
 import type { StateStyle } from '../schema/types';
 import { defaultPlayerSettings } from '../schema/factory';
-import { ensureFont, ensureEmbeddedFonts } from '../shared/fonts';
+import { ensureFont, ensureEmbeddedFonts, themeFontVars } from '../shared/fonts';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
 
@@ -720,6 +720,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // A hotspot question takes clicks anywhere on the slide (not in the phone
   // reflow, where keyboard and tap picks of its areas still work).
   const hotspotOpen = !reflow && runtime.hotspotOpen();
+  const themeFonts = useMemo(() => themeFontVars(project.theme?.fonts), [project.theme?.fonts?.body, project.theme?.fonts?.heading]) as React.CSSProperties;
   const hotspotMark = runtime.hotspotMark();
   // In the phone column an entrance plays when its block scrolls into view
   // (and the timeline has reached it), not while it sits below the fold.
@@ -1019,11 +1020,12 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             e.stopPropagation();
             runtime.hotspotClick((e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
           } : undefined}
-          style={reflow ? slideBackgroundStyle(slide.background) : {
+          style={reflow ? { ...slideBackgroundStyle(slide.background), ...themeFonts } : {
             width: slide.width,
             height: slide.height,
             transform: `scale(${scale})`,
-            ...slideBackgroundStyle(slide.background)
+            ...slideBackgroundStyle(slide.background),
+            ...themeFonts
           }}
         >
         {hotspotMark && !reflow && (

@@ -43,7 +43,7 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   // ref points at the inner content element (normal block flow), so animated
   // word/letter spans flow inline; the outer .text-block handles valign.
   return (
-    <div className="text-block" style={textStyle(props)}>
+    <div className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)}>
       <div ref={ref} className="text-content" style={textContentStyle(props)} />
     </div>
   );

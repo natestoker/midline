@@ -808,7 +808,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   if (b.type === 'text') {
     const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
     const spec = {
-      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || DEFAULT_FONT),
+      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || ctx.project.theme?.fonts?.body || DEFAULT_FONT),
       align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
       lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
       // Midline pads a text block by 8px unless it has margins of its own;

@@ -1,5 +1,6 @@
 import { copySelectedStyle, pasteStyle } from './formatPainter';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { themeFontVars } from '../shared/fonts';
 import { Scaled } from '../shared/Scaled';
 import type { Block, Layer, ShapeProps } from '../schema/types';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
@@ -255,6 +256,7 @@ export function EditorCanvas() {
   const painting = useUiStore((s) => !!s.painterSourceId);
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
+  const themeFonts = useProjectStore((s) => s.project.theme?.fonts);
   const select = useProjectStore((s) => s.select);
   const record = useProjectStore((s) => s.record);
   const showGrid = useUiStore((s) => s.showGrid);
@@ -892,6 +894,7 @@ export function EditorCanvas() {
         <div
           className="stage"
           style={{
+            ...(themeFontVars(themeFonts) as CSSProperties),
             width: slide.width,
             height: slide.height,
             transform: `scale(${activeScale})`,
