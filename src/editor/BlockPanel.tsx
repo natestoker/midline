@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { BLOCKS } from '../blocks/registry';
-import { Field, NumberInput, Row, SelectInput, TextInput } from './fields';
+import { CheckboxInput, Field, NumberInput, Row, SelectInput, TextInput } from './fields';
 import { EffectsPanel } from './EffectsPanel';
 import { AnimatePanel } from './AnimatePanel';
 import { BlockAudioSection } from './BlockAudioSection';
@@ -119,9 +119,29 @@ function PropertiesTab() {
         </Field>
       </Section>
 
+      <DragSection block={block} />
+
       <Section id="audio" title="Audio" keywords="sound narration" summary={block.audio?.src ? 'Attached' : 'None'}>
         <BlockAudioSection block={block} />
       </Section>
     </div>
+  );
+}
+
+// Drag options, shown once a drag over or drop on trigger drags this block.
+function DragSection({ block }: { block: Block }) {
+  const updateBlock = useProjectStore((s) => s.updateBlock);
+  const dragged = useProjectStore((s) => s.project.slides.some((sl) => sl.triggers.some((t) => (t.event === 'onDragOver' || t.event === 'onDropOn') && t.sourceBlockId === block.id)));
+  if (!dragged) return null;
+  const set = (key: 'returnIfMissed' | 'snap', on: boolean) => updateBlock(block.id, (b) => {
+    const d = { ...b.drag, [key]: on || undefined };
+    b.drag = d.returnIfMissed || d.snap ? d : undefined;
+  });
+  const summary = [block.drag?.returnIfMissed && 'returns if missed', block.drag?.snap && 'snaps'].filter(Boolean).join(', ') || 'stays where dropped';
+  return (
+    <Section id="drag" title="Drag and drop" keywords="drag drop target snap return freeform" summary={summary}>
+      <CheckboxInput label="Return to start if not dropped on a target" checked={!!block.drag?.returnIfMissed} onChange={(v) => set('returnIfMissed', v)} />
+      <CheckboxInput label="Snap to the centre of the target" checked={!!block.drag?.snap} onChange={(v) => set('snap', v)} />
+    </Section>
   );
 }

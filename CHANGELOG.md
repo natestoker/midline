@@ -2940,3 +2940,27 @@ Built-in variables in conditions, the third medium Storyline gap.
   CourseCraft's notes on real files.
 - The condition tray's fields now have accessible names (What to test,
   Comparison, Value).
+
+# 0.2.31-alpha
+
+Drag over and drop on triggers for any object, the fourth medium Storyline
+gap.
+
+- Two new trigger events: **is dragged over** and **is dropped on**, each
+  with the object being dragged and a drop target. An object named as the
+  dragged object in one of these triggers can be dragged in the player;
+  others can't. Drag over runs each time the object comes over its target;
+  drop on runs when it is let go there.
+- **Drag and drop** options on the dragged object (Inspect, Object): return
+  to start if not dropped on one of its targets, and snap to the centre of
+  the target.
+- **Keyboard**: Enter or Space picks the object up, the arrow keys step it
+  between its targets (running drag over), Enter drops it and Escape puts it
+  back. A live region says what happened.
+- Where an object was dragged is kept when the slide resumes on revisit and
+  cleared when it resets. Test course drops objects onto targets that lead
+  on. The Why? panel lists drops.
+- **Storyline files**: Storyline's OnDrop trigger (on the dragged object,
+  targets in `shape > dropLst`, as CourseCraft's notes on real files
+  describe) is read and written. Drag over is written as `OnDragOver` by
+  analogy; no sample file has one yet, so it needs opening in Storyline.

@@ -36,6 +36,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | Storyline | Midline |
 | --- | --- |
 | When the user clicks / hovers / double-clicks | onClick / onHover / onDoubleClick |
+| When the user drops an object on / drags it over | onDropOn / onDragOver, one trigger per target |
 | When the timeline starts on a slide | Slide loads |
 | When the timeline starts on a layer | A layer is shown |
 | When the timeline starts on an object | Block enters the frame |
@@ -134,6 +135,8 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Drop on triggers (`OnDrop`, on the dragged object, targets in
+  `shape > dropLst`) and drag over triggers (`OnDragOver`, unconfirmed).
 - Conditions on built-in variables (Project.Progress and the others Midline
   knows), pointed at the blank project's own built-in variable. Not yet
   opened in Storyline.

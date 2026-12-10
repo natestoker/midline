@@ -1761,7 +1761,7 @@ select.input { appearance: auto; }
    clicks meant for content underneath. Native interactive elements inside
    any block re-enable themselves. */
 .player-block { pointer-events: none; }
-.player-block.clickable { pointer-events: auto; }
+.player-block.clickable, .player-block.draggable { pointer-events: auto; }
 .player-block :is(button, input, textarea, select, video, audio, a) {
   pointer-events: auto;
 }
@@ -2721,6 +2721,9 @@ select.input { appearance: auto; }
   flex: none;
 }
 .player-menu-item.active .player-menu-label { color: var(--accent); }
+.player-block.draggable { cursor: grab; }
+.player-block.draggable:active, .player-block.dragging { cursor: grabbing; z-index: 20; }
+.player-block.dragging { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .player-menu-scene {
   font-size: 12px;
   font-weight: 600;

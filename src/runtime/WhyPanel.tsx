@@ -50,6 +50,7 @@ function headline(project: Project, e: WhyEvent): string {
     case 'submit': return 'You pressed Submit';
     case 'next': return 'You pressed Next';
     case 'back': return 'You pressed Back';
+    case 'drop': return e.targetId ? `You dropped ${findBlockName(project, e.blockId)} on ${findBlockName(project, e.targetId)}` : `You dropped ${findBlockName(project, e.blockId)} on nothing`;
   }
 }
 
@@ -57,7 +58,7 @@ function blockedText(project: Project, e: WhyEvent): string | null {
   const b = e.blocked;
   if (!b) return null;
   if (b.reason === 'disabled') return 'Nothing ran: this object is disabled, so it ignores clicks.';
-  if (b.reason === 'noTrigger') return 'Nothing ran: this object has no click trigger.';
+  if (b.reason === 'noTrigger') return e.what === 'drop' ? 'Nothing ran: no drop on trigger names this target.' : 'Nothing ran: this object has no click trigger.';
   const slide = project.slides.find((s) => s.id === e.slideId);
   const layer = slide?.layers.find((l) => l.id === b.layerId);
   return `Nothing ran: layer ${layer ? `"${layer.name}"` : 'above it'} covers the slide and takes the clicks until it is hidden.`;

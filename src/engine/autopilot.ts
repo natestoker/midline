@@ -179,6 +179,15 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
       continue;
     }
 
+    // Then a drop that leads on, as a learner dragging an object onto its target.
+    const drop = s.triggers.find((t) => t.enabled !== false && t.event === 'onDropOn' && t.sourceBlockId && t.targetBlockId && forward(t)
+      && !clicked.has(`${s.id}:drop:${t.id}`) && visibleBlocks(s).some((b) => b.id === t.sourceBlockId));
+    if (drop) {
+      clicked.add(`${s.id}:drop:${drop.id}`);
+      rt.dropBlock(drop.sourceBlockId!, drop.targetBlockId!);
+      continue;
+    }
+
     // Nothing left to do here.
     const last = rt.neighborSlideId(s.id, 1) === null;
     ending = last || rt.isCompleted() ? 'finished' : 'stuck';

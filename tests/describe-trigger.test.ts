@@ -27,6 +27,9 @@ const d = (tr: any) => describeTrigger(tr, slide, project);
 eq('click, show layer, number condition',
   d(t('onClick', [{ type: 'showLayer', layerId: 'l1' }], { sourceBlockId: 'b1', conditions: [{ variableId: 'v1', operator: 'gte', value: 80 }] })),
   'Show layer Feedback when Submit is clicked, if Score is at least 80.');
+eq('dropped on a target',
+  d(t('onDropOn', [{ type: 'showLayer', layerId: 'l1' }], { sourceBlockId: 'b2', targetBlockId: 'b1' })),
+  'Show layer Feedback when Hint is dropped on Submit.');
 eq('go to a scene by name',
   d(t('onClick', [{ type: 'goToScene', sceneId: 'sc1' }], { sourceBlockId: 'b1' })),
   'Go to scene Module 2 when Submit is clicked.');
@@ -102,8 +105,8 @@ const ACTIONS: any[] = [
 ];
 const EVENTS = ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onBlockEnters', 'onAnimationComplete', 'onSlideLoad', 'onTimelineStart',
   'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll', 'onMediaEnd', 'onLoseFocus',
-  'onRightClick', 'onMouseLeaveSlide', 'onSwipe', 'onTimelineTime'];
-const all = [...ACTIONS.map((a) => d(t('onClick', [a], { sourceBlockId: 'b1' }))), ...EVENTS.map((e) => d(t(e, [{ type: 'nextSlide' }], { sourceBlockId: 'b1', layerId: 'l1', cueId: 'c1', key: 'a' })))];
+  'onRightClick', 'onMouseLeaveSlide', 'onSwipe', 'onTimelineTime', 'onDragOver', 'onDropOn'];
+const all = [...ACTIONS.map((a) => d(t('onClick', [a], { sourceBlockId: 'b1' }))), ...EVENTS.map((e) => d(t(e, [{ type: 'nextSlide' }], { sourceBlockId: 'b1', targetBlockId: 'b2', layerId: 'l1', cueId: 'c1', key: 'a' })))];
 eq('every action and event gives a full sentence', all.filter((s) => !/^[A-Z].+\.$/.test(s)), []);
 eq('no ids, arrows or em dashes in any sentence', all.filter((s) => /\b(b\d|l\d|s\d|v\d|c1)\b|→|—|undefined/.test(s)), []);
 

@@ -1511,6 +1511,12 @@ function convertTrigger(
     }
     case 'OnMouseOver': case 'OnHover': case 'OnMouseHover': return perSource('onHover', ownerBlocks);
     case 'OnDoubleClick': return perSource('onDoubleClick', ownerBlocks);
+    case 'OnDrop': case 'OnDragOver': {
+      // The owner is the dragged object; shape > dropLst names the targets.
+      const ev = event === 'OnDrop' ? 'onDropOn' : 'onDragOver';
+      const tgs = kids(kid(kid(data, 'shape'), 'dropLst'), 'g').flatMap((g) => targets(g.textContent)).filter((id, i, all) => all.indexOf(id) === i);
+      return ownerBlocks.flatMap((src) => tgs.filter((tg) => tg !== src).map((tg) => one({ event: ev, sourceBlockId: src, targetBlockId: tg })));
+    }
     case 'OnAnimationComplete': return perSource('onAnimationComplete', ownerBlocks.slice(0, 1));
     case 'OnStart':
       if (owner.kind === 'shape') return perSource('onBlockEnters', ownerBlocks.slice(0, 1));
