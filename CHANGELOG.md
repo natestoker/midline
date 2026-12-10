@@ -3117,3 +3117,12 @@ British spellings. Nothing else changes.
   text color, against the solid shape directly under the text or the
   slide's color or gradient (the worse end). Text over a picture or video,
   or on a see-through color, is skipped rather than guessed.
+
+# 0.2.41-alpha
+
+- **Word storyboard** (File menu and command search), like Storyline's
+  Publish > Word. One .docx with a section per slide, under its scene: the
+  text on screen as plain text, the right answers of its questions (quiz
+  blocks and freeform questions), its notes and its triggers as plain
+  sentences. Made for SME review, so it has no ids. Slide pictures are not
+  in it yet.
