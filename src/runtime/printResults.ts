@@ -4,10 +4,10 @@ import type { Project } from '../schema/types';
 import type { QuestionResult } from '../engine/runtime';
 import { passingScoreOf } from '../engine/scoring';
 import { blockDisplayName } from '../shared/blockName';
+import { fmt, playerLabels } from './playerLabels';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
-const RESULT_WORDS: Record<QuestionResult['result'], string> = { correct: 'Correct', incorrect: 'Incorrect', unanswered: 'Not answered' };
 
 // The question's own wording when it has one, otherwise the slide's name.
 export function questionLabel(project: Project, q: QuestionResult): string {
@@ -25,20 +25,24 @@ export function questionLabel(project: Project, q: QuestionResult): string {
 }
 
 export function resultsPrintHtml(project: Project, score: number | null, results: QuestionResult[], when = new Date()): string {
+  const L = playerLabels(project.player);
+  const words: Record<QuestionResult['result'], string> = { correct: L.correct, incorrect: L.incorrect, unanswered: L.notAnswered };
+  const lang = project.player?.language || 'en';
+  const title = esc(fmt(L.results, { title: project.title || 'Course' }));
   const pass = passingScoreOf(project);
   const passed = score !== null && score >= pass;
-  const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${RESULT_WORDS[q.result]}</td></tr>`).join('');
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(project.title || 'Course')} results</title><style>
+  const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${words[q.result]}</td></tr>`).join('');
+  return `<!DOCTYPE html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${title}</title><style>
 body{font:14px/1.5 system-ui,sans-serif;color:#1c211d;margin:32px}
 h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}
 table{border-collapse:collapse;width:100%;margin-top:16px}
 th,td{border-bottom:1px solid #ccd;padding:6px 8px;text-align:left;vertical-align:top}
 .correct{color:#1b7f4b}.incorrect{color:#b42318}.unanswered{color:#5b6660}
 </style></head><body>
-<h1>${esc(project.title || 'Course')} results</h1>
+<h1>${title}</h1>
 <p>${when.toLocaleString()}</p>
-<p><strong>Score: ${score === null ? 'not scored yet' : `${score}%`}</strong> (pass mark ${pass}%)${score === null ? '' : passed ? ' Passed.' : ' Not passed.'}</p>
-${results.length ? `<table><thead><tr><th>#</th><th>Question</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No questions.</p>'}
+<p><strong>${esc(fmt(L.score, { score: score === null ? L.notScored : `${score}%` }))}</strong> ${esc(fmt(L.passMark, { pass }))}${score === null ? '' : ` ${esc(passed ? L.passed : L.notPassed)}`}</p>
+${results.length ? `<table><thead><tr><th>#</th><th>${esc(L.question)}</th><th>${esc(L.result)}</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>${esc(L.noQuestions)}</p>`}
 </body></html>`;
 }
 
