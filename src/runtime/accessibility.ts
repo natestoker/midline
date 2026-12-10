@@ -30,7 +30,10 @@ export interface AccProps {
 const INTERACTIVE = new Set<string>([
   'multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry',
   'flashcards', 'tabs', 'slider', 'checklist', 'scenario', 'labeledGraphic', 'marker',
-  'video', 'audio', 'results', 'varDisplay', 'progress', 'timer', 'code', 'hotspot', 'button', 'likert'
+  'video', 'audio', 'results', 'varDisplay', 'progress', 'timer', 'code', 'hotspot', 'button', 'likert',
+  // A group is a container: each item inside decides for itself, so hiding
+  // the group would hide all of them.
+  'group'
 ]);
 
 // Decide screen-reader exposure. Default: expose interactive blocks and any

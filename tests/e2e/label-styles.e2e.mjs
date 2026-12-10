@@ -7,7 +7,11 @@ const page = await editorPage(browser);
 
 async function insert(label) {
   await page.locator('.ribbon-tab', { hasText: 'Insert' }).click();
-  await page.locator('.rbn-mbtn', { hasText: label }).first().click();
+  if (label === 'Tabs') {
+    // Tabs sits in the Panels menu with the scrolling panel.
+    await page.locator('.rbn-mbtn', { hasText: 'Panels' }).click();
+    await page.getByRole('menuitem', { name: 'Tabs', exact: true }).click();
+  } else await page.locator('.rbn-mbtn', { hasText: label }).first().click();
   await page.waitForTimeout(400);
 }
 const section = (title) => page.locator('.panel-scroll').locator(`xpath=.//h4[contains(., "${title}")]/following-sibling::*[position()<=6]`);
