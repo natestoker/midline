@@ -453,7 +453,10 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       const target = kbDrag.i >= 0 ? targets[kbDrag.i] : null;
       setKbDrag(null);
       runtime.dropBlock(id, target);
-      setDragMsg(target ? `Dropped ${nameOf(id)} on ${nameOf(target)}` : `Dropped ${nameOf(id)}`);
+      // A question's item can be sent back (a wrong target, when only the
+      // right one takes it).
+      const bounced = Boolean(target) && runtime.isQuestionDrag(id) && runtime.droppedTarget(id) !== target;
+      setDragMsg(bounced ? `${nameOf(id)} went back to its start` : target ? `Dropped ${nameOf(id)} on ${nameOf(target)}` : `Dropped ${nameOf(id)}`);
       return true;
     }
     if (e.key === 'Escape') {

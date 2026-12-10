@@ -948,8 +948,27 @@ export interface SlideQuestionChoice {
   points?: number;     // pickOne, pickMany, hotspot with scoreByChoice
   feedbackLayerId?: string; // a layer shown when this choice was picked
 }
+// Drag and drop options, after Storyline's Drag & Drop Options dialog.
+// free: stays where it was let go. center: every item on the target's
+// center. stackOffset: a small fan (the default). stackRandom: a loose pile.
+// tile: side by side inside the target.
+export type DropSnap = 'free' | 'center' | 'stackOffset' | 'stackRandom' | 'tile';
+export interface SlideDragOptions {
+  // Show the drag items one at a time, in choice order.
+  oneAtATime?: boolean;
+  // An item goes back to its start unless it lands on: any target (the
+  // default), or its own correct target. never: it stays where it was let go.
+  returnTo?: 'any' | 'correct' | 'never';
+  snap?: DropSnap;
+  // A target holds one item: a second one sends the first back.
+  onePerTarget?: boolean;
+  // When an item's Drop Correct / Drop Incorrect state shows: at Submit
+  // (the default, as in Storyline) or as soon as it is dropped.
+  dropStates?: 'submit' | 'drop';
+}
 export interface SlideQuestion {
   kind: SlideQuestionKind;
+  drag?: SlideDragOptions;   // dragDrop
   choices: SlideQuestionChoice[];
   entryBlockId?: string;     // textEntry: the text entry block
   answers?: string[];        // textEntry: accepted answers

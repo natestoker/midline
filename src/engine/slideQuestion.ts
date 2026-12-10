@@ -65,6 +65,8 @@ export function questionProblems(slide: Slide): string[] {
     else if (!q.choices.some((c) => c.targetId)) out.push('no drag item has a target');
     if (q.choices.some((c) => c.targetId === c.blockId)) out.push('a drag item is its own target');
     if (q.choices.some((c) => q.choices.some((d) => d.targetId === c.blockId))) out.push('a drag item is also a drop target');
+    const owned = q.choices.map((c) => c.targetId).filter(Boolean);
+    if (q.drag?.onePerTarget && new Set(owned).size < owned.length) out.push('two drag items belong on the same target, but each target holds one item');
   }
   if (q.kind === 'textEntry') {
     const entry = q.entryBlockId ? blocks.get(q.entryBlockId) : undefined;

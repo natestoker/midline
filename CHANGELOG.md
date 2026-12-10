@@ -3368,3 +3368,24 @@ Storyline's JavaScript API.
   named button.
 - Not done yet: `addToTimeline()` plays the animation but it does not
   follow the seekbar.
+
+# 0.2.54-alpha
+
+Drag and drop options.
+
+- A drag and drop question (Slide inspector, Question) has Storyline's
+  Drag & Drop Options: how a dropped item sits (a small fan, a loose pile,
+  side by side in the target, on the center, or where it was let go),
+  whether a target holds one item (a second one sends the first back),
+  when an item goes back to its start (unless it lands on any target, only
+  on its right target, or never), and showing the items one at a time.
+- Drag items change to their Drop Correct and Drop Incorrect states by
+  themselves, after Submit (the default, as in Storyline) or as soon as
+  they are dropped. An item and the target under it show their Drag Over
+  state while it is dragged across. States a .story brings in under those
+  names work with no setup, and "Add correct and incorrect looks" gives
+  the items a green and a red look.
+- Test course answers these questions with every option on, and the
+  question check flags two items that belong on a target that holds one.
+- Not done yet: the options are not written to or read from a .story
+  (their XML is not known); the export says so.
