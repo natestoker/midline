@@ -1,7 +1,9 @@
+import type { BankGroup } from '../schema/types';
 import { uid } from '../schema/factory';
 import { useProjectStore } from '../state/projectStore';
 import { CheckboxInput, Field, NumberInput, TextInput } from './fields';
 import { Lucide } from './lucide';
+import { bankWant } from '../engine/banks';
 
 // Question banks: pick which slides belong to a pool, how many each learner
 // gets, and whether they come in random order. The draw is made per learner
@@ -14,6 +16,8 @@ export function BanksEditor() {
 
   const edit = (id: string, fn: (b: NonNullable<typeof project.banks>[number]) => void, history = true) =>
     mutate((p) => { const b = p.banks?.find((x) => x.id === id); if (b) fn(b); }, history);
+  const editGroup = (bankId: string, groupId: string, fn: (g: BankGroup) => void, history = true) =>
+    edit(bankId, (b) => { const g = b.groups?.find((x) => x.id === groupId); if (g) fn(g); }, history);
 
   return (
     <div>
@@ -25,7 +29,9 @@ export function BanksEditor() {
       {banks.length === 0 && <p className="empty-note">No banks yet.</p>}
       {banks.map((bank) => {
         const members = new Set(bank.slideIds);
-        const inCourse = bank.slideIds.filter((id) => slides.some((s) => s.id === id)).length;
+        const liveIds = bank.slideIds.filter((id) => slides.some((s) => s.id === id));
+        const inCourse = liveIds.length;
+        const groups = bank.groups ?? [];
         return (
           <div key={bank.id} className="variable-card bank-card">
             <div className="trigger-row">
@@ -35,10 +41,39 @@ export function BanksEditor() {
                 onClick={() => mutate((p) => { p.banks = (p.banks ?? []).filter((b) => b.id !== bank.id); })}
               ><Lucide name="trash-2" size={14} /></button>
             </div>
-            <Field label="Slides each learner gets">
-              <NumberInput value={bank.draw} min={0} max={Math.max(inCourse, 1)} onChange={(v) => edit(bank.id, (b) => { b.draw = Math.max(0, Math.floor(v)); }, false)} />
-            </Field>
-            <p className="hint">0 means all {inCourse} of them. Now: {bank.draw > 0 && bank.draw < inCourse ? `${bank.draw} of ${inCourse}` : `all ${inCourse}`}.</p>
+            {groups.length === 0 ? (
+              <>
+                <Field label="Slides each learner gets">
+                  <NumberInput value={bank.draw} min={0} max={Math.max(inCourse, 1)} onChange={(v) => edit(bank.id, (b) => { b.draw = Math.max(0, Math.floor(v)); }, false)} />
+                </Field>
+                <p className="hint">0 means all {inCourse} of them. Now: {bank.draw > 0 && bank.draw < inCourse ? `${bank.draw} of ${inCourse}` : `all ${inCourse}`}.</p>
+              </>
+            ) : (
+              <p className="hint bank-total">Each learner gets {bankWant(bank, liveIds)} of {inCourse}: the count from each group below, plus slides in no group.</p>
+            )}
+            <div className="bank-groups">
+              {groups.map((g) => {
+                const size = g.slideIds.filter((id) => liveIds.includes(id)).length;
+                return (
+                  <div key={g.id} className="trigger-row bank-group">
+                    <TextInput ariaLabel="Group name" value={g.name} onChange={(v) => editGroup(bank.id, g.id, (x) => { x.name = v; }, false)} />
+                    <span className="hint">draw</span>
+                    <NumberInput ariaLabel={`Slides drawn from ${g.name}`} value={g.draw} min={0} max={Math.max(size, 1)} onChange={(v) => editGroup(bank.id, g.id, (x) => { x.draw = Math.max(0, Math.floor(v)); }, false)} />
+                    <span className="hint">of {size}</span>
+                    <button
+                      type="button" className="btn btn-ghost btn-icon btn-danger" title="Delete this group (its slides stay in the bank)" aria-label={`Delete group ${g.name}`}
+                      onClick={() => edit(bank.id, (b) => { b.groups = (b.groups ?? []).filter((x) => x.id !== g.id); if (!b.groups.length) b.groups = undefined; })}
+                    ><Lucide name="trash-2" size={14} /></button>
+                  </div>
+                );
+              })}
+              <button
+                type="button" className="btn btn-sm"
+                title="Draw a set number from each group, like a Storyline slide that draws from several banks"
+                onClick={() => edit(bank.id, (b) => { b.groups = [...(b.groups ?? []), { id: uid('grp'), name: `Group ${(b.groups?.length ?? 0) + 1}`, slideIds: [], draw: 0 }]; })}
+              >+ Add group</button>
+              {groups.length > 0 && <p className="hint">Pick each slide's group in the list. Slides in no group are always given; locked slides too.</p>}
+            </div>
             <CheckboxInput label="Show them in random order" checked={bank.shuffle} onChange={(v) => edit(bank.id, (b) => { b.shuffle = v; })} />
             <p className="hint">The padlock beside a slide locks it in place: every learner gets it, at that spot.</p>
             <div className="check-list bank-slides">
@@ -57,6 +92,23 @@ export function BanksEditor() {
                       })}
                     />
                     {i + 1}. {s.name}{owner ? ` (in ${owner.name})` : ''}
+                    {members.has(s.id) && groups.length > 0 && (
+                      <select
+                        className="input bank-group-pick"
+                        aria-label={`Group for ${s.name}`}
+                        value={groups.find((g) => g.slideIds.includes(s.id))?.id ?? ''}
+                        onClick={(e) => e.preventDefault()}
+                        onChange={(e) => { const to = e.target.value; edit(bank.id, (b) => {
+                          for (const g of b.groups ?? []) {
+                            g.slideIds = g.slideIds.filter((id) => id !== s.id);
+                            if (g.id === to) g.slideIds = b.slideIds.filter((id) => id === s.id || g.slideIds.includes(id));
+                          }
+                        }); }}
+                      >
+                        <option value="">No group</option>
+                        {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                      </select>
+                    )}
                     {members.has(s.id) && (
                       <button
                         type="button"

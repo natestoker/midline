@@ -180,7 +180,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -207,6 +207,7 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   openLightbox: { verb: 'open lightbox', icon: 'maximize', group: G_NAV, params: ['lightbox'] },
   closeLightbox: { verb: 'close lightbox', icon: 'x', group: G_NAV, params: [] },
   openUrl: { verb: 'open URL', icon: 'link', group: G_NAV, params: ['url'] },
+  openFile: { verb: 'open file', icon: 'file-text', group: G_NAV, params: ['resource'] },
   sendEmail: { verb: 'send email to', icon: 'mail', group: G_NAV, params: ['email'] },
   completeCourse: { verb: 'complete course', icon: 'circle-check', group: G_NAV, params: [] },
   exitCourse: { verb: 'exit course', icon: 'log-out', group: G_NAV, params: [] },
@@ -353,6 +354,7 @@ export function TriggersPanel() {
       case 'pulseBlock': return { type, blockId: '', emphasis: 'pulse' };
       case 'seekTimeline': return { type, seconds: 0 };
       case 'openUrl': return { type, url: 'https://' };
+      case 'openFile': return { type, resourceId: project.resources?.[0]?.id ?? '' };
       case 'sendEmail': return { type, to: '' };
       case 'executeJs': return { type, code: '// forge.setVariable("name", value); forge.nextSlide();\n' };
       case 'closeLightbox': return { type };
@@ -478,6 +480,12 @@ export function TriggersPanel() {
       case 'emphasis': return { text: String(anyA.emphasis) };
       case 'seconds': return { text: `${Number(anyA.seconds)}s` };
       case 'url': { const u = String(anyA.url ?? ''); return u.length > 2 && u !== 'https://' ? { text: u } : { text: 'enter URL…', empty: true }; }
+      case 'resource': {
+        const id = String(anyA.resourceId ?? '');
+        if (!id) return { text: 'choose file…', empty: true };
+        const r = project.resources?.find((x) => x.id === id);
+        return r ? { text: r.title } : { text: 'deleted file', deleted: true };
+      }
       case 'code': return { text: 'edit code' };
       case 'email': { const to = String(anyA.to ?? '').trim(); return to ? { text: to } : { text: 'enter address…', empty: true }; }
       case 'math': {
@@ -870,6 +878,33 @@ export function TriggersPanel() {
               </div>
             </Tray>
           );
+        case 'resource': {
+          const files = project.resources ?? [];
+          const addFile = (file: File) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const id = uid('res');
+              mutate((p) => { p.resources = [...(p.resources ?? []), { id, title: file.name, url: String(reader.result) }]; });
+              setAction(t.id, ai, { resourceId: id });
+            };
+            reader.readAsDataURL(file);
+          };
+          return (
+            <Tray title="File to open" onClose={close}>
+              <div className="tp-form">
+                <select className="input" aria-label="File to open" value={String(anyA.resourceId ?? '')} onChange={(e) => setAction(t.id, ai, { resourceId: e.target.value })}>
+                  <option value="" disabled>{files.length ? 'Choose a file' : 'No files yet'}</option>
+                  {files.map((r) => <option key={r.id} value={r.id}>{r.title}{r.url ? '' : ' (no file)'}</option>)}
+                </select>
+                <label className="btn btn-sm">
+                  <Lucide name="upload" size={14} /> Add a file
+                  <input type="file" hidden aria-label="Add a file to open" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) addFile(f); }} />
+                </label>
+                <p className="tp-tray-note">The file is packed into the course and listed under Course settings, Resources. PDFs and pictures open in a new tab; other files download.</p>
+              </div>
+            </Tray>
+          );
+        }
         case 'email':
           return (
             <Tray title="Email" onClose={close}>

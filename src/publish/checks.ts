@@ -1,4 +1,5 @@
 import { phoneLayoutFor } from '../runtime/phoneLayout';
+import { bankWant } from '../engine/banks';
 import type { Block, Project, Slide } from '../schema/types';
 import { gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
@@ -137,7 +138,7 @@ export function learnerSlideCount(project: Project): number {
   for (const bank of project.banks ?? []) {
     const members = bank.slideIds.filter((id) => exists.has(id) && !lightbox.has(id) && !claimed.has(id));
     members.forEach((id) => claimed.add(id));
-    const want = bank.draw > 0 && bank.draw < members.length ? Math.max(bank.draw, (bank.locked ?? []).filter((id) => members.includes(id)).length) : members.length;
+    const want = bankWant(bank, members);
     left += members.length - Math.min(members.length, want);
   }
   return Math.max(1, project.slides.length - lightbox.size - left);
@@ -289,14 +290,19 @@ export function runChecks(project: Project, target: string): Check[] {
   for (const bank of project.banks ?? []) {
     const live = bank.slideIds.filter((id) => project.slides.some((s) => s.id === id));
     if (live.length === 0) out.push({ sev: 'warn', title: `Question bank "${bank.name}" is empty`, detail: 'Add slides to it or delete it.' });
-    else if (bank.draw > live.length) out.push({ sev: 'warn', title: `"${bank.name}" draws ${bank.draw} but has only ${live.length} slides`, detail: 'Learners will get all of them.' });
+    else if (!bank.groups?.length && bank.draw > live.length) out.push({ sev: 'warn', title: `"${bank.name}" draws ${bank.draw} but has only ${live.length} slides`, detail: 'Learners will get all of them.' });
+    for (const g of bank.groups ?? []) {
+      const inGroup = g.slideIds.filter((id) => live.includes(id)).length;
+      if (!inGroup) out.push({ sev: 'warn', title: `Group "${g.name}" in "${bank.name}" has no slides`, detail: 'Pick slides for it or delete it.' });
+      else if (g.draw > inGroup) out.push({ sev: 'warn', title: `Group "${g.name}" in "${bank.name}" draws ${g.draw} but has only ${inGroup} slides`, detail: 'Learners will get all of them.' });
+    }
     for (const id of live) {
       const first = seenInBank.get(id);
       if (first) out.push({ sev: 'warn', title: `A slide is in two banks ("${first}" and "${bank.name}")`, detail: 'It counts for the first bank only.', fix: { label: 'Go to slide', slideId: id } });
       else seenInBank.set(id, bank.name);
     }
   }
-  if ((project.banks ?? []).some((b) => b.draw > 0 && b.draw < b.slideIds.length)) {
+  if ((project.banks ?? []).some((b) => bankWant(b, b.slideIds) < b.slideIds.length)) {
     out.push({ sev: 'pass', title: 'Question banks draw a random selection per learner', detail: 'The score counts only the questions each learner is given.' });
   }
 

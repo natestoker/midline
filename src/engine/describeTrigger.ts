@@ -104,6 +104,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'openLightbox': return `open ${slideName(a.slideId)} as a lightbox`;
       case 'closeLightbox': return 'close the lightbox';
       case 'openUrl': return a.url ? `open ${a.url}` : 'open a link (no address set)';
+      case 'openFile': {
+        const r = project.resources?.find((x) => x.id === a.resourceId);
+        return r ? `open the file "${r.title}"${r.url ? '' : ' (no file attached)'}` : 'open a file (none chosen)';
+      }
       case 'sendEmail': return a.to?.trim() ? `start an email to ${a.to.trim()}${a.subject ? ` with the subject "${a.subject}"` : ''}` : 'start an email (no address set)';
       case 'completeCourse': return 'complete the course';
       case 'exitCourse': return 'exit the course';

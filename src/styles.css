@@ -993,6 +993,7 @@ select.input { appearance: auto; }
 .templates-section { border-top: 1px solid var(--border); padding: 8px 6px; display: flex; flex-direction: column; gap: var(--sp-1); }
 .templates-header { color: var(--muted); font-family: var(--mono); font-size: var(--fs-micro); text-transform: uppercase; letter-spacing: 0.6px; padding: 0 4px 2px; }
 .template-item { display: flex; align-items: center; gap: var(--sp-1); }
+.template-usage { flex: none; font-family: var(--mono); font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
 .template-insert {
   flex: 1; text-align: left; padding: 5px 8px; border-radius: var(--r-md);
   border: 1px dashed var(--border); background: transparent; color: var(--text);
@@ -1607,7 +1608,7 @@ select.input { appearance: auto; }
 .player-inspector-val.state-disabled, .player-inspector-val.state-hidden { color: #f0a35e; }
 /* Why? panel (Preview only): which triggers ran after each click. Shares
    the inspector's box; sits left of the Live values button. */
-.player-why-btn {
+.player-why-btn, .player-console-btn {
   position: absolute;
   top: 10px;
   right: 118px;
@@ -1621,7 +1622,8 @@ select.input { appearance: auto; }
   cursor: pointer;
   font-family: var(--mono);
 }
-.player-why-btn:hover, .player-why-btn.on { border-color: var(--accent); color: var(--accent); }
+.player-console-btn { right: 182px; }
+.player-why-btn:hover, .player-why-btn.on, .player-console-btn:hover, .player-console-btn.on { border-color: var(--accent); color: var(--accent); }
 .player-why { width: min(380px, 88%); }
 .player-why-body { font-family: var(--content); font-size: 12px; gap: 10px; }
 .player-why-event { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; opacity: 0.72; }
@@ -1711,7 +1713,23 @@ select.input { appearance: auto; }
   background: transparent; color: var(--text); cursor: pointer;
 }
 .player-extra-btn:hover { border-color: var(--border); }
-.player-extra-btn:focus-visible, .player-speed:focus-visible, .player-volume:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.player-extra-btn:focus-visible, .player-speed:focus-visible, .player-volume:focus-visible { outline: 2px solid var(--player-focus, var(--accent)); outline-offset: 2px; }
+/* Learner accessibility menu (Course settings > Player > Accessibility). */
+.player-a11y { position: relative; display: flex; }
+.player-a11y-panel {
+  position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 30;
+  display: flex; flex-direction: column; gap: 8px; min-width: 190px;
+  padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.player-a11y-panel label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+.player-a11y-panel input { accent-color: var(--accent); }
+.player-a11y-panel input:focus-visible { outline: 2px solid var(--player-focus, var(--accent)); outline-offset: 2px; }
+.player.reduce-motion .player-stage *, .player.reduce-motion .player-stage *::before, .player.reduce-motion .player-stage *::after {
+  animation-duration: 0.01s !important; animation-iteration-count: 1 !important; transition-duration: 0.01s !important;
+}
+.player.big-captions .player-captions { font-size: 26px !important; max-width: 92%; }
 .player-extra-btn.on { color: var(--accent); }
 .player-volume { width: 72px; accent-color: var(--accent); }
 .player-speed {
@@ -2557,7 +2575,7 @@ select.input { appearance: auto; }
 .check-item input { accent-color: var(--accent); }
 
 .player-block:focus-visible {
-  outline: 3px solid #3ddc97;
+  outline: 3px solid var(--player-focus, #3ddc97);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -3727,6 +3745,7 @@ select.input { appearance: auto; }
   color: var(--accent);
   background: var(--border-soft);
 }
+.tl-acc-btn.off { opacity: 0.45; }
 .tl-row-action-btn:disabled {
   opacity: 0.25;
   cursor: default;
@@ -4701,4 +4720,32 @@ label.cs-line { cursor: default; }
 
 .bank-slides .check-item { display: flex; align-items: center; gap: var(--sp-1); }
 .bank-lock { margin-left: auto; opacity: 0.55; }
+.bank-group-pick { margin-left: auto; width: auto; max-width: 130px; padding-block: 0; }
+.bank-group-pick + .bank-lock { margin-left: 0; }
+.bank-groups { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-2); }
+.bank-group { align-items: center; gap: var(--sp-1); }
+.bank-group .input-number { width: 64px; }
 .bank-lock.on { opacity: 1; color: var(--accent); }
+
+/* Preview console (debug dock). Player chrome, so it keeps the dark look. */
+.player-console-actions { display: flex; align-items: center; gap: 6px; }
+.player-console-clear, .player-console-run {
+  height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); font-size: 12px; cursor: pointer;
+}
+.player-console-clear:disabled, .player-console-run:disabled { opacity: 0.5; cursor: default; }
+.player-console-clear:focus-visible, .player-console-run:focus-visible, .player-console-input textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.player-console-log { list-style: none; margin: 0; padding: 6px 0; flex: 1; min-height: 0; overflow-y: auto; font-family: var(--mono); font-size: 12px; }
+.player-console-empty { padding: 6px 12px; color: var(--muted); font-family: var(--content); }
+.player-console-line { display: flex; gap: 6px; padding: 3px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); color: var(--text); }
+.player-console-mark { flex: none; width: 10px; color: var(--muted); }
+.player-console-text { white-space: pre-wrap; word-break: break-word; }
+.player-console-line.con-error { color: #ff9b8f; background: rgba(255, 90, 70, 0.08); }
+.player-console-line.con-warn { color: #f0c36e; }
+.player-console-line.con-result { color: #a9c7ff; }
+.player-console-input { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); align-items: flex-end; }
+.player-console-input textarea {
+  flex: 1; resize: vertical; min-height: 36px; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--border);
+  background: #0e110e; color: var(--text); font-family: var(--mono); font-size: 12px;
+}
+.player-console-badge { margin-left: 6px; padding: 0 5px; border-radius: 8px; background: #d9534f; color: #fff; font-size: 10px; font-weight: 700; }

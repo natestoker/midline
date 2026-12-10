@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { Project } from '../schema/types';
 import { swipeDirection } from './swipe';
 import { Runtime } from '../engine/runtime';
-import { createForge, runAuthorJs } from '../engine/forge';
+import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
+import { JsConsole } from './JsConsole';
 import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lightbox } from './Lightbox';
@@ -34,6 +35,22 @@ import { parseVtt, cueAt, captionCss } from './captions';
 
 import type { TrackingAdapter } from '../tracking/adapter';
 
+
+// Learner accessibility choices, remembered per browser.
+interface A11yPrefs { keyShortcuts: boolean; reduceMotion: boolean; bigCaptions: boolean }
+const A11Y_KEY = 'midline.a11y';
+const A11Y_DEFAULTS: A11yPrefs = { keyShortcuts: true, reduceMotion: false, bigCaptions: false };
+function systemReducedMotion(): boolean {
+  try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+function loadA11yPrefs(): A11yPrefs {
+  const base = { ...A11Y_DEFAULTS, reduceMotion: systemReducedMotion() };
+  try {
+    const saved = JSON.parse(localStorage.getItem(A11Y_KEY) ?? 'null');
+    return saved && typeof saved === 'object' ? { ...base, ...saved } : base;
+  } catch { return base; }
+}
+
 export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }: {
   project: Project;
   adapter?: TrackingAdapter;
@@ -42,7 +59,16 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
 }) {
   // One Preview panel at a time: Live values or Why?.
-  const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why'>(null);
+  const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why' | 'console'>(null);
+  // Preview's JavaScript console collects from the start, so output from a
+  // slide's load triggers is there when the author opens it.
+  const [jsLog, setJsLog] = useState<JsLogEntry[]>([]);
+  useEffect(() => {
+    if (!debug) return;
+    setJsLogSink((e) => setJsLog((l) => [...l.slice(-199), e]));
+    return () => setJsLogSink(null);
+  }, [debug]);
+  const jsErrors = jsLog.filter((e) => e.kind === 'error').length;
   // Saved progress waiting on the learner's answer ("Resume" setting = ask).
   const [pendingResume, setPendingResume] = useState<Parameters<Runtime['restoreState']>[0] | null>(null);
   // While the learner hasn't answered the resume prompt, saving writes the
@@ -187,6 +213,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // The learner turned keyboard shortcuts off (WCAG 2.1.4).
+      if (a11yMenuRef.current && !a11yRef.current.keyShortcuts) return;
       if (runtime.keyPress(e.key)) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
@@ -343,6 +371,21 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [rate, setRate] = useState(playbackPrefs.rate);
   const [volume, setVolume] = useState(playbackPrefs.volume);
   const [muted, setMuted] = useState(playbackPrefs.muted);
+  // Learner accessibility choices (Course settings > Player > Accessibility
+  // menu). Kept in the browser so they follow the learner between courses.
+  const [a11y, setA11yState] = useState<A11yPrefs>(loadA11yPrefs);
+  const [a11yOpen, setA11yOpen] = useState(false);
+  const a11yRef = useRef(a11y);
+  a11yRef.current = a11y;
+  const setA11y = (patch: Partial<A11yPrefs>) => setA11yState((cur) => {
+    const next = { ...cur, ...patch };
+    try { localStorage.setItem(A11Y_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
+  const a11yMenuRef = useRef(false);
+  // Without the menu the learner can't switch anything, so only the
+  // system's own reduce-motion choice applies.
+  const reduceMotionNow = project.player?.accessibilityMenu ? a11y.reduceMotion : systemReducedMotion();
   // Autoplay media starts muted so browsers let it play; once the learner
   // touches Mute, their choice reaches autoplay media as well.
   const muteChosenRef = useRef(false);
@@ -445,7 +488,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // A slide's own `transition` overrides the course-wide default when set -
   // the general slide-overrides-global pattern (same as slideTransition
   // itself being the fallback for everything else).
-  const effectiveTransition = slide.transition ?? project.slideTransition ?? 'none';
+  const effectiveTransition = reduceMotionNow ? 'none' : slide.transition ?? project.slideTransition ?? 'none';
   // New slide: forget layer reveal times so its layers start fresh clocks.
   useEffect(() => { layerRevealRef.current.clear(); layerSavedTRef.current.clear(); }, [slide.id]);
 
@@ -600,6 +643,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     return () => { io.disconnect(); revealObserver.current = null; };
   }, [reflow, slide.id]);
   const settings = project.player ?? defaultPlayerSettings();
+  a11yMenuRef.current = Boolean(settings.accessibilityMenu);
+  const a11yOn: A11yPrefs = settings.accessibilityMenu ? a11y : { ...A11Y_DEFAULTS, reduceMotion: reduceMotionNow };
   const swipeOn = Boolean(settings.swipe) && slide.nav?.gestures !== false;
   // Swipe triggers listen even where swipe navigation is off.
   const swipeListen = swipeOn || runtime.hasSwipeTriggers();
@@ -627,7 +672,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const chromeClass =
     `player chrome-${settings.chrome ?? 'dark'} btn-shape-${settings.buttonShape ?? 'rounded'} btn-fill-${settings.buttonStyle ?? 'solid'}` +
     ` btnfx-hover-${settings.buttonHover ?? 'none'} btnfx-emph-${emphasisActive ? (settings.buttonEmphasis ?? 'none') : 'none'}` +
-    (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '');
+    (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
+    (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '');
 
   // Live state inspector (Preview only). Reads straight from the runtime on
   // every render - useSyncExternalStore above re-renders us on any state
@@ -674,7 +720,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} style={{ ['--player-accent' as string]: playerAccent, ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} style={{ ['--player-accent' as string]: playerAccent, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
           onResume={() => { runtime.restoreState(pendingResume); setPendingResume(null); }}
@@ -741,6 +787,16 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               title="See which triggers ran after each click, and why the others didn't"
             >
               Why?
+            </button>
+          )}
+          {debug && (
+            <button
+              className={`player-console-btn ${debugPanel === 'console' ? 'on' : ''}`}
+              onClick={() => setDebugPanel((v) => (v === 'console' ? null : 'console'))}
+              aria-pressed={debugPanel === 'console'}
+              title="See what Execute JavaScript triggers print, and run your own"
+            >
+              Console{jsErrors > 0 && <span className="player-console-badge" aria-label={`${jsErrors} error${jsErrors === 1 ? '' : 's'}`}>{jsErrors}</span>}
             </button>
           )}
           {(resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0) && (
@@ -1073,8 +1129,22 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 <span className="player-seek-idle" />
               </div>
             )}
-            {(settings.volume || settings.speed || settings.fullscreen) && (
+            {(settings.volume || settings.speed || settings.fullscreen || settings.accessibilityMenu) && (
               <div className="player-extras">
+                {settings.accessibilityMenu && (
+                  <div className="player-a11y">
+                    <button className={`player-extra-btn${a11yOpen ? ' on' : ''}`} aria-expanded={a11yOpen} aria-controls="player-a11y-panel" aria-label="Accessibility settings" title="Accessibility settings" onClick={() => setA11yOpen((o) => !o)}>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1" /><path d="m18 19 1-7-6 1" /><path d="m5 8 3-3 5.5 3-2.36 3.5" /><path d="M4.24 14.5a5 5 0 0 0 6.88 6" /><path d="M13.76 17.5a5 5 0 0 0-6.88-6" /></svg>
+                    </button>
+                    {a11yOpen && (
+                      <div id="player-a11y-panel" className="player-a11y-panel" role="group" aria-label="Accessibility settings" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setA11yOpen(false); } }}>
+                        <label><input type="checkbox" checked={a11y.keyShortcuts} onChange={(e) => setA11y({ keyShortcuts: e.target.checked })} /> Keyboard shortcuts</label>
+                        <label><input type="checkbox" checked={a11y.reduceMotion} onChange={(e) => setA11y({ reduceMotion: e.target.checked })} /> Reduce motion</label>
+                        <label><input type="checkbox" checked={a11y.bigCaptions} onChange={(e) => setA11y({ bigCaptions: e.target.checked })} /> Larger captions</label>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {settings.volume && (
                   <>
                     <button className={`player-extra-btn${muted ? ' on' : ''}`} onClick={() => setMuted((m) => !m)} aria-pressed={muted} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
@@ -1117,6 +1187,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           // Preview panels dock beside the slide, which shrinks to fit,
           // instead of covering it.
           <aside className="player-dock" aria-label="Preview tools">
+            {debugPanel === 'console' && (
+              <JsConsole entries={jsLog} onRun={(code) => runConsoleInput(code, createForge(runtime), gsap)} onClear={() => setJsLog([])} onClose={() => setDebugPanel(null)} />
+            )}
             {debugPanel === 'why' && (
               <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />
             )}

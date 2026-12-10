@@ -1,4 +1,5 @@
 import type { Action, Block, Project, Slide, Trigger } from '../schema/types';
+import { bankKeepsAll } from './banks';
 import { SELF_TARGET } from '../schema/types';
 
 // Logic Guard: trigger setups that are valid on paper but don't do what the
@@ -38,11 +39,10 @@ const JUMPS = new Set<Action['type']>(['goToSlide', 'nextSlide', 'prevSlide', 'e
 function staysPut(project: Project, slideId: string): boolean {
   const bank = (project.banks ?? []).find((b) => b.slideIds.includes(slideId));
   if (!bank) return true;
-  const size = bank.slideIds.filter((id) => project.slides.some((s) => s.id === id && !s.lightbox)).length;
+  const members = bank.slideIds.filter((id) => project.slides.some((s) => s.id === id && !s.lightbox));
   // A one-slide bank can't reorder or drop anything (Codex, #16).
-  if (size <= 1) return true;
-  const drawsAll = bank.draw <= 0 || bank.draw >= size;
-  return drawsAll && !bank.shuffle;
+  if (members.length <= 1) return true;
+  return bankKeepsAll(bank, members);
 }
 
 function walk(blocks: Block[]): Block[] {

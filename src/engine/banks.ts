@@ -1,0 +1,73 @@
+import type { QuestionBank } from '../schema/types';
+
+// Question bank drawing, shared by the runtime, the checks and Logic Guard.
+//
+// A bank can split its slides into groups (Storyline's "draw from more than
+// one question bank" on one slide): each group gives its own number of
+// slides, and the bank mixes them together. Without groups the bank draws
+// `draw` slides from all its free (unlocked) members. Locked slides are
+// always in and keep their place.
+
+interface Pool { ids: string[]; draw: number }
+
+// The pools a bank draws from, among its live members, leaving locked slides
+// out. With groups, slides in no group form one more pool that is drawn in
+// full, so a slide is never silently dropped by forgetting to group it.
+export function bankPools(bank: QuestionBank, members: string[]): Pool[] {
+  const locked = new Set(bank.locked ?? []);
+  const free = members.filter((id) => !locked.has(id));
+  const groups = (bank.groups ?? []).filter((g) => g.slideIds.length);
+  if (!groups.length) {
+    const lockedIn = members.length - free.length;
+    const want = bank.draw > 0 && bank.draw < members.length ? Math.max(0, bank.draw - lockedIn) : free.length;
+    return [{ ids: free, draw: want }];
+  }
+  const taken = new Set<string>();
+  const pools: Pool[] = groups.map((g) => {
+    const ids = g.slideIds.filter((id) => free.includes(id) && !taken.has(id));
+    ids.forEach((id) => taken.add(id));
+    return { ids, draw: g.draw > 0 && g.draw < ids.length ? g.draw : ids.length };
+  });
+  const rest = free.filter((id) => !taken.has(id));
+  if (rest.length) pools.push({ ids: rest, draw: rest.length });
+  return pools;
+}
+
+// How many of these members each learner gets, locked ones included.
+export function bankWant(bank: QuestionBank, members: string[]): number {
+  const lockedIn = members.filter((id) => (bank.locked ?? []).includes(id)).length;
+  return Math.min(members.length, lockedIn + bankPools(bank, members).reduce((n, p) => n + Math.min(p.draw, p.ids.length), 0));
+}
+
+// True when every learner gets every member in the authored order.
+export function bankKeepsAll(bank: QuestionBank, members: string[]): boolean {
+  return !bank.shuffle && bankWant(bank, members) >= members.length;
+}
+
+function shuffled<T>(list: T[], rand: () => number): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+// One learner's draw, in the order they see it.
+export function drawBank(bank: QuestionBank, members: string[], rand: () => number = Math.random): string[] {
+  const locked = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
+  let free = bankPools(bank, members).flatMap((p) => shuffled(p.ids, rand).slice(0, p.draw));
+  // Groups mix together: with shuffle on, in random order; otherwise in the
+  // bank's own order.
+  if (bank.shuffle) free = shuffled(free, rand);
+  else free.sort((a, b) => members.indexOf(a) - members.indexOf(b));
+  // Locked slides keep their place in the bank's order; the drawn ones fill
+  // the places around them.
+  const chosen: string[] = [];
+  let k = 0;
+  for (const id of members) {
+    if (locked.has(id)) chosen.push(id);
+    else if (k < free.length) chosen.push(free[k++]);
+  }
+  return chosen;
+}
