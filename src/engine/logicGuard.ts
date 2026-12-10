@@ -69,6 +69,11 @@ const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 function blockWritten(project: Project): Set<string> {
   const ids = new Set(project.slides.flatMap((s) => s.layers.flatMap((l) => walk(l.blocks).map((b) => b.id))));
   const out = new Set<string>();
+  // Blocks bound to a variable (text entry fields, sliders, dials) write it.
+  for (const s of project.slides) for (const l of s.layers) for (const b of walk(l.blocks)) {
+    const bound = (b.props as { variableId?: string }).variableId;
+    if (bound) out.add(bound);
+  }
   for (const v of project.variables) {
     const m = /^[a-z]+_(.+)_(value|correct|done)$/.exec(v.name);
     if (m && ids.has(m[1])) out.add(v.id);

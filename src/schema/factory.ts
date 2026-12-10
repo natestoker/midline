@@ -1,5 +1,5 @@
 import type {
-  MultipleChoiceProps,
+  MultipleChoiceProps, SliderProps,
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
 
@@ -642,6 +642,20 @@ export function makeSurvey(b: Block): void {
   p.feedbackCorrect = 'Thanks, your answer was recorded.';
   p.feedbackIncorrect = '';
   b.name = 'Survey';
+}
+
+// A dial: the slider's knob form. Used by Insert > Slider > Dial.
+export function makeDial(b: Block): void {
+  const p = b.props as SliderProps;
+  p.kind = 'dial';
+  p.label = 'Turn the dial';
+  p.min = 0;
+  p.max = 100;
+  p.step = 5;
+  p.defaultValue = 0;
+  b.w = 200;
+  b.h = 240;
+  b.name = 'Dial';
 }
 
 // A scrolling panel: a group with scroll on, holding a long text block that

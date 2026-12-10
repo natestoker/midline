@@ -1,4 +1,4 @@
-import { makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
+import { makeDial, makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -281,7 +281,10 @@ export function RibbonInsert() {
             <MBtn icon="progress" label="Progress" onClick={() => addBlock('progress')} />
             <MBtn icon="timer" label="Timer" onClick={() => addBlock('timer')} />
             <MBtn icon="code" label="Code" onClick={() => addBlock('code')} />
-            <MBtn icon="slider" label="Slider" onClick={() => addBlock('slider')} />
+            <MenuBtn icon="slider" label="Slider" items={[
+              { label: 'Slider bar', onClick: () => addBlock('slider') },
+              { label: 'Dial', onClick: () => addBlock('slider', makeDial) }
+            ]} />
             <MBtn icon="checklist" label="Checklist" onClick={() => addBlock('checklist')} />
             <MBtn icon="varDisplay" label="Score" onClick={() => addBlock('varDisplay')} />
             <MBtn icon="results" label="Results" onClick={() => addBlock('results')} />

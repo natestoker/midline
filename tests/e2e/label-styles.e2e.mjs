@@ -7,10 +7,12 @@ const page = await editorPage(browser);
 
 async function insert(label) {
   await page.locator('.ribbon-tab', { hasText: 'Insert' }).click();
-  if (label === 'Tabs') {
-    // Tabs sits in the Panels menu with the scrolling panel.
-    await page.locator('.rbn-mbtn', { hasText: 'Panels' }).click();
-    await page.getByRole('menuitem', { name: 'Tabs', exact: true }).click();
+  // Some inserts sit in a ribbon menu: Tabs under Panels, the slider bar
+  // under Slider.
+  const inMenu = { Tabs: ['Panels', 'Tabs'], Slider: ['Slider', 'Slider bar'] }[label];
+  if (inMenu) {
+    await page.locator('.rbn-mbtn', { hasText: inMenu[0] }).click();
+    await page.getByRole('menuitem', { name: inMenu[1], exact: true }).click();
   } else await page.locator('.rbn-mbtn', { hasText: label }).first().click();
   await page.waitForTimeout(400);
 }

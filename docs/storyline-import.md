@@ -114,8 +114,9 @@ Not carried yet: different points per question, attempt limits and shuffling.
 
 - Question banks, numeric questions that use a range, and picture-only drag
   items (those stay as their original shapes).
-- Sliders, dials, scrolling panels, web objects: a labelled outline marks
-  where each one was. (Saving goes the other way only in part: a Midline
+- Scrolling panels and web objects: a labelled outline marks where each
+  one was. Sliders and dials come in as Midline's slider block, bound to
+  their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
 - Player settings (menu, colours, glossary, resources).

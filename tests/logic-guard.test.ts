@@ -79,6 +79,8 @@ eq('a set trigger clears it',
 eq('a block-written variable is fine',
   kinds(mk([slide('a', [blk('b1'), blk('q1', 'multipleChoice')], [{ ...gated, conditions: [{ variableId: 'mc', operator: 'eq', value: true }] }]), slide('b', [])],
     [{ id: 'mc', name: 'mc_q1_correct', type: 'boolean', defaultValue: false }])), []);
+eq('a variable a slider or text field is bound to counts as set',
+  kinds(mk([slide('a', [blk('b1'), blk('d1', 'slider', { kind: 'dial', variableId: 'v' })], [gated]), slide('b', [])], [v])), []);
 eq('an unused variable is not flagged', kinds(mk([slide('a', [])], [v])), []);
 
 // 5 and 6. keys

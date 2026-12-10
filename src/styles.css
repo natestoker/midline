@@ -1776,7 +1776,7 @@ select.input { appearance: auto; }
 /* Interactive runtimes built from plain elements (drag & drop items and
    zones) get no pointer events from the native-control rule above - the
    whole interaction surface needs them. */
-.player-block :is(.dd-block, .tabs-block, .fc-block, .seq-block, .cl-block, .slider-block, .lg-block, .sc-block) { pointer-events: auto; }
+.player-block :is(.dd-block, .tabs-block, .fc-block, .seq-block, .cl-block, .slider-block, .dial-block, .lg-block, .sc-block) { pointer-events: auto; }
 .player-block { position: absolute; }
 .player-block.clickable { cursor: pointer; }
 
@@ -3615,6 +3615,16 @@ select.input { appearance: auto; }
   text-align: right;
 }
 .slider-block input[type='range'] { width: 100%; accent-color: #3ddc97; cursor: pointer; }
+/* Dial: the slider's knob form. The face keeps its aspect and fills what the
+   label and value leave. */
+.dial-block { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 100%; color: #1c211d; }
+.dial-block .slider-label { text-align: center; }
+.dial-hit { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; touch-action: none; cursor: grab; border-radius: var(--r-md); }
+.dial-hit:active { cursor: grabbing; }
+.dial-hit:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 2px; }
+.dial-face { height: 100%; max-width: 100%; aspect-ratio: 1; overflow: visible; }
+.dial-knob { fill: #ffffff; stroke: rgba(0, 0, 0, 0.18); stroke-width: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2)); }
+.dial-value { text-align: center; }
 .slider-scale {
   display: flex;
   justify-content: space-between;
