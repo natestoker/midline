@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import type { AnimDirection, AnimSpec, AnimType, Block, BlockTiming, MotionPath, SlideTimeline } from '../schema/types';
-import { motionOffsetAt } from './motionPath';
+import { motionEnd, motionOffsetAt } from './motionPath';
+import type { MotionOffset } from './motionPath';
 
 // Stateless timeline math. The visual state of every block is a pure
 // function of the current time t - the same discipline as the proven
@@ -161,10 +162,10 @@ function composeInto(state: BlockVisualState, o: Partial<BlockVisualState>): voi
 // Reduce motion (the learner's or the system's choice): entrances and exits
 // become plain appear / disappear, and a motion path jumps to where it ends
 // (a looping path stays put).
-function motionAt(motion: MotionPath, t: number, reduced: boolean): { x: number; y: number } {
+function motionAt(motion: MotionPath, t: number, reduced: boolean): MotionOffset {
   if (!reduced) return motionOffsetAt(motion, t, easeFn(motion.ease));
-  if (motion.loop || t < motion.start) return { x: 0, y: 0 };
-  return motionOffsetAt(motion, motion.start + motion.duration, easeFn(motion.ease));
+  if (motion.loop || t < motion.start) return motionOffsetAt(motion, motion.start - 1, (p) => p);
+  return motionEnd(motion);
 }
 
 export function blockStateAt(t: number, timing: BlockTiming | undefined, timelineEnd: number, motion?: MotionPath, reduced = false): BlockVisualState {
@@ -173,7 +174,7 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
     // unless it's trigger-driven, in which case it waits at rest.
     if (motion && !motion.trigger) {
       const off = motionAt(motion, t, reduced);
-      return { ...REST, translateX: off.x, translateY: off.y };
+      return { ...REST, translateX: off.x, translateY: off.y, rotate: off.angle };
     }
     return REST;
   }
@@ -218,6 +219,7 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
     const off = motionAt(motion, t, reduced);
     state.translateX += off.x;
     state.translateY += off.y;
+    state.rotate += off.angle;
   }
 
   return state;

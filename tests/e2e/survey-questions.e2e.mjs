@@ -75,9 +75,11 @@ await page.context().close();
 // Insert buttons.
 const ed = await editorPage(browser);
 await ed.getByRole('button', { name: 'Insert', exact: true }).click();
-await ed.getByRole('button', { name: 'Likert' }).click();
+await ed.getByRole('button', { name: /^Survey/ }).click();
+await ed.getByRole('menuitem', { name: 'Likert scale' }).click();
 await ed.waitForTimeout(300);
-await ed.getByRole('button', { name: 'Survey' }).click();
+await ed.getByRole('button', { name: /^Survey/ }).click();
+await ed.getByRole('menuitem', { name: 'Survey question' }).click();
 await ed.waitForTimeout(300);
 const types = await ed.evaluate(() => { const s = window.__forgeStore.getState(); const sl = s.project.slides.find((x) => x.id === s.selection.slideId); return sl.layers[0].blocks.slice(-2).map((b) => [b.type, b.props.survey ?? null]); });
 eq('Insert adds a Likert scale and a survey question', types, [['likert', null], ['multipleChoice', true]]);

@@ -1,3 +1,4 @@
+import { motionRunTime } from '../engine/motionPath';
 import { useRef } from 'react';
 import { selectedIds, useCurrentSlide, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
@@ -35,7 +36,7 @@ function useScrubPreview(windowOf: (b: Block) => [number, number]) {
   };
 }
 const useAnimationPreview = () => useScrubPreview((b) => [b.timing?.start ?? 0, b.timing?.animIn?.duration ?? 0.6]);
-const useMotionPreview = () => useScrubPreview((b) => [b.motion?.start ?? 0, b.motion?.duration ?? 2]);
+const useMotionPreview = () => useScrubPreview((b) => [b.motion?.start ?? 0, b.motion ? motionRunTime(b.motion) : 2]);
 
 const EMPHASES = [
   { value: 'none', label: 'None' }, { value: 'pulse', label: 'Pulse' },
@@ -195,14 +196,27 @@ function MotionSection({ block, updateBlock, onPreview }: {
             { value: 'none', label: 'None' },
             { value: 'line', label: 'Line' },
             { value: 'arc', label: 'Arc' },
-            { value: 'circle', label: 'Circle' }
+            { value: 'circle', label: 'Circle' },
+            { value: 'curve', label: 'Curve' },
+            { value: 'freeform', label: 'Freeform' }
           ]}
           onChange={(v) => updateBlock(block.id, (b) => {
             if (v === 'none') { b.motion = undefined; return; }
             const prev = b.motion;
+            const vector = prev?.vector ?? { x: 200, y: 0 };
+            // A new curve or freeform path starts as an S through three
+            // points ending at the old endpoint.
+            const many = v === 'curve' || v === 'freeform';
+            const points = many ? (prev?.points?.length ? prev.points : [
+              { x: Math.round(vector.x / 3 + vector.y / 4), y: Math.round(vector.y / 3 - Math.max(40, Math.abs(vector.x) / 4)) },
+              { x: Math.round((vector.x * 2) / 3 - vector.y / 4), y: Math.round((vector.y * 2) / 3 + Math.max(40, Math.abs(vector.x) / 4)) },
+              vector
+            ]) : undefined;
             b.motion = {
-              preset: v as 'line' | 'arc' | 'circle',
-              vector: prev?.vector ?? { x: 200, y: 0 },
+              ...(prev ?? {}),
+              preset: v as NonNullable<Block['motion']>['preset'],
+              vector,
+              ...(points ? { points } : { points: undefined }),
               start: prev?.start ?? 0,
               duration: prev?.duration ?? 2,
               ease: prev?.ease ?? 'power1.inOut',
@@ -213,7 +227,24 @@ function MotionSection({ block, updateBlock, onPreview }: {
       </Field>
       {m && (
         <>
-          <p className="hint">Drag the orange handle on the canvas to shape the path.</p>
+          <p className="hint">{m.preset === 'curve' || m.preset === 'freeform' ? 'Drag the points on the canvas to shape the path.' : 'Drag the orange handle on the canvas to shape the path.'}</p>
+          {(m.preset === 'curve' || m.preset === 'freeform') && (
+            <Row>
+              <button className="btn" onClick={() => set((mm) => {
+                // A new end point, continuing the last direction.
+                const pts = mm.points?.length ? mm.points : [mm.vector];
+                const a = pts[pts.length - 1], b = pts[pts.length - 2] ?? { x: 0, y: 0 };
+                const next = { x: Math.round(a.x + (a.x - b.x || 120)), y: Math.round(a.y + (a.y - b.y)) };
+                mm.points = [...pts, next];
+                mm.vector = next;
+              })}>Add point</button>
+              <button className="btn" disabled={(m.points?.length ?? 1) <= 1} onClick={() => set((mm) => {
+                if (!mm.points || mm.points.length <= 1) return;
+                mm.points = mm.points.slice(0, -1);
+                mm.vector = mm.points[mm.points.length - 1];
+              })}>Remove last point</button>
+            </Row>
+          )}
           <Row>
             <Field label="Start (s)"><NumberInput value={m.start} step={0.1} onChange={(v) => set((mm) => { mm.start = Math.max(0, v); })} /></Field>
             <Field label="Duration (s)"><NumberInput value={m.duration} step={0.1} onChange={(v) => set((mm) => { mm.duration = Math.max(0.1, v); })} /></Field>
@@ -226,11 +257,17 @@ function MotionSection({ block, updateBlock, onPreview }: {
             />
           </Field>
           <CheckboxInput label="Loop" checked={m.loop ?? false} onChange={(v) => set((mm) => { mm.loop = v || undefined; })} />
+          <CheckboxInput label="Orient to path (turn with the path)" checked={m.orient ?? false} onChange={(v) => set((mm) => { mm.orient = v || undefined; })} />
+          <CheckboxInput label="Reverse path direction" checked={m.reverse ?? false} onChange={(v) => set((mm) => { mm.reverse = v || undefined; })} />
+          <CheckboxInput label="Auto reverse (go and come back)" checked={m.autoReverse ?? false} onChange={(v) => set((mm) => { mm.autoReverse = v || undefined; })} />
           <CheckboxInput
             label="Play only when triggered"
             checked={m.trigger ?? false}
             onChange={(v) => set((mm) => { mm.trigger = v || undefined; })}
           />
+          {m.trigger && (
+            <CheckboxInput label="Relative start point (each play starts where the last one ended)" checked={m.relativeStart ?? false} onChange={(v) => set((mm) => { mm.relativeStart = v || undefined; })} />
+          )}
           {m.trigger && <p className="hint">The block waits at its start until a “Play motion path” trigger fires. Wire one on the Triggers tab.</p>}
           <button className="btn btn-accent" style={{ marginTop: 8 }} onClick={() => onPreview(block)}>▶ Preview motion</button>
         </>
