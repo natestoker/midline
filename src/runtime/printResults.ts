@@ -31,7 +31,7 @@ export function resultsPrintHtml(project: Project, score: number | null, results
   const title = esc(fmt(L.results, { title: project.title || 'Course' }));
   const pass = passingScoreOf(project);
   const passed = score !== null && score >= pass;
-  const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${words[q.result]}</td></tr>`).join('');
+  const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${words[q.result]}${q.points ? ` (${esc(fmt(L.pointsOf, q.points))})` : ''}</td></tr>`).join('');
   return `<!DOCTYPE html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${title}</title><style>
 body{font:14px/1.5 system-ui,sans-serif;color:#1c211d;margin:32px}
 h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}

@@ -49,3 +49,17 @@ export function completionNeedsPass(project: Project): boolean {
   const m = project.completion?.mode;
   return m === 'passed' || m === 'viewedAndPassed';
 }
+
+// Score by choice (Storyline's "by choice" scoring): each choice carries its
+// own points, which can be negative. The question is worth the most a
+// learner can earn: the best single choice for pick one, every positive
+// choice for pick many. It counts as right only when all of that is earned.
+export interface ChoicePoints { earned: number; max: number; correct: boolean }
+export function choicePoints(points: { id: string; points?: number }[], selected: string[], multiple: boolean): ChoicePoints {
+  const val = (p?: number) => (typeof p === 'number' && Number.isFinite(p) ? p : 0);
+  const max = multiple
+    ? points.reduce((n, c) => n + Math.max(0, val(c.points)), 0)
+    : Math.max(0, ...points.map((c) => val(c.points)));
+  const earned = points.filter((c) => selected.includes(c.id)).reduce((n, c) => n + val(c.points), 0);
+  return { earned, max, correct: max > 0 && earned >= max };
+}

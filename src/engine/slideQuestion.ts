@@ -55,7 +55,9 @@ export function questionProblems(slide: Slide): string[] {
     if (q.kind !== 'hotspot' && q.choices.length < 2) out.push('it needs at least two choices');
     if (q.kind === 'hotspot' && !q.choices.length) out.push('it has no hotspot areas');
     const right = q.choices.filter((c) => c.correct).length;
-    if (!right) out.push('no choice is marked correct');
+    if (q.scoreByChoice) {
+      if (!q.choices.some((c) => (c.points ?? 0) > 0)) out.push('no choice is worth any points');
+    } else if (!right) out.push('no choice is marked correct');
     if (q.kind === 'pickOne' && right > 1) out.push('more than one choice is marked correct; a pick one question takes one');
   }
   if (q.kind === 'dragDrop') {
@@ -73,6 +75,7 @@ export function questionProblems(slide: Slide): string[] {
   for (const [id, name] of [[q.correctLayerId, 'correct'], [q.incorrectLayerId, 'incorrect'], [q.tryAgainLayerId, 'try again']] as const) {
     if (id && !layers.has(id)) out.push(`its ${name} feedback layer was deleted`);
   }
+  if (q.choices.some((c) => c.feedbackLayerId && !layers.has(c.feedbackLayerId))) out.push('a choice\'s feedback layer was deleted');
   return out;
 }
 

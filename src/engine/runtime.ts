@@ -1,4 +1,4 @@
-import type {
+import type { MultipleChoiceProps,
   Action, Block, BlockState, Condition, Project, Slide, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
@@ -8,7 +8,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
-import { completionNeedsPass, gradedBlockIds, passingScoreOf, slideQuestionId } from './scoring';
+import { choicePoints, completionNeedsPass, gradedBlockIds, passingScoreOf, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
 
@@ -39,7 +39,7 @@ function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-export interface QuestionResult { blockId: string; slideId: string; result: 'correct' | 'incorrect' | 'unanswered' }
+export interface QuestionResult { blockId: string; slideId: string; result: 'correct' | 'incorrect' | 'unanswered'; points?: { earned: number; max: number } }
 
 export interface RuntimeSnapshot {
   slideId: string;
@@ -85,6 +85,8 @@ export interface ResumeState {
   score?: number;
   answers?: Record<string, boolean>;
   attempts?: Record<string, number>;
+  // Points earned on questions scored by choice.
+  points?: Record<string, number>;
 }
 
 // Open a Resources file in a new tab. Browsers refuse to navigate a tab to a
@@ -173,6 +175,8 @@ export class Runtime {
   private scoreSet = false;
   // Latest result per graded block: a retry replaces the earlier answer.
   private answers: Record<string, boolean> = {};
+  // Points earned on questions scored by choice, by question id.
+  private earned: Record<string, number> = {};
   private gradedIds: string[] | null = null;
   private attempts: Record<string, number> = {};
   private slideEnteredAt = Date.now();
@@ -268,9 +272,39 @@ export class Runtime {
 
   private points(): { score: number; max: number; pass: number } {
     if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
-    const each = Math.max(0, this.project.completion?.pointsPerQuestion ?? 10);
-    const max = this.gradedIds.length * each;
-    return { score: this.gradedIds.filter((id) => this.answers[id]).length * each, max, pass: Math.round((max * passingScoreOf(this.project)) / 100) };
+    const ids = this.gradedIds;
+    const max = ids.reduce((n, id) => n + this.maxPointsFor(id), 0);
+    const score = Math.max(0, ids.reduce((n, id) => n + this.earnedFor(id), 0));
+    return { score, max, pass: Math.round((max * passingScoreOf(this.project)) / 100) };
+  }
+
+  // The choices of a question scored by choice, with their points, or null
+  // when the question is scored right or wrong.
+  choiceScoring(id: string): { choices: { id: string; points?: number }[]; multiple: boolean } | null {
+    if (id.startsWith('q_')) {
+      const q = this.project.slides.find((s) => slideQuestionId(s.id) === id)?.question;
+      if (!q?.scoreByChoice || !['pickOne', 'pickMany', 'hotspot'].includes(q.kind)) return null;
+      return { choices: q.choices.map((c) => ({ id: c.blockId, points: c.points })), multiple: q.kind === 'pickMany' };
+    }
+    const b = this.findBlock(id);
+    if (b?.type !== 'multipleChoice') return null;
+    const p = b.props as MultipleChoiceProps;
+    if (!p.scoreByChoice) return null;
+    return { choices: p.choices.map((c) => ({ id: c.id, points: p.choicePoints?.[c.id] })), multiple: p.allowMultiple };
+  }
+
+  // What one question is worth: its best possible points when scored by
+  // choice, otherwise the course's points per question.
+  maxPointsFor(id: string): number {
+    const cs = this.choiceScoring(id);
+    if (cs) return choicePoints(cs.choices, [], cs.multiple).max;
+    return Math.max(0, this.project.completion?.pointsPerQuestion ?? 10);
+  }
+
+  // Points the learner holds on one question now.
+  earnedFor(id: string): number {
+    if (id in this.earned) return this.earned[id];
+    return this.answers[id] ? this.maxPointsFor(id) : 0;
   }
 
   // Replace %Reference% tokens in author text with live values. Unknown
@@ -469,7 +503,7 @@ export class Runtime {
     });
   }
 
-  reportInteraction(blockId: string, response: string, correct: boolean, detail?: InteractionDetail): void {
+  reportInteraction(blockId: string, response: string, correct: boolean, detail?: InteractionDetail, points?: number): void {
     // No attempts left (say, after leaving the slide and coming back): the
     // answer doesn't count. The question blocks also stop offering Submit.
     if (this.attemptsExhausted(blockId)) return;
@@ -486,6 +520,7 @@ export class Runtime {
     });
     // Question blocks read attemptsExhausted on render, so tell them.
     this.answers[blockId] = correct;
+    if (typeof points === 'number') this.earned[blockId] = points; else delete this.earned[blockId];
     this.emit();
     if (this.project.completion?.autoScore) this.recomputeAutoScore();
   }
@@ -541,7 +576,10 @@ export class Runtime {
       const slide = this.project.slides.find((s) => s.id === slideId);
       if (!slide) continue;
       const here = [...slide.layers.flatMap((l) => walk(l.blocks)).map((b) => b.id), slideQuestionId(slide.id)].filter((id) => ids.has(id));
-      for (const blockId of here) out.push({ blockId, slideId, result: blockId in this.answers ? (this.answers[blockId] ? 'correct' : 'incorrect') : 'unanswered' });
+      for (const blockId of here) {
+        const result = blockId in this.answers ? (this.answers[blockId] ? 'correct' : 'incorrect') : 'unanswered';
+        out.push(this.choiceScoring(blockId) ? { blockId, slideId, result, points: { earned: this.earnedFor(blockId), max: this.maxPointsFor(blockId) } } : { blockId, slideId, result });
+      }
     }
     return out;
   }
@@ -569,10 +607,12 @@ export class Runtime {
 
   private recomputeAutoScore(): void {
     if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
-    const total = this.gradedIds.length;
-    if (total === 0) return;
-    const right = this.gradedIds.filter((id) => this.answers[id]).length;
-    this.applyScore(Math.round((right / total) * 100));
+    if (this.gradedIds.length === 0) return;
+    // Points earned over points possible. With no questions scored by choice
+    // every question is worth the same, so this is the share answered right.
+    const { score, max } = this.points();
+    if (max <= 0) return;
+    this.applyScore(Math.round((score / max) * 100));
     this.emit();
   }
 
@@ -630,7 +670,8 @@ export class Runtime {
       viewedSlideIds: [...this.viewedSlideIds],
       ...(this.scoreSet ? { score: this.lastScore } : {}),
       ...(Object.keys(this.answers).length ? { answers: { ...this.answers } } : {}),
-      ...(Object.keys(this.attempts).length ? { attempts: { ...this.attempts } } : {})
+      ...(Object.keys(this.attempts).length ? { attempts: { ...this.attempts } } : {}),
+      ...(Object.keys(this.earned).length ? { points: { ...this.earned } } : {})
     };
   }
 
@@ -649,6 +690,9 @@ export class Runtime {
     if (this.gradedIds.length && (Object.keys(this.answers).length || Object.keys(this.attempts).length)) {
       out.an = this.gradedIds.map((id) => (id in this.answers ? (this.answers[id] ? '1' : '0') : '-')).join('');
       out.at = this.gradedIds.map((id) => String(Math.min(9, this.attempts[id] ?? 0))).join('');
+      const pt: Record<string, number> = {};
+      this.gradedIds.forEach((id, i) => { if (id in this.earned) pt[i] = this.earned[id]; });
+      if (Object.keys(pt).length) out.pt = pt;
     }
     if (this.scoreSet) out.sc = this.lastScore;
     if (this.bankDraw.length) out.bk = this.bankDraw.map((ids) => ids.map((id) => slides.findIndex((s) => s.id === id)));
@@ -672,12 +716,15 @@ export class Runtime {
       const sameQuestions = input.n[1] === this.gradedIds.length;
       const answers: Record<string, boolean> = {};
       const attempts: Record<string, number> = {};
+      const points: Record<string, number> = {};
       if (sameQuestions) {
         this.gradedIds.forEach((id, i) => {
           const a = input.an?.[i];
           if (a === '1' || a === '0') answers[id] = a === '1';
           const n = Number(input.at?.[i] ?? 0);
           if (n > 0) attempts[id] = n;
+          const p = input.pt?.[i];
+          if (typeof p === 'number' && Number.isFinite(p)) points[id] = p;
         });
       }
       state = {
@@ -686,7 +733,8 @@ export class Runtime {
         viewedSlideIds: sameSlides ? slides.filter((_, i) => input.vw[i] === '1').map((s) => s.id) : [],
         ...(typeof input.sc === 'number' ? { score: input.sc } : {}),
         answers,
-        attempts
+        attempts,
+        points
       };
     } else {
       state = input;
@@ -700,6 +748,7 @@ export class Runtime {
     if (typeof state.score === 'number') { this.lastScore = state.score; this.scoreSet = true; }
     if (state.answers) this.answers = { ...state.answers };
     if (state.attempts) this.attempts = { ...state.attempts };
+    if (state.points) this.earned = { ...state.points };
     if (state.slideId && this.project.slides.some((s) => s.id === state.slideId)) {
       this.enterSlide(state.slideId);
     } else {
@@ -1185,10 +1234,15 @@ export class Runtime {
       response = typed.trim();
     }
     this.notice = '';
+    // Score by choice: the picked choices' points decide, and partial credit
+    // counts toward the score.
+    const cs = this.choiceScoring(id);
+    const pts = cs ? choicePoints(cs.choices, selected, cs.multiple) : null;
+    if (pts) correct = pts.correct;
     const offsets: Record<string, { x: number; y: number }> = {};
     for (const c of q.choices) { const o = this.snapshot.dragOffset?.[c.blockId]; if (o) offsets[c.blockId] = o; }
     this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets, point: this.hotspotPoint ? { ...this.hotspotPoint } : null };
-    this.reportInteraction(id, response, correct);
+    this.reportInteraction(id, response, correct, undefined, pts?.earned);
     const layers = new Set(slide.layers.slice(1).map((l) => l.id));
     const more = !this.attemptsExhausted(id);
     const layerId = correct ? q.correctLayerId : (more && q.tryAgainLayerId && layers.has(q.tryAgainLayerId) ? q.tryAgainLayerId : q.incorrectLayerId);
@@ -1198,6 +1252,13 @@ export class Runtime {
       if (other && other !== layerId && layers.has(other) && this.isLayerVisible(other)) this.applyAction({ type: 'hideLayer', layerId: other }, depth);
     }
     if (layerId && layers.has(layerId)) this.applyAction({ type: 'showLayer', layerId }, depth);
+    // Feedback by choice: each picked choice's own layer as well.
+    const choiceLayers = new Set(q.choices.filter((c) => c.feedbackLayerId && selected.includes(c.blockId)).map((c) => c.feedbackLayerId!));
+    for (const c of q.choices) {
+      const l = c.feedbackLayerId;
+      if (l && !choiceLayers.has(l) && l !== layerId && layers.has(l) && this.isLayerVisible(l)) this.applyAction({ type: 'hideLayer', layerId: l }, depth);
+    }
+    for (const l of choiceLayers) if (layers.has(l)) this.applyAction({ type: 'showLayer', layerId: l }, depth);
   }
 
   // Test course: give the question a right or a wrong answer, the way a
@@ -1205,8 +1266,13 @@ export class Runtime {
   // outright. False when no such answer can be given.
   answerQuestion(right: boolean): boolean {
     const slide = this.currentSlide();
-    const q = questionOf(slide);
-    if (!q || this.questionLocked()) return false;
+    const raw = questionOf(slide);
+    if (!raw || this.questionLocked()) return false;
+    // Scored by choice: the right picks are the ones that earn the most.
+    const best = Math.max(...raw.choices.map((c) => c.points ?? 0));
+    const q: SlideQuestion = raw.scoreByChoice && ['pickOne', 'pickMany', 'hotspot'].includes(raw.kind)
+      ? { ...raw, choices: raw.choices.map((c) => ({ ...c, correct: raw.kind === 'pickMany' ? (c.points ?? 0) > 0 : (c.points ?? 0) === best && best > 0 })) }
+      : raw;
     if (q.kind === 'shortcutKey') {
       if (!q.key) return false;
       return this.keyPress(right ? q.key : sameKey(q.key, 'z') ? 'x' : 'z');
@@ -1757,6 +1823,7 @@ export class Runtime {
       case 'resetQuiz':
         // Start the quiz over: no answers, no attempts used, no score yet.
         this.answers = {};
+        this.earned = {};
         this.attempts = {};
         this.lastScore = 0;
         this.scoreSet = false;

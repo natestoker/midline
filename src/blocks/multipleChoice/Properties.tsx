@@ -40,6 +40,7 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
               <input
                 className="input"
                 type="text"
+                aria-label={`Choice ${i + 1}`}
                 value={c.text}
                 onChange={(e) =>
                   onUpdateProps((p: MultipleChoiceProps) => {
@@ -47,6 +48,20 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
                   })
                 }
               />
+              {props.scoreByChoice && (
+                <input
+                  className="input mc-editor-points"
+                  type="number"
+                  step={1}
+                  aria-label={`Points for choice ${i + 1}`}
+                  title="Points (can be negative)"
+                  value={props.choicePoints?.[c.id] ?? 0}
+                  onChange={(e) => onUpdateProps((p: MultipleChoiceProps) => {
+                    const n = Number(e.target.value);
+                    p.choicePoints = { ...(p.choicePoints ?? {}), [c.id]: Number.isFinite(n) ? n : 0 };
+                  })}
+                />
+              )}
               <button
                 className="btn btn-ghost btn-icon"
                 title="Remove choice"
@@ -55,6 +70,8 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
                   onUpdateProps((p: MultipleChoiceProps) => {
                     p.choices.splice(i, 1);
                     p.correctChoiceIds = p.correctChoiceIds.filter((id) => id !== c.id);
+                    if (p.choicePoints) delete p.choicePoints[c.id];
+                    if (p.choiceFeedback) delete p.choiceFeedback[c.id];
                   })
                 }
               >
@@ -93,6 +110,18 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
         label="Shuffle choices"
         onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.shuffle = v || undefined; })}
       />
+      <CheckboxInput
+        checked={props.scoreByChoice ?? false}
+        label="Score by choice"
+        onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => {
+          p.scoreByChoice = v || undefined;
+          // Start from the answer key: right choices 10 points, the rest 0.
+          if (v && !p.choicePoints) p.choicePoints = Object.fromEntries(p.choices.map((c) => [c.id, p.correctChoiceIds.includes(c.id) ? 10 : 0]));
+        })}
+      />
+      {props.scoreByChoice && (
+        <p className="hint">Each choice earns its points when picked; use a negative number to take points away. The question counts as right once the learner earns the most it can give, and partial points count toward the score.</p>
+      )}
       <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.maxAttempts = v; })} />
 
       <Field label="Feedback (correct)">
@@ -107,6 +136,23 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
           onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.feedbackIncorrect = v; })}
         />
       </Field>
+
+      <details className="mc-editor-choice-feedback">
+        <summary>Feedback by choice</summary>
+        {props.choices.map((c, i) => (
+          <Field key={c.id} label={`When "${c.text || `Choice ${i + 1}`}" is picked`}>
+            <TextInput
+              value={props.choiceFeedback?.[c.id] ?? ''}
+              placeholder="No extra feedback"
+              onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => {
+                const next = { ...(p.choiceFeedback ?? {}) };
+                if (v.trim()) next[c.id] = v; else delete next[c.id];
+                p.choiceFeedback = Object.keys(next).length ? next : undefined;
+              })}
+            />
+          </Field>
+        ))}
+      </details>
 
       <p className="hint">
         On submit this block sets <code>{mcVariableName(block.id)}</code> (true/false).

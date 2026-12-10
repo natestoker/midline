@@ -3173,3 +3173,27 @@ Player text labels in other languages.
   them. An empty box uses the language's own word.
 - The player marks its language with a `lang` attribute, so screen readers
   pronounce it right.
+
+# 0.2.45-alpha
+
+Scoring by choice and feedback by choice.
+
+- Multiple choice blocks and freeform Pick one, Pick many and Hotspot
+  questions can be scored by choice. Each choice has its own points, and a
+  negative number takes points away. A question is worth the most a learner
+  can earn on it (the best choice for pick one, every positive choice for
+  pick many). Partial points count toward the score, and the question
+  counts as right once the learner earns all of it.
+- The quiz score is now points earned over points possible. In a course
+  with no questions scored by choice, every question is worth the same, so
+  scores don't change.
+- `%ScorePoints%` and `%MaxPoints%` count the real points. Points survive
+  resume (SCORM suspend data too) and are cleared by Reset quiz. The printed
+  results show "x of y points" for these questions, and the Word storyboard
+  lists each choice's points.
+- Feedback by choice: a multiple choice block can show a line of feedback
+  for each choice the learner picked. In a freeform question, each choice
+  can show its own layer.
+- Test course answers questions scored by choice both ways.
+- Save as Storyline warns that scoring and feedback by choice were not
+  saved, because their Storyline XML is not known yet.
