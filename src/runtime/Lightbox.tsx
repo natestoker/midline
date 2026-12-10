@@ -4,6 +4,7 @@ import type { Runtime } from '../engine/runtime';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
+import { motionReduced } from '../blocks/emphasis';
 import { accessibilityFor } from './accessibility';
 import { blockDisplayName } from '../shared/blockName';
 import { slideBackgroundStyle } from '../shared/background';
@@ -83,7 +84,7 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
                 const clickable = state !== 'disabled' && runtime.blockHasInteractionTrigger(block.id);
                 const stateStyle = state.startsWith('custom:') ? block.customStates?.[state.slice(7)]
                   : state !== 'normal' ? block.stateStyles?.[state as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
-                const tState = hasTimeline ? blockStateAt(t, block.timing, duration, block.motion) : null;
+                const tState = hasTimeline ? blockStateAt(t, block.timing, duration, block.motion, motionReduced()) : null;
                 const timed = tState ? styleFor(tState) : {};
                 return (
                   <div

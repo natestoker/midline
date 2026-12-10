@@ -158,12 +158,21 @@ function composeInto(state: BlockVisualState, o: Partial<BlockVisualState>): voi
   }
 }
 
-export function blockStateAt(t: number, timing: BlockTiming | undefined, timelineEnd: number, motion?: MotionPath): BlockVisualState {
+// Reduce motion (the learner's or the system's choice): entrances and exits
+// become plain appear / disappear, and a motion path jumps to where it ends
+// (a looping path stays put).
+function motionAt(motion: MotionPath, t: number, reduced: boolean): { x: number; y: number } {
+  if (!reduced) return motionOffsetAt(motion, t, easeFn(motion.ease));
+  if (motion.loop || t < motion.start) return { x: 0, y: 0 };
+  return motionOffsetAt(motion, motion.start + motion.duration, easeFn(motion.ease));
+}
+
+export function blockStateAt(t: number, timing: BlockTiming | undefined, timelineEnd: number, motion?: MotionPath, reduced = false): BlockVisualState {
   if (!timing) {
     // No entrance/exit, but a motion path still drives position on the clock -
     // unless it's trigger-driven, in which case it waits at rest.
     if (motion && !motion.trigger) {
-      const off = motionOffsetAt(motion, t, easeFn(motion.ease));
+      const off = motionAt(motion, t, reduced);
       return { ...REST, translateX: off.x, translateY: off.y };
     }
     return REST;
@@ -179,7 +188,7 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
 
   // Entrances (animIn + any stacked entrances) all anchor to `start` and
   // compose together.
-  const entrances = [timing.animIn, ...(timing.animInStack ?? [])];
+  const entrances = reduced ? [] : [timing.animIn, ...(timing.animInStack ?? [])];
   for (const aIn of entrances) {
     if (aIn && aIn.type !== 'none' && aIn.duration > 0) {
       const p = Math.min(1, (t - start) / aIn.duration);
@@ -189,7 +198,7 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
 
   // Exits (animOut + any stacked exits) all end at `end`; each has its own
   // lead-in length.
-  if (timing.end !== undefined) {
+  if (timing.end !== undefined && !reduced) {
     const exits = [timing.animOut, ...(timing.animOutStack ?? [])];
     for (const aOut of exits) {
       if (aOut && aOut.type !== 'none' && aOut.duration > 0) {
@@ -206,7 +215,7 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
   // slide in AND then travel along a path. Trigger-driven motion waits at rest
   // until a playMotion action fires (handled imperatively in the player).
   if (motion && !motion.trigger) {
-    const off = motionOffsetAt(motion, t, easeFn(motion.ease));
+    const off = motionAt(motion, t, reduced);
     state.translateX += off.x;
     state.translateY += off.y;
   }

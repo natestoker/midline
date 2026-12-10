@@ -16,14 +16,16 @@ interface Pool { ids: string[]; draw: number }
 export function bankPools(bank: QuestionBank, members: string[]): Pool[] {
   const locked = new Set(bank.locked ?? []);
   const free = members.filter((id) => !locked.has(id));
-  const groups = (bank.groups ?? []).filter((g) => g.slideIds.length);
+  // Group mode starts as soon as a group exists, even an empty one: from
+  // then on the bank-wide draw count no longer applies.
+  const groups = bank.groups ?? [];
   if (!groups.length) {
     const lockedIn = members.length - free.length;
     const want = bank.draw > 0 && bank.draw < members.length ? Math.max(0, bank.draw - lockedIn) : free.length;
     return [{ ids: free, draw: want }];
   }
   const taken = new Set<string>();
-  const pools: Pool[] = groups.map((g) => {
+  const pools: Pool[] = groups.filter((g) => g.slideIds.length).map((g) => {
     const ids = g.slideIds.filter((id) => free.includes(id) && !taken.has(id));
     ids.forEach((id) => taken.add(id));
     return { ids, draw: g.draw > 0 && g.draw < ids.length ? g.draw : ids.length };

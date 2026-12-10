@@ -16,7 +16,7 @@ const project = await demoProject((p) => {
   s0.layers[0].blocks.push(
     blk('button', 'getAid', 60, 420, 180, 50, { label: 'Job aid' }),
     blk('button', 'getZip', 260, 420, 180, 50, { label: 'Templates' }),
-    blk('shape', 'deco', 500, 420, 80, 80, {}),
+    { ...blk('shape', 'deco', 500, 420, 80, 80, {}), emphasis: 'pulse' },
     blk('text', 'words', 620, 420, 260, 60, { html: '<p>Read me</p>' })
   );
   s0.triggers = [
@@ -57,6 +57,8 @@ const project = await demoProject((p) => {
   await page.locator('main.player-main').focus();
   await page.keyboard.press('k'); await page.waitForTimeout(200);
   eq('with shortcuts off the key trigger does not run', await page.title(), 'reset');
+  await page.waitForTimeout(400);
+  eq('Reduce motion stops a looping emphasis', await page.locator('[data-block-id="deco"] .block-fx').evaluate((el) => getComputedStyle(el).transform), 'none');
   const cls = await page.locator('.player').first().getAttribute('class');
   check('reduce motion and larger captions reach the player', /reduce-motion/.test(cls) && /big-captions/.test(cls), cls);
   eq('the choices are remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('midline.a11y'))), { keyShortcuts: false, reduceMotion: true, bigCaptions: true });

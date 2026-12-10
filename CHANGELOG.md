@@ -2866,3 +2866,11 @@ The last of the small Storyline gaps.
   many items they hold.
 - Fixed: choosing a web object folder did nothing, because the file list
   was cleared before it was read.
+- Fixed (Codex review of 0.2.26): adding a group to a bank that already had
+  a draw count no longer drops ungrouped slides before any slide is in the
+  group. Group mode starts with the first group.
+- Fixed (Codex review of 0.2.26): Reduce motion now also covers GSAP
+  effects. Emphasis loops don't start (and stop when it is switched on),
+  Play motion path jumps to the path's end, entrances and exits on the
+  timeline just appear and disappear, timed motion paths sit at their end
+  point, and the player chrome's own animations stop too.

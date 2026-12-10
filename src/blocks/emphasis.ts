@@ -1,4 +1,20 @@
 import { gsap } from 'gsap';
+import { useSyncExternalStore } from 'react';
+
+// The learner's (or the system's) reduce-motion choice, set by the Player.
+// While it is on, looping emphasis does not start and trigger-driven motion
+// jumps to its end.
+let reduced = false;
+const subs = new Set<() => void>();
+export function setReducedMotion(on: boolean): void {
+  if (on === reduced) return;
+  reduced = on;
+  subs.forEach((f) => f());
+}
+export const motionReduced = () => reduced;
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => reduced, () => reduced);
+}
 
 // Looping "attention" animations (GSAP), independent of the timeline. They
 // run continuously in the player to draw the eye - a hint that bobs, a
@@ -7,6 +23,7 @@ import { gsap } from 'gsap';
 export type Emphasis = 'none' | 'pulse' | 'bounce' | 'shake' | 'float' | 'wobble' | 'tada' | 'heartbeat' | 'glow';
 
 export function runEmphasis(el: HTMLElement, kind: Emphasis): () => void {
+  if (reduced) return () => {};
   let tween: gsap.core.Tween | gsap.core.Timeline | null = null;
   if (kind === 'pulse') {
     tween = gsap.to(el, { scale: 1.06, duration: 0.7, repeat: -1, yoyo: true, ease: 'sine.inOut', transformOrigin: 'center' });
