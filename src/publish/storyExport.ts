@@ -1381,7 +1381,7 @@ const QUESTION_TYPES = new Set(['multipleChoice', 'dragDrop', 'matching', 'seque
 // quiz block on the slide already takes the one question a slide can hold.
 function savesAsQuestion(slide: Slide): boolean {
   const q = questionOf(slide);
-  if (!q || slide.lightbox || q.kind === 'shortcutKey') return false;
+  if (!q || slide.lightbox || q.kind === 'shortcutKey' || q.kind === 'hotspot') return false;
   if (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type))) return false;
   if (q.kind === 'textEntry') return flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.id === q.entryBlockId && b.type === 'textEntry');
   return q.choices.length > 0;
@@ -1993,8 +1993,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g, slide }, slide.background);
   const question = ctx.question as { layers: string } | null;
   if (slide.question && !ctx.slideIntrG.has(slide.id)) {
-    warn(ctx, slide.question.kind === 'shortcutKey'
-      ? `slide "${slide.name}": the shortcut key question was not saved (no confirmed Storyline form); use Convert to Freeform there`
+    warn(ctx, slide.question.kind === 'shortcutKey' || slide.question.kind === 'hotspot'
+      ? `slide "${slide.name}": the ${slide.question.kind === 'hotspot' ? 'hotspot' : 'shortcut key'} question was not saved (no confirmed Storyline form); use Convert to Freeform there`
       : `slide "${slide.name}": its question was not saved (a quiz block already takes the slide's one question, or the question has no answers)`);
   }
   // The player's Submit grades the slide's own question, unless the author

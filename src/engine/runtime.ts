@@ -152,7 +152,10 @@ export class Runtime {
   // locked question can show it again), and a prompt for a Submit with no
   // answer given.
   private droppedOn: Record<string, string> = {};
-  private questionAnswers: Record<string, { selected: string[]; dropped: Record<string, string>; offsets: Record<string, { x: number; y: number }> }> = {};
+  private questionAnswers: Record<string, { selected: string[]; dropped: Record<string, string>; offsets: Record<string, { x: number; y: number }>; point?: { x: number; y: number } | null }> = {};
+  // A hotspot question: where the learner clicked (slide coordinates), or
+  // null. A click outside every area is a miss.
+  private hotspotPoint: { x: number; y: number } | null = null;
   private notice = '';
   private slideDrops: Record<string, Record<string, string>> = {};
   // Review results: the question slides to walk and where review started,
@@ -777,11 +780,13 @@ export class Runtime {
     this.notice = '';
     if (!saved) this.droppedOn = {};
     else this.droppedOn = { ...(this.slideDrops[slideId] ?? {}) };
+    if (moving || !saved) this.hotspotPoint = null;
     const given = this.questionAnswers[slideId];
     if (given && !saved && slide.question && this.questionLocked()) {
       for (const id of given.selected) this.blockStates[id] = 'selected';
       this.droppedOn = { ...given.dropped };
       if (Object.keys(given.offsets).length) this.snapshot = { ...this.snapshot, dragOffset: { ...given.offsets } };
+      if (given.point) this.hotspotPoint = { ...given.point };
     }
     this.viewedSlideIds.add(slideId);
     this.slideEnteredAt = Date.now();
@@ -870,6 +875,12 @@ export class Runtime {
         if (role === 'radio') {
           for (const c of this.slideQuestion()?.choices ?? []) if (c.blockId !== blockId && this.getBlockState(c.blockId) === 'selected') this.setBlockState(c.blockId, 'normal');
           if (st !== 'selected') this.setBlockState(blockId, 'selected');
+          // A hotspot marks where the learner clicked: the player passes the
+          // spot first; a keyboard pick marks the area's middle.
+          if (this.slideQuestion()?.kind === 'hotspot' && block) {
+            const p = this.pendingPoint;
+            this.hotspotPoint = p && p.x >= block.x && p.x <= block.x + block.w && p.y >= block.y && p.y <= block.y + block.h ? p : { x: block.x + block.w / 2, y: block.y + block.h / 2 };
+          }
         } else this.setBlockState(blockId, st === 'selected' ? 'normal' : 'selected');
       }
     } else if (block?.buttonSet || control === 'radio') {
@@ -1061,9 +1072,9 @@ export class Runtime {
   // button, a pick many choice as a check box. Null for anything else.
   choiceRole(blockId: string): 'radio' | 'checkbox' | null {
     const q = this.slideQuestion();
-    if (!q || (q.kind !== 'pickOne' && q.kind !== 'pickMany')) return null;
+    if (!q || (q.kind !== 'pickOne' && q.kind !== 'pickMany' && q.kind !== 'hotspot')) return null;
     if (!q.choices.some((c) => c.blockId === blockId)) return null;
-    return q.kind === 'pickOne' ? 'radio' : 'checkbox';
+    return q.kind === 'pickMany' ? 'checkbox' : 'radio';
   }
 
   private isQuestionDrag(blockId: string): boolean {
@@ -1083,9 +1094,47 @@ export class Runtime {
     if (!q || !this.reviewInfo()) return null;
     const c = q.choices.find((x) => x.blockId === blockId);
     if (!c) return null;
-    if (q.kind === 'pickOne' || q.kind === 'pickMany') return !!c.correct;
+    if (q.kind === 'pickOne' || q.kind === 'pickMany' || q.kind === 'hotspot') return !!c.correct;
     if (q.kind === 'dragDrop') return (this.droppedOn[blockId] ?? null) === (c.targetId ?? null);
     return null;
+  }
+
+  // ---- hotspot questions ----
+
+  // The spot of the click that is about to reach clickBlock.
+  private pendingPoint: { x: number; y: number } | null = null;
+
+  hotspotOpen(): boolean {
+    return this.slideQuestion()?.kind === 'hotspot' && !this.questionLocked();
+  }
+
+  // Where the learner clicked for this slide's hotspot question, or null.
+  hotspotMark(): { x: number; y: number } | null {
+    return this.slideQuestion()?.kind === 'hotspot' ? this.hotspotPoint : null;
+  }
+
+  // The learner clicked the slide at (x, y), in slide coordinates. Inside a
+  // choice area that area is picked (topmost first); outside every area
+  // the click is a miss and clears any pick.
+  hotspotClick(x: number, y: number): void {
+    const slide = this.currentSlide();
+    const q = questionOf(slide);
+    if (!q || q.kind !== 'hotspot' || this.questionLocked()) return;
+    const ids = new Set(q.choices.map((c) => c.blockId));
+    const visibleLayer = (id: string) => slide.layers.some((l) => (this.snapshot.layerVisible[l.id] ?? true) && walk(l.blocks).some((b) => b.id === id));
+    const hits = slide.layers.flatMap((l) => walk(l.blocks)).filter((b) => ids.has(b.id) && visibleLayer(b.id) && this.getBlockState(b.id) !== 'hidden' && this.isBlockVisible(b.id)
+      && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const hit = hits[hits.length - 1];
+    if (hit) {
+      this.pendingPoint = { x, y };
+      this.clickBlock(hit.id);
+      this.pendingPoint = null;
+      return;
+    }
+    this.notice = '';
+    for (const c of q.choices) if (this.getBlockState(c.blockId) === 'selected') this.setBlockState(c.blockId, 'normal');
+    this.hotspotPoint = { x, y };
+    this.emit();
   }
 
   // A prompt for the learner ("Choose an answer first"), or ''.
@@ -1117,6 +1166,10 @@ export class Runtime {
       if (keyRight === undefined) return;
       correct = keyRight;
       response = key === ' ' ? 'Space' : key ?? '';
+    } else if (q.kind === 'hotspot') {
+      if (!selected.length && !this.hotspotPoint) { this.notice = 'Click your answer first.'; this.emit(); return; }
+      correct = selected.length === 1 && !!q.choices.find((c) => c.blockId === selected[0])?.correct;
+      response = selected.length ? nameOf(selected[0]) : 'outside every area';
     } else if (q.kind === 'pickOne' || q.kind === 'pickMany') {
       if (!selected.length) { this.notice = 'Choose an answer first.'; this.emit(); return; }
       correct = q.choices.every((c) => !!c.correct === selected.includes(c.blockId));
@@ -1134,11 +1187,16 @@ export class Runtime {
     this.notice = '';
     const offsets: Record<string, { x: number; y: number }> = {};
     for (const c of q.choices) { const o = this.snapshot.dragOffset?.[c.blockId]; if (o) offsets[c.blockId] = o; }
-    this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets };
+    this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets, point: this.hotspotPoint ? { ...this.hotspotPoint } : null };
     this.reportInteraction(id, response, correct);
     const layers = new Set(slide.layers.slice(1).map((l) => l.id));
     const more = !this.attemptsExhausted(id);
     const layerId = correct ? q.correctLayerId : (more && q.tryAgainLayerId && layers.has(q.tryAgainLayerId) ? q.tryAgainLayerId : q.incorrectLayerId);
+    // The question's other feedback layer goes away, as Storyline's
+    // feedback layers hide the other slide layers by default.
+    for (const other of [q.correctLayerId, q.incorrectLayerId, q.tryAgainLayerId]) {
+      if (other && other !== layerId && layers.has(other) && this.isLayerVisible(other)) this.applyAction({ type: 'hideLayer', layerId: other }, depth);
+    }
     if (layerId && layers.has(layerId)) this.applyAction({ type: 'showLayer', layerId }, depth);
   }
 
@@ -1152,6 +1210,20 @@ export class Runtime {
     if (q.kind === 'shortcutKey') {
       if (!q.key) return false;
       return this.keyPress(right ? q.key : sameKey(q.key, 'z') ? 'x' : 'z');
+    }
+    if (q.kind === 'hotspot') {
+      const area = q.choices.find((c) => !!c.correct === right);
+      const b = area && this.findBlock(area.blockId);
+      if (b) { this.hotspotClick(b.x + b.w / 2, b.y + b.h / 2); return true; }
+      if (right) return false;
+      // Every area is right: a wrong answer clicks outside them all.
+      const areas = q.choices.map((c) => this.findBlock(c.blockId)).filter((x): x is Block => !!x);
+      const inside = (x: number, y: number) => areas.some((a) => x >= a.x && x <= a.x + a.w && y >= a.y && y <= a.y + a.h);
+      const w = slide.width ?? 960, h = slide.height ?? 540;
+      const spot = [[2, 2], [w - 2, 2], [2, h - 2], [w - 2, h - 2], [w / 2, h / 2]].find(([x, y]) => !inside(x, y));
+      if (!spot) return false;
+      this.hotspotClick(spot[0], spot[1]);
+      return true;
     }
     if (q.kind === 'pickOne' || q.kind === 'pickMany') {
       const want = q.kind === 'pickOne'
@@ -1690,6 +1762,7 @@ export class Runtime {
         this.scoreSet = false;
         this.review = null;
         this.questionAnswers = {};
+        this.hotspotPoint = null;
         this.slideDrops = {};
         // The questions start fresh too, even on a slide set to resume.
         for (const id of gradedBlockIds(this.project)) { delete this.kept[id]; delete this.answerKept[id]; }

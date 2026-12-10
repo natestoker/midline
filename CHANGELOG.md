@@ -3126,3 +3126,18 @@ British spellings. Nothing else changes.
   blocks and freeform questions), its notes and its triggers as plain
   sentences. Made for SME review, so it has no ids. Slide pictures are not
   in it yet.
+
+# 0.2.42-alpha
+
+- **Hotspot questions.** Question (Slide inspector) has a new type,
+  Hotspot: tick the objects that are the areas (hotspots work well) and
+  mark the right ones. The learner clicks anywhere on the slide and a mark
+  shows the spot; Submit grades it, right when the click is inside a
+  correct area. A click outside every area is wrong. Keyboard users tab to
+  the areas and pick one with Enter or Space (it is marked in its middle).
+  Test course answers it right and wrong, the Word storyboard lists the
+  right areas, and Save as Storyline reports it as not saved (no known
+  form for Storyline's freeform hotspot yet).
+- **Feedback layers hide each other.** Grading a freeform question again
+  hides its other feedback layer (Try again before Correct, say), the way
+  Storyline's feedback layers hide the other layers.

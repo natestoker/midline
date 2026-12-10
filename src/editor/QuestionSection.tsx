@@ -77,7 +77,8 @@ export function QuestionSection({ slide }: { slide: Slide }) {
   const layers = slide.layers.slice(1);
   const layerOptions = [{ value: '', label: 'None' }, ...layers.map((l) => ({ value: l.id, label: l.name }))];
   const kindDef = QUESTION_KINDS.find((k) => k.value === q?.kind);
-  const pick = q?.kind === 'pickOne' || q?.kind === 'pickMany';
+  const pick = q?.kind === 'pickOne' || q?.kind === 'pickMany' || q?.kind === 'hotspot';
+  const areas = q?.kind === 'hotspot';
   const choiceOf = (id: string) => q?.choices.find((c) => c.blockId === id);
   const toggleChoice = (id: string, on: boolean) => edit((x) => {
     x.choices = x.choices.filter((c) => c.blockId !== id);
@@ -136,9 +137,10 @@ export function QuestionSection({ slide }: { slide: Slide }) {
 
       {q && (pick || q.kind === 'dragDrop') && (
         <>
-          <div className="question-head">{pick ? 'Choices' : 'Drag items'}</div>
+          <div className="question-head">{areas ? 'Areas' : pick ? 'Choices' : 'Drag items'}</div>
+          {areas && <p className="hint">Tick the objects that are areas (hotspots work well), and mark the ones a click should land in. A click anywhere else is wrong.</p>}
           {!base.length && <p className="hint">Add objects to the base layer first.</p>}
-          <ul className="question-list" aria-label={pick ? 'Choices' : 'Drag items'}>
+          <ul className="question-list" aria-label={areas ? 'Areas' : pick ? 'Choices' : 'Drag items'}>
             {base.map((b) => {
               const name = blockDisplayName(b);
               const c = choiceOf(b.id);
@@ -146,7 +148,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
               return (
                 <li key={b.id} className={`question-row${c ? ' on' : ''}`}>
                   <label className="question-row-name">
-                    <input type="checkbox" checked={Boolean(c)} disabled={isTarget} aria-label={pick ? `${name} is a choice` : `${name} is a drag item`} onChange={(e) => toggleChoice(b.id, e.target.checked)} />
+                    <input type="checkbox" checked={Boolean(c)} disabled={isTarget} aria-label={areas ? `${name} is an area` : pick ? `${name} is a choice` : `${name} is a drag item`} onChange={(e) => toggleChoice(b.id, e.target.checked)} />
                     <span>{name}{isTarget ? ' (drop target)' : ''}</span>
                   </label>
                   {c && pick && (
