@@ -815,7 +815,7 @@ function rowsNeeded(type: string, p: Record<string, unknown>): number {
     case 'matching': return head + count('pairs') * 50 + 70;
     case 'sequence': return head + count('items') * 50 + 70;
     case 'dragDrop': return head + 70 + Math.ceil(count('items') / 3) * 44 + 120;
-    case 'fillBlank': return head + 110;
+    case 'fillBlank': return head + 110 + (Array.isArray(p.wordBank) ? Math.ceil(((p.wordBank as unknown[]).length + 1) / 4) * 44 : 0);
     default: return 0;
   }
 }
@@ -855,6 +855,12 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     if (!right.length && tag === 'whichWordIntr') right = [choices[shapes.indexOf(children.filter((e) => e.localName === 'wordBankItem')[0])]?.id ?? choices[0].id];
     if (!right.length) ctx.note(slideName, 'a question has no answer marked correct in the Storyline file; mark one in its properties');
     eat(...shapes, title, byG(intr.getAttribute('dropSpotG')));
+    // A word bank becomes a fill-in-the-blank with a word bank: the right
+    // word plus the other words, dragged into the blank.
+    if (tag === 'whichWordIntr' && right.length) {
+      const word = choices.find((c) => c.id === right[0])!.text;
+      return make('fillBlank', unionBox([intr, title]), { question, correctAnswers: [word], wordBank: choices.filter((c) => c.id !== right[0]).map((c) => c.text), fontSize: 18, ...fb() }, 'Word bank');
+    }
     return make('multipleChoice', unionBox([intr, title]), { question, choices, correctChoiceIds: right, allowMultiple: PICK_FORMS[tag], ...fb() }, 'Question');
   }
 

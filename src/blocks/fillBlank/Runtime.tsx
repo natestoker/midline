@@ -5,6 +5,7 @@ import type { RuntimeRendererProps } from '../blockApi';
 import type { FillBlankProps } from '../../schema/types';
 import { fillBlankVariableName } from '../../schema/factory';
 import { checkNumeric, numericRange, parseNumber } from '../../engine/numeric';
+import { bankWords } from './wordBank';
 
 export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as FillBlankProps;
@@ -13,6 +14,19 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
   const locked = runtime.attemptsExhausted(block.id);
   const feedbackRef = useFocusOnResult<HTMLParagraphElement>(result === true);
   const parts = props.question.split('___');
+  const bank = props.wordBank && !props.numeric ? bankWords(props) : null;
+  // Shuffled once per visit, like the other question blocks.
+  const [bankOrder] = useKept<string[]>(runtime, block.id, 'bankOrder', () => {
+    const words = bank ? [...bank] : [];
+    for (let i = words.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [words[i], words[j]] = [words[j], words[i]];
+    }
+    return words;
+  });
+  const shownBank = bank ? [...bankOrder.filter((w) => bank.includes(w)), ...bank.filter((w) => !bankOrder.includes(w))] : [];
+  const done = result === true || locked;
+  const place = (w: string) => { if (done) return; setValue(w); if (result !== null) setResult(null); };
 
   const check = () => {
     if (!value.trim()) return;
@@ -32,7 +46,13 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
     const correct = props.correctAnswers.some((a) => norm(a) === norm(value));
     setResult(correct);
     runtime.setVariableByName(fillBlankVariableName(block.id), correct);
-    runtime.reportInteraction(block.id, value, correct, {
+    runtime.reportInteraction(block.id, value, correct, bank ? {
+      kind: 'choice',
+      description: props.question,
+      choices: shownBank,
+      learner: [shownBank.indexOf(value)].filter((i) => i >= 0),
+      correct: shownBank.map((w, i) => (props.correctAnswers.some((a) => norm(a) === norm(w)) ? i : -1)).filter((i) => i >= 0)
+    } : {
       kind: 'fill-in',
       description: props.question,
       learner: value,
@@ -40,6 +60,56 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
       caseSensitive: !!props.caseSensitive
     });
   };
+
+  if (bank) {
+    const slot = (
+      <button
+        type="button"
+        className={`fb-bank-slot${value ? ' filled' : ''}`}
+        aria-label={value ? `Blank: ${value}. Press to clear.` : 'Blank: empty. Pick a word below.'}
+        disabled={done}
+        onClick={() => place('')}
+        onDragOver={(e) => { if (!done) e.preventDefault(); }}
+        onDrop={(e) => { e.preventDefault(); const w = e.dataTransfer.getData('text/plain'); if (bank.includes(w)) place(w); }}
+      >
+        {value || '\u00a0'}
+      </button>
+    );
+    return (
+      <div className="fb-block live word-bank" style={{ fontSize: props.fontSize }} onClick={(e) => e.stopPropagation()}>
+        <p className="fb-question">
+          {parts.length > 1
+            ? parts.map((p, i) => <span key={i}>{p}{i === 0 && slot}</span>)
+            : <>{props.question} {slot}</>}
+        </p>
+        <div className="fb-bank" role="group" aria-label="Word bank">
+          {shownBank.map((w) => (
+            <button
+              key={w}
+              type="button"
+              className={`fb-bank-word${value === w ? ' used' : ''}`}
+              aria-pressed={value === w}
+              draggable={!done}
+              disabled={done}
+              onDragStart={(e) => { e.dataTransfer.setData('text/plain', w); e.dataTransfer.effectAllowed = 'move'; }}
+              onClick={() => place(value === w ? '' : w)}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+        {!done && <div className="fb-row"><button className="fb-check" onClick={check} disabled={!value}>Check</button></div>}
+        {result !== null && (
+          <p className={`fb-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>
+            <FeedbackMark correct={!!result} />
+            {result ? props.feedbackCorrect : props.feedbackIncorrect}
+          </p>
+        )}
+        {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
+        {locked && !result && <p className="attempts-note">No attempts left.</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="fb-block live" style={{ fontSize: props.fontSize }} onClick={(e) => e.stopPropagation()}>

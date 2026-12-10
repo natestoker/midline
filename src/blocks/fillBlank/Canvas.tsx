@@ -1,5 +1,6 @@
 import type { CanvasRendererProps } from '../blockApi';
 import type { FillBlankProps } from '../../schema/types';
+import { bankWords } from './wordBank';
 
 export function FillBlankCanvas({ block }: CanvasRendererProps) {
   const props = block.props as FillBlankProps;
@@ -14,10 +15,14 @@ export function FillBlankCanvas({ block }: CanvasRendererProps) {
           </span>
         ))}
       </p>
-      <div className="fb-row">
-        <input className="fb-input" disabled placeholder="answer" />
-        <button className="fb-check" disabled>Check</button>
-      </div>
+      {props.wordBank && !props.numeric ? (
+        <div className="fb-bank">{bankWords(props).map((w) => <span key={w} className="fb-bank-word">{w}</span>)}</div>
+      ) : (
+        <div className="fb-row">
+          <input className="fb-input" disabled placeholder="answer" />
+          <button className="fb-check" disabled>Check</button>
+        </div>
+      )}
     </div>
   );
 }
