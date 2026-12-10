@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -86,6 +86,9 @@ export interface MultipleChoiceProps {
   choicePoints?: Record<string, number>;
   // Feedback for a single choice, shown when the learner picked it.
   choiceFeedback?: Record<string, string>;
+  // A survey question: no right answer, not scored. feedbackCorrect is the
+  // message shown after Submit.
+  survey?: boolean;
 }
 
 export interface MatchPair { id: string; left: string; right: string; }
@@ -247,6 +250,17 @@ export interface GroupProps {
 // Fill-in-the-blank: a prompt (use ___ to show the blank) and an input the
 // learner types into; scored against acceptable answers on Check. Sets
 // fb_{blockId}_correct like MC's variable.
+// Likert scale survey: statements rated on one shared scale. Not scored; each
+// statement is reported as its own neutral likert interaction.
+export interface LikertStatement { id: string; text: string }
+export interface LikertProps {
+  question: string;
+  statements: LikertStatement[];
+  scale: string[];
+  // Shown after Submit.
+  message?: string;
+}
+
 export interface FillBlankProps {
   question: string;
   correctAnswers: string[]; // any match passes
@@ -262,6 +276,9 @@ export interface FillBlankProps {
   // pick a word into the blank instead of typing. The bank holds the first
   // accepted answer plus these other words, shuffled.
   wordBank?: string[];
+  // A survey question (short answer, or how many with numeric): any answer
+  // is accepted and recorded, not scored.
+  survey?: boolean;
 }
 
 export type NumericOp = 'eq' | 'ne' | 'between' | 'gt' | 'gte' | 'lt' | 'lte';
@@ -335,6 +352,8 @@ export interface SequenceProps {
   // number for each item.
   layout?: 'arrows' | 'dropdown';
   maxAttempts?: number;
+  // A ranking survey: the learner's order is recorded, not scored.
+  survey?: boolean;
 }
 
 // Slider: a labeled range input. Every change writes the number variable
@@ -439,7 +458,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -

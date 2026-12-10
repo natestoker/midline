@@ -2110,6 +2110,7 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
     // Scoring and feedback by choice have no known Storyline XML yet.
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
     if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
+    if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as ordinary questions; make them survey questions again in Storyline');
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
       ctx.layerG.set(l.id, guid());

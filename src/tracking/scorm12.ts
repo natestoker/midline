@@ -129,7 +129,7 @@ export class Scorm12Adapter implements TrackingAdapter {
       set('weighting', '1');
     }
     set('student_response', clip(wire ? wire.response : event.response, 255));
-    set('result', event.correct ? 'correct' : 'wrong');
+    set('result', event.neutral ? 'neutral' : event.correct ? 'correct' : 'wrong');
     set('time', new Date().toTimeString().slice(0, 8));
     set('latency', scormTimespan(event.latencyMs));
     this.call(() => this.api!.LMSCommit(''));

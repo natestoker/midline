@@ -11,7 +11,7 @@ import type { InteractionDetail } from './adapter';
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
 export const idOf = (i: number): string => ID_CHARS[i];
 
-export type WireKind = 'choice' | 'fill-in' | 'matching' | 'sequencing' | 'numeric' | 'other';
+export type WireKind = 'choice' | 'fill-in' | 'matching' | 'sequencing' | 'numeric' | 'likert' | 'other';
 
 export interface WireInteraction {
   kind: WireKind;
@@ -24,6 +24,7 @@ function optionCount(d: InteractionDetail): number {
   switch (d.kind) {
     case 'choice': return d.choices.length;
     case 'sequencing': return d.items.length;
+    case 'likert': return d.scale.length;
     case 'matching': return Math.max(d.sources.length, d.targets.length);
     default: return 0;
   }
@@ -46,13 +47,13 @@ export function toWire(d: InteractionDetail, syntax: 'scorm12' | 'delimited'): W
       return {
         kind: 'choice',
         response: sortedIds(d.learner).join(list),
-        correct: [sortedIds(d.correct).join(list)]
+        correct: d.correct.length ? [sortedIds(d.correct).join(list)] : []
       };
     case 'sequencing':
       return {
         kind: 'sequencing',
         response: d.learner.map(idOf).join(list),
-        correct: [d.correct.map(idOf).join(list)]
+        correct: d.correct.length ? [d.correct.map(idOf).join(list)] : []
       };
     case 'matching': {
       const fmt = (ps: [number, number][]) => ps.map(([s, t]) => `${idOf(s)}${pair}${idOf(t)}`).join(list);
@@ -80,6 +81,8 @@ export function toWire(d: InteractionDetail, syntax: 'scorm12' | 'delimited'): W
       }
       return { kind: 'numeric', response: d.learner, correct };
     }
+    case 'likert':
+      return { kind: 'likert', response: d.learner >= 0 ? idOf(d.learner) : '', correct: [] };
     default:
       return null;
   }

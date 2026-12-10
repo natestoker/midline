@@ -8,7 +8,7 @@ const TYPE_LABEL: Record<BlockType, string> = {
   dragDrop: 'Drag and drop', tabs: 'Tabs / accordion',
   flashcards: 'Flashcards', sequence: 'Sequence', slider: 'Slider', checklist: 'Checklist',
   varDisplay: 'Score / value', labeledGraphic: 'Labeled graphic', scenario: 'Scenario',
-  results: 'Results'
+  results: 'Results', likert: 'Likert scale'
 };
 
 // A block's shown name: the author's label if set, else a humanized type.

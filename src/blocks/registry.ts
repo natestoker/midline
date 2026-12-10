@@ -78,6 +78,9 @@ import { LabeledGraphicRuntime } from './labeledGraphic/Runtime';
 import { ScenarioCanvas } from './scenario/Canvas';
 import { ScenarioProperties } from './scenario/Properties';
 import { ScenarioRuntime } from './scenario/Runtime';
+import { LikertCanvas } from './likert/Canvas';
+import { LikertProperties } from './likert/Properties';
+import { LikertRuntime } from './likert/Runtime';
 
 export const BLOCKS: Record<BlockType, BlockDefinition> = {
   text: {
@@ -131,6 +134,7 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   slider: { type: 'slider', label: 'Slider', glyph: 'SLD', Canvas: SliderCanvas, Properties: SliderProperties, Runtime: SliderRuntime },
   checklist: { type: 'checklist', label: 'Checklist', glyph: 'CL', Canvas: ChecklistCanvas, Properties: ChecklistProperties, Runtime: ChecklistRuntime },
   results: { type: 'results', label: 'Results', glyph: 'RS', Canvas: ResultsCanvas, Properties: ResultsProperties, Runtime: ResultsRuntime },
+  likert: { type: 'likert', label: 'Likert scale', glyph: 'LK', Canvas: LikertCanvas, Properties: LikertProperties, Runtime: LikertRuntime },
   varDisplay: { type: 'varDisplay', label: 'Score / value', glyph: '%', Canvas: VarDisplayCanvas, Properties: VarDisplayProperties, Runtime: VarDisplayRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
   scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime }

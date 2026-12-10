@@ -18,7 +18,8 @@ const ALSO: Partial<Record<BlockType, string>> = {
   multipleChoice: 'quiz question multiple choice true false', dragDrop: 'drag and drop sort', matching: 'match pairs',
   fillBlank: 'fill in the blank cloze', textEntry: 'text entry input field', tabs: 'tabs accordion', varDisplay: 'score variable value',
   labeledGraphic: 'labeled graphic markers hotspots', scenario: 'scenario branching conversation', statement: 'statement callout quote',
-  image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps'
+  image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps',
+  likert: 'likert survey rating scale agree'
 };
 
 function buildCommands(): Command[] {

@@ -122,7 +122,9 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
       {props.scoreByChoice && (
         <p className="hint">Each choice earns its points when picked; use a negative number to take points away. The question counts as right once the learner earns the most it can give, and partial points count toward the score.</p>
       )}
-      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.maxAttempts = v; })} />
+      <CheckboxInput label="Survey question (not scored)" checked={props.survey ?? false} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.survey = v || undefined; })} />
+      {props.survey && <p className="hint">No right answer: the pick is recorded, not scored. The correct feedback is the message after Submit.</p>}
+      {!props.survey && <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.maxAttempts = v; })} />}
 
       <Field label="Feedback (correct)">
         <TextInput

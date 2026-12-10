@@ -113,7 +113,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   varDisplay: { w: 260, h: 130 },
   results: { w: 440, h: 260 },
   labeledGraphic: { w: 560, h: 380 },
-  scenario: { w: 560, h: 360 }
+  scenario: { w: 560, h: 360 },
+  likert: { w: 640, h: 300 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -222,6 +223,16 @@ export function defaultProps(type: BlockType): BlockProps {
           { id: uid('fc'), front: 'Term two', back: 'Definition of term two.' },
           { id: uid('fc'), front: 'Term three', back: 'Definition of term three.' }
         ]
+      };
+    case 'likert':
+      return {
+        question: 'How much do you agree with each statement?',
+        statements: [
+          { id: uid('lk'), text: 'The course was easy to follow.' },
+          { id: uid('lk'), text: 'I can use what I learned at work.' }
+        ],
+        scale: ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'],
+        message: 'Thanks for your feedback.'
       };
     case 'sequence':
       return {
@@ -608,6 +619,19 @@ export function createDemoProject(): Project {
 
 // True / false preset: a single-answer multiple choice with two choices,
 // True marked correct. Used by Insert > True/False and command search.
+// A survey question: pick one, no right answer, not scored.
+export function makeSurvey(b: Block): void {
+  const p = b.props as MultipleChoiceProps;
+  p.question = 'How useful was this section?';
+  p.choices = ['Very useful', 'Somewhat useful', 'Not useful'].map((text) => ({ id: uid('ch'), text }));
+  p.correctChoiceIds = [];
+  p.allowMultiple = false;
+  p.survey = true;
+  p.feedbackCorrect = 'Thanks, your answer was recorded.';
+  p.feedbackIncorrect = '';
+  b.name = 'Survey';
+}
+
 export function makeTrueFalse(b: Block): void {
   const t = uid('ch');
   const f = uid('ch');

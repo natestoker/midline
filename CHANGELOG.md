@@ -3210,3 +3210,22 @@ Word bank questions.
 - It reports to the LMS as a choice interaction.
 - Opening a .story with a Word Bank form question (`whichWordIntr`) now
   gives a word bank blank instead of a multiple choice block.
+
+# 0.2.47-alpha
+
+Survey questions.
+
+- Multiple choice, Sequence and Fill in the blank have a "Survey question
+  (not scored)" option. Together these cover Storyline's survey Pick One,
+  Pick Many, Ranking, Short Answer and How Many. A survey has no right
+  answer and shows no right or wrong marks. After Submit it shows a
+  message, and learners can change their answer.
+- New Likert scale block (Insert > Likert): statements rated on one shared
+  scale, as radio groups in a table. Each statement is sent to the LMS as
+  its own likert interaction.
+- Insert > Survey adds a ready-made pick one survey question.
+- Survey answers go to the LMS as neutral interactions (SCORM result
+  `neutral`, no correct pattern, no xAPI success). They are never part of
+  the score or the question count.
+- Save as Storyline warns that survey questions were saved as ordinary
+  questions. Likert blocks are not written yet.
