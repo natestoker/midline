@@ -77,7 +77,18 @@ export function SlideProperties() {
                 This is a slide master. Its objects, background and triggers show on every slide that uses it, under the slide's own objects.
                 {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No slide uses it yet: open a slide and pick it under Master.'; })()}
               </p>
-            ) : (
+            ) : null}
+            {slide.master && masterUseCount(project, slide.id) > 0 && (
+              <div className="master-users" aria-label="Slides that use this master" role="group">
+                {realSlides(project).map((x, i) => x.masterId === slide.id && (
+                  <button key={x.id} type="button" className="btn btn-ghost" title="Go to this slide"
+                    onClick={() => useProjectStore.getState().select({ slideId: x.id, layerId: x.layers[0].id, blockId: null, blockIds: [] })}>
+                    {i + 1}. {x.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!slide.master && (
               <Field label="Master">
                 <SelectInput
                   ariaLabel="Slide master"

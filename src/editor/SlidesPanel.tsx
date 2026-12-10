@@ -4,7 +4,7 @@ import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
 import { Lucide } from './lucide';
-import { masterSlides, masterUseCount, realSlides } from '../engine/masters';
+import { masterSlides, realSlides } from '../engine/masters';
 import { addScene, adoptNeighbourScene, pinScenes, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
 
 // Thumbnail: a scaled-down render of the real slide (see SlidePreview).
@@ -139,8 +139,11 @@ export function SlidesPanel() {
                   return bank ? <span className="slide-bank-tag" title={`In question bank "${bank.name}"`}>{bank.name}</span> : null;
                 })()}
                 {slide.master && (() => {
-                  const n = masterUseCount(project, slide.id);
-                  return <span className="template-usage" title={n ? `${n} slide${n === 1 ? ' uses' : 's use'} this master` : 'No slide uses this master yet. Pick it under Slide, Master.'}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
+                  // Which slides use it, like Storyline's "find where a layout is used".
+                  const users = real.filter((x) => x.masterId === slide.id);
+                  const n = users.length;
+                  const where = users.map((x) => `${real.indexOf(x) + 1}. ${x.name}`).join(', ');
+                  return <span className="template-usage" title={n ? `Used by ${where}` : 'No slide uses this master yet. Pick it under Slide, Master.'}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
                 })()}
                 {active && (
                   <div className="slide-actions" onClick={(e) => e.stopPropagation()}>

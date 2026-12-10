@@ -105,6 +105,13 @@ check('the inspector says it is a master and who uses it', /slide master/i.test(
 check('question, lightbox and player button settings are not offered on a master', (await ed.locator('[data-section="slide.question"]').count()) === 0 && (await ed.getByText('Use as lightbox').count()) === 0 && (await ed.locator('[data-section="slide.player-buttons-on-this-slide"]').count()) === 0);
 check('the status bar names the master', /Master · Brand/.test(await ed.locator('.statusbar').textContent()), await ed.locator('.statusbar').textContent());
 eq('axe: inspector on a master', await axeViolations(ed, '.sidebar-right'), []);
+eq('the master lists the slides that use it', await ed.locator('.master-users .btn').allTextContents(), ['1. Welcome', '2. Details', '3. Plain']);
+check('the slide list says which slides use it', (await ed.locator('.masters-run .template-usage').getAttribute('title')) === 'Used by 1. Welcome, 2. Details, 3. Plain', await ed.locator('.masters-run .template-usage').getAttribute('title'));
+await ed.locator('.master-users .btn', { hasText: '2. Details' }).click();
+await ed.waitForTimeout(200);
+eq('a slide in that list opens it', (await sel()).slideId, 'two');
+await ed.locator('.masters-run .slide-item').click();
+await ed.waitForTimeout(200);
 // Moving the logo on the master moves it on every slide.
 await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.slides[3].layers[0].blocks[0].x = 300; }));
 await items.nth(1).click();
