@@ -3083,3 +3083,10 @@ medium Storyline gaps (Storyline's Convert to Freeform).
 American spelling in the interface: "center", "colors", "canceled",
 "grayed out", "labeled" and "gray" in the few labels and messages that used
 British spellings. Nothing else changes.
+
+# 0.2.38-alpha
+
+- **Save as Storyline** no longer writes "drag over" triggers. Storyline
+  opened a file with one but showed an error, whichever way the target was
+  stored, so the trigger is left out and the save report says so. Drop on
+  triggers are confirmed and still written. Drag over still works in Midline.

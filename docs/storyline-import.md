@@ -148,7 +148,9 @@ Written:
   says so. Print results travels as Execute JavaScript (`window.print()`).
   Not yet opened in Storyline.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in
-  `shape > dropLst`) and drag over triggers (`OnDragOver`, unconfirmed).
+  `shape > dropLst`), confirmed in Storyline. Drag over triggers are left out
+  and reported: `OnDragOver` with the target in `dropLst` or `hoverLst`
+  opens with an error.
 - Conditions on built-in variables (Project.Progress and the others Midline
   knows), pointed at the blank project's own built-in variable. Not yet
   opened in Storyline.
