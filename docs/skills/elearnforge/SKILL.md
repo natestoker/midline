@@ -61,7 +61,11 @@ is still self-contained; the bundler does that.
 - **Events:** onClick, onDoubleClick, onHover, onMouseLeave, onSlideLoad,
   onTimelineStart, onTimelineEnd, onBlockEnters, onAnimationComplete,
   onCuePoint, onVariableChange, onStateAll, onKeyPress, onSubmit, onLayerShown
-  (`Trigger.layerId`), onNext, onBack.
+  (`Trigger.layerId`), onNext, onBack, onDragOver / onDropOn and
+  onIntersect / onIntersectEnd (`Trigger.targetBlockId`). Intersects are
+  checked by `runtime.updateIntersections()`: the Player measures the
+  watched objects on screen each frame (`setRectSource`), otherwise the
+  model box plus drag offset is used.
 - **onNext / onBack replace the default navigation** when their conditions
   pass (`runtime.pressNav(dir)`, `hasNavTrigger(dir)`). That is how a custom
   Next works, the same as Storyline.

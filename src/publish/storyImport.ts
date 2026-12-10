@@ -1527,6 +1527,20 @@ function convertTrigger(
       const tgs = kids(kid(kid(data, 'shape'), 'dropLst'), 'g').flatMap((g) => targets(g.textContent)).filter((id, i, all) => all.indexOf(id) === i);
       return ownerBlocks.flatMap((src) => tgs.filter((tg) => tg !== src).map((tg) => one({ event: ev, sourceBlockId: src, targetBlockId: tg })));
     }
+    case 'OnIntersect': case 'OnIntersectEnd': case 'OnStopIntersect': case 'OnIntersectionEnds': {
+      // The owner is the moving object; shape > intersectLst names the other
+      // objects for "intersects" and stopIntersectLst for "stops".
+      const shape = kid(data, 'shape');
+      const list = (name: string) => kids(kid(shape, name), 'g').flatMap((g) => targets(g.textContent)).filter((id, i, all) => all.indexOf(id) === i);
+      const starts = event === 'OnIntersect' ? list('intersectLst') : [];
+      const stops = list('stopIntersectLst');
+      const out = [
+        ...ownerBlocks.flatMap((src) => starts.filter((tg) => tg !== src).map((tg) => one({ event: 'onIntersect', sourceBlockId: src, targetBlockId: tg }))),
+        ...ownerBlocks.flatMap((src) => stops.filter((tg) => tg !== src).map((tg) => one({ event: 'onIntersectEnd', sourceBlockId: src, targetBlockId: tg })))
+      ];
+      if (!out.length) ctx.note(slideName, 'an "object intersects" trigger with no other object was dropped');
+      return out;
+    }
     case 'OnAnimationComplete': return perSource('onAnimationComplete', ownerBlocks.slice(0, 1));
     case 'OnStart':
       if (owner.kind === 'shape') return perSource('onBlockEnters', ownerBlocks.slice(0, 1));

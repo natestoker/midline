@@ -3090,3 +3090,19 @@ British spellings. Nothing else changes.
   opened a file with one but showed an error, whichever way the target was
   stored, so the trigger is left out and the save report says so. Drop on
   triggers are confirmed and still written. Drag over still works in Midline.
+
+# 0.2.39-alpha
+
+- **New trigger events: an object starts to overlap another, and stops
+  overlapping it.** Storyline calls these "object intersects" and "object
+  intersection ends". They fire however the object moves: dragged by the
+  learner, carried by a motion path, or appearing on top of the other one.
+  Objects that already overlap when the slide starts count as starting
+  then. Hidden objects, and objects on hidden layers, overlap nothing, and
+  edges that only touch don't count. Pick the other object on the trigger's
+  chip, the same way as a drop target.
+- **Storyline files**: "starts to overlap" is written as `OnIntersect` on
+  the moving object with the other one in `intersectLst` (the form real
+  files use, not yet opened by us in Storyline). "Stops overlapping" has no
+  known form, so it is left out and the save report says so. Both are read
+  from .story files.

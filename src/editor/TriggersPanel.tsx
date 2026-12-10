@@ -165,6 +165,8 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onRightClick: { label: 'is right-clicked', short: 'right-clicked', icon: 'mouse-pointer-2', scope: 'block' },
   onDragOver: { label: 'is dragged over', short: 'dragged over', icon: 'move', scope: 'block' },
   onDropOn: { label: 'is dropped on', short: 'dropped on', icon: 'move', scope: 'block' },
+  onIntersect: { label: 'starts to overlap', short: 'overlaps', icon: 'copy', scope: 'block' },
+  onIntersectEnd: { label: 'stops overlapping', short: 'stops overlapping', icon: 'copy', scope: 'block' },
   onSlideLoad: { label: 'loads', short: 'loads', icon: 'presentation', scope: 'slide' },
   onTimelineStart: { label: 'timeline starts', short: 'timeline starts', icon: 'play', scope: 'slide' },
   onTimelineEnd: { label: 'timeline ends', short: 'timeline ends', icon: 'timer', scope: 'slide' },
@@ -645,7 +647,7 @@ export function TriggersPanel() {
         })), { note: 'Add a cue on the timeline ruler first (right-click the ruler).' });
       }
       case 'dropTarget':
-        return list('Drop target', blocks.filter(({ block }) => block.id !== t.sourceBlockId).map(({ block, layerName }) => ({
+        return list(t.event === 'onIntersect' || t.event === 'onIntersectEnd' ? 'Other object' : 'Drop target', blocks.filter(({ block }) => block.id !== t.sourceBlockId).map(({ block, layerName }) => ({
           label: `${blockLabel(block)} (${layerName})`, icon: blockIcon(block.type), selected: t.targetBlockId === block.id,
           pick: () => edit(t.id, (x) => { x.targetBlockId = block.id; })
         })));
@@ -1055,11 +1057,12 @@ export function TriggersPanel() {
                       </Chip>
                     );
                   })()}
-                  {(t.event === 'onDragOver' || t.event === 'onDropOn') && (() => {
+                  {(t.event === 'onDragOver' || t.event === 'onDropOn' || t.event === 'onIntersect' || t.event === 'onIntersectEnd') && (() => {
                     const tb = t.targetBlockId ? blockById(t.targetBlockId) : null;
+                    const meet = t.event === 'onIntersect' || t.event === 'onIntersectEnd';
                     return (
-                      <Chip icon="move" chevron error={!tb} active={isOpen(t.id, 'dropTarget')} onClick={() => toggleOpen(t.id, 'dropTarget')}>
-                        {tb ? blockLabel(tb) : t.targetBlockId ? 'deleted block' : 'choose target…'}
+                      <Chip icon={meet ? 'copy' : 'move'} chevron error={!tb} active={isOpen(t.id, 'dropTarget')} onClick={() => toggleOpen(t.id, 'dropTarget')}>
+                        {tb ? blockLabel(tb) : t.targetBlockId ? 'deleted block' : meet ? 'choose object…' : 'choose target…'}
                       </Chip>
                     );
                   })()}

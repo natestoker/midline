@@ -31,6 +31,14 @@ function walk(blocks: Block[]): Block[] {
 }
 
 // One graded question and how the learner did, for review and print.
+// A box on the slide (or on screen) for intersect checks.
+export interface IntersectRect { x: number; y: number; w: number; h: number }
+
+// One key per unordered pair, so A meets B and B meets A are the same event.
+function pairKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 export interface QuestionResult { blockId: string; slideId: string; result: 'correct' | 'incorrect' | 'unanswered' }
 
 export interface RuntimeSnapshot {
@@ -57,7 +65,7 @@ export interface WhyStep {
 }
 export interface WhyEvent {
   id: number;
-  what: 'click' | 'doubleClick' | 'rightClick' | 'swipe' | 'key' | 'submit' | 'next' | 'back' | 'drop';
+  what: 'click' | 'doubleClick' | 'rightClick' | 'swipe' | 'key' | 'submit' | 'next' | 'back' | 'drop' | 'intersect';
   targetId?: string;
   swipeDir?: SwipeDir;
   slideId: string;
@@ -133,6 +141,11 @@ export class Runtime {
   // useKept hook reads and writes.
   private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number; dragOffset?: Record<string, { x: number; y: number }> }> = {};
   private dragOverId: Record<string, string | null> = {};
+  // Object pairs ("a|b") that overlap now, for intersect triggers.
+  private touching = new Set<string>();
+  // Where the player measures objects (on screen, motion paths included).
+  // Without one, rects come from the slide model plus drag offsets.
+  private rectSource: ((blockId: string) => IntersectRect | null) | null = null;
   private kept: Record<string, Record<string, unknown>> = {};
   // Freeform questions (Slide.question). Where each drag item sits on the
   // current slide, the answer last submitted per slide (so review and a
@@ -743,6 +756,7 @@ export class Runtime {
     for (const layer of slide.layers) layerVisible[layer.id] = saved?.layerVisible[layer.id] ?? layer.visibleByDefault;
     this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {}, dragOffset: saved?.dragOffset ? { ...saved.dragOffset } : undefined };
     this.dragOverId = {};
+    this.touching = new Set();
     // Otherwise block states reset on every visit (like layer visibility and
     // button gating); triggers then set them (setState / show / hide actions).
     for (const layer of slide.layers) {
@@ -922,6 +936,7 @@ export class Runtime {
       const matches = this.liveTriggers().filter((t) => t.event === 'onDragOver' && t.sourceBlockId === blockId && t.targetBlockId === overId);
       this.runTriggers(matches, 0);
     }
+    this.updateIntersections();
     this.emit();
   }
 
@@ -956,6 +971,73 @@ export class Runtime {
     if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
     this.runTriggers(matches, 0);
     this.whyEnd();
+    this.updateIntersections();
+    this.emit();
+  }
+
+  // ---- intersect triggers (Storyline's object intersects / stops) ----
+
+  // The object pairs this slide's intersect triggers watch.
+  private intersectPairs(): [string, string][] {
+    const seen = new Set<string>();
+    const out: [string, string][] = [];
+    for (const t of this.liveTriggers()) {
+      if ((t.event !== 'onIntersect' && t.event !== 'onIntersectEnd') || !t.sourceBlockId || !t.targetBlockId) continue;
+      const key = pairKey(t.sourceBlockId, t.targetBlockId);
+      if (!seen.has(key)) { seen.add(key); out.push([t.sourceBlockId, t.targetBlockId]); }
+    }
+    return out;
+  }
+
+  hasIntersectTriggers(): boolean {
+    return this.intersectPairs().length > 0;
+  }
+
+  // The player hands over a measuring function (or null to stop).
+  setRectSource(fn: ((blockId: string) => IntersectRect | null) | null): void {
+    this.rectSource = fn;
+  }
+
+  // Where a block sits on the slide from the model: its box plus any drag
+  // offset. Null when it is hidden or its layer is.
+  private modelRect(blockId: string): IntersectRect | null {
+    const slide = this.currentSlide();
+    const layer = slide.layers.find((l) => walk(l.blocks).some((b) => b.id === blockId));
+    const b = layer && walk(layer.blocks).find((x) => x.id === blockId);
+    if (!layer || !b) return null;
+    if (!(this.snapshot.layerVisible[layer.id] ?? true) || !this.isBlockVisible(blockId) || this.getBlockState(blockId) === 'hidden') return null;
+    const off = this.snapshot.dragOffset?.[blockId] ?? { x: 0, y: 0 };
+    return { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h };
+  }
+
+  // Compare every watched pair with how it stood last time and run the
+  // intersect triggers of each pair that started or stopped overlapping.
+  // Objects that already overlap when the slide starts count as starting
+  // to overlap then. Touching edges do not count.
+  updateIntersections(): void {
+    const pairs = this.intersectPairs();
+    if (!pairs.length) return;
+    const rect = this.rectSource ?? ((id: string) => this.modelRect(id));
+    const started: string[] = [];
+    const stopped: string[] = [];
+    for (const [a, b] of pairs) {
+      const ra = rect(a);
+      const rb = rect(b);
+      const now = !!ra && !!rb && ra.w > 0 && ra.h > 0 && rb.w > 0 && rb.h > 0 &&
+        ra.x < rb.x + rb.w && rb.x < ra.x + ra.w && ra.y < rb.y + rb.h && rb.y < ra.y + ra.h;
+      const key = pairKey(a, b);
+      if (now === this.touching.has(key)) continue;
+      if (now) { this.touching.add(key); started.push(key); } else { this.touching.delete(key); stopped.push(key); }
+    }
+    if (!started.length && !stopped.length) return;
+    const fire = (ev: 'onIntersect' | 'onIntersectEnd', keys: string[]) =>
+      this.liveTriggers().filter((t) => t.event === ev && t.sourceBlockId && t.targetBlockId && keys.includes(pairKey(t.sourceBlockId, t.targetBlockId)));
+    const matches = [...fire('onIntersect', started), ...fire('onIntersectEnd', stopped)];
+    if (!matches.length) return;
+    const nested = !!this.whyNow;
+    if (!nested) this.whyBegin('intersect', { blockId: matches[0].sourceBlockId, targetId: matches[0].targetBlockId });
+    this.runTriggers(matches, 0);
+    if (!nested) this.whyEnd();
     this.emit();
   }
 

@@ -396,6 +396,31 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
     return under[under.length - 1];
   };
   useEffect(() => { setKbDrag(null); setDragMsg(''); dragRef.current = null; }, [slide.id]);
+  // Intersect triggers: measure the watched objects on screen every frame
+  // (drags, motion paths and entrances all move them) and let the runtime
+  // run the triggers of pairs that start or stop overlapping. A hidden or
+  // not yet shown object overlaps nothing.
+  const watchesOverlap = runtime.hasIntersectTriggers();
+  useEffect(() => {
+    if (!watchesOverlap) return;
+    const measure = (id: string) => {
+      const el = document.querySelector<HTMLElement>(`.player-stage [data-block-id="${id}"]`);
+      if (!el || el.closest('[inert]')) return null;
+      let node: HTMLElement | null = el;
+      while (node && !node.classList.contains('player-stage')) {
+        const cs = getComputedStyle(node);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.01) return null;
+        node = node.parentElement;
+      }
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    };
+    runtime.setRectSource(measure);
+    let raf = 0;
+    const tick = () => { runtime.updateIntersections(); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); runtime.setRectSource(null); };
+  }, [runtime, slide.id, watchesOverlap]);
   const nameOf = (id: string) => { const b = slide.layers.flatMap((l) => l.blocks).find((x) => x.id === id); return b ? blockDisplayName(b) : 'the object'; };
   const dragKey = (e: React.KeyboardEvent, id: string): boolean => {
     const targets = runtime.dragTargets(id);
