@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, ButtonProps, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -275,21 +275,34 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
 }
 
 // ---------- animation ----------
-function entranceXml(a: AnimSpec | undefined): string {
-  if (!a || a.type === 'none') return '<animEffect />';
+// One effect, for <entr> or <exit>. Storyline names a fly or wipe by the
+// side it comes from (entrance) or goes to (exit); Midline's direction is
+// the way the object travels on entrance, and an exit runs it backwards, so
+// the same side mapping serves both (checked by the import reading it back).
+function effectXml(a: AnimSpec): string {
   const dur = `PT${n(a.duration || 0.75)}S`;
   const common = `dur="${dur}" lvl="none" easingDir="none" easingType="lin"`;
   const side = (d: string | undefined, fallback: string) => ({ up: 'b', down: 't', left: 'r', right: 'l' } as Record<string, string>)[d ?? ''] ?? fallback;
-  let fx: string;
   switch (a.type) {
     case 'slide': case 'slideUp': case 'slideDown': case 'slideLeft': case 'slideRight':
-      fx = `<fly dur="${dur}" lvl="none" easingDir="out" easingType="cubic" dir="${side(a.direction, 'b')}" />`; break;
-    case 'rise': fx = `<float ${common} dir="asc" />`; break;
-    case 'wipe': case 'wipeUp': fx = `<wipe ${common} dir="none" wd="${side(a.direction, 'l')}" />`; break;
-    case 'grow': fx = `<growShrink ${common} dir="none" />`; break;
-    default: fx = `<fade ${common} dir="none" />`;
+      return `<fly dur="${dur}" lvl="none" easingDir="out" easingType="cubic" dir="${side(a.direction ?? ({ slideDown: 'down', slideLeft: 'left', slideRight: 'right' } as Record<string, string>)[a.type], 'b')}" />`;
+    case 'rise': return `<float ${common} dir="${a.direction === 'down' ? 'desc' : 'asc'}" />`;
+    case 'wipe': case 'wipeUp': return `<wipe ${common} dir="none" wd="${side(a.direction, a.type === 'wipeUp' ? 'b' : 'l')}" />`;
+    case 'grow': return `<growShrink ${common} dir="none" />`;
+    case 'zoom': return `<zoom ${common} vp="shp" />`;
+    case 'spin': return `<spin ${common} amt="full" sd="clock" />`;
+    case 'bounceIn': return `<bounce ${common} />`;
+    case 'swivel': return `<swivel ${common} />`;
+    default: return `<fade ${common} dir="none" />`;
   }
-  return `<animEffect><entr>${fx}</entr></animEffect>`;
+}
+
+// An object's entrance and exit effects (Storyline keeps one of each).
+function animXml(timing: BlockTiming | undefined): string {
+  const on = (a: AnimSpec | undefined) => (a && a.type !== 'none' ? a : undefined);
+  const entr = on(timing?.animIn), exit = on(timing?.animOut);
+  if (!entr && !exit) return '<animEffect />';
+  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit)}</exit>` : ''}</animEffect>`;
 }
 
 // ---------- export context ----------
@@ -781,7 +794,11 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const emph = ctx.emphG.get(b.id);
   const emphXml = emph ? `<emphAnims><teeterEmphasisAnimation g="${emph}" verG="${guid()}" dur="PT0.75S" amt="medium" eas="out" /></emphAnims>` : '';
-  const entr = entranceXml(b.timing?.animIn);
+  const entr = animXml(b.timing);
+  if (b.timing?.animInStack?.length || b.timing?.animOutStack?.length) warn(ctx, 'objects with more than one entrance or exit effect kept only the first of each (Storyline has one of each)');
+  for (const a of [b.timing?.animIn, b.timing?.animOut]) {
+    if (a && !['none', 'fade', 'slide', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'rise', 'wipe', 'wipeUp', 'grow', 'zoom', 'spin', 'bounceIn', 'swivel'].includes(a.type)) warn(ctx, `the "${a.type}" effect has no Storyline match and was saved as a fade`);
+  }
   const anim = !emphXml ? entr : entr === '<animEffect />' ? `<animEffect>${emphXml}</animEffect>` : entr.replace('</animEffect>', `${emphXml}</animEffect>`);
   const p = b.props as unknown as Record<string, unknown>;
 
