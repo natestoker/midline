@@ -1685,6 +1685,13 @@ export class Runtime {
     this.emit();
   }
 
+  // One action from author JavaScript (Storyline's showLayer(), jumpToSlide()
+  // and so on), run as its own event.
+  runAction(action: Action): void {
+    this.applyAction(action, 0);
+    this.emit();
+  }
+
   private applyAction(action: Action, depth: number, sourceBlockId?: string): void {
     // Resolve the "this object" (self) target to the trigger's source block.
     // If there is no source (e.g. onSlideLoad), a self target is a harmless
@@ -1874,8 +1881,9 @@ export class Runtime {
       case 'exitCourse':
         if (action.type === 'exitCourse') this.leaveEpoch++;
         // Both need the live page (script scope with gsap, the tracking
-        // adapter, the window), which the Player owns.
-        this.emitEffect(action);
+        // adapter, the window), which the Player owns. A script also learns
+        // which object's trigger ran it (Storyline's triggerObject).
+        this.emitEffect(action.type === 'executeJs' && sourceBlockId ? { ...action, sourceBlockId } : action);
         break;
       case 'pauseTimeline':
       case 'resumeTimeline':

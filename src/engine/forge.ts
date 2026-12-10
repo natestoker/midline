@@ -63,11 +63,13 @@ function captured<T>(fn: () => T): T {
   try { return fn(); } finally { Object.assign(c, saved); }
 }
 
-// Runs author code with `forge` and `gsap` in scope. Errors are logged, never
-// thrown: a typo in a script must not break the course.
-export function runAuthorJs(code: string, forge: Forge, gsap: unknown): void {
+// Runs author code with `forge` and `gsap` in scope, plus any extra names
+// (Storyline's API from runtime/slApi.ts). Errors are logged, never thrown:
+// a typo in a script must not break the course.
+export function runAuthorJs(code: string, forge: Forge, gsap: unknown, extra: Record<string, unknown> = {}): void {
+  const names = Object.keys(extra);
   try {
-    captured(() => new Function('forge', 'gsap', `(function () {\n${code}\n})();`)(forge, gsap));
+    captured(() => new Function('forge', 'gsap', ...names, `(function () {\n${code}\n})();`)(forge, gsap, ...names.map((n) => extra[n])));
   } catch (err) {
     note('error', `Execute JavaScript: ${formatJsValue(err)}`);
     console.error('Midline Execute JavaScript error', err);
@@ -76,13 +78,14 @@ export function runAuthorJs(code: string, forge: Forge, gsap: unknown): void {
 
 // One line typed into Preview's console: an expression shows its value; a
 // statement runs and shows undefined.
-export function runConsoleInput(code: string, forge: Forge, gsap: unknown): void {
+export function runConsoleInput(code: string, forge: Forge, gsap: unknown, extra: Record<string, unknown> = {}): void {
   note('input', code);
+  const names = Object.keys(extra);
   try {
     let fn: Function;
-    try { fn = new Function('forge', 'gsap', `return (${code}\n);`); }
-    catch { fn = new Function('forge', 'gsap', code); }
-    const out = captured(() => fn(forge, gsap));
+    try { fn = new Function('forge', 'gsap', ...names, `return (${code}\n);`); }
+    catch { fn = new Function('forge', 'gsap', ...names, code); }
+    const out = captured(() => fn(forge, gsap, ...names.map((n) => extra[n])));
     note('result', formatJsValue(out));
   } catch (err) {
     note('error', formatJsValue(err));

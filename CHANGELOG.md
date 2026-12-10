@@ -3343,3 +3343,28 @@ Dials, and Storyline sliders and dials open as real controls.
   variable.
 - Logic Guard no longer says a variable "never changes" when a text
   entry field, slider or dial is bound to it.
+
+# 0.2.53-alpha
+
+Storyline's JavaScript API.
+
+- Execute JavaScript triggers, code blocks and Preview's console now run
+  Storyline 360's Advanced JavaScript API: `object()` with x, y, rotation,
+  scale, opacity, depth, state, style and pointer handlers; `getVar` and
+  `setVar`; `triggerObject`; `pointerX`/`pointerY`; `showLayer`,
+  `hideLayer`; `jumpToSlide`, `jumpToScene`, next and previous;
+  `pauseTimeline`, `resumeTimeline`, `replayTimeline`, `seekTimeline`;
+  `update()`, `keydown()`, `keyup()` and `getKeyDown()`. The older
+  `GetPlayer().GetVar / SetVar` works too. See docs/javascript-api.md.
+- `object()` takes the object's name. `update()` loops and key handlers
+  stop when the learner leaves the slide.
+- An object given a click handler by script becomes a focusable button.
+- Open Storyline no longer marks every imported script as needing a
+  rewrite; it only flags scripts that use `object()`, since Storyline's
+  object ids are not in the .story file. Save as Storyline only flags
+  scripts that use Midline's `forge`.
+- Fix: a shape or picture with a click trigger but no text was hidden
+  from screen readers while still taking keyboard focus. It is now a
+  named button.
+- Not done yet: `addToTimeline()` plays the animation but it does not
+  follow the seekbar.

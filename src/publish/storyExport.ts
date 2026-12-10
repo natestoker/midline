@@ -1101,7 +1101,9 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     // JavaScript trigger: working script where one exists, otherwise a comment
     // that says what the trigger did, so the logic is not lost.
     case 'executeJs':
-      return { action: 'executeJavaScript', js: `// From Midline. forge.get / forge.set calls need rewriting for Storyline: GetPlayer().GetVar / SetVar.\n${a.code}` };
+      // Scripts that use Storyline's own API travel as they are; only Midline's
+      // forge object needs a note.
+      return { action: 'executeJavaScript', js: /\bforge\./.test(a.code) ? `// From Midline. forge.get / forge.set calls need rewriting for Storyline: getVar / setVar.\n${a.code}` : a.code };
     case 'openUrl':
       return { action: 'jumpToFileUrl', open: a.url };
     case 'openFile': {
