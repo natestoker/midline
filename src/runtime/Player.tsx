@@ -185,6 +185,20 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // screen that works either way.
   const [exited, setExited] = useState(false);
   const [finished, setFinished] = useState(false);
+  // Timed quizzes: check the clocks a few times a second and redraw the
+  // readout once a second.
+  const timed = runtime.hasTimedQuiz();
+  const [, setClockBeat] = useState(0);
+  useEffect(() => {
+    if (!timed) return;
+    // Redraw only when the second shown changes.
+    const id = window.setInterval(() => {
+      runtime.tickQuizTimers();
+      const t = runtime.quizTimer();
+      setClockBeat(t ? Math.ceil(t.leftMs / 1000) : -1);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [runtime, timed]);
 
   // Screen readers: when the slide changes, move focus to a hidden heading
   // naming the new slide so it is announced and keyboard users start at the
@@ -302,7 +316,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       } else if (action.type === 'exitCourse') {
         exitCourse();
       } else if (action.type === 'printResults') {
-        printHtml(resultsPrintHtml(project, runtime.getScore(), runtime.questionResults()));
+        printHtml(resultsPrintHtml(project, runtime.scoreOf(action.quizId), runtime.questionResults(action.quizId), new Date(), runtime.quizById(action.quizId)));
       } else if (action.type === 'restartTimeline') {
         clockRef.current?.seek(0);
         clockRef.current?.play();
@@ -889,6 +903,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           <div className="sr-only player-drag-status" aria-live="assertive">{dragMsg}</div>
           {/* Submit pressed on a freeform question with no answer given. */}
           <div className={`player-question-notice${runtime.questionNotice() ? ' on' : ''}`} role="status">{noticeText(L, runtime.questionNotice())}</div>
+          {timed && <QuizClock runtime={runtime} labels={L} format={settings.timerFormat ?? 'remaining'} />}
           {narrow && (
             <div className="player-topbar" aria-hidden="true">
               <span className="player-topbar-title">{project.title}</span>
@@ -1469,3 +1484,31 @@ function InfoPanelShell({ label, onClose, children }: { label: string; onClose: 
   );
 }
 
+const clockText = (ms: number): string => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+};
+
+// A timed quiz's clock, and the word that its time ran out. The readout is
+// a timer (not announced as it ticks); "one minute left" and "time is up"
+// are spoken once each.
+function QuizClock({ runtime, labels, format }: { runtime: Runtime; labels: Labels; format: 'remaining' | 'elapsed' | 'totalElapsed' | 'none' }) {
+  const timer = runtime.quizTimer();
+  const up = runtime.timeUp();
+  const low = Boolean(timer && timer.leftMs <= 60000 && timer.limitMs > 60000);
+  const used = timer ? clockText(Math.floor(timer.elapsedMs / 1000) * 1000) : '';
+  const shown = !timer ? '' : format === 'elapsed' ? used : format === 'totalElapsed' ? `${used} / ${clockText(timer.limitMs)}` : clockText(timer.leftMs);
+  const name = !timer ? '' : fmt(format === 'remaining' ? labels.timeLeft : labels.timeUsed, { time: shown });
+  return (
+    <>
+      {timer && format !== 'none' && (
+        <div className={`player-quiz-timer${low ? ' low' : ''}`} role="timer" aria-label={`${timer.name}. ${name}`}>
+          <span aria-hidden="true">{shown}</span>
+        </div>
+      )}
+      <div className="sr-only player-quiz-timer-say" role="status">{low ? labels.oneMinuteLeft : ''}</div>
+      <div className={`player-time-up${up ? ' on' : ''}`} role="alert">{up ? `${up.name}: ${labels.timeUp}` : ''}</div>
+    </>
+  );
+}

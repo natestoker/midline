@@ -473,6 +473,8 @@ export interface VarDisplayProps {
 // trigger) and the pass mark from Publish settings, so there is nothing to wire.
 export interface ResultsProps {
   labelStyle?: LabelStyle;
+  // The quiz this card shows (Project.quizzes). Absent = the course score.
+  quizId?: string;
   heading: string;
   passMessage: string;
   failMessage: string;
@@ -776,6 +778,8 @@ export interface Condition {
   // 100, 0 before anything is scored) with a number operator and `value`.
   // This is how a result slide shows its pass or fail layer.
   score?: boolean;
+  // With score: one quiz's score (Project.quizzes) instead of the course's.
+  quizId?: string;
   // Built-in condition: the name of a Storyline built-in variable
   // (Project.Progress, Slide.ElapsedTime ...; see engine/builtins.ts),
   // compared with `value` like a variable. variableId is '' then.
@@ -839,10 +843,10 @@ export type Action =
   // Grade this slide's freeform question (Slide.question) now, as the
   // player's Submit does. For an author's own Submit button.
   | { type: 'submitQuestion' }
-  | { type: 'resetQuiz' }             // reset results: forget every answer, attempt and the score (a "Play again" button)
-  | { type: 'submitResults' }         // score the quiz now from the answers given so far (Storyline's Submit results)
-  | { type: 'reviewResults' }         // walk the question slides again, read only, each showing how it was answered
-  | { type: 'printResults' }          // print the score and each question's result
+  | { type: 'resetQuiz'; quizId?: string }             // reset results: forget every answer, attempt and the score (a "Play again" button)
+  | { type: 'submitResults'; quizId?: string }         // score the quiz now from the answers given so far (Storyline's Submit results)
+  | { type: 'reviewResults'; quizId?: string }         // walk the question slides again, read only, each showing how it was answered
+  | { type: 'printResults'; quizId?: string }          // print the score and each question's result
   | { type: 'openLightbox'; slideId: string }  // show a lightbox slide as a popup over this one
   | { type: 'closeLightbox' };        // save progress, end the session, close the window if allowed
 
@@ -1050,6 +1054,9 @@ export interface PlayerButton {
 }
 
 export interface PlayerSettings {
+  // How a timed quiz shows its clock: time left (default), time used, time
+  // used out of the limit, or not at all. Storyline's Timer format.
+  timerFormat?: 'remaining' | 'elapsed' | 'totalElapsed' | 'none';
   next: PlayerButton;
   back: PlayerButton;
   submit: PlayerButton;
@@ -1150,7 +1157,24 @@ export type CompletionMode = 'allSlides' | 'slideCount' | 'explicit' | 'passed' 
 // learner at incomplete so they can try again.
 export type Scorm12StatusPair = 'passed-incomplete' | 'passed-failed' | 'completed-incomplete' | 'completed-failed';
 
+// A quiz: the questions on its slides, scored together.
+export interface Quiz {
+  id: string;
+  name: string;
+  slideIds: string[];
+  // Percent needed to pass. Absent = the course pass mark.
+  passingScore?: number;
+  // Seconds allowed, counted from the first visit to one of its slides.
+  // When it runs out the questions lock, unanswered ones count as wrong and
+  // the learner goes to resultSlideId. Absent or 0 = not timed.
+  timeLimit?: number;
+  resultSlideId?: string;
+}
+
 export interface CompletionSettings {
+  // The quiz whose score goes to the LMS and decides pass or fail. Absent
+  // (or a deleted quiz) = every question in the course.
+  quizId?: string;
   // allSlides: complete when every slide has been viewed.
   // explicit: complete only via a completeCourse trigger action.
   // passed: complete once the score reaches passingScore.
@@ -1225,6 +1249,10 @@ export interface Project {
   slides: Slide[];
   scenes?: Scene[];
   banks?: QuestionBank[];
+  // Quizzes: named sets of question slides, each with its own score, pass
+  // mark and (optionally) time limit, as Storyline's result slides track.
+  // Absent = one score over every question in the course.
+  quizzes?: Quiz[];
   variables: Variable[];
   completion?: CompletionSettings; // absent in v1 projects -> allSlides
   // accent: default color for new shapes/buttons. palette: extra brand colors

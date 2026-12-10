@@ -92,7 +92,8 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
       } else if (c.builtIn) {
         if (!builtInDef(c.builtIn)) add('condition', 'variable', 'deleted', `${c.builtIn} is not a built-in Midline knows.`, i);
       } else if (c.score) {
-        // The score is always there.
+        // The course score is always there; a quiz can be deleted.
+        if (c.quizId && !project.quizzes?.some((q) => q.id === c.quizId)) add('condition', 'variable', 'deleted', 'A condition\'s quiz was deleted.', i);
       } else if (!c.variableId) {
         add('condition', 'variable', 'unset', 'A condition has no variable.', i);
       } else if (!variables.has(c.variableId)) {
@@ -101,6 +102,10 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
     });
 
     t.actions.forEach((a, i) => actionIssue(a, t, i, { blocks, layers, slides, lightboxes, variables, files, scenes }, add));
+    t.actions.forEach((a, i) => {
+      const quizId = (a as { quizId?: string }).quizId;
+      if (quizId && !project.quizzes?.some((q) => q.id === quizId)) add('action', 'variable', 'deleted', 'The quiz was deleted. Choose a new one.', i);
+    });
   }
   return issues;
 }

@@ -150,6 +150,8 @@ function CourseCards({ query }: { query: string }) {
   const player = project.player ?? defaultPlayerSettings();
   const buttons = (['back', 'next', 'submit'] as const).filter((k) => player[k].show).map((k) => player[k].label);
   const banks = project.banks?.length ?? 0;
+  const quizzes = project.quizzes?.length ?? 0;
+  const timedQuizzes = (project.quizzes ?? []).filter((q) => (q.timeLimit ?? 0) > 0).length;
   const res = project.resources?.length ?? 0;
   const terms = project.glossary?.length ?? 0;
   const c = project.completion;
@@ -178,6 +180,12 @@ function CourseCards({ query }: { query: string }) {
       status: banks ? `${banks} bank${banks === 1 ? '' : 's'}` : 'None',
       keywords: 'quiz questions draw random',
       open: settings('banks')
+    },
+    {
+      id: 'quizzes', title: 'Quizzes', ok: true,
+      status: quizzes ? `${quizzes} quiz${quizzes === 1 ? '' : 'zes'}${timedQuizzes ? ` · ${timedQuizzes} timed` : ''}` : 'One score for the course',
+      keywords: 'quiz several result score pass mark timer time limit pretest exam',
+      open: settings('quizzes')
     },
     {
       id: 'resources', title: 'Resources and glossary', ok: true,

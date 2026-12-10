@@ -8,6 +8,7 @@ import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
 import { EmphasisTriggerSection } from './GlobalSettings';
 import { BanksEditor } from './BanksEditor';
+import { QuizzesEditor } from './QuizzesEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
@@ -343,6 +344,7 @@ function PlayerSection() {
           {player.buttonEmphasis && player.buttonEmphasis !== 'none' && (
             <div className="cs-nested"><EmphasisTriggerSection player={player} mutate={mutate as (fn: (p: Project) => void, history?: boolean) => void} /></div>
           )}
+          <Line label="Timed quiz clock">{select(player.timerFormat ?? 'remaining', [['remaining', 'Time left'], ['elapsed', 'Time used'], ['totalElapsed', 'Time used out of the limit'], ['none', 'Hidden']], (v) => set((pl) => { if (v === 'remaining') delete pl.timerFormat; else pl.timerFormat = v as 'elapsed' | 'totalElapsed' | 'none'; }))}</Line>
           <Line label="Button position">{select(player.navPosition ?? 'right', [['right', 'Bottom bar, right'], ['left', 'Bottom bar, left']], (v) => set((pl) => { pl.navPosition = v === 'right' ? undefined : 'left'; }))}</Line>
           <Line label="Player size">{select(player.size ?? 'fill', [['fill', 'Fill the window'], ['optimal', 'Never larger than the slide']], (v) => set((pl) => { pl.size = v === 'fill' ? undefined : 'optimal'; }))}</Line>
           <LogoLine logo={player.logo} onChange={(v) => set((pl) => { pl.logo = v; })} />
@@ -597,7 +599,8 @@ const SECTIONS: { id: CourseSettingsSection; label: string; icon: string }[] = [
   { id: 'player', label: 'Player', icon: 'app-window' },
   { id: 'resources', label: 'Resources', icon: 'file-text' },
   { id: 'glossary', label: 'Glossary', icon: 'book-open' },
-  { id: 'banks', label: 'Question banks', icon: 'shuffle' }
+  { id: 'banks', label: 'Question banks', icon: 'shuffle' },
+  { id: 'quizzes', label: 'Quizzes', icon: 'timer' }
 ];
 
 export function CourseSettingsDialog() {
@@ -615,7 +618,7 @@ export function CourseSettingsDialog() {
   }, [section, setSection]);
   if (!section) return null;
   const counts: Partial<Record<CourseSettingsSection, number>> = {
-    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, banks: project.banks?.length ?? 0
+    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, banks: project.banks?.length ?? 0, quizzes: project.quizzes?.length ?? 0
   };
   return (
     <div className="cs-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setSection(null); }}>
@@ -642,6 +645,7 @@ export function CourseSettingsDialog() {
             {section === 'resources' && <ResourcesSection />}
             {section === 'glossary' && <GlossarySection />}
             {section === 'banks' && <BanksSection />}
+            {section === 'quizzes' && <div className="cs-banks"><QuizzesEditor /></div>}
           </div>
         </div>
         <div className="cs-foot">

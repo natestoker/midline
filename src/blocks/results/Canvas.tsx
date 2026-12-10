@@ -2,12 +2,14 @@ import type { CanvasRendererProps } from '../blockApi';
 import type { ResultsProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
 import { useProjectStore } from '../../state/projectStore';
-import { passingScoreOf } from '../../engine/scoring';
+import { passingScoreOf, quizPassingScore } from '../../engine/scoring';
 
 // Authoring preview with a sample passing score so the layout is visible.
 export function ResultsCanvas({ block }: CanvasRendererProps) {
   const props = block.props as ResultsProps;
-  const pass = passingScoreOf(useProjectStore((s) => s.project));
+  const project = useProjectStore((s) => s.project);
+  const quiz = project.quizzes?.find((q) => q.id === props.quizId);
+  const pass = quiz ? quizPassingScore(project, quiz) : passingScoreOf(project);
   const sample = Math.max(pass, 85);
   return (
     <div className="rs-block" style={{ textAlign: props.align }}>

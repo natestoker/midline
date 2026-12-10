@@ -150,6 +150,16 @@ Written:
   block there is no slide to name, so the trigger is left out and the report
   says so. Print results travels as Execute JavaScript (`window.print()`).
   Not yet opened in Storyline.
+- Quizzes: a file with one untimed quiz opens as a course with one score. A
+  file with several quizzes, or a timed one, opens with a quiz for each
+  (`quizMgr > quizLst > quiz`: `name`, `passScore`, `timed`, `timeLimit`,
+  `resultSldG`, and the slides in `questionIdLst`), and the quiz manager's
+  `lmsResultSlideG` picks the one sent to the LMS. Each quiz's
+  `%Quiz1.ScorePercent%` style references and score conditions stay with
+  that quiz. Saving writes one Storyline quiz, the one the course reports
+  (or its only quiz), with its slides, pass mark and time limit; other
+  quizzes are reported. Not read or written: the timer's start setting
+  (`timerMode`) and the player's timer format (`TimerFormat`).
 - Drag and drop options on a freeform question (snap style, one item per
   target, one at a time, return to start, when the drop states show) are
   not written or read: their XML is not known. The export reports them. The

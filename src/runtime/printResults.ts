@@ -1,8 +1,8 @@
 // Print results: a plain page with the score, the pass mark and each
 // question's result, printed from a hidden frame so no popup is needed.
-import type { Project } from '../schema/types';
+import type { Project, Quiz } from '../schema/types';
 import type { QuestionResult } from '../engine/runtime';
-import { passingScoreOf } from '../engine/scoring';
+import { passingScoreOf, quizPassingScore } from '../engine/scoring';
 import { blockDisplayName } from '../shared/blockName';
 import { fmt, playerLabels } from './playerLabels';
 
@@ -24,12 +24,12 @@ export function questionLabel(project: Project, q: QuestionResult): string {
   return words || (block ? blockDisplayName(block) : slide?.name || 'Question');
 }
 
-export function resultsPrintHtml(project: Project, score: number | null, results: QuestionResult[], when = new Date()): string {
+export function resultsPrintHtml(project: Project, score: number | null, results: QuestionResult[], when = new Date(), quiz?: Quiz): string {
   const L = playerLabels(project.player);
   const words: Record<QuestionResult['result'], string> = { correct: L.correct, incorrect: L.incorrect, unanswered: L.notAnswered };
   const lang = project.player?.language || 'en';
-  const title = esc(fmt(L.results, { title: project.title || 'Course' }));
-  const pass = passingScoreOf(project);
+  const title = esc(fmt(L.results, { title: quiz ? `${project.title || 'Course'}: ${quiz.name}` : project.title || 'Course' }));
+  const pass = quiz ? quizPassingScore(project, quiz) : passingScoreOf(project);
   const passed = score !== null && score >= pass;
   const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${words[q.result]}${q.points ? ` (${esc(fmt(L.pointsOf, q.points))})` : ''}</td></tr>`).join('');
   return `<!DOCTYPE html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${title}</title><style>

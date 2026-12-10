@@ -72,6 +72,7 @@ export interface CompactResume {
   pt?: Record<string, number>; // question position: points earned, for questions scored by choice
   bk?: number[][];            // question banks: for each, the slide positions drawn, in order
   vr?: Record<string, VariableValue>; // non-default variables, by name
+  qz?: [number, number][];    // quizzes by position: [ms used, 1 done + 2 expired + 4 submitted + 8 clock started]
 }
 
 export type ResumeData = RichResume | CompactResume;
