@@ -163,6 +163,8 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onDoubleClick': return `when ${src} is double-clicked`;
       case 'onDragOver': return `when ${src} is dragged over ${blockName(t.targetBlockId)}`;
       case 'onDropOn': return `when ${src} is dropped on ${blockName(t.targetBlockId)}`;
+      case 'onIntersect': return `when ${src} starts to overlap ${blockName(t.targetBlockId)}`;
+      case 'onIntersectEnd': return `when ${src} stops overlapping ${blockName(t.targetBlockId)}`;
       case 'onHover': return `when the pointer moves over ${src}`;
       case 'onMouseLeave': return `when the pointer leaves ${src}`;
       case 'onBlockEnters': return `when ${src} enters on the timeline`;

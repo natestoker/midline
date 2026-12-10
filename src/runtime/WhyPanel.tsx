@@ -50,6 +50,7 @@ function headline(project: Project, e: WhyEvent): string {
     case 'submit': return 'You pressed Submit';
     case 'next': return 'You pressed Next';
     case 'back': return 'You pressed Back';
+    case 'intersect': return `${findBlockName(project, e.blockId)} and ${findBlockName(project, e.targetId)} started or stopped overlapping`;
     case 'drop': return e.targetId ? `You dropped ${findBlockName(project, e.blockId)} on ${findBlockName(project, e.targetId)}` : `You dropped ${findBlockName(project, e.blockId)} on nothing`;
   }
 }

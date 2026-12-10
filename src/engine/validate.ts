@@ -28,7 +28,7 @@ const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariabl
 
 const SOURCE_EVENTS = new Set([
   'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete',
-  'onMediaEnd', 'onLoseFocus', 'onRightClick', 'onDragOver', 'onDropOn'
+  'onMediaEnd', 'onLoseFocus', 'onRightClick', 'onDragOver', 'onDropOn', 'onIntersect', 'onIntersectEnd'
 ]);
 
 function walk(blocks: Block[]): Block[] {
@@ -76,6 +76,12 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
     }
     if ((t.event === 'onDragOver' || t.event === 'onDropOn') && !(t.targetBlockId && blocks.has(t.targetBlockId))) {
       add('watch', 'block', t.targetBlockId ? 'deleted' : 'unset', t.targetBlockId ? 'The drop target was deleted.' : 'No drop target chosen.');
+    }
+    if ((t.event === 'onIntersect' || t.event === 'onIntersectEnd') && !(t.targetBlockId && blocks.has(t.targetBlockId))) {
+      add('watch', 'block', t.targetBlockId ? 'deleted' : 'unset', t.targetBlockId ? 'The other object was deleted.' : 'No other object chosen.');
+    }
+    if ((t.event === 'onIntersect' || t.event === 'onIntersectEnd') && t.targetBlockId && t.targetBlockId === t.sourceBlockId) {
+      add('watch', 'block', 'unset', 'An object cannot overlap itself; choose another object.');
     }
     if (t.event === 'onKeyPress' && !t.key) add('watch', 'key', 'unset', 'No key chosen.');
     if (t.event === 'onLayerShown' && !(t.layerId && layers.has(t.layerId))) add('watch', 'layer', t.layerId ? 'deleted' : 'unset', t.layerId ? 'The layer was deleted.' : 'No layer chosen.');

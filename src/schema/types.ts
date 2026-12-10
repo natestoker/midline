@@ -639,6 +639,8 @@ export type TriggerEvent =
   | 'onBack'               // the player Back button; replaces going to the previous slide
   | 'onDragOver'           // the source block is dragged over targetBlockId
   | 'onDropOn'             // the source block is dropped on targetBlockId
+  | 'onIntersect'          // the source block starts to overlap targetBlockId
+  | 'onIntersectEnd'       // the source block stops overlapping targetBlockId
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
@@ -781,7 +783,7 @@ export interface Trigger {
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
   swipeDir?: SwipeDir;      // onSwipe: which way the finger moved
   time?: number;            // onTimelineTime: seconds into the slide timeline
-  targetBlockId?: string;   // onDragOver / onDropOn: the drop target
+  targetBlockId?: string;   // onDragOver / onDropOn: the drop target; onIntersect / onIntersectEnd: the other object
   // Authoring switch: false skips the trigger in the player without deleting
   // it. Absent = on.
   enabled?: boolean;

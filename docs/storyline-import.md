@@ -37,6 +37,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | --- | --- |
 | When the user clicks / hovers / double-clicks | onClick / onHover / onDoubleClick |
 | When the user drops an object on / drags it over | onDropOn / onDragOver, one trigger per target |
+| When an object intersects / stops intersecting | onIntersect / onIntersectEnd, one trigger per other object (`OnIntersect` with `intersectLst`; stopIntersectLst for the stop) |
 | When the timeline starts on a slide | Slide loads |
 | When the timeline starts on a layer | A layer is shown |
 | When the timeline starts on an object | Block enters the frame |
@@ -151,6 +152,10 @@ Written:
   `shape > dropLst`), confirmed in Storyline. Drag over triggers are left out
   and reported: `OnDragOver` with the target in `dropLst` or `hoverLst`
   opens with an error.
+- Object intersects triggers (`OnIntersect` on the moving object, the other
+  object in `shape > intersectLst`). Not yet opened in Storyline. "Stops
+  intersecting" is left out and reported: only `stopIntersectLst` is known,
+  not its event name.
 - Conditions on built-in variables (Project.Progress and the others Midline
   knows), pointed at the blank project's own built-in variable. Not yet
   opened in Storyline.
