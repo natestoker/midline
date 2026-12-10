@@ -829,7 +829,7 @@ export type Action =
   | { type: 'restartSlide' }       // re-enter this slide: layers, states and timeline start over
   | { type: 'resetBlock'; blockId: string }       // back to its authored visibility and state
   | { type: 'resetVariable'; variableId: string } // back to its default value
-  | { type: 'executeJs'; code: string }           // run author JavaScript (forge + gsap in scope)
+  | { type: 'executeJs'; code: string; sourceBlockId?: string } // run author JavaScript (forge, gsap and Storyline's API in scope); sourceBlockId is set by the runtime, never saved
   | { type: 'exitCourse' }
   // Grade the question on this slide. For questions built from ordinary
   // blocks and triggers (a Storyline freeform question, say), which have no

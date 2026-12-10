@@ -7,6 +7,7 @@ import type { Project } from '../schema/types';
 import { swipeDirection } from './swipe';
 import { Runtime } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
+import { createSlApi } from './slApi';
 import { JsConsole } from './JsConsole';
 import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
@@ -297,7 +298,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       } else if (action.type === 'seekTimeline') {
         clockRef.current?.seek(action.seconds);
       } else if (action.type === 'executeJs') {
-        runAuthorJs(action.code, createForge(runtime), gsap);
+        runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
       } else if (action.type === 'printResults') {
@@ -1154,8 +1155,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     aria-roledescription={draggable ? 'draggable' : undefined}
                     aria-disabled={disabled || (choice && !choiceOpen) || undefined}
                     aria-description={answerMark === true ? (choice ? L.correctAnswer : L.placedCorrectly) : answerMark === false && (on || !choice) ? (choice ? L.notCorrectAnswer : L.notPlacedCorrectly) : undefined}
-                    aria-hidden={(acc.hidden && !draggable && !choice) || undefined}
-                    aria-label={acc.label ?? ((clickable || draggable || choice) && (!acc.hidden || draggable || choice) ? blockDisplayName(block) : undefined)}
+                    aria-hidden={(acc.hidden && !draggable && !choice && !clickable) || undefined}
+                    aria-label={acc.label ?? ((clickable || draggable || choice) ? blockDisplayName(block) : undefined)}
                     onKeyDown={
                       clickable || draggable
                         ? (e) => {
@@ -1387,7 +1388,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           // instead of covering it.
           <aside className="player-dock" aria-label="Preview tools">
             {debugPanel === 'console' && (
-              <JsConsole entries={jsLog} onRun={(code) => runConsoleInput(code, createForge(runtime), gsap)} onClear={() => setJsLog([])} onClose={() => setDebugPanel(null)} />
+              <JsConsole entries={jsLog} onRun={(code) => runConsoleInput(code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current }))} onClear={() => setJsLog([])} onClose={() => setDebugPanel(null)} />
             )}
             {debugPanel === 'why' && (
               <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />

@@ -1478,7 +1478,10 @@ function convertTrigger(
     }
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
       const js = other?.getAttribute('js') ?? '';
-      actions = [{ type: 'executeJs', code: `// Imported from Storyline. GetPlayer() calls need rewriting to forge.get / forge.set.\n${js}` }];
+      // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
+      // and so on), so the script comes in as it is. Only object ids differ:
+      // Storyline's ids are not in the file, so object() needs names.
+      actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }
     case 'pauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;

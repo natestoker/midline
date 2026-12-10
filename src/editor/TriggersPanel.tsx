@@ -975,6 +975,8 @@ export function TriggersPanel() {
                 <p className="tp-tray-note">
                   Runs in the published course and in Preview, not on the editor canvas. Available:
                   forge.setVariable, getVariable, goToSlide, nextSlide, prevSlide, complete, and gsap.
+                  Storyline's JavaScript API works too: getVar, setVar, object('name') with x, y,
+                  rotation, opacity, state and click(), showLayer, jumpToSlide, update and the rest.
                   Errors go to the browser console and never stop the course.
                 </p>
               </div>

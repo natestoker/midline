@@ -1,3 +1,4 @@
+import { createSlApi } from '../../runtime/slApi';
 import { useEffect, useMemo, useRef } from 'react';
 import { buildSite } from '../../shared/webFolder';
 import gsap from 'gsap';
@@ -77,8 +78,11 @@ function CodeBlock({ block, runtime }: RuntimeRendererProps) {
     if (props.js) {
       try {
         // IIFE-wrapped per house convention; root/forge/gsap in scope.
-        const fn = new Function('root', 'forge', 'gsap', `(function () {\n${props.js}\n})();`);
-        fn(root, forge, gsap);
+        // Storyline's JavaScript API is in scope too (object(), getVar() ...).
+        const sl = createSlApi({ runtime, stage: () => root.closest<HTMLElement>('.player-stage') });
+        const names = Object.keys(sl);
+        const fn = new Function('root', 'forge', 'gsap', ...names, `(function () {\n${props.js}\n})();`);
+        fn(root, forge, gsap, ...names.map((n) => sl[n]));
       } catch (err) {
         console.error('Midline code block error', err);
         root.innerHTML = `<div style="font:12px monospace;color:#c0392b;padding:8px">Code block error: ${String(err)}</div>`;
