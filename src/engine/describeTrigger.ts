@@ -53,7 +53,13 @@ function makeNames(slide: Slide, project: Project) {
     return v ? variableLabel(project, v) : '(deleted variable)';
   };
 
-  return { blockName, layerName, slideName, varName };
+  const sceneName = (id: string | undefined): string => {
+    if (!id) return '(no scene chosen)';
+    const sc = project.scenes?.find((x) => x.id === id);
+    return sc ? `scene ${sc.name}` : '(deleted scene)';
+  };
+
+  return { blockName, layerName, slideName, sceneName, varName };
 }
 
 // One condition as words: "Score is at least 80". Shared with the Preview
@@ -84,7 +90,7 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
 }
 
 export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
-  const { blockName, layerName, slideName, varName } = makeNames(slide, project);
+  const { blockName, layerName, slideName, sceneName, varName } = makeNames(slide, project);
 
   const action = (a: Action): string => {
     switch (a.type) {
@@ -98,6 +104,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'pulseBlock': return `emphasize ${blockName(a.blockId)} (${a.emphasis})`;
       case 'playMotion': return `play the motion path of ${blockName(a.blockId)}`;
       case 'goToSlide': return `go to ${slideName(a.slideId)}`;
+      case 'goToScene': return `go to ${sceneName(a.sceneId)}`;
       case 'nextSlide': return 'go to the next slide';
       case 'prevSlide': return 'go to the previous slide';
       case 'restartSlide': return 'restart this slide';

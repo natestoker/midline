@@ -1,5 +1,6 @@
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { bankWant } from '../engine/banks';
+import { sceneGroups } from '../engine/scenes';
 import type { Block, Project, Slide } from '../schema/types';
 import { gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
@@ -102,6 +103,10 @@ export function unreachableSlides(project: Project): Slide[] {
     if (backBtn) next.push(i - 1);
     for (const t of s.triggers) for (const a of t.actions) {
       if (a.type === 'goToSlide' && idx.has(a.slideId)) next.push(idx.get(a.slideId)!);
+      if (a.type === 'goToScene') {
+        const first = sceneGroups(project).find((g) => g.scene?.id === a.sceneId)?.slides[0];
+        if (first && idx.has(first.id)) next.push(idx.get(first.id)!);
+      }
       if (a.type === 'nextSlide') next.push(i + 1);
       if (a.type === 'prevSlide') next.push(i - 1);
     }

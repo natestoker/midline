@@ -78,6 +78,10 @@ function eachBlock(blocks: Block[], fn: (b: Block) => void): void {
 export function collectText(project: Project): TextUnit[] {
   const out: TextUnit[] = [];
   if (project.title?.trim()) out.push({ id: '||title', slideIndex: -1, slideId: '', blockId: null, where: 'Course title', field: 'title', format: 'plain', text: project.title });
+  // Scene names show as headings in the player menu.
+  for (const sc of project.scenes ?? []) {
+    if (sc.name.trim()) out.push({ id: `scene:${sc.id}||name`, slideIndex: -1, slideId: '', blockId: null, where: `Scene ${sc.name}, name`, field: 'name', format: 'plain', text: sc.name });
+  }
   project.slides.forEach((slide, si) => {
     const at = `Slide ${si + 1}`;
     if (slide.name?.trim()) out.push({ id: `${slide.id}||name`, slideIndex: si, slideId: slide.id, blockId: null, where: `${at}, slide name`, field: 'name', format: 'plain', text: slide.name });
@@ -113,6 +117,12 @@ function findSlideBlock(slide: Slide, id: string): Block | null {
 export function setText(project: Project, id: string, text: string): boolean {
   const [slideId, blockId, path] = id.split('|');
   if (!slideId) { if (path === 'title') { project.title = text; return true; } return false; }
+  if (slideId.startsWith('scene:')) {
+    const sc = project.scenes?.find((x) => x.id === slideId.slice(6));
+    if (!sc) return false;
+    sc.name = text;
+    return true;
+  }
   const slide = project.slides.find((s) => s.id === slideId);
   if (!slide) return false;
   if (!blockId) {

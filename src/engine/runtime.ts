@@ -2,6 +2,7 @@ import type {
   Action, Block, BlockState, Condition, Project, Slide, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
+import { sceneGroups } from './scenes';
 import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
@@ -1060,6 +1061,16 @@ export class Runtime {
         if (action.slideId === this.snapshot.slideId && this.project.slides.some((sl) => sl.id === action.slideId)) this.leaveEpoch++;
         this.enterSlide(action.slideId, depth);
         break;
+      case 'goToScene': {
+        // The scene's first slide the learner can reach (a bank's draw can
+        // leave some out).
+        const group = sceneGroups(this.project).find((g) => g.scene?.id === action.sceneId);
+        const first = group?.slides.find((sl) => this.order.includes(sl.id));
+        if (!first) break;
+        if (first.id === this.snapshot.slideId) this.leaveEpoch++;
+        this.enterSlide(first.id, depth);
+        break;
+      }
       case 'setVariable':
         this.setVariable(action.variableId, action.value, depth);
         break;

@@ -5,7 +5,7 @@ import { SELF_TARGET } from '../schema/types';
 // layer, slide or variable) or that were never given a target. Used by the
 // Triggers panel (red badges) and the Publish checks (a blocking error).
 
-export type TargetKind = 'block' | 'layer' | 'slide' | 'variable' | 'cue' | 'key' | 'file';
+export type TargetKind = 'block' | 'layer' | 'slide' | 'variable' | 'cue' | 'key' | 'file' | 'scene';
 
 export interface TriggerIssue {
   slideId: string;
@@ -47,6 +47,7 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
   const variables = new Set(project.variables.map((v) => v.id));
   const lightboxes = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
   const files = new Map((project.resources ?? []).map((r) => [r.id, r.url]));
+  const scenes = new Set((project.scenes ?? []).map((s) => s.id));
   const cues = new Set((slide.timeline?.cues ?? []).map((c) => c.id));
   const issues: TriggerIssue[] = [];
 
@@ -87,7 +88,7 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
       }
     });
 
-    t.actions.forEach((a, i) => actionIssue(a, t, i, { blocks, layers, slides, lightboxes, variables, files }, add));
+    t.actions.forEach((a, i) => actionIssue(a, t, i, { blocks, layers, slides, lightboxes, variables, files, scenes }, add));
   }
   return issues;
 }
@@ -96,7 +97,7 @@ function actionIssue(
   a: Action,
   t: Trigger,
   i: number,
-  have: { blocks: Set<string>; layers: Set<string>; slides: Set<string>; lightboxes: Set<string>; variables: Set<string>; files?: Map<string, string> },
+  have: { blocks: Set<string>; layers: Set<string>; slides: Set<string>; lightboxes: Set<string>; variables: Set<string>; files?: Map<string, string>; scenes?: Set<string> },
   add: (part: TriggerIssue['part'], kind: TargetKind, missing: 'deleted' | 'unset', message: string, index?: number) => void
 ): void {
   const check = (kind: TargetKind, id: string | undefined, set: Set<string>, noun: string) => {
@@ -113,6 +114,8 @@ function actionIssue(
     check('layer', (a as { layerId?: string }).layerId, have.layers, 'layer');
   } else if (a.type === 'goToSlide') {
     check('slide', a.slideId, have.slides, 'slide');
+  } else if (a.type === 'goToScene') {
+    check('scene', a.sceneId, have.scenes ?? new Set(), 'scene');
   } else if (a.type === 'openLightbox') {
     check('slide', a.slideId, have.lightboxes, 'lightbox slide');
   } else if (a.type === 'openFile') {

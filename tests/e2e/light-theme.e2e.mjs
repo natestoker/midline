@@ -108,6 +108,13 @@ await page.waitForTimeout(200);
   await page.waitForTimeout(200);
 }
 
+// ---- scene headers in the Slides panel
+await page.getByRole('button', { name: 'New scene' }).click();
+await page.waitForTimeout(200);
+eq('axe: Slides panel with scenes, light', await axeViolations(page, '.slides-list'), []);
+await page.evaluate(() => window.__forgeStore.getState().undo());
+await page.waitForTimeout(150);
+
 // ---- the switch on the View tab, and that the choice is remembered
 await page.locator('.ribbon-tab, [role="tab"]', { hasText: 'View' }).first().click();
 await page.waitForTimeout(150);

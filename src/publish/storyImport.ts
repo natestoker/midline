@@ -1703,11 +1703,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       relTarget.set(r.getAttribute('Id') ?? '', (r.getAttribute('Target') ?? '').replace(/^\//, ''));
     }
   }
-  const ordered: { path: string; scene: string }[] = [];
+  const ordered: { path: string; scene: string; sceneG: string }[] = [];
   for (const scene of kids(kid(story, 'sceneLst'), 'scene')) {
     for (const id of kids(kid(scene, 'sldIdLst'), 'sldId')) {
       const path = relTarget.get(id.textContent ?? '');
-      if (path && zip.file(path)) ordered.push({ path, scene: scene.getAttribute('name') ?? '' });
+      if (path && zip.file(path)) ordered.push({ path, scene: scene.getAttribute('name') ?? '', sceneG: scene.getAttribute('g') ?? scene.getAttribute('name') ?? '' });
     }
   }
   if (!ordered.length) throw new Error('No slides found in this Storyline file.');
@@ -1738,14 +1738,14 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   }
 
   // Pass 1: parse every slide and reserve ids, so triggers can point anywhere.
-  const parsed: { el: Element; slide: Slide; scene: string }[] = [];
-  for (const { path, scene } of ordered) {
+  const parsed: { el: Element; slide: Slide; scene: string; sceneG: string }[] = [];
+  for (const { path, scene, sceneG } of ordered) {
     const text = await readText(zip, path);
     if (!text) continue;
     const el = parseXml(text).documentElement;
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
-    parsed.push({ el, slide, scene });
+    parsed.push({ el, slide, scene, sceneG });
   }
 
   const seenPicks = new Set<string>();
@@ -1898,6 +1898,17 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     for (const [msg, count] of notes) warnings.push(`${slide}: ${msg}${count > 1 ? ` (${count} times)` : ''}`);
   }
 
+  // Scenes: kept when the file has more than one (a single scene is just
+  // Storyline's default container).
+  const sceneIds = new Map<string, string>();
+  const scenes: { id: string; name: string }[] = [];
+  for (const { slide, scene, sceneG } of parsed) {
+    if (!slides.includes(slide)) continue;
+    if (!sceneIds.has(sceneG)) { const id = uid('scene'); sceneIds.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
+    slide.sceneId = sceneIds.get(sceneG);
+  }
+  if (scenes.length < 2) for (const s of slides) delete s.sceneId;
+
   const resources = await importResources(ctx);
   // Jump to file names that match a packed resource use that file; the rest
   // become empty entries waiting for the file.
@@ -1916,6 +1927,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       id: uid('prj'),
       title: fileName.replace(/\.story$/i, ''),
       ...(resources.length ? { resources } : {}),
+      ...(scenes.length > 1 ? { scenes } : {}),
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.
