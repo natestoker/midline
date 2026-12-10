@@ -228,6 +228,7 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
         <div
           ref={ref}
           className="text-block editing"
+          data-theme-font={props.fontFamily ? undefined : ''}
           // Editing is a single element: merge outer + content styling, and
           // override justify to top so the caret starts sensibly.
           style={{ ...textStyle(props), ...textContentStyle(props), justifyContent: 'flex-start' }}
@@ -258,6 +259,7 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
   return (
     <div
       className="text-block"
+      data-theme-font={props.fontFamily ? undefined : ''}
       style={textStyle(props)}
       onDoubleClick={() => setEditing(true)}
     >

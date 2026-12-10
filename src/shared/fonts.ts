@@ -145,3 +145,15 @@ export function singleLineHeight(family: string | null | undefined): number {
   for (const [re, v] of SINGLE) if (re.test(family)) return v;
   return 1.17;
 }
+
+// CSS variables that carry the course's theme fonts to every text block
+// with no font of its own (see .text-block in styles.css). Loads them too.
+export function themeFontVars(fonts: { heading?: string; body?: string } | undefined, doc: Document | null = typeof document === 'undefined' ? null : document): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, family] of [['--theme-body', fonts?.body], ['--theme-heading', fonts?.heading]] as const) {
+    if (!family) continue;
+    if (doc) ensureFont(family, doc);
+    out[key] = fontStack(family);
+  }
+  return out;
+}

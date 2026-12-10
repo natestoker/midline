@@ -3141,3 +3141,18 @@ British spellings. Nothing else changes.
 - **Feedback layers hide each other.** Grading a freeform question again
   hides its other feedback layer (Try again before Correct, say), the way
   Storyline's feedback layers hide the other layers.
+
+# 0.2.43-alpha
+
+Theme fonts for the whole course.
+
+- Course settings > Theme has a new Fonts section with a heading font and a
+  body font. Every text box that has no font of its own uses them: headings
+  (h1 to h6) take the heading font and everything else the body font, in the
+  editor, Preview and published courses. A text box with its own font keeps
+  it.
+- Google fonts picked here are added to the course's font list, so published
+  courses load them.
+- Changing the accent color no longer drops the brand colors or fonts.
+- Save as Storyline writes plain text in the body font. Headings go out in
+  the body font too, since Midline has no per-paragraph font in the export yet.

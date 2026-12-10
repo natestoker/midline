@@ -1245,10 +1245,12 @@ select.input { appearance: auto; }
 /* ---------- learner-facing block content (stage + player) ---------- */
 
 .text-block {
-  font-family: var(--content);
+  font-family: var(--theme-body, var(--content));
   color: #1c211d;
   padding: 8px;
 }
+/* Theme heading font: headings in text that has no font of its own. */
+.text-block[data-theme-font] :is(h1, h2, h3, h4, h5, h6) { font-family: var(--theme-heading, inherit); }
 .text-block.editing {
   outline: none;
   background: rgba(var(--accent-rgb), 0.06);

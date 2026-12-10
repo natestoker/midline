@@ -1121,7 +1121,9 @@ export interface Project {
   completion?: CompletionSettings; // absent in v1 projects -> allSlides
   // accent: default color for new shapes/buttons. palette: extra brand colors
   // ("theme colors") offered as one-click swatches in every color picker.
-  theme?: { accent: string; palette?: string[] };
+  // fonts: the theme's heading and body fonts (Storyline's theme fonts).
+  // Text with no font of its own uses body; its headings use heading.
+  theme?: { accent: string; palette?: string[]; fonts?: ThemeFonts };
   player?: PlayerSettings;
   fonts?: string[]; // google font families used (for publish <link>s)
   // Fonts embedded from an imported PowerPoint: family name + a data-URL
@@ -1145,6 +1147,8 @@ export interface Project {
   // Compress quality in the Publish dialog. Absent = 'standard'.
   mediaQuality?: MediaQuality;
 }
+
+export interface ThemeFonts { heading?: string; body?: string }
 
 // A named, reusable text style. Applying it copies these props onto a text
 // block and wraps its content in `tag`.

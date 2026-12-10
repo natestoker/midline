@@ -10,6 +10,7 @@ import { EmphasisTriggerSection } from './GlobalSettings';
 import { BanksEditor } from './BanksEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
+import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
 
 // One dialog for everything that belongs to the course as a whole: theme,
 // player, resources, glossary and question banks. Settings apply as they
@@ -65,17 +66,34 @@ function Empty({ icon, title, body, children, example }: { icon: string; title: 
 }
 
 // ------------------------------------------------------------------ theme
+const THEME_FONT_OPTIONS = [
+  { value: '', label: 'Default' },
+  ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: f.family })),
+  ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: `${f.family} (system)` }))
+];
 function ThemeSection() {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const palette = project.theme?.palette ?? [];
+  const setThemeFont = (role: 'heading' | 'body', family: string) => {
+    if (family) ensureFont(family);
+    mutate((p) => {
+      const fonts = { ...p.theme?.fonts, [role]: family || undefined };
+      if (!fonts.heading) delete fonts.heading;
+      if (!fonts.body) delete fonts.body;
+      p.theme = { accent: '#3ddc97', ...p.theme, fonts: fonts.heading || fonts.body ? fonts : undefined };
+      if (family && GOOGLE_FONTS.some((g) => g.family === family) && !(p.fonts ?? []).includes(family)) {
+        p.fonts = [...(p.fonts ?? []), family];
+      }
+    });
+  };
   return (
     <>
       <Section label="Accent">
         <Line label="Accent color" hint="Recolors the editor and the player. Kept readable automatically.">
           <ColorInput
             value={project.theme?.accent ?? '#3ddc97'}
-            onChange={(v) => mutate((p) => { p.theme = { accent: v, palette: p.theme?.palette }; })}
+            onChange={(v) => mutate((p) => { p.theme = { ...p.theme, accent: v }; })}
           />
         </Line>
       </Section>
@@ -101,6 +119,14 @@ function ThemeSection() {
             ><Lucide name="plus" size={14} /></button>
           </div>
         </div>
+      </Section>
+      <Section label="Fonts">
+        <Line label="Heading font" hint="Used by headings in text boxes that have no font of their own.">
+          <SelectInput value={project.theme?.fonts?.heading ?? ''} options={THEME_FONT_OPTIONS} onChange={(v) => setThemeFont('heading', v)} />
+        </Line>
+        <Line label="Body font" hint="Used by all other text in text boxes that have no font of their own.">
+          <SelectInput value={project.theme?.fonts?.body ?? ''} options={THEME_FONT_OPTIONS} onChange={(v) => setThemeFont('body', v)} />
+        </Line>
       </Section>
       <Section label="Slides">
         <Line label="Default slide transition" hint="A slide can override this in its own settings.">
