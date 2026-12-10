@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { ScenarioProps } from '../../schema/types';
 import { scenarioDoneVariableName } from '../../schema/factory';
@@ -8,9 +8,9 @@ import { scenarioDoneVariableName } from '../../schema/factory';
 // the taken path for tracking.
 export function ScenarioRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as ScenarioProps;
-  const [currentId, setCurrentId] = useState(props.passages[0]?.id);
-  const [path, setPath] = useState<string[]>([]);
-  const [ended, setEnded] = useState(false);
+  const [currentId, setCurrentId] = useKept(runtime, block.id, 'currentId', props.passages[0]?.id);
+  const [path, setPath] = useKept<string[]>(runtime, block.id, 'path', []);
+  const [ended, setEnded] = useKept(runtime, block.id, 'ended', false);
 
   const current = props.passages.find((p) => p.id === currentId);
   if (!current) return <div className="sc-block live" />;

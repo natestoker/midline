@@ -20,7 +20,8 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | Buttons | Button blocks |
 | Markers | The marker icon, plus a layer holding its label (click the icon to open, click the label to close) |
 | Groups | The objects inside, ungrouped. A trigger aimed at the group acts on all of them |
-| Layers | Layers, hidden to start |
+| Layers | Layers, hidden to start, with Hide other slide layers, Prevent clicking on the base layer (Midline's block base), When revisiting and Allow seeking |
+| Slide "When revisiting" | The slide's revisit setting: reset, resume or automatically decide |
 | Master and layout artwork, backgrounds | Locked blocks under the slide's own objects; slide background |
 | Object start time and duration | Timeline bars |
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
@@ -133,6 +134,10 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- When revisiting on slides and layers, Hide other slide layers, Allow
+  seeking. Read as `resetMode` (`auto`, `y` reset, `n` resume), `top` and
+  `seek` (`auto`, `y`, `n`), following CourseCraft's notes on real files;
+  not yet opened in Storyline. Hide objects on base layer is not written.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
 - Pictures (all saved as PNG), with alt text and rotation.
 - Rectangles, rounded rectangles, ovals, triangles, lines, stars, down

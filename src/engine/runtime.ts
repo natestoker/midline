@@ -108,6 +108,14 @@ export class Runtime {
   private pendingEvents: TrackingEvent[] = [];
   private viewedSlideIds = new Set<string>();
   private blockStates: Record<string, BlockState> = {};
+  // Slide revisit (Storyline's "When revisiting"). What a slide looked like
+  // when the learner left it, kept for this session only, so a slide set to
+  // resume comes back the same way. Blocks keep their own learner state
+  // (answers picked, items placed, shuffled order) in `kept`, which the
+  // useKept hook reads and writes.
+  private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number }> = {};
+  private kept: Record<string, Record<string, unknown>> = {};
+  private resumedAt: number | null = null;
   private playerButtons = { next: true, back: true, submit: true };
   private playerButtonsHidden = { next: false, back: false, submit: false };
   private completed = false;
@@ -583,16 +591,29 @@ export class Runtime {
   enterSlide(slideId: string, depth = 0): void {
     const slide = this.project.slides.find((s) => s.id === slideId);
     if (!slide) return;
-    if (slideId !== this.snapshot.slideId) this.leaveEpoch++;
-    this.lightboxId = null;
-    const layerVisible: Record<string, boolean> = {};
-    for (const layer of slide.layers) layerVisible[layer.id] = layer.visibleByDefault;
-    this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: {} };
-    // Block states reset on every visit (like layer visibility and button
-    // gating); triggers then set them (setState / show / hide actions).
-    for (const layer of slide.layers) {
-      for (const b of walk(layer.blocks)) delete this.blockStates[b.id];
+    const moving = slideId !== this.snapshot.slideId;
+    if (moving) {
+      this.leaveEpoch++;
+      this.rememberSlide(this.snapshot.slideId);
     }
+    this.lightboxId = null;
+    // Coming back to a slide set to resume puts it back the way it was left.
+    // Restart slide (the same slide again) always starts it fresh.
+    const saved = moving && this.revisitMode(slide) === 'resume' ? this.slideMemory[slideId] : undefined;
+    this.resumedAt = saved ? saved.time : null;
+    const layerVisible: Record<string, boolean> = {};
+    for (const layer of slide.layers) layerVisible[layer.id] = saved?.layerVisible[layer.id] ?? layer.visibleByDefault;
+    this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {} };
+    // Otherwise block states reset on every visit (like layer visibility and
+    // button gating); triggers then set them (setState / show / hide actions).
+    for (const layer of slide.layers) {
+      for (const b of walk(layer.blocks)) {
+        if (saved?.blockStates[b.id]) this.blockStates[b.id] = saved.blockStates[b.id];
+        else delete this.blockStates[b.id];
+        if (!saved) delete this.kept[b.id];
+      }
+    }
+    if (!saved) delete this.slideMemory[slideId];
     this.viewedSlideIds.add(slideId);
     this.slideEnteredAt = Date.now();
     // Player button gating resets on each slide visit.
@@ -605,6 +626,58 @@ export class Runtime {
     // of the pass-gated modes. See checkCompletion.
     this.checkCompletion();
     this.emit();
+  }
+
+  // 'reset' (the default) or 'resume'. 'auto' resumes a slide the learner
+  // works on (a question or other interactive block, or an object with a
+  // click, hover or drag trigger) and resets the rest, as Storyline does.
+  revisitMode(slide: Slide): 'reset' | 'resume' {
+    const mode = slide.revisit ?? 'reset';
+    if (mode !== 'auto') return mode;
+    const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot']);
+    const blocks = slide.layers.flatMap((l) => walk(l.blocks));
+    if (blocks.some((b) => interactive.has(b.type))) return 'resume';
+    const ids = new Set(blocks.map((b) => b.id));
+    return slide.triggers.some((t) => t.sourceBlockId && ids.has(t.sourceBlockId) && ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave'].includes(t.event)) ? 'resume' : 'reset';
+  }
+
+  private rememberSlide(slideId: string): void {
+    const slide = this.project.slides.find((s) => s.id === slideId);
+    if (!slide || slide.lightbox) return;
+    const blockStates: Record<string, BlockState> = {};
+    const blockVisible: Record<string, boolean> = {};
+    const layerVisible: Record<string, boolean> = {};
+    for (const layer of slide.layers) {
+      layerVisible[layer.id] = this.snapshot.layerVisible[layer.id] ?? layer.visibleByDefault;
+      for (const b of walk(layer.blocks)) {
+        if (this.blockStates[b.id]) blockStates[b.id] = this.blockStates[b.id];
+        if (b.id in this.snapshot.blockVisible) blockVisible[b.id] = this.snapshot.blockVisible[b.id];
+      }
+    }
+    this.slideMemory[slideId] = { blockStates, blockVisible, layerVisible, time: this.slideMemory[slideId]?.time ?? 0 };
+  }
+
+  // The Player reports where a slide's timeline was when the learner left it.
+  noteSlideTime(slideId: string, time: number): void {
+    const m = this.slideMemory[slideId];
+    if (m) m.time = time;
+    else this.slideTimes[slideId] = time;
+  }
+  private slideTimes: Record<string, number> = {};
+
+  // Where the current slide's timeline should pick up, when it is resuming;
+  // null for a fresh start.
+  resumeTime(): number | null {
+    if (this.resumedAt === null) return null;
+    return this.resumedAt || this.slideTimes[this.snapshot.slideId] || 0;
+  }
+
+  // Learner state a block keeps across a resumed revisit.
+  keptValue(blockId: string, key: string): unknown {
+    return this.kept[blockId]?.[key];
+  }
+  keepValue(blockId: string, key: string, value: unknown): void {
+    (this.kept[blockId] ??= {})[key] = value;
   }
 
   clickBlock(blockId: string): void {
@@ -1057,6 +1130,7 @@ export class Runtime {
         const id = self(action.blockId);
         const { [id]: _state, ...states } = this.blockStates;
         this.blockStates = states;
+        delete this.kept[id];
         const { [id]: _vis, ...visible } = this.snapshot.blockVisible;
         this.snapshot = { ...this.snapshot, blockVisible: visible };
         break;

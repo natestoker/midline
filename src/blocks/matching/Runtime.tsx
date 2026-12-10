@@ -1,5 +1,6 @@
 import { FeedbackMark } from '../../shared/FeedbackMark';
 import { useId, useMemo, useState } from 'react';
+import { useKept } from '../useKept';
 import { useFocusOnResult } from '../../shared/useFocusOnResult';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { MatchingProps } from '../../schema/types';
@@ -10,8 +11,8 @@ import type { MatchingProps } from '../../schema/types';
 export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as MatchingProps;
   const [activeLeft, setActiveLeft] = useState<string | null>(null);
-  const [links, setLinks] = useState<Record<string, string>>({}); // leftId -> rightId
-  const [checked, setChecked] = useState(false);
+  const [links, setLinks] = useKept<Record<string, string>>(runtime, block.id, 'links', {}); // leftId -> rightId
+  const [checked, setChecked] = useKept(runtime, block.id, 'checked', false);
   const locked = runtime.attemptsExhausted(block.id);
   // Back on the slide with no attempts left: nothing can be changed.
   const frozen = checked || locked;

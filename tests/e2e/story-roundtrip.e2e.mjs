@@ -40,7 +40,7 @@ const project = {
   id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
-    id: 's1', name: 'Everything', width: 960, height: 540,
+    id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
     timeline: { duration: 8, autoAdvance: false, cues: [{ id: 'c1', name: 'Go', time: 2.5 }] },
     triggers: [
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
@@ -74,6 +74,12 @@ const project = {
         { id: 'b-logo', type: 'image', name: 'Logo', x: 760, y: 420, w: 80, h: 40, props: { src: png, fit: 'fill', alt: 'Logo' } },
         { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
       ]
+    }, {
+      id: 'l2', name: 'Popup', visibleByDefault: false, hideOthers: true, revisit: 'resume', allowSeek: false, blockBase: true,
+      blocks: [shape('b-pop', 'Pop', 300, 100, 200, 120, {})]
+    }, {
+      id: 'l3', name: 'Plain', visibleByDefault: false,
+      blocks: [shape('b-plain', 'Plainly', 300, 100, 200, 120, {})]
     }]
   }]
 };
@@ -95,6 +101,12 @@ const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xm
 const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const btnTrigs = () => /<roundRect [^>]*name="Start"[\s\S]*?<\/trigLst>/.exec(xml)?.[0] ?? '';
 const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
+
+// When revisiting and the layer properties.
+check('the slide resumes when revisited', /<sld [^>]*name="Everything"[^>]*resetMode="n"/.test(xml), /<sld [^>]*>/.exec(xml)?.[0]);
+const lay = (name) => new RegExp(`<sldLayer [^>]*name="${name}"[^>]*>`).exec(xml)?.[0] ?? '';
+eq('Popup: hides others, resumes, no seeking, blocks the base', ['top', 'resetMode', 'seek', 'modal'].map((a) => new RegExp(`\\s${a}="([^"]*)"`).exec(lay('Popup'))?.[1]), ['true', 'n', 'n', 'true']);
+eq('Plain: none of those', ['top', 'resetMode', 'seek', 'modal'].map((a) => new RegExp(`\\s${a}="([^"]*)"`).exec(lay('Plain'))?.[1]), ['false', 'y', 'auto', 'false']);
 
 // Cue points and the triggers on them.
 check('the cue is a timeline marker', /<markers nextId="2"><marker [^>]*t="2500" id="1" name="Go" \/><marker [^>]*t="1500" id="2"/.test(xml), /<markers[^>]*>.{0,300}/.exec(xml)?.[0]);
@@ -183,6 +195,11 @@ const s = back.slides[0];
 const blocks = s.layers[0].blocks;
 const by = (name) => blocks.find((b) => b.name === name);
 const near = (a, b, tol = 0.1) => Math.abs(a - b) <= tol;
+eq('the slide still resumes when revisited', s.revisit, 'resume');
+const popup = s.layers.find((l) => l.name === 'Popup');
+eq('the Popup layer keeps its properties', [popup?.hideOthers, popup?.revisit, popup?.allowSeek, popup?.blockBase, popup?.modal], [true, 'resume', false, true, undefined]);
+const plain = s.layers.find((l) => l.name === 'Plain');
+eq('the Plain layer has none', [plain?.hideOthers, plain?.revisit, plain?.allowSeek, plain?.blockBase], [undefined, undefined, undefined, undefined]);
 eq('the cue comes back at its time', (s.timeline?.cues ?? []).map((c) => c.time), [1.5, 2.5]);
 const cueAt = (t) => s.timeline.cues.find((c) => c.time === t)?.id;
 check('the cue trigger plays the path again', s.triggers.some((t) => t.event === 'onCuePoint' && t.cueId === cueAt(2.5) && t.actions.some((a) => a.type === 'playMotion' && a.blockId === by('Mover')?.id)));

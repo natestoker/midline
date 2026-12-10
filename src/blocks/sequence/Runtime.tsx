@@ -1,5 +1,6 @@
 import { FeedbackMark } from '../../shared/FeedbackMark';
 import { useId, useState } from 'react';
+import { useKept } from '../useKept';
 import { useFocusOnResult } from '../../shared/useFocusOnResult';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { SequenceProps } from '../../schema/types';
@@ -22,16 +23,16 @@ function shuffled(ids: string[]): string[] {
 
 export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as SequenceProps;
-  const [order, setOrder] = useState<string[]>(() => shuffled(props.items.map((i) => i.id)));
-  const [result, setResult] = useState<null | boolean>(null);
+  const [order, setOrder] = useKept<string[]>(runtime, block.id, 'order', () => shuffled(props.items.map((i) => i.id)));
+  const [result, setResult] = useKept<null | boolean>(runtime, block.id, 'result', null);
   const locked = runtime.attemptsExhausted(block.id);
   const qid = useId();
   const [moved, setMoved] = useState('');
   // Drop-down layout: the position number picked for each item (1-based).
-  const [picks, setPicks] = useState<Record<string, number | undefined>>({});
+  const [picks, setPicks] = useKept<Record<string, number | undefined>>(runtime, block.id, 'picks', {});
   const dropdown = props.layout === 'dropdown';
   // Rows are listed in a shuffled order so the list isn't the answer.
-  const [display] = useState<string[]>(() => shuffled(props.items.map((i) => i.id)));
+  const [display] = useKept<string[]>(runtime, block.id, 'display', () => shuffled(props.items.map((i) => i.id)));
   const allPicked = props.items.every((it) => picks[it.id]);
   const feedbackRef = useFocusOnResult<HTMLDivElement>(result === true);
 

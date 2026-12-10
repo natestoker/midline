@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { LabeledGraphicProps } from '../../schema/types';
 import { labeledGraphicDoneVariableName } from '../../schema/factory';
@@ -9,7 +10,7 @@ import { labeledGraphicDoneVariableName } from '../../schema/factory';
 export function LabeledGraphicRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as LabeledGraphicProps;
   const [openId, setOpenId] = useState<string | null>(null);
-  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [seen, setSeen] = useKept<Record<string, boolean>>(runtime, block.id, 'seen', {});
 
   const open = (id: string) => {
     setOpenId((cur) => (cur === id ? null : id));
