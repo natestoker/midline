@@ -135,6 +135,8 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Not written: a slide's custom focus order. Storyline's Focus Order has no
+  known XML form yet, so the report names each slide that had one.
 - Button sets, check boxes and radio buttons, in a form Storyline already
   opens: each member gets a Selected state, and each set member gets a click
   trigger that changes the other members back to Normal. They are not real

@@ -1,3 +1,4 @@
+import { focusSorted } from '../shared/focusOrder';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
@@ -1034,8 +1035,11 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >
               {layerIndex === modalIndex && dims && <div className="player-modal-backdrop" />}
-              {(reflow ? reflowOrder(layer.blocks).filter((b) => !isDecorative(b, slide) && !(settings.next.show && isPlainNextButton(b, slide, runtime.neighborSlideId(slide.id, 1)))) : layer.blocks).map((block) => {
+              {(reflow ? reflowOrder(layer.blocks).filter((b) => !isDecorative(b, slide) && !(settings.next.show && isPlainNextButton(b, slide, runtime.neighborSlideId(slide.id, 1)))) : focusSorted(layer.blocks, slide.focusOrder)).map((block) => {
                 if (!runtime.isBlockVisible(block.id)) return null;
+                // A custom focus order moves blocks in the page; their place
+                // in the stack stays with z-index.
+                const stackAt = slide.focusOrder?.length && !reflow ? layer.blocks.indexOf(block) + 1 : undefined;
                 const def = BLOCKS[block.type];
                 const pState = runtime.getBlockState(block.id);
                 if (pState === 'hidden') return null;
@@ -1079,6 +1083,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
                       left: block.x + (dragOff?.x ?? 0), top: block.y + (dragOff?.y ?? 0), width: block.w, height: block.h,
+                      ...(stackAt !== undefined ? { zIndex: kbDrag?.id === block.id ? 999 : stackAt } : {}),
                       ...(draggable ? { touchAction: 'none' as const } : {}),
                       ...(tState ? styleFor(tState) : {}),
                       ...(stateStyle?.opacity !== undefined ? { opacity: stateStyle.opacity } : {}),

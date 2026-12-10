@@ -9,6 +9,7 @@ import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
+import { FocusOrderSection } from './FocusOrderSection';
 
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
@@ -243,6 +244,8 @@ export function SlideProperties() {
           </div>
         </div>
       </Section>
+
+      <FocusOrderSection slide={slide} />
 
       <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
         <div className="insp-items">

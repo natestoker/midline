@@ -2001,6 +2001,8 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   }
   project.variables.forEach((v) => ctx.varG.set(v.id, guid()));
   sets.notes.forEach((m) => warn(ctx, m));
+  // Storyline's Focus Order has no confirmed XML form yet.
+  for (const s of project.slides) if (s.focusOrder?.length) warn(ctx, `"${s.name}": the custom focus order was not saved (set it again in Storyline with Focus Order)`);
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   fontScale = 960 / ctx.w;
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
