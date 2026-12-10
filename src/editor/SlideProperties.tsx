@@ -10,6 +10,7 @@ import { Modal } from './Modal';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
 import { FocusOrderSection } from './FocusOrderSection';
+import { QuestionSection } from './QuestionSection';
 
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
@@ -244,6 +245,8 @@ export function SlideProperties() {
           </div>
         </div>
       </Section>
+
+      <QuestionSection slide={slide} />
 
       <FocusOrderSection slide={slide} />
 

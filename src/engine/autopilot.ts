@@ -1,6 +1,7 @@
 import type { Block, Project, Slide, Trigger } from '../schema/types';
 import { Runtime } from './runtime';
 import { gradedBlockIds, GRADED_BLOCK_TYPES, slideQuestionId } from './scoring';
+import { questionWantsSubmit } from './slideQuestion';
 import { defaultPlayerSettings, dragDropVariableName, fillBlankVariableName, mcVariableName, sequenceVariableName } from '../schema/factory';
 
 // Test course: a self-QA autopilot. It plays the course on the real runtime,
@@ -96,7 +97,7 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
   // whether a trigger has disabled it.
   const submitUsable = (s: Slide) => {
     const o = s.nav?.submit;
-    const shown = o === 'hide' ? false : o === 'show' || o === 'disable' ? true : settings.submit.show;
+    const shown = o === 'hide' ? false : o === 'show' || o === 'disable' ? true : settings.submit.show || questionWantsSubmit(s);
     return shown && o !== 'disable' && rt.isPlayerButtonEnabled('submit') && !rt.isPlayerButtonHidden('submit');
   };
 
@@ -109,6 +110,20 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
       rt.reportInteraction(b.id, right ? 'autopilot: right answer' : 'autopilot: wrong answer', right);
       const v = ANSWER_VARIABLE[b.type];
       if (v) rt.setVariableByName(v(b.id), right);
+    }
+    // A freeform question: give it a right or a wrong answer the way a
+    // learner would. Submit (the player's, or the author's own button)
+    // grades it.
+    if (s.question && graded.has(slideQuestionId(s.id)) && !answered.has(slideQuestionId(s.id))) {
+      answered.add(slideQuestionId(s.id));
+      if (rt.answerQuestion(right)) {
+        const own = s.triggers.find((tr) => tr.enabled !== false && tr.sourceBlockId && tr.event === 'onClick' && tr.actions.some((a) => a.type === 'submitQuestion'));
+        if (own?.sourceBlockId && visibleBlocks(s).some((b) => b.id === own.sourceBlockId)) {
+          clicked.add(`${s.id}:${own.sourceBlockId}`);
+          rt.clickBlock(own.sourceBlockId);
+        }
+      }
+      return;
     }
     // A slide graded by its own triggers: click whatever marks it right
     // (pass) or wrong (fail).

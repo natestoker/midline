@@ -5,6 +5,7 @@ import type { Block, Project, Slide } from '../schema/types';
 import { gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
+import { questionProblems } from '../engine/slideQuestion';
 import type { TriggerIssue } from '../engine/validate';
 import { encodeResume } from '../tracking/adapter';
 import type { CompactResume } from '../tracking/adapter';
@@ -189,6 +190,19 @@ export function runChecks(project: Project, target: string): Check[] {
   if (logic.length > 8) {
     out.push({ sev: 'warn', title: `${logic.length - 8} more trigger logic warnings`, detail: 'Fix the ones above, then check again.' });
   }
+
+  // 1c. Freeform questions (Slide.question) that can't be answered or graded.
+  project.slides.forEach((slide, i) => {
+    if (!slide.question) return;
+    const problems = questionProblems(slide);
+    if (problems.length) {
+      out.push({ sev: 'warn', title: `Slide ${i + 1}: the question is not ready`, detail: `${problems.map((m) => m.charAt(0).toUpperCase() + m.slice(1)).join('. ')}. Open the slide's Question settings.`, fix: { label: 'Go to slide', slideId: slide.id } });
+    }
+    const ownSubmit = slide.triggers.some((t) => t.enabled !== false && t.actions.some((a) => a.type === 'submitQuestion'));
+    if (slide.question.kind !== 'shortcutKey' && !ownSubmit && (slide.nav?.submit === 'hide' || slide.nav?.submit === 'disable')) {
+      out.push({ sev: 'warn', title: `Slide ${i + 1}: the question can't be submitted`, detail: 'The Submit button is off on this slide and no object submits the question. Show Submit, or give an object the action "submit this slide\'s question".', fix: { label: 'Go to slide', slideId: slide.id } });
+    }
+  });
 
   // 1c. "Number of slides viewed" asking for more than a learner can see.
   if (tracked && mode === 'slideCount') {

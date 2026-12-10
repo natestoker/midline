@@ -1,5 +1,5 @@
 import type {
-  Action, Block, BlockState, Condition, Project, Slide, SwipeDir, Trigger, VariableValue
+  Action, Block, BlockState, Condition, Project, Slide, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
@@ -9,6 +9,8 @@ import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
 import { completionNeedsPass, gradedBlockIds, passingScoreOf, slideQuestionId } from './scoring';
+import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
+import { textEntryVariableName } from '../schema/factory';
 
 // Trigger engine v1: deliberately thin per the brief.
 // Events: onClick / onSlideLoad / onVariableChange.
@@ -132,6 +134,14 @@ export class Runtime {
   private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number; dragOffset?: Record<string, { x: number; y: number }> }> = {};
   private dragOverId: Record<string, string | null> = {};
   private kept: Record<string, Record<string, unknown>> = {};
+  // Freeform questions (Slide.question). Where each drag item sits on the
+  // current slide, the answer last submitted per slide (so review and a
+  // locked question can show it again), and a prompt for a Submit with no
+  // answer given.
+  private droppedOn: Record<string, string> = {};
+  private questionAnswers: Record<string, { selected: string[]; dropped: Record<string, string>; offsets: Record<string, { x: number; y: number }> }> = {};
+  private notice = '';
+  private slideDrops: Record<string, Record<string, string>> = {};
   // Review results: the question slides to walk and where review started,
   // plus each answered question's learner state (what `kept` held), so a
   // slide shows the answer again even when it would normally start fresh.
@@ -479,6 +489,11 @@ export class Runtime {
   // Attempts allowed for one question: its own maxAttempts when set
   // (0 = unlimited), otherwise the course setting.
   maxAttemptsFor(blockId: string): number {
+    if (blockId.startsWith('q_')) {
+      const q = this.project.slides.find((s) => slideQuestionId(s.id) === blockId)?.question;
+      if (typeof q?.maxAttempts === 'number' && q.maxAttempts >= 0) return Math.floor(q.maxAttempts);
+      return this.maxAttempts();
+    }
     const own = (this.findBlock(blockId)?.props as { maxAttempts?: number } | undefined)?.maxAttempts;
     if (typeof own === 'number' && own >= 0) return Math.floor(own);
     return this.maxAttempts();
@@ -716,6 +731,7 @@ export class Runtime {
     if (moving) {
       this.leaveEpoch++;
       this.rememberSlide(this.snapshot.slideId);
+      this.slideDrops[this.snapshot.slideId] = { ...this.droppedOn };
     }
     this.bankTime();
     this.lightboxId = null;
@@ -741,6 +757,18 @@ export class Runtime {
       }
     }
     if (!saved) delete this.slideMemory[slideId];
+    // A freeform question: a resumed slide keeps its drops; otherwise they
+    // start over, unless the question is finished or under review, which
+    // shows the answer that was submitted.
+    this.notice = '';
+    if (!saved) this.droppedOn = {};
+    else this.droppedOn = { ...(this.slideDrops[slideId] ?? {}) };
+    const given = this.questionAnswers[slideId];
+    if (given && !saved && slide.question && this.questionLocked()) {
+      for (const id of given.selected) this.blockStates[id] = 'selected';
+      this.droppedOn = { ...given.dropped };
+      if (Object.keys(given.offsets).length) this.snapshot = { ...this.snapshot, dragOffset: { ...given.offsets } };
+    }
     this.viewedSlideIds.add(slideId);
     this.slideEnteredAt = Date.now();
     // Player button gating resets on each slide visit.
@@ -763,7 +791,7 @@ export class Runtime {
     if (mode !== 'auto') return mode;
     const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot']);
     const blocks = slide.layers.flatMap((l) => walk(l.blocks));
-    if (blocks.some((b) => interactive.has(b.type))) return 'resume';
+    if (slide.question || blocks.some((b) => interactive.has(b.type))) return 'resume';
     const ids = new Set(blocks.map((b) => b.id));
     return slide.triggers.some((t) => t.sourceBlockId && ids.has(t.sourceBlockId) && ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onDragOver', 'onDropOn'].includes(t.event)) ? 'resume' : 'reset';
   }
@@ -818,7 +846,19 @@ export class Runtime {
     // toggle selection; otherwise a defined 'visited' style marks it.
     const block = this.findBlock(blockId);
     const control = block?.type === 'button' ? (block.props as { control?: string }).control : undefined;
-    if (block?.buttonSet || control === 'radio') {
+    const role = this.choiceRole(blockId);
+    if (role) {
+      // An answer to this slide's freeform question: pick one selects it
+      // and clears the rest, pick many toggles it. A finished question
+      // stays as it was answered.
+      if (!this.questionLocked()) {
+        this.notice = '';
+        if (role === 'radio') {
+          for (const c of this.slideQuestion()?.choices ?? []) if (c.blockId !== blockId && this.getBlockState(c.blockId) === 'selected') this.setBlockState(c.blockId, 'normal');
+          if (st !== 'selected') this.setBlockState(blockId, 'selected');
+        } else this.setBlockState(blockId, st === 'selected' ? 'normal' : 'selected');
+      }
+    } else if (block?.buttonSet || control === 'radio') {
       // A button set member or a radio button selects (setBlockState turns
       // the rest of its set off). Clicking it again leaves it selected, as
       // in Storyline.
@@ -844,6 +884,7 @@ export class Runtime {
   isDragSource(blockId: string): boolean {
     const st = this.getBlockState(blockId);
     if (st === 'disabled' || st === 'hidden') return false;
+    if (this.isQuestionDrag(blockId)) return !this.questionLocked();
     return this.liveTriggers().some((t) => (t.event === 'onDragOver' || t.event === 'onDropOn') && t.sourceBlockId === blockId);
   }
 
@@ -851,6 +892,9 @@ export class Runtime {
   dragTargets(blockId: string): string[] {
     const ids = new Set(this.liveTriggers().filter((t) => (t.event === 'onDragOver' || t.event === 'onDropOn') && t.sourceBlockId === blockId && t.targetBlockId).map((t) => t.targetBlockId!));
     const slide = this.currentSlide();
+    // A question's drag item can go on any of the question's targets.
+    const q = this.isQuestionDrag(blockId) ? this.slideQuestion() : undefined;
+    if (q) for (const id of questionTargets(slide, q)) ids.add(id);
     return slide.layers.flatMap((l) => walk(l.blocks)).map((b) => b.id).filter((id) => ids.has(id));
   }
 
@@ -890,18 +934,178 @@ export class Runtime {
     const block = this.findBlock(blockId);
     const named = targetId ? this.dragTargets(blockId).includes(targetId) : false;
     const target = targetId ? this.findBlock(targetId) : undefined;
-    if (block && !named && block.drag?.returnIfMissed) {
+    // A question's drag item snaps onto its target and goes home when it
+    // misses, so where it sits always says what the answer is.
+    const asAnswer = this.isQuestionDrag(blockId);
+    if (asAnswer) {
+      this.notice = '';
+      if (named && targetId) this.droppedOn[blockId] = targetId;
+      else delete this.droppedOn[blockId];
+    }
+    if (block && !named && (asAnswer || block.drag?.returnIfMissed)) {
       const rest = { ...this.snapshot.dragOffset };
       delete rest[blockId];
       this.snapshot = { ...this.snapshot, dragOffset: rest };
-    } else if (block && named && target && block.drag?.snap) {
-      this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: this.centreOffset(blockId, target.id) } };
+    } else if (block && named && target && (asAnswer || block.drag?.snap)) {
+      const at = this.centreOffset(blockId, target.id);
+      // Items sharing a target fan out a little so each stays in reach.
+      const stacked = asAnswer ? Object.entries(this.droppedOn).filter(([id, t]) => id !== blockId && t === target.id).length : 0;
+      this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: { x: at.x + stacked * 14, y: at.y + stacked * 14 } } };
     }
     const matches = targetId ? this.liveTriggers().filter((t) => t.event === 'onDropOn' && t.sourceBlockId === blockId && t.targetBlockId === targetId) : [];
     if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
     this.runTriggers(matches, 0);
     this.whyEnd();
     this.emit();
+  }
+
+  // ---- freeform questions (Slide.question) ----
+
+  // The current slide's question, cleaned of deleted objects.
+  slideQuestion(): SlideQuestion | undefined {
+    return questionOf(this.currentSlide());
+  }
+
+  // True once the question takes no more answers: answered right, out of
+  // attempts, or shown in review.
+  questionLocked(): boolean {
+    const slide = this.currentSlide();
+    if (!slide.question) return false;
+    const id = slideQuestionId(slide.id);
+    return this.answers[id] === true || this.attemptsExhausted(id);
+  }
+
+  // How a block answers the question: a pick one choice acts as a radio
+  // button, a pick many choice as a check box. Null for anything else.
+  choiceRole(blockId: string): 'radio' | 'checkbox' | null {
+    const q = this.slideQuestion();
+    if (!q || (q.kind !== 'pickOne' && q.kind !== 'pickMany')) return null;
+    if (!q.choices.some((c) => c.blockId === blockId)) return null;
+    return q.kind === 'pickOne' ? 'radio' : 'checkbox';
+  }
+
+  private isQuestionDrag(blockId: string): boolean {
+    const q = this.slideQuestion();
+    return q?.kind === 'dragDrop' && q.choices.some((c) => c.blockId === blockId);
+  }
+
+  // Where a question's drag item sits (a target id), or null.
+  droppedTarget(blockId: string): string | null {
+    return this.droppedOn[blockId] ?? null;
+  }
+
+  // In review, or once the question is finished: is this choice part of the
+  // right answer? Null while the question is still open (no giving it away).
+  choiceIsRight(blockId: string): boolean | null {
+    const q = this.slideQuestion();
+    if (!q || !this.reviewInfo()) return null;
+    const c = q.choices.find((x) => x.blockId === blockId);
+    if (!c) return null;
+    if (q.kind === 'pickOne' || q.kind === 'pickMany') return !!c.correct;
+    if (q.kind === 'dragDrop') return (this.droppedOn[blockId] ?? null) === (c.targetId ?? null);
+    return null;
+  }
+
+  // A prompt for the learner ("Choose an answer first"), or ''.
+  questionNotice(): string {
+    return this.notice;
+  }
+
+  private entryText(q: SlideQuestion): string {
+    const block = q.entryBlockId ? this.findBlock(q.entryBlockId) : undefined;
+    if (!block) return '';
+    const bound = (block.props as { variableId?: string }).variableId;
+    const v = bound ? this.project.variables.find((x) => x.id === bound) : this.project.variables.find((x) => x.name === textEntryVariableName(block.id));
+    const value = v ? this.snapshot.variables[v.id] : undefined;
+    return value === undefined || value === null ? '' : String(value);
+  }
+
+  // Grade the slide's question from what the learner has done. keyRight is
+  // set for a shortcut key question (graded on the key, never on Submit).
+  private gradeQuestion(depth: number, keyRight?: boolean, key?: string): void {
+    const slide = this.currentSlide();
+    const q = questionOf(slide);
+    if (!q || this.questionLocked()) return;
+    const id = slideQuestionId(slide.id);
+    const nameOf = (blockId: string) => { const b = this.findBlock(blockId); return b?.name || b?.type || blockId; };
+    let correct = false;
+    let response = '';
+    const selected = q.choices.filter((c) => this.getBlockState(c.blockId) === 'selected').map((c) => c.blockId);
+    if (q.kind === 'shortcutKey') {
+      if (keyRight === undefined) return;
+      correct = keyRight;
+      response = key === ' ' ? 'Space' : key ?? '';
+    } else if (q.kind === 'pickOne' || q.kind === 'pickMany') {
+      if (!selected.length) { this.notice = 'Choose an answer first.'; this.emit(); return; }
+      correct = q.choices.every((c) => !!c.correct === selected.includes(c.blockId));
+      response = selected.map(nameOf).join(', ');
+    } else if (q.kind === 'dragDrop') {
+      if (!q.choices.some((c) => this.droppedOn[c.blockId])) { this.notice = 'Drag an item onto a target first.'; this.emit(); return; }
+      correct = q.choices.every((c) => (this.droppedOn[c.blockId] ?? null) === (c.targetId ?? null));
+      response = q.choices.filter((c) => this.droppedOn[c.blockId]).map((c) => `${nameOf(c.blockId)} on ${nameOf(this.droppedOn[c.blockId])}`).join(', ');
+    } else {
+      const typed = this.entryText(q);
+      if (!typed.trim()) { this.notice = 'Type an answer first.'; this.emit(); return; }
+      correct = textMatches(q, typed);
+      response = typed.trim();
+    }
+    this.notice = '';
+    const offsets: Record<string, { x: number; y: number }> = {};
+    for (const c of q.choices) { const o = this.snapshot.dragOffset?.[c.blockId]; if (o) offsets[c.blockId] = o; }
+    this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets };
+    this.reportInteraction(id, response, correct);
+    const layers = new Set(slide.layers.slice(1).map((l) => l.id));
+    const more = !this.attemptsExhausted(id);
+    const layerId = correct ? q.correctLayerId : (more && q.tryAgainLayerId && layers.has(q.tryAgainLayerId) ? q.tryAgainLayerId : q.incorrectLayerId);
+    if (layerId && layers.has(layerId)) this.applyAction({ type: 'showLayer', layerId }, depth);
+  }
+
+  // Test course: give the question a right or a wrong answer, the way a
+  // learner would, ready for Submit. A shortcut key question is answered
+  // outright. False when no such answer can be given.
+  answerQuestion(right: boolean): boolean {
+    const slide = this.currentSlide();
+    const q = questionOf(slide);
+    if (!q || this.questionLocked()) return false;
+    if (q.kind === 'shortcutKey') {
+      if (!q.key) return false;
+      return this.keyPress(right ? q.key : sameKey(q.key, 'z') ? 'x' : 'z');
+    }
+    if (q.kind === 'pickOne' || q.kind === 'pickMany') {
+      const want = q.kind === 'pickOne'
+        ? [q.choices.find((c) => !!c.correct === right)?.blockId].filter((x): x is string => !!x)
+        : right ? q.choices.filter((c) => c.correct).map((c) => c.blockId) : q.choices.filter((c) => !c.correct).slice(0, 1).map((c) => c.blockId);
+      if (!want.length && !right && q.kind === 'pickMany') {
+        // Every choice is right: a wrong answer leaves one out.
+        want.push(...q.choices.slice(1).map((c) => c.blockId));
+      }
+      if (!want.length) return false;
+      for (const c of q.choices) {
+        const on = this.getBlockState(c.blockId) === 'selected';
+        if (on !== want.includes(c.blockId)) this.clickBlock(c.blockId);
+      }
+      return true;
+    }
+    if (q.kind === 'dragDrop') {
+      const targets = questionTargets(slide, q);
+      if (!targets.length) return false;
+      let moved = false;
+      for (const c of q.choices) {
+        const to = right ? c.targetId ?? null : targets.find((t) => t !== c.targetId) ?? (c.targetId ? null : targets[0]);
+        this.dropBlock(c.blockId, to);
+        if (to) moved = true;
+      }
+      // A wrong answer still has to put something somewhere.
+      if (!moved && !right) return false;
+      return moved || right;
+    }
+    const block = q.entryBlockId ? this.findBlock(q.entryBlockId) : undefined;
+    const answer = (q.answers ?? []).find((a) => a.trim());
+    if (!block || !answer) return false;
+    const value = right ? answer : `${answer} (not this)`;
+    const bound = (block.props as { variableId?: string }).variableId;
+    if (bound) this.setVariable(bound, value); else this.setVariableByName(textEntryVariableName(block.id), value);
+    return true;
   }
 
   blockHasClickTrigger(blockId: string): boolean {
@@ -1075,8 +1279,12 @@ export class Runtime {
     const matches = this.liveTriggers().filter(
       (t) => t.event === 'onKeyPress' && t.key !== undefined && norm(t.key) === norm(key)
     );
-    if (!matches.length) return false;
+    // A shortcut key question takes the key as the answer.
+    const q = this.slideQuestion();
+    const answers = q?.kind === 'shortcutKey' && !!q.key && isAnswerKey(key) && !this.questionLocked();
+    if (!matches.length && !answers) return false;
     this.whyBegin('key', { key });
+    if (answers) this.gradeQuestion(0, sameKey(key, q!.key!), key);
     this.runTriggers(matches, 0);
     this.whyEnd();
     this.emit();
@@ -1115,7 +1323,9 @@ export class Runtime {
   submit(): void {
     const slide = this.currentSlide();
     this.whyBegin('submit');
-    this.runTriggers(slide.triggers.filter((t) => t.event === 'onSubmit'), 0);
+    const epoch = this.leaveEpoch;
+    this.gradeQuestion(0);
+    if (this.leaveEpoch === epoch) this.runTriggers(slide.triggers.filter((t) => t.event === 'onSubmit'), 0);
     this.whyEnd();
     this.emit();
   }
@@ -1387,6 +1597,9 @@ export class Runtime {
       case 'markIncorrect':
         this.reportInteraction(slideQuestionId(this.currentSlide().id), action.type === 'markCorrect' ? 'correct' : 'incorrect', action.type === 'markCorrect');
         break;
+      case 'submitQuestion':
+        this.gradeQuestion(depth + 1);
+        break;
       case 'resetQuiz':
         // Start the quiz over: no answers, no attempts used, no score yet.
         this.answers = {};
@@ -1394,6 +1607,8 @@ export class Runtime {
         this.lastScore = 0;
         this.scoreSet = false;
         this.review = null;
+        this.questionAnswers = {};
+        this.slideDrops = {};
         // The questions start fresh too, even on a slide set to resume.
         for (const id of gradedBlockIds(this.project)) { delete this.kept[id]; delete this.answerKept[id]; }
         this.lastCorrect = false;

@@ -11,6 +11,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, uid, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
+import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
 
 // Save a project as an Articulate Storyline 360 file.
@@ -342,6 +343,8 @@ interface Ctx {
   scoreG: string;        // that variable's id
   questionCount: number;
   groupKids: Map<string, string[]>; // a group's id -> the blocks written in its place
+  slideIntrG: Map<string, string>;  // slide id -> the id of its freeform question object (Slide.question)
+  currentSlideId: string;           // the slide whose triggers are being written
   // For the slide being written:
   cueNum: Map<string, { id: number; ms: number; name: string }>; // cue id -> its marker
   pathG: Map<string, string>;  // block id -> its motion path object
@@ -1061,6 +1064,11 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     // Storyline scores through a question object, not a trigger, so a bare
     // "mark the answer" has nowhere to go; the trigger's other actions stay.
     case 'markCorrect': case 'markIncorrect': return 'skip';
+    // An author's own Submit button for the slide's freeform question.
+    case 'submitQuestion': {
+      const intr = ctx.slideIntrG.get(ctx.currentSlideId);
+      return intr ? { name: 'SubmitInteraction', group: 'next', action: 'submitInteraction', submitG: intr, cue: '0' } : '"submit this slide\'s question", where the question itself was not saved,';
+    }
     // Submit, review and reset results name the results slide they act on
     // in <customData> (CourseCraft's catalog of real files).
     case 'submitResults': case 'reviewResults': case 'resetQuiz': {
@@ -1183,6 +1191,7 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
 // layer, or a shape.
 function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs: Map<string, string>; blockTrigs: Map<string, string>; customNext: boolean; customBack: boolean } {
   const slideG = ctx.slideG.get(slide.id)!;
+  ctx.currentSlideId = slide.id;
   let slideTrigs = '';
   let customNext = false;
   let customBack = false;
@@ -1346,6 +1355,69 @@ function accentForText(ctx: Ctx): string {
 const scaleOf = (ctx: Ctx) => Math.max(0.75, ctx.w / 1280);
 
 const QUESTION_TYPES = new Set(['multipleChoice', 'dragDrop', 'matching', 'sequence', 'fillBlank']);
+
+// A slide's own freeform question (Slide.question) is saved as Storyline's
+// question object when it is a kind Storyline's object is known for and no
+// quiz block on the slide already takes the one question a slide can hold.
+function savesAsQuestion(slide: Slide): boolean {
+  const q = questionOf(slide);
+  if (!q || slide.lightbox || q.kind === 'shortcutKey') return false;
+  if (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type))) return false;
+  if (q.kind === 'textEntry') return flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.id === q.entryBlockId && b.type === 'textEntry');
+  return q.choices.length > 0;
+}
+const slideHasQuestion = (s: Slide) => !s.lightbox && (flatBlocks(s.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type)) || savesAsQuestion(s));
+const ATTEMPTS_OUT = (n: number | undefined) => (n === 1 ? 'one' : n === 2 ? 'two' : n === 3 ? 'three' : n === undefined ? 'one' : 'unlimited');
+
+// The question object for Slide.question: the slide's own shapes are the
+// choices, and its own layers the feedback. Layers the author did not name
+// are made, as for a quiz block.
+function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, firstLayerId: number): { shapes: string; layers: string; added: number } {
+  const q = questionOf(slide)!;
+  const intrG = ctx.slideIntrG.get(slide.id)!;
+  // A grouped choice is written as its objects; the first stands for it.
+  const gOf = (id: string | undefined): string => {
+    if (!id) return ZERO;
+    const kids = ctx.groupKids.get(id);
+    if (kids?.length) { warn(ctx, `slide "${slide.name}": a grouped answer is saved as its first object; regroup and pick it again in Storyline's Form view`); return ctx.blockG.get(kids[0]) ?? ZERO; }
+    return ctx.blockG.get(id) ?? ZERO;
+  };
+  const choice = (drag: string, target: string, correct: boolean) =>
+    `<intrFreeChoice ${gv()} shpG="${drag}" matchShpG="${target}" shpMainGrpG="${ZERO}" matchShpMainGrpG="${ZERO}" compType="none" numA="0" numB="0"><scoringData correct="${correct}" pts="0" feedBkG="${ZERO}" showFeedBk="false" shuffle="true" /><text></text><localizedText /></intrFreeChoice>`;
+  let template = q.kind === 'pickMany' ? PICK_MANY_INTR : q.kind === 'dragDrop' ? DRAG_DROP_INTR : q.kind === 'textEntry' ? FREE_TEXT_INTR : PICK_ONE_INTR;
+  const choiceXml: string[] = [];
+  const order: string[] = [];
+  if (q.kind === 'textEntry') {
+    const answers = (q.answers ?? []).map((a) => a.trim()).filter(Boolean);
+    if (!answers.length) warn(ctx, `slide "${slide.name}": the text entry question has no accepted answers; add them in Storyline`);
+    template = template.replace('@@ENTRY@@', gOf(q.entryBlockId)).replace('case="false"', `case="${q.caseSensitive ? 'true' : 'false'}"`);
+    answers.forEach((a) => choiceXml.push(FREE_TEXT_CHOICE.replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`).replace('@@TEXT@@', xa(a))));
+  } else {
+    for (const c of q.choices) {
+      const g = gOf(c.blockId);
+      if (g === ZERO) continue;
+      choiceXml.push(choice(g, q.kind === 'dragDrop' ? gOf(c.targetId) : ZERO, q.kind === 'dragDrop' ? false : !!c.correct));
+      if (q.kind === 'dragDrop') order.push(`<g>${g}</g>`);
+    }
+  }
+  const has = (id: string | undefined) => Boolean(id && slide.layers.slice(1).some((l) => l.id === id));
+  const corG = has(q.correctLayerId) ? ctx.layerG.get(q.correctLayerId!)! : guid();
+  const incG = has(q.incorrectLayerId) ? ctx.layerG.get(q.incorrectLayerId!)! : guid();
+  const tryG = has(q.tryAgainLayerId) ? ctx.layerG.get(q.tryAgainLayerId!)! : ZERO;
+  const max = typeof q.maxAttempts === 'number' ? q.maxAttempts : ctx.project.completion?.maxAttempts || undefined;
+  let shapes = template
+    .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
+    .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', tryG).replace('@@INTRG@@', guid())
+    .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', ATTEMPTS_OUT(max))
+    .replace(/zOrder="\d+"/, `zOrder="${z}"`)
+    .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
+  if (tryG !== ZERO) shapes = shapes.replace('showTryFb="false"', 'showTryFb="true"');
+  let layers = '';
+  let added = 0;
+  if (!has(q.correctLayerId)) layers += feedbackLayer(ctx, { g: corG, id: firstLayerId + added++, label: 'Correct', message: 'That is right.', totalMs });
+  if (!has(q.incorrectLayerId)) layers += feedbackLayer(ctx, { g: incG, id: firstLayerId + added++, label: 'Incorrect', message: 'That is not right.', totalMs });
+  return { shapes, layers, added };
+}
 
 // Row heights for a stack of labelled boxes: each at least minH and tall
 // enough for its own text, since these boxes do not autofit and Storyline
@@ -1724,7 +1796,7 @@ function noteXml(notes: string | undefined): string {
   return `<note>${xa(`<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Content>${blocks}</Content></Document>`)}</note>`;
 }
 
-async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string }, backdrop?: SlideBackground): Promise<string> {
+async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
   let out = '';
   const blocks = flatBlocks(layer.blocks).filter((b) => !(b.type === 'audio'));
   let z = 0;
@@ -1819,6 +1891,16 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
   }
+  // The slide's own freeform question: its question object goes on top of
+  // the shapes it names.
+  if (asQuestion?.slide && !ctx.question && ctx.slideIntrG.has(asQuestion.slide.id)) {
+    const sq = slideQuestionXml(ctx, asQuestion.slide, z++, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
+    out += sq.shapes;
+    ctx.question = { layers: sq.layers };
+    ctx.questionCount++;
+    ctx.questionSlides.push(asQuestion.slideG);
+    ctx.addedLayers += sq.added;
+  }
   // Sounds go last, each at its block's start time.
   for (const b of flatBlocks(layer.blocks)) {
     const a = ctx.blockAudio.get(b.id);
@@ -1831,7 +1913,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const g = ctx.slideG.get(slide.id)!;
   ctx.onResultSlide = flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.type === 'results');
   if (ctx.hasResults) {
-    const graded = ctx.project.slides.filter((s) => !s.lightbox && flatBlocks(s.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type))).length;
+    const graded = ctx.project.slides.filter(slideHasQuestion).length;
     scoreRefs = {
       Score: ctx.onResultSlide ? '%Quiz1.ScorePercent%' : '%Score%', ScorePercent: ctx.onResultSlide ? '%Quiz1.ScorePercent%' : '%Score%',
       PassPercent: '%Quiz1.PassPercent%', ScorePoints: '%Quiz1.ScorePoints%', PassPoints: '%Quiz1.PassPoints%', MaxPoints: String(graded * 10)
@@ -1888,8 +1970,17 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const slideTrigs = sorted.slideTrigs + autoMoves;
   autoLayerMoves.forEach((x, id) => layerTrigs.set(id, (layerTrigs.get(id) ?? '') + x));
   ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false;
-  const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g }, slide.background);
+  const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g, slide }, slide.background);
   const question = ctx.question as { layers: string } | null;
+  if (slide.question && !ctx.slideIntrG.has(slide.id)) {
+    warn(ctx, slide.question.kind === 'shortcutKey'
+      ? `slide "${slide.name}": the shortcut key question was not saved (no confirmed Storyline form); use Convert to Freeform there`
+      : `slide "${slide.name}": its question was not saved (a quiz block already takes the slide's one question, or the question has no answers)`);
+  }
+  // The player's Submit grades the slide's own question, unless the author
+  // gave the slide its own Submit button.
+  const playerSubmit = Boolean(question) && ctx.slideIntrG.has(slide.id) && questionWantsSubmit(slide) && slide.nav?.submit !== 'hide';
+  const submitTrig = playerSubmit ? trigXml(g, { name: 'SubmitInteraction', group: 'next', event: 'OnClick', action: 'submitInteraction', submitG: ctx.slideIntrG.get(slide.id)!, cue: '0', frameAction: PLAYER_BUTTON_G.submit }) : '';
   let layers = '';
   for (const [i, layer] of slide.layers.slice(1).entries()) {
     const lg = ctx.layerG.get(layer.id)!;
@@ -1898,15 +1989,23 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const lMs = Math.max(5000, Math.round((layer.timeline?.duration ?? 5) * 1000), await prepareAudio(ctx, layer, null));
     const shapes = await shapeList(ctx, layer, lMs, blockTrigs);
     const lt = layerTrigs.get(layer.id);
-    layers += `<sldLayer g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt ? `<trigLst>${lt}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></sldLayer>`;
+    // A layer the slide's question names as feedback is written the way
+    // Storyline writes its own feedback layers; the Correct one adds to
+    // the score, as a quiz block's does.
+    const fbQ = ctx.slideIntrG.has(slide.id) && question ? questionOf(slide) : undefined;
+    const fbName = !fbQ ? '' : fbQ.correctLayerId === layer.id ? 'Correct' : fbQ.incorrectLayerId === layer.id ? 'Incorrect' : fbQ.tryAgainLayerId === layer.id ? 'Try Again' : '';
+    const fbTag = fbName ? 'feedBackLayer' : 'sldLayer';
+    const fbAttrs = fbName ? ` seekInheritable="n" choiceG="${ZERO}" defaultName="${fbName}"` : '';
+    const fbTrig = fbName === 'Correct' ? trigXml(lg, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP_OWN@@" boolVal="True"` }) : '';
+    layers += `<${fbTag} g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"${fbAttrs}><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt || fbTrig ? `<trigLst>${lt ?? ''}${fbTrig}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></${fbTag}>`;
   }
   const bg = SLIDE_BG;
-  const nav = `${customNext ? '' : defaultNext(g)}${customBack ? '' : defaultPrev(g)}`;
+  const nav = `${submitTrig}${customNext ? '' : defaultNext(g)}${customBack ? '' : defaultPrev(g)}`;
   // Per-slide player features. The seekbar shows unless the slide hides it;
   // Storyline's read-only value isn't confirmed yet, so it goes out as shown.
   const gesture = slide.nav?.gestures === false ? 'false' : 'true';
   const seekOut = slide.nav?.seek === 'hide' ? 'false' : 'true';
-  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName /><trans />${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="false" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
+  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName /><trans />${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="${playerSubmit ? 'true' : 'false'}" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
 }
 
 const BOM = '\uFEFF';
@@ -1918,7 +2017,7 @@ const relsXml = (items: { type: string; target: string; id: string }[]) =>
 // the saved file has a real quiz to track.
 function withResultSlide(project: Project): Project {
   const base = (s: Slide) => flatBlocks(s.layers[0]?.blocks ?? []);
-  const graded = project.slides.some((s) => !s.lightbox && base(s).some((b) => QUESTION_TYPES.has(b.type)));
+  const graded = project.slides.some(slideHasQuestion);
   if (!graded || project.slides.some((s) => base(s).some((b) => b.type === 'results'))) return project;
   const first = project.slides[0];
   const slide = createSlide('Results');
@@ -1983,10 +2082,11 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(),
-    slideG: new Map(), layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   for (const s of project.slides) {
     ctx.slideG.set(s.id, guid());
+    if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());
     for (const l of s.layers) {
       ctx.layerG.set(l.id, guid());
       for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, guid());
@@ -2047,12 +2147,15 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   const count = Math.max(1, ctx.questionCount);
   let asked = 0;
   for (const [name, xml] of slideXmls) {
-    const has = xml.includes('@@SCORE_STEP@@');
+    const has = xml.includes('@@SCORE_STEP@@') || xml.includes('@@SCORE_STEP_OWN@@');
     const step = String(Math.floor(100 / count) + (has && asked < 100 % count ? 1 : 0));
     if (has) asked++;
+    // The score trigger on an author's own feedback layer sits beside the
+    // layer's other triggers, so it is taken out on its own.
+    const own = (x: string) => x.replace(/<trig (?:(?!<\/trig>).)*@@SCORE_STEP_OWN@@(?:(?!<\/trig>).)*<\/trig>/g, '').replace(/<trigLst><\/trigLst>/g, '<trigLst />');
     put(`story/slides/${name}`, BOM + (keepScore
-      ? xml.split('@@SCORE_STEP@@').join(step)
-      : xml.replace(/<trigLst>(?:(?!<\/trigLst>).)*@@SCORE_STEP@@(?:(?!<\/trigLst>).)*<\/trigLst>/g, '<trigLst />')));
+      ? xml.split('@@SCORE_STEP@@').join(step).split('@@SCORE_STEP_OWN@@').join(step)
+      : own(xml).replace(/<trigLst>(?:(?!<\/trigLst>).)*@@SCORE_STEP@@(?:(?!<\/trigLst>).)*<\/trigLst>/g, '<trigLst />')));
   }
   for (const m of ctx.media.values()) put(`story/media/${m.file}`, m.bytes);
   for (const a of ctx.audio.values()) { put(`story/media/${a.file}`, a.bytes); if (a.vtt) put(`story/media/${a.vtt.file}`, a.vtt.bytes); }

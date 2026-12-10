@@ -76,6 +76,13 @@ export function cloneSlideFresh(slide: Slide, variables: Variable[]): { slide: S
   };
   s.triggers.forEach(remapTrigger);
   if (s.focusOrder) s.focusOrder = s.focusOrder.map((id) => blockMap.get(id) ?? id);
+  // A freeform question follows its objects and layers to the copy.
+  if (s.question) {
+    const q = s.question;
+    q.choices = q.choices.map((c) => ({ ...c, blockId: blockMap.get(c.blockId) ?? c.blockId, ...(c.targetId ? { targetId: blockMap.get(c.targetId) ?? c.targetId } : {}) }));
+    if (q.entryBlockId) q.entryBlockId = blockMap.get(q.entryBlockId) ?? q.entryBlockId;
+    for (const k of ['correctLayerId', 'incorrectLayerId', 'tryAgainLayerId'] as const) { const id = q[k]; if (id) q[k] = layerMap.get(id) ?? id; }
+  }
 
   return { slide: s, newVariables };
 }

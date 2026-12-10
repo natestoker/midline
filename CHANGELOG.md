@@ -3042,3 +3042,38 @@ Custom focus order per slide, the eighth medium Storyline gap.
   Focus Order has no known XML form); Save as Storyline names each slide
   that had one so it can be set again there. The phone column keeps its own
   reading order.
+
+# 0.2.36-alpha
+
+Freeform questions on any slide, the ninth and last of the high-priority
+medium Storyline gaps (Storyline's Convert to Freeform).
+
+- **Question** in the Slide inspector turns any slide into a graded
+  question whose answers are objects already on it:
+  - **Pick one** and **Pick many**: tick the objects that are choices and
+    mark the right ones.
+  - **Drag and drop**: tick the drag items and say which object each one
+    belongs on. An item with no target has to stay off every target.
+  - **Text entry**: pick a text entry field and list the accepted answers.
+  - **Shortcut key**: set the key. The right key is correct and any other
+    key is wrong, graded on the key press.
+- Attempts, and Correct, Incorrect and Try again feedback layers, are set
+  in the same place. **Add feedback layers** makes a Correct and an
+  Incorrect layer with a Continue or Close button.
+- In the player, choices read as radio buttons or check boxes, drag items
+  snap onto targets and go home when they miss, and Submit shows on the
+  slide even when the course hides it. Submit with no answer asks for one.
+  A finished question stops taking answers, and Review results shows what
+  was answered with the right choices marked.
+- New trigger action **submit this slide's question**, for your own Submit
+  button (the player's Submit then stays out of the way).
+- The question counts toward the score like a quiz block. Test course
+  answers it right and wrong, and the publish checks say when a question
+  has no right answer, a deleted object or layer, or no way to submit.
+- Duplicating a slide keeps its question.
+- **Storyline files**: pick one, pick many, drag and drop and text entry
+  are saved as Storyline's own freeform question on the slide's own shapes,
+  with your layers as its feedback layers and the player's Submit button
+  turned on. Not opened in Storyline yet. A shortcut key question is not
+  written (no known form), and the save report says so. A freeform question
+  opened from a .story file still arrives as triggers, as before.

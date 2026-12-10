@@ -111,7 +111,9 @@ export function logicFindings(project: Project): LogicFinding[] {
     }
 
     // 2 and 3. Layers.
-    const shows = (layerId: string) => allActions.some(({ a }) => a.type === 'showLayer' && a.layerId === layerId);
+    // A freeform question shows its feedback layers itself.
+    const feedback = new Set([slide.question?.correctLayerId, slide.question?.incorrectLayerId, slide.question?.tryAgainLayerId]);
+    const shows = (layerId: string) => feedback.has(layerId) || allActions.some(({ a }) => a.type === 'showLayer' && a.layerId === layerId);
     // Showing a layer set to "hide other layers" hides this one too.
     const hides = (layerId: string) => allActions.some(({ a }) => (a.type === 'hideLayer' && a.layerId === layerId)
       || (a.type === 'showLayer' && a.layerId !== layerId && slide.layers.some((l) => l.id === a.layerId && l.hideOthers)));

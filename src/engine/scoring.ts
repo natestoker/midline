@@ -31,7 +31,8 @@ export function gradedBlockIds(project: Project, onlySlides?: Set<string>): stri
       }
     }
     // A slide graded by its own triggers counts as one question.
-    if (slide.triggers.some((t) => t.enabled !== false && t.actions.some((a) => a.type === 'markCorrect' || a.type === 'markIncorrect'))) {
+    // So does a slide with a freeform question (Slide.question).
+    if (slide.question || slide.triggers.some((t) => t.enabled !== false && t.actions.some((a) => a.type === 'markCorrect' || a.type === 'markIncorrect'))) {
       ids.push(slideQuestionId(slide.id));
     }
   }
