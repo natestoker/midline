@@ -2874,3 +2874,5 @@ The last of the small Storyline gaps.
   Play motion path jumps to the path's end, entrances and exits on the
   timeline just appear and disappear, timed motion paths sit at their end
   point, and the player chrome's own animations stop too.
+- Fixed (Codex review of 0.2.27): pictures named in a `srcset` list inside
+  a web object folder are packed too.

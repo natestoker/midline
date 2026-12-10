@@ -40,6 +40,9 @@ const js = /src="(data:text\/javascript[^"]+)"/.exec(built.html)![1];
 eq('a quoted path in a script becomes the file, other strings stay, text stays UTF-8', [/fetch\("data:application\/json/.test(unb(js)), unb(js).includes('"click"'), unb(js).includes('été')], [true, true, true]);
 eq('the files reached are counted, the unused one is not', [...built.used].sort(), ['css/more.css', 'css/site.css', 'img/bg.png', 'img/logo.png', 'index.html', 'js/app.js', 'js/data/q.json']);
 
+const rs = buildSite({ name: 'r', entry: 'index.html', files: { 'index.html': txt('text/html', '<img srcset="img/a.png 1x, img/b.png 2x" src="img/a.png"><source srcset=\'img/b.png 640w\'>'), 'img/a.png': png, 'img/b.png': png } });
+eq('srcset candidates become data URLs and keep their descriptors', [rs.html.includes(`srcset="${png} 1x, ${png} 2x"`), rs.html.includes(`srcset='${png} 640w'`)], [true, true]);
+
 // Two pages linking to each other: no endless loop.
 const loop = buildSite({ name: 'l', entry: 'a.html', files: { 'a.html': txt('text/html', '<a href="b.html">b</a>'), 'b.html': txt('text/html', '<a href="a.html">a</a>') } });
 eq('pages that link to each other still build', /href="data:text\/html/.test(loop.html), true);

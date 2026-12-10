@@ -56,8 +56,10 @@ function dataUrlText(url: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-// Quoted strings, url(...) values and srcset entries that may name a file.
+// Quoted strings and url(...) values that may name a file.
 const REF = /(["'(]\s*)([^"'()<>\s]+?)(\s*["')])|(\burl\(\s*)([^"'()\s]+?)(\s*\))/g;
+// srcset / imagesrcset lists: "a.png 1x, b.png 2x" (paths with descriptors).
+const SRCSET = /(\b(?:image)?srcset\s*=\s*)(["'])([^"']*)\2/gi;
 
 export interface BuiltSite { html: string; used: Set<string> }
 
@@ -66,7 +68,20 @@ export function buildSite(site: WebFolder): BuiltSite {
   const done = new Map<string, string>();     // path -> rewritten data URL
   const busy = new Set<string>();             // cycle guard
   const used = new Set<string>([site.entry]);
-  const rewrite = (path: string, text: string): string => text.replace(REF, (m, a1, ref1, z1, a2, ref2, z2) => {
+  const swap = (path: string, ref: string): string | null => {
+    const target = resolvePath(path, ref);
+    if (!target || target === path || !(target in site.files)) return null;
+    return inline(target);
+  };
+  const rewrite = (path: string, text: string): string => text.replace(SRCSET, (m, attr, q, list: string) => {
+    // Each candidate is a path then an optional descriptor. Data URLs hold
+    // commas, so only split on a comma that follows a descriptor or a path.
+    const out = list.replace(/(^|,)(\s*)([^\s,]+)/g, (c, sep, sp, ref) => {
+      const url = swap(path, ref);
+      return url ? `${sep}${sp}${url}` : c;
+    });
+    return `${attr}${q}${out}${q}`;
+  }).replace(REF, (m, a1, ref1, z1, a2, ref2, z2) => {
     const ref = ref1 ?? ref2;
     const target = resolvePath(path, ref);
     if (!target || target === path || !(target in site.files)) return m;
