@@ -2,6 +2,8 @@ import type { PropertiesRendererProps } from '../blockApi';
 import type { VideoProps } from '../../schema/types';
 import { CheckboxInput, Field, ImagePicker, TextArea, TextInput } from '../../editor/fields';
 import { videoEmbed } from './embed';
+import { cuesToVtt, srtToVtt } from '../../editor/transcribe';
+import { CaptionMaker } from '../../editor/CaptionMaker';
 
 export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as VideoProps;
@@ -43,6 +45,16 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
       {!embed && <>
       <div className="divider" />
       <h4 className="panel-subtitle">Captions (WebVTT)</h4>
+      {props.src && (
+        <CaptionMaker
+          sources={[{ src: props.src, offset: 0 }]}
+          hasCaptions={Boolean(props.captionsVtt?.trim())}
+          onDone={(cues, lang) => onUpdateProps((p: VideoProps) => {
+            p.captionsVtt = cuesToVtt(cues) || undefined;
+            if (p.captionsVtt) { p.captionsLang = lang.id; p.captionsLabel = lang.label; }
+          })}
+        />
+      )}
       <label className="field">
         <span className="field-label">Upload .vtt or .srt</span>
         <input
@@ -74,16 +86,4 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
       <p className="hint">Uploads embed inside the published file. Keep video short or host it and paste the URL. Captions need controls on (the CC button toggles them).</p>
     </>
   );
-}
-
-// Minimal SRT -> WebVTT: strip the numeric counters, swap the comma in
-// timestamps for a dot, and prepend the required signature.
-function srtToVtt(srt: string): string {
-  const body = srt
-    .replace(/\r+/g, '')
-    .replace(/^\s*\d+\s*$/gm, '')                       // sequence numbers
-    .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')   // , -> . in timecodes
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  return `WEBVTT\n\n${body}\n`;
 }

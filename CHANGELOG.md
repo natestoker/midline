@@ -3453,3 +3453,29 @@ Slide masters.
   layout artwork onto each slide instead of making masters, and saving
   does not write Storyline masters. A master has no layouts under it, and
   a master's extra layers can only be shown by the master's own triggers.
+
+# 0.2.57-alpha
+
+Captions from speech.
+
+- The Slide inspector has a Captions section. Generate captions listens to
+  the slide's narration and any audio on its timeline and writes timed
+  captions for it. A video has the same button for its own sound.
+- It runs in the browser: the sound is not sent anywhere. The first use
+  downloads a speech model (Whisper, roughly 80 MB), which the browser then
+  keeps. Pick the language spoken first: English, Spanish, French, German,
+  Portuguese, Italian, Dutch, Japanese or Chinese.
+- Captions come out in readable pieces: at most two lines' worth of text
+  each, cut at sentence ends and commas, with sounds such as [MUSIC] left
+  out. Long recordings are cut in the pauses, not in the middle of a word.
+- The same section is a caption editor, which slides did not have: change
+  the words and the times of each caption, add or remove one, or open a
+  .vtt or .srt file. Generated captions need a read-through; names and
+  special terms are often wrong.
+- The publish checks flag a narrated slide with no captions.
+- Not tested with the real speech model: the build machine can't download
+  it, so the tests use a stand-in for the listening step. Everything around
+  it (reading the sound, timing, splitting, saving, the editor, the player)
+  is tested. Try it on a real recording before relying on it.
+- Not done yet: captions for audio on a layer other than the base layer,
+  and word-by-word timing.
