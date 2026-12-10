@@ -3012,3 +3012,18 @@ Storyline gap.
   slide share one set. On export, sets and controls are written as Selected
   states plus click triggers that clear the other members (a form Storyline
   already opens), and the report says so.
+
+# 0.2.34-alpha
+
+Exit animations through the Storyline round trip, the seventh medium
+Storyline gap.
+
+- **Save as Storyline** now writes each object's exit effect (`<exit>`
+  beside `<entr>` in `animEffect`), not just its entrance. Zoom, spin,
+  bounce and swivel are now written for entrances too, instead of a fade.
+- Float follows its direction (up or down) both ways.
+- Effects Storyline has no match for (flip, blur and the like) are saved as
+  a fade, and an object with several stacked entrance or exit effects keeps
+  the first of each. The save report lists both.
+- Opening the result in Midline gives back the same exits: type, side,
+  length and when the object leaves.
