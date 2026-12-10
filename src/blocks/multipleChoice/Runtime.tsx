@@ -53,6 +53,17 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
 
   const submit = () => {
     if (selected.length === 0) return;
+    if (props.survey) {
+      setResult(true);
+      runtime.reportSurvey(block.id, props.choices.filter((c) => selected.includes(c.id)).map((c) => c.text).join('; '), {
+        kind: 'choice',
+        description: props.question,
+        choices: props.choices.map((c) => c.text),
+        learner: selected.map((id) => props.choices.findIndex((c) => c.id === id)).filter((i) => i >= 0),
+        correct: []
+      });
+      return;
+    }
     const correctSet = new Set(props.correctChoiceIds);
     // Score by choice: the picked choices' points decide (partial credit).
     const pts = props.scoreByChoice
@@ -93,6 +104,42 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
     setSelected([]);
     setResult(null);
   };
+
+  if (props.survey) {
+    return (
+      <div className="mc-block live survey" role="group" aria-labelledby={qid} onClick={(e) => e.stopPropagation()}>
+        <p className="mc-question" id={qid}>{props.question}</p>
+        {props.allowMultiple && <p className="mc-hint">Choose all that apply.</p>}
+        <div className="mc-choices">
+          {shown.map((c, i) => {
+            const isSelected = selected.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                className={`mc-choice live ${isSelected ? 'selected' : ''}`}
+                role={props.allowMultiple ? 'checkbox' : 'radio'}
+                aria-checked={isSelected}
+                onClick={() => toggle(c.id)}
+                disabled={result !== null}
+              >
+                <span className={`mc-mark ${props.allowMultiple ? 'square' : 'round'} ${isSelected ? 'filled' : ''}`} aria-hidden="true">{String.fromCharCode(65 + (i % 26))}</span>
+                <span className="mc-choice-text">{c.text}</span>
+              </button>
+            );
+          })}
+        </div>
+        {result === null ? (
+          <button className="mc-submit live" onClick={submit} disabled={selected.length === 0}>Submit</button>
+        ) : (
+          <div className="mc-feedback survey" ref={feedbackRef} tabIndex={-1} role="region" aria-label={props.feedbackCorrect || 'Answer recorded'}>
+            <p>{props.feedbackCorrect || 'Thanks, your answer was recorded.'}</p>
+            <button className="mc-submit live" onClick={retry}>Change answer</button>
+          </div>
+        )}
+        {result !== null && <div className="sr-only" role="alert">{props.feedbackCorrect || 'Thanks, your answer was recorded.'}</div>}
+      </div>
+    );
+  }
 
   return (
     <div className="mc-block live" role="group" aria-labelledby={qid} onClick={(e) => e.stopPropagation()}>

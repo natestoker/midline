@@ -65,7 +65,9 @@ export function FillBlankProperties({ block, onUpdateProps }: PropertiesRenderer
           )}
         </>
       )}
-      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.maxAttempts = v; })} />
+      <CheckboxInput label="Survey question (not scored)" checked={props.survey ?? false} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.survey = v || undefined; })} />
+      {props.survey && <p className="hint">Any answer is accepted and recorded, not scored (short answer, or how many with a number).</p>}
+      {!props.survey && <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.maxAttempts = v; })} />}
       <Field label="Font size">
         <NumberInput value={props.fontSize} min={10} max={72} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.fontSize = v; })} />
       </Field>

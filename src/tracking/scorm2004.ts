@@ -107,7 +107,7 @@ export class Scorm2004Adapter implements TrackingAdapter {
       set('weighting', '1');
     }
     set('learner_response', clip(wire ? wire.response : event.response, wire?.kind === 'fill-in' ? 250 : 4000));
-    set('result', event.correct ? 'correct' : 'incorrect');
+    set('result', event.neutral ? 'neutral' : event.correct ? 'correct' : 'incorrect');
     set('timestamp', new Date().toISOString().replace(/\.\d+Z$/, 'Z'));
     set('latency', isoDuration(event.latencyMs));
     this.call(() => this.api!.Commit(''));

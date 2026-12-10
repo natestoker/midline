@@ -1,6 +1,6 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { SequenceProps } from '../../schema/types';
-import { Field, SelectInput, TextInput } from '../../editor/fields';
+import { CheckboxInput, Field, SelectInput, TextInput } from '../../editor/fields';
 import { AttemptsField } from '../AttemptsField';
 import { uid } from '../../schema/factory';
 
@@ -35,7 +35,9 @@ export function SequenceProperties({ block, onUpdateProps }: PropertiesRendererP
           onChange={(v) => onUpdateProps((p: SequenceProps) => { p.layout = v === 'dropdown' ? 'dropdown' : undefined; })}
         />
       </Field>
-      <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.maxAttempts = v; })} />
+      <CheckboxInput label="Survey question (not scored)" checked={props.survey ?? false} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.survey = v || undefined; })} />
+      {props.survey && <p className="hint">A ranking survey: the order the learner picks is recorded, not scored.</p>}
+      {!props.survey && <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.maxAttempts = v; })} />}
       <Field label="Correct feedback">
         <TextInput value={props.feedbackCorrect} onChange={(v) => onUpdateProps((p: SequenceProps) => { p.feedbackCorrect = v; })} />
       </Field>

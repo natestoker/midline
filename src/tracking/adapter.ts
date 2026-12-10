@@ -20,6 +20,8 @@ export type InteractionDetail =
   // min / max: the accepted inclusive range, either end open (null); both
   // null when the rule can't be written as a range (not equal, strict < >).
   | { kind: 'numeric'; description: string; learner: string; min: number | null; max: number | null }
+  // A survey rating: the scale's labels and the learner's pick.
+  | { kind: 'likert'; description: string; scale: string[]; learner: number }
   | { kind: 'other'; description?: string };
 
 export type TrackingEvent =
@@ -32,6 +34,7 @@ export type TrackingEvent =
       attempt: number;    // 1 for the first answer to this question, 2 for the retry, ...
       latencyMs: number;  // time on the slide before this answer
       detail?: InteractionDetail; // absent for custom code that only reports right/wrong
+      neutral?: boolean;  // a survey answer: no right or wrong, not scored
     }
   // passed: score >= the course pass mark. gated: finishing the course
   // depends on passing, so an LMS status of passed/failed is meaningful.

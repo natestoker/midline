@@ -177,6 +177,8 @@ export class Runtime {
   private answers: Record<string, boolean> = {};
   // Points earned on questions scored by choice, by question id.
   private earned: Record<string, number> = {};
+  // Survey questions answered this session.
+  private surveyAnswered = new Set<string>();
   private gradedIds: string[] | null = null;
   private attempts: Record<string, number> = {};
   private slideEnteredAt = Date.now();
@@ -525,6 +527,27 @@ export class Runtime {
     if (this.project.completion?.autoScore) this.recomputeAutoScore();
   }
 
+  // A survey answer: sent to the LMS as a neutral interaction. Not scored,
+  // never locked, and it counts no attempts.
+  reportSurvey(id: string, response: string, detail?: InteractionDetail): void {
+    this.surveyAnswered.add(id);
+    this.track({
+      type: 'interaction',
+      blockId: id,
+      response,
+      correct: false,
+      neutral: true,
+      attempt: 1,
+      latencyMs: Math.max(0, Date.now() - this.slideEnteredAt),
+      ...(detail ? { detail } : {})
+    });
+    this.emit();
+  }
+
+  surveyDone(id: string): boolean {
+    return this.surveyAnswered.has(id);
+  }
+
   // How many slides the learner has seen. The player uses this to decide
   // whether late-arriving resume data is still safe to apply.
   viewedCount(): number {
@@ -857,7 +880,7 @@ export class Runtime {
   revisitMode(slide: Slide): 'reset' | 'resume' {
     const mode = slide.revisit ?? 'reset';
     if (mode !== 'auto') return mode;
-    const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot']);
+    const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot', 'likert']);
     const blocks = slide.layers.flatMap((l) => walk(l.blocks));
     if (slide.question || blocks.some((b) => interactive.has(b.type))) return 'resume';
     const ids = new Set(blocks.map((b) => b.id));

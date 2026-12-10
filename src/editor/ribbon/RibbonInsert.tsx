@@ -1,4 +1,4 @@
-import { makeTrueFalse } from '../../schema/factory';
+import { makeSurvey, makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -46,6 +46,8 @@ const ICON_NAMES: Record<string, string> = {
   sequence: 'list-ordered',
   slider: 'sliders-horizontal',
   checklist: 'list-checks',
+  likert: 'chart-column',
+  survey: 'message-square',
   results: 'chart-column',
   varDisplay: 'hash',
   labeledGraphic: 'map-pin',
@@ -208,7 +210,7 @@ export function RibbonInsert() {
 
       <div className="ribbon-group">
         <div className="ribbon-items">
-          <div className="rbn-grid4">
+          <div className="rbn-grid5">
             <MBtn icon="button" label="Button" onClick={() => addBlock('button')} />
             <MBtn icon="hotspot" label="Hotspot" onClick={() => addBlock('hotspot')} />
             <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
@@ -220,6 +222,8 @@ export function RibbonInsert() {
             <MBtn icon="sequence" label="Sequence" onClick={() => addBlock('sequence')} />
             <MBtn icon="labeledGraphic" label="Labeled Graphic" onClick={() => addBlock('labeledGraphic')} />
             <MBtn icon="scenario" label="Scenario" onClick={() => addBlock('scenario')} />
+            <MBtn icon="survey" label="Survey" onClick={() => addBlock('multipleChoice', makeSurvey)} />
+            <MBtn icon="likert" label="Likert" onClick={() => addBlock('likert')} />
           </div>
         </div>
         <span className="ribbon-group-title">Interactive</span>

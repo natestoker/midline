@@ -30,6 +30,14 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
 
   const check = () => {
     if (!value.trim()) return;
+    if (props.survey) {
+      setResult(true);
+      const n = parseNumber(value);
+      runtime.reportSurvey(block.id, value.trim(), props.numeric && Number.isFinite(n)
+        ? { kind: 'numeric', description: props.question, learner: String(n), min: null, max: null }
+        : { kind: 'fill-in', description: props.question, learner: value.trim(), correct: [] });
+      return;
+    }
     if (props.numeric) {
       const rule = props.numeric;
       const correct = checkNumeric(rule, value);
@@ -128,19 +136,20 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
           value={value}
           placeholder={props.numeric ? 'Type a number' : 'Type your answer'}
           inputMode={props.numeric ? 'decimal' : undefined}
-          disabled={result === true || locked}
+          disabled={(result === true && !props.survey) || locked}
           onChange={(e) => { setValue(e.target.value); if (result !== null) setResult(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') check(); }}
         />
-        {result !== true && !locked && <button className="fb-check" onClick={check} disabled={!value.trim()}>Check</button>}
+        {(result !== true || props.survey) && !locked && <button className="fb-check" onClick={check} disabled={!value.trim() || (props.survey && result === true)}>{props.survey ? 'Submit' : 'Check'}</button>}
       </div>
-      {result !== null && (
+      {result !== null && props.survey && <p className="fb-feedback survey" role="status">{props.feedbackCorrect || 'Thanks, your answer was recorded.'}</p>}
+      {result !== null && !props.survey && (
         <p className={`fb-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>
           <FeedbackMark correct={!!result} />
           {result ? props.feedbackCorrect : props.feedbackIncorrect}
         </p>
       )}
-      {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
+      {result !== null && !props.survey && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
       {locked && !result && <p className="attempts-note">No attempts left.</p>}
     </div>
   );

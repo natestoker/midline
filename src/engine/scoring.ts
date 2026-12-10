@@ -27,7 +27,8 @@ export function gradedBlockIds(project: Project, onlySlides?: Set<string>): stri
     if (onlySlides && !onlySlides.has(slide.id)) continue;
     for (const layer of slide.layers) {
       for (const b of walk(layer.blocks)) {
-        if ((GRADED_BLOCK_TYPES as readonly string[]).includes(b.type)) ids.push(b.id);
+        // A survey question has no right answer and is not scored.
+        if ((GRADED_BLOCK_TYPES as readonly string[]).includes(b.type) && !(b.props as { survey?: boolean }).survey) ids.push(b.id);
       }
     }
     // A slide graded by its own triggers counts as one question.

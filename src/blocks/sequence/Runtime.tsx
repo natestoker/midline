@@ -62,6 +62,18 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
   };
 
   const grade = (order: string[], valid: boolean) => {
+    if (props.survey) {
+      // Ranking survey: the order is the answer.
+      setResult(true);
+      runtime.reportSurvey(block.id, order.map((id) => props.items.find((i) => i.id === id)?.text ?? id).join(' > '), {
+        kind: 'sequencing',
+        description: props.question,
+        items: props.items.map((i) => i.text),
+        learner: order.map((id) => props.items.findIndex((i) => i.id === id)).filter((i) => i >= 0),
+        correct: []
+      });
+      return;
+    }
     const correct = valid && order.every((id, i) => props.items[i]?.id === id);
     setResult(correct);
     runtime.setVariableByName(sequenceVariableName(block.id), correct);
@@ -109,7 +121,7 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
       ) : order.map((id, i) => {
         const it = itemOf(id);
         if (!it) return null;
-        const graded = result !== null ? (props.items[i]?.id === id ? 'ok' : 'no') : '';
+        const graded = result !== null && !props.survey ? (props.items[i]?.id === id ? 'ok' : 'no') : '';
         return (
           <div key={id} className={`seq-row live ${graded}`}>
             <span className="seq-num">{i + 1}</span>
@@ -121,8 +133,14 @@ export function SequenceRuntime({ block, runtime }: RuntimeRendererProps) {
           </div>
         );
       })}
-      {result !== true && !locked && <button className="seq-check" onClick={check} disabled={dropdown && !allPicked}>Check</button>}
-      {result !== null && (
+      {result !== true && !locked && <button className="seq-check" onClick={check} disabled={dropdown && !allPicked}>{props.survey ? 'Submit' : 'Check'}</button>}
+      {result !== null && props.survey && (
+        <div className="seq-feedback survey" role="status">
+          <span>{props.feedbackCorrect || 'Thanks, your answer was recorded.'}</span>
+          <button className="seq-retry" onClick={() => setResult(null)}>Change answer</button>
+        </div>
+      )}
+      {result !== null && !props.survey && (
         <div className={`seq-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>
           <FeedbackMark correct={!!result} />
           <span>{result ? props.feedbackCorrect : props.feedbackIncorrect}</span>

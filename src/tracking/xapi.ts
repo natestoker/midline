@@ -73,8 +73,9 @@ export class XapiAdapter implements TrackingAdapter {
     if (detail && wire) {
       const comp = (texts: string[]) => texts.map((t, i) => ({ id: idOf(i), description: lang(t) }));
       def.interactionType = wire.kind;
-      def.correctResponsesPattern = wire.correct;
+      if (wire.correct.length) def.correctResponsesPattern = wire.correct;
       if (detail.kind === 'choice') def.choices = comp(detail.choices);
+      if (detail.kind === 'likert') def.scale = comp(detail.scale);
       if (detail.kind === 'sequencing') def.choices = comp(detail.items);
       if (detail.kind === 'matching') { def.source = comp(detail.sources); def.target = comp(detail.targets); }
     } else {
@@ -134,7 +135,7 @@ export class XapiAdapter implements TrackingAdapter {
           {
             object: this.interactionObject(event.blockId, event.detail),
             result: {
-              success: event.correct,
+              ...(event.neutral ? {} : { success: event.correct }),
               completion: true,
               response: (wire ? wire.response : event.response).slice(0, 4000),
               duration: isoDuration(event.latencyMs),
