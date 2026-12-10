@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { ChecklistProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
@@ -8,7 +8,7 @@ import { checklistDoneVariableName } from '../../schema/factory';
 // the gate stays honest if the learner changes their mind.
 export function ChecklistRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as ChecklistProps;
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [checked, setChecked] = useKept<Record<string, boolean>>(runtime, block.id, 'checked', {});
 
   const toggle = (id: string, v: boolean) => {
     const next = { ...checked, [id]: v };

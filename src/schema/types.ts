@@ -777,6 +777,12 @@ export interface Slide {
   triggers: Trigger[];
   timeline?: SlideTimeline; // absent = static slide, no clock or controls
   notes?: string;           // speaker notes (PPTX import lands here)
+  // Storyline's "When revisiting". Absent or 'reset': the slide starts from
+  // its authored state on every visit. 'resume': it comes back the way the
+  // learner left it (object states, shown and hidden objects and layers,
+  // answers, timeline position). 'auto': resume when the slide has something
+  // to work on, reset otherwise.
+  revisit?: 'auto' | 'reset' | 'resume';
   // Author-only alignment guides (Illustrator/PowerPoint style): a fixed
   // line at `pos` (slide px) that blocks snap to while dragging/resizing.
   // Never rendered in the player.

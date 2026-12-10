@@ -1,5 +1,6 @@
 import { FeedbackMark } from '../../shared/FeedbackMark';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useKept } from '../useKept';
 import { useFocusOnResult } from '../../shared/useFocusOnResult';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { DragDropProps } from '../../schema/types';
@@ -14,10 +15,10 @@ type Placement = Record<string, string>;
 // drop zones on release, which survives re-renders and works everywhere.
 export function DragDropRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as DragDropProps;
-  const [placement, setPlacement] = useState<Placement>(() =>
+  const [placement, setPlacement] = useKept<Placement>(runtime, block.id, 'placement', () =>
     Object.fromEntries(props.items.map((i) => [i.id, 'bank']))
   );
-  const [result, setResult] = useState<null | boolean>(null);
+  const [result, setResult] = useKept<null | boolean>(runtime, block.id, 'result', null);
   const rootRef = useRef<HTMLDivElement>(null);
   const locked = runtime.attemptsExhausted(block.id);
   const qid = useId();

@@ -1,5 +1,5 @@
 import { FeedbackMark } from '../../shared/FeedbackMark';
-import { useState } from 'react';
+import { useKept } from '../useKept';
 import { useFocusOnResult } from '../../shared/useFocusOnResult';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { FillBlankProps } from '../../schema/types';
@@ -8,8 +8,8 @@ import { checkNumeric, numericRange, parseNumber } from '../../engine/numeric';
 
 export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as FillBlankProps;
-  const [value, setValue] = useState('');
-  const [result, setResult] = useState<null | boolean>(null);
+  const [value, setValue] = useKept(runtime, block.id, 'value', '');
+  const [result, setResult] = useKept<null | boolean>(runtime, block.id, 'result', null);
   const locked = runtime.attemptsExhausted(block.id);
   const feedbackRef = useFocusOnResult<HTMLParagraphElement>(result === true);
   const parts = props.question.split('___');

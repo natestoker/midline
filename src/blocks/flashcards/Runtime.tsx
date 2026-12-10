@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { FlashcardsProps } from '../../schema/types';
 import { flashcardsDoneVariableName } from '../../schema/factory';
@@ -7,8 +7,8 @@ import { flashcardsDoneVariableName } from '../../schema/factory';
 // trigger can gate Next on "reviewed all cards".
 export function FlashcardsRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as FlashcardsProps;
-  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
-  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [flipped, setFlipped] = useKept<Record<string, boolean>>(runtime, block.id, 'flipped', {});
+  const [seen, setSeen] = useKept<Record<string, boolean>>(runtime, block.id, 'seen', {});
 
   const flip = (id: string) => {
     setFlipped((f) => ({ ...f, [id]: !f[id] }));

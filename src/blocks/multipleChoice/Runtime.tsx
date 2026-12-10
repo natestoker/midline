@@ -1,5 +1,6 @@
 import { FeedbackMark } from '../../shared/FeedbackMark';
-import { useId, useState } from 'react';
+import { useId } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { MultipleChoiceProps } from '../../schema/types';
 import { mcVariableName } from '../../schema/factory';
@@ -15,14 +16,14 @@ function MarkIcon({ ok }: { ok?: boolean }) {
 
 export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as MultipleChoiceProps;
-  const [selected, setSelected] = useState<string[]>([]);
-  const [result, setResult] = useState<null | boolean>(null);
+  const [selected, setSelected] = useKept<string[]>(runtime, block.id, 'selected', []);
+  const [result, setResult] = useKept<null | boolean>(runtime, block.id, 'result', null);
   const locked = runtime.attemptsExhausted(block.id);
   const feedbackRef = useFocusOnResult<HTMLDivElement>(result !== null);
   const qid = useId();
   // Shuffled once per visit (the block mounts again when the slide is
   // entered again). Ids, not texts, so editing a choice can't break it.
-  const [order] = useState<string[]>(() => {
+  const [order] = useKept<string[]>(runtime, block.id, 'order', () => {
     const ids = props.choices.map((c) => c.id);
     if (!props.shuffle) return ids;
     for (let i = ids.length - 1; i > 0; i--) {

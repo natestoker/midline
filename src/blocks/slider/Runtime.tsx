@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { SliderProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
@@ -8,10 +9,10 @@ import { sliderVariableName } from '../../schema/factory';
 // gt / lt / between conditions ("show the caution layer when risk > 7").
 export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as SliderProps;
-  const [value, setValue] = useState(props.defaultValue);
+  const [value, setValue] = useKept(runtime, block.id, 'value', props.defaultValue);
 
   useEffect(() => {
-    runtime.setVariableByName(sliderVariableName(block.id), props.defaultValue);
+    runtime.setVariableByName(sliderVariableName(block.id), value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

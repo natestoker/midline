@@ -2876,3 +2876,24 @@ The last of the small Storyline gaps.
   point, and the player chrome's own animations stop too.
 - Fixed (Codex review of 0.2.27): pictures named in a `srcset` list inside
   a web object folder are packed too.
+
+# 0.2.28-alpha
+
+First of the medium Storyline gaps: what a slide does when the learner
+comes back to it.
+
+- **When revisiting** on every slide (Slide settings): Reset to initial
+  state (the default, and how every slide worked until now), Resume saved
+  state, or Automatically decide. A resumed slide comes back with its object
+  states, shown and hidden objects and layers, the learner's answers
+  (picked choices, placed drag items, typed blanks, slider values, checklist
+  ticks, flashcards, scenario path, shuffled order) and its timeline where
+  it was left. A finished timeline stays finished, so its end triggers
+  don't run again. Restart slide always starts fresh. Automatically decide
+  resumes slides with a question or other interactive block, or an object
+  with a click or hover trigger, and resets the rest.
+- **Storyline files**: When revisiting is read and written for slides and
+  layers, along with Hide other slide layers and Allow seeking. Prevent
+  clicking on the base layer now opens as Midline's block base (no dimming)
+  instead of a modal layer, which dims. The attribute values come from
+  CourseCraft's notes on real files and still need opening in Storyline.

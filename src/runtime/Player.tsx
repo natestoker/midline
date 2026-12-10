@@ -482,9 +482,23 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       }
     });
     clockRef.current = clock;
+    // A slide set to resume picks its timeline up where the learner left it
+    // (a finished timeline stays finished, so its end triggers don't rerun).
+    const from = runtime.resumeTime();
+    const sid = slide.id;
+    const done = () => { runtime.noteSlideTime(sid, clock.time); clock.dispose(); };
+    if (from) {
+      prevTRef.current = from;
+      clock.seek(from);
+      if (from >= configuredDuration - 0.01) {
+        setTimelineEnded(true);
+        runtime.timelineStarted();
+        return done;
+      }
+    }
     clock.play();
     runtime.timelineStarted();
-    return () => clock.dispose();
+    return done;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide.id, hasTimeline]);
   // Hold the slide while the resume question is up.

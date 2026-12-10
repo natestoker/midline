@@ -1788,7 +1788,14 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     }
     for (const lay of kids(kid(el, 'sldLayerLst')).filter((l) => (l.localName === 'sldLayer' || l.localName === 'feedBackLayer') && !ctx.droppedLayers.has(l.getAttribute('g') ?? ''))) {
       const layer: Layer = createLayer(lay.getAttribute('name') || feedbackNames.get(lay.getAttribute('g') ?? '') || 'Layer', false);
-      if (lay.getAttribute('modal') === 'true') layer.modal = true;
+      // Storyline's layer properties. "Prevent clicking on the base layer"
+      // (modal) does not dim the slide, so it is Midline's block base.
+      if (lay.getAttribute('modal') === 'true') layer.blockBase = true;
+      if (lay.localName === 'sldLayer' && lay.getAttribute('top') === 'true') layer.hideOthers = true;
+      if (lay.getAttribute('resetMode') === 'n') layer.revisit = 'resume';
+      const seek = lay.getAttribute('seek');
+      if (seek === 'n') layer.allowSeek = false;
+      else if (seek === 'y') layer.allowSeek = true;
       const res = await importShapes(kid(lay, 'shapeLst'), ctx, slideTheme, slide.name);
       layer.blocks = res.blocks;
       startHidden.push(...res.hidden);
@@ -1807,6 +1814,10 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
 
     slide.layers.push(...popups);
 
+    // "When revisiting": auto, y (reset) or n (resume saved state).
+    const resetMode = el.getAttribute('resetMode');
+    if (resetMode === 'n') slide.revisit = 'resume';
+    else if (resetMode === 'auto') slide.revisit = 'auto';
     if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions) {
       endMs = Math.max(endMs, num(kid(el, 'tmProps'), 'min', 0));
       slide.timeline = { duration: Math.max(1, endMs / 1000), autoAdvance: el.getAttribute('advMode') === 'auto' , ...(slideCaptions ? { captionsVtt: slideCaptions } : {}) };

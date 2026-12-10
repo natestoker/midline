@@ -57,7 +57,7 @@ export function SlideProperties() {
 
   return (
     <div className="panel-scroll slide-props">
-      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size" defaultOpen>
+      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size revisit resume reset" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Name">
@@ -73,6 +73,20 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.transition = v === '' ? undefined : (v as Slide['transition']); })}
               />
             </Field>
+            {!slide.lightbox && (
+              <Field label="When revisiting">
+                <SelectInput
+                  ariaLabel="When revisiting"
+                  value={slide.revisit ?? 'reset'}
+                  options={[
+                    { value: 'reset', label: 'Reset to initial state' },
+                    { value: 'resume', label: 'Resume saved state' },
+                    { value: 'auto', label: 'Automatically decide' }
+                  ]}
+                  onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.revisit = v === 'reset' ? undefined : (v as Slide['revisit']); })}
+                />
+              </Field>
+            )}
             <Field label="Lightbox">
               <label className="checkbox tiny" title="Show this slide as a popup over another slide (Triggers: Open lightbox). It is left out of Next, Back, the menu and completion.">
                 <input
