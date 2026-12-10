@@ -1,6 +1,7 @@
 import type { MultipleChoiceProps,
   Action, Block, BlockState, Condition, Project, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
+import { resolveMasters } from './masters';
 import { drawBank } from './banks';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
 import { builtInDef } from './builtins';
@@ -467,7 +468,9 @@ export class Runtime {
     return html.replace(/%([A-Za-z_][\w.]*)%/g, (m, name: string) => this.resolveReference(name) ?? m);
   }
 
-  constructor(project: Project) {
+  constructor(authored: Project) {
+    // Masters are folded into their slides first (a no-op without masters).
+    const project = resolveMasters(authored);
     this.project = project;
     const variables: Record<string, VariableValue> = {};
     for (const v of project.variables) variables[v.id] = v.defaultValue;

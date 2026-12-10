@@ -56,6 +56,14 @@ await page.evaluate(() => window.__forgeStore.getState().mutate((p) => {
   // A timed quiz with its own pass mark, so the Quizzes scan sees every row.
   p.quizzes = [{ id: 'qz', name: 'Final exam', slideIds: ids, passingScore: 70, timeLimit: 600, resultSlideId: ids[0] }];
 }));
+// A slide master, so the Masters group in the slide list is scanned too.
+await page.evaluate(() => window.__forgeStore.getState().mutate((p) => {
+  p.slides.push({ id: 'mst', name: 'Brand', master: true, width: p.slides[0].width, height: p.slides[0].height, triggers: [], layers: [{ id: 'mst_base', name: 'Base layer', visibleByDefault: true, blocks: [] }] });
+  p.slides[0].masterId = 'mst';
+}));
+await page.waitForTimeout(300);
+eq('axe: slide list with a master, light', await axeViolations(page, '.slides-list'), []);
+await page.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.slides = p.slides.filter((x) => !x.master); delete p.slides[0].masterId; }));
 await page.getByRole('button', { name: 'Course', exact: true }).click();
 await page.waitForSelector('.cs-root');
 eq('axe: Course settings Theme, light', await axeViolations(page, '.cs-root'), []);

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { realSlides } from '../engine/masters';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
@@ -363,7 +364,7 @@ function PlayerSection() {
       </div>
       <aside className="cs-split-side">
         <h3 className="cs-label">Live preview</h3>
-        <PlayerPreview player={player} accent={accent} slideName={project.slides[0]?.name ?? 'Slide'} total={project.slides.length} />
+        <PlayerPreview player={player} accent={accent} slideName={project.slides[0]?.name ?? 'Slide'} total={realSlides(project).length} />
         <p className="cs-note">Updates as settings change. Point at the buttons to try the hover effect; the Next / Submit emphasis plays here all the time.</p>
         <button type="button" className="btn btn-ghost cs-pv-try" onClick={() => { useUiStore.getState().setCourseSettings(null); useUiStore.getState().setPreviewPhone(false); useUiStore.getState().setPreviewOpen(true, project.slides[0]?.id ?? null); }}>
           <Lucide name="play" size={13} /> Try it in Preview
@@ -572,7 +573,7 @@ function BanksSection() {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const banks = project.banks ?? [];
-  const quizSlides = project.slides.filter((s) => !s.lightbox && s.layers.some((l) => walk(l.blocks).some((b) => (GRADED_BLOCK_TYPES as readonly string[]).includes(b.type))));
+  const quizSlides = project.slides.filter((s) => !s.lightbox && !s.master && s.layers.some((l) => walk(l.blocks).some((b) => (GRADED_BLOCK_TYPES as readonly string[]).includes(b.type))));
   const newBank = (slideIds: string[]) => mutate((p) => { p.banks = [...(p.banks ?? []), { id: uid('bank'), name: `Bank ${(p.banks?.length ?? 0) + 1}`, slideIds, draw: 0, shuffle: slideIds.length > 1 }]; });
   if (!banks.length) {
     return (
@@ -626,7 +627,7 @@ export function CourseSettingsDialog() {
         <div className="cs-head">
           <div className="cs-head-text">
             <h2 id={titleId}>Course settings</h2>
-            <p>{project.title} · {project.slides.length} slide{project.slides.length === 1 ? '' : 's'}</p>
+            <p>{project.title} · {realSlides(project).length} slide{realSlides(project).length === 1 ? '' : 's'}</p>
           </div>
           <button type="button" className="cs-icon-btn" aria-label="Close" title="Close" onClick={() => setSection(null)}><Lucide name="x" size={18} /></button>
         </div>

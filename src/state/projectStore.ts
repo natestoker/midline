@@ -5,6 +5,7 @@ import {
   mcVariableName, outerTagOf, reassignBlockIds, setOuterTag, textEntryVariableName, timerDoneVariableName, uid
 } from '../schema/factory';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
+import { keepMastersLast, masterSlides, realSlides } from '../engine/masters';
 
 // History design note (open question #1 from the brief):
 // snapshot history behind a single record() gate. Every user-visible mutation
@@ -88,6 +89,7 @@ interface ProjectStore {
   applyTextStyle: (styleId: string) => void;
   deleteTextStyle: (styleId: string) => void;
   addSlide: () => void;
+  addMaster: () => void;
   duplicateSlide: (slideId: string) => void;
   saveSlideAsTemplate: (slideId: string, name: string) => void;
   addSlideFromTemplate: (templateId: string) => void;
@@ -189,6 +191,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     set((s) => {
       const draft = structuredClone(s.project);
       fn(draft);
+      keepMastersLast(draft);
       return { project: draft, dirty: s.dirty + 1 };
     });
   },
@@ -275,7 +278,18 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     get().mutate((p) => { if (p.textStyles) p.textStyles = p.textStyles.filter((s) => s.id !== styleId); }),
 
   addSlide: () => {
-    const slide = createSlide(`Slide ${get().project.slides.length + 1}`);
+    const slide = createSlide(`Slide ${realSlides(get().project).length + 1}`);
+    // mutate() keeps masters after the real slides, so a push lands the new
+    // slide at the end of the course either way.
+    get().mutate((p) => { p.slides.push(slide); });
+    get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+  },
+
+  // A blank slide master (see engine/masters.ts). Slides pick it in the
+  // Slide inspector.
+  addMaster: () => {
+    const slide = createSlide(`Master ${masterSlides(get().project).length + 1}`);
+    slide.master = true;
     get().mutate((p) => { p.slides.push(slide); });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
   },
@@ -334,11 +348,20 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   deleteSlide: (slideId) => {
     const { project, selection } = get();
-    if (project.slides.length <= 1) return;
+    const target = project.slides.find((s) => s.id === slideId);
+    if (!target) return;
+    // The course keeps at least one real slide; masters can all go.
+    if (!target.master && realSlides(project).length <= 1) return;
     const at = project.slides.findIndex((s) => s.id === slideId);
     // Pin scenes first: the slides after a deleted scene opener would
     // otherwise fall into the scene before it.
-    get().mutate((p) => { pinScenes(p); p.slides = p.slides.filter((s) => s.id !== slideId); pruneScenes(p); });
+    get().mutate((p) => {
+      pinScenes(p);
+      p.slides = p.slides.filter((s) => s.id !== slideId);
+      // Slides that used a deleted master go back to having none.
+      if (target.master) for (const s of p.slides) if (s.masterId === slideId) delete s.masterId;
+      pruneScenes(p);
+    });
     if (selection.slideId === slideId) {
       // Land on the neighbor that took its place, not back on slide 1: jumping
       // to the top made the canvas and the slide list lurch after every delete.

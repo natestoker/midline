@@ -3,6 +3,8 @@ import { Scaled } from '../shared/Scaled';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
+import { useProjectStore } from '../state/projectStore';
+import { composeSlide } from '../engine/masters';
 
 // A real (not wireframe) preview of a slide: the same Canvas renderers the
 // editing stage uses, scaled down and made inert. Three things keep it cheap
@@ -21,7 +23,7 @@ function fingerprint(slide: Slide): string {
   );
 }
 
-function PreviewBlock({ block }: { block: Block }) {
+export function PreviewBlock({ block }: { block: Block }) {
   if (block.editorHidden) return null;
   const def = BLOCKS[block.type];
   const heavy = block.type === 'video' || block.type === 'audio';
@@ -46,7 +48,9 @@ function PreviewBlock({ block }: { block: Block }) {
   );
 }
 
-export function SlidePreview({ slide }: { slide: Slide }) {
+export function SlidePreview({ slide: own }: { slide: Slide }) {
+  // A slide is drawn with its master's objects under its own.
+  const slide = useProjectStore((s) => composeSlide(s.project, own));
   const host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [scale, setScale] = useState(0.1);

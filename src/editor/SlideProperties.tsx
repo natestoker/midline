@@ -11,6 +11,7 @@ import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
 import { FocusOrderSection } from './FocusOrderSection';
 import { QuestionSection } from './QuestionSection';
+import { masterSlides, masterUseCount, realSlides } from '../engine/masters';
 
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
@@ -25,6 +26,8 @@ export function SlideProperties() {
   const slide = useCurrentSlide();
   const mutate = useProjectStore((s) => s.mutate);
   const allSlides = useProjectStore((s) => s.project.slides);
+  const project = useProjectStore((s) => s.project);
+  const masters = masterSlides(project);
   const [audioOpen, setAudioOpen] = useState(false);
 
   if (!slide) return null;
@@ -59,7 +62,7 @@ export function SlideProperties() {
 
   return (
     <div className="panel-scroll slide-props">
-      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size revisit resume reset" defaultOpen>
+      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size revisit resume reset master layout background" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Name">
@@ -68,14 +71,35 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.name = v; })}
               />
             </Field>
-            <Field label="Transition">
+            {slide.master ? (
+              <p className="hint" data-master-note>
+                This is a slide master. Its objects, background and triggers show on every slide that uses it, under the slide's own objects.
+                {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No slide uses it yet: open a slide and pick it under Master.'; })()}
+              </p>
+            ) : (
+              <Field label="Master">
+                <SelectInput
+                  ariaLabel="Slide master"
+                  value={masters.some((m) => m.id === slide.masterId) ? slide.masterId! : ''}
+                  options={[{ value: '', label: masters.length ? 'None' : 'None (add one in the slide list)' }, ...masters.map((m) => ({ value: m.id, label: m.name }))]}
+                  onChange={(v) => mutate((p) => { const s = p.slides.find((sl) => sl.id === slide.id); if (s) { if (v) s.masterId = v; else delete s.masterId; } })}
+                />
+                {masters.length > 0 && realSlides(project).length > 1 && (
+                  <button className="btn btn-ghost" title="Give every slide in the course this slide's master setting"
+                    onClick={() => mutate((p) => { for (const s of p.slides) if (!s.master) { if (slide.masterId) s.masterId = slide.masterId; else delete s.masterId; } })}>
+                    Use on all slides
+                  </button>
+                )}
+              </Field>
+            )}
+            {!slide.master && <Field label="Transition">
               <SelectInput
                 value={slide.transition ?? ''}
                 options={[{ value: '', label: 'Course default' }, ...TRANSITION_OPTIONS]}
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.transition = v === '' ? undefined : (v as Slide['transition']); })}
               />
-            </Field>
-            {!slide.lightbox && (
+            </Field>}
+            {!slide.lightbox && !slide.master && (
               <Field label="When revisiting">
                 <SelectInput
                   ariaLabel="When revisiting"
@@ -89,7 +113,7 @@ export function SlideProperties() {
                 />
               </Field>
             )}
-            <Field label="Lightbox">
+            {!slide.master && <Field label="Lightbox">
               <label className="checkbox tiny" title="Show this slide as a popup over another slide (Triggers: Open lightbox). It is left out of Next, Back, the menu and completion.">
                 <input
                   type="checkbox"
@@ -98,7 +122,7 @@ export function SlideProperties() {
                 />
                 <span>Use as lightbox</span>
               </label>
-            </Field>
+            </Field>}
             <Field label="Size">
               <SelectInput
                 value={SIZE_PRESETS.find((z) => z.w === slide.width && z.h === slide.height)?.id ?? ''}
@@ -130,7 +154,7 @@ export function SlideProperties() {
         </div>
       </Section>
 
-      <Section id="slide.phone-layout" title="Phone layout" keywords="mobile reflow fit responsive" defaultOpen>
+      {!slide.master && <Section id="slide.phone-layout" title="Phone layout" keywords="mobile reflow fit responsive" defaultOpen>
         <div className="insp-items">
           <Field label="On a phone held upright">
             <SelectInput
@@ -145,7 +169,7 @@ export function SlideProperties() {
           </Field>
           <p className="hint">Auto: {phoneLayoutFor({ ...slide, phoneLayout: undefined }).reason}. One column shows the blocks top to bottom at readable sizes. See it with Preview &gt; Phone.</p>
         </div>
-      </Section>
+      </Section>}
 
       <Section id="slide.background" title="Background" keywords="color gradient image fill" defaultOpen>
         <div className="insp-items">
@@ -154,7 +178,7 @@ export function SlideProperties() {
               <SelectInput
                 value={bg?.type ?? ''}
                 options={[
-                  { value: '', label: 'None (theme)' },
+                  { value: '', label: !slide.master && masters.some((m) => m.id === slide.masterId && m.background) ? "The master's" : 'None (theme)' },
                   { value: 'color', label: 'Color' },
                   { value: 'gradient', label: 'Gradient' },
                   { value: 'image', label: 'Image' }
@@ -188,7 +212,7 @@ export function SlideProperties() {
         </div>
       </Section>
 
-      <Section id="slide.timeline" title="Timeline" keywords="duration auto-advance captions length" defaultOpen>
+      {!slide.master && <Section id="slide.timeline" title="Timeline" keywords="duration auto-advance captions length" defaultOpen>
         <div className="insp-items">
           {!slide.timeline ? (
             <button className="btn" onClick={() => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.timeline = { duration: 10, autoAdvance: false }; })}>
@@ -216,9 +240,9 @@ export function SlideProperties() {
             </>
           )}
         </div>
-      </Section>
+      </Section>}
 
-      <Section id="slide.player-buttons-on-this-slide" title="Player buttons on this slide" keywords="next back submit navigation nav seekbar seek swipe gestures menu notes" defaultOpen>
+      {!slide.master && <Section id="slide.player-buttons-on-this-slide" title="Player buttons on this slide" keywords="next back submit navigation nav seekbar seek swipe gestures menu notes" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Next button">
@@ -244,13 +268,13 @@ export function SlideProperties() {
             </Field>
           </div>
         </div>
-      </Section>
+      </Section>}
 
-      <QuestionSection slide={slide} />
+      {!slide.master && <QuestionSection slide={slide} />}
 
-      <FocusOrderSection slide={slide} />
+      {!slide.master && <FocusOrderSection slide={slide} />}
 
-      <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
+      {!slide.master && <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
         <div className="insp-items">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
             <button
@@ -264,7 +288,7 @@ export function SlideProperties() {
             {slide.timeline?.narrationSrc && <span className="hint" style={{ fontSize: 10 }}>Narration set</span>}
           </div>
         </div>
-      </Section>
+      </Section>}
 
       {audioOpen && (
         <Modal title={`Narration - ${slide.name}`} onClose={() => setAudioOpen(false)} width="min(860px, 92vw)">

@@ -1,4 +1,5 @@
 import { focusSorted } from '../shared/focusOrder';
+import { resolveMasters } from '../engine/masters';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
@@ -55,13 +56,20 @@ function loadA11yPrefs(): A11yPrefs {
   } catch { return base; }
 }
 
-export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }: {
+export function Player({ project: authored, adapter, startSlideId: startAt, debug, onOpenTrigger }: {
   project: Project;
   adapter?: TrackingAdapter;
   startSlideId?: string;
   debug?: boolean; // Preview only: show the live variable/state inspector and the Why? panel.
   onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
 }) {
+  // Slide masters are folded into the slides that use them before anything
+  // plays, so a published file carries each master's artwork once.
+  const project = useMemo(() => resolveMasters(authored), [authored]);
+  // Preview opened on a master starts on the first slide that uses it.
+  const startSlideId = authored.slides.find((s) => s.id === startAt)?.master
+    ? authored.slides.find((s) => !s.master && s.masterId === startAt)?.id
+    : startAt;
   // One Preview panel at a time: Live values or Why?.
   const [debugPanel, setDebugPanel] = useState<null | 'values' | 'why' | 'console'>(null);
   // Preview's JavaScript console collects from the start, so output from a

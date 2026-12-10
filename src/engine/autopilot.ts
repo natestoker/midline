@@ -1,4 +1,5 @@
 import type { Block, Project, Slide, Trigger } from '../schema/types';
+import { resolveMasters } from './masters';
 import { Runtime } from './runtime';
 import { gradedBlockIds, GRADED_BLOCK_TYPES, slideQuestionId } from './scoring';
 import { questionWantsSubmit } from './slideQuestion';
@@ -215,7 +216,8 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
   };
 }
 
-export function runAutopilot(project: Project, target: string = 'scorm12'): AutopilotReport {
+export function runAutopilot(authored: Project, target: string = 'scorm12'): AutopilotReport {
+  const project = resolveMasters(authored);
   const issues: AutopilotIssue[] = [];
   const name = (id: string) => {
     const i = project.slides.findIndex((s) => s.id === id);

@@ -1,4 +1,5 @@
 import type { Block, Project } from '../schema/types';
+import { resolveMasters } from '../engine/masters';
 import { collectMedia, runChecks, unreachableSlides, type Check } from './checks';
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 
@@ -48,7 +49,8 @@ function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]));
 }
 
-export function buildCourseReport(project: Project, target = 'scorm12', now = new Date()): CourseReport {
+export function buildCourseReport(authored: Project, target = 'scorm12', now = new Date()): CourseReport {
+  const project = resolveMasters(authored);
   const where = (slideId?: string) => {
     if (!slideId) return 'Whole course';
     const i = project.slides.findIndex((s) => s.id === slideId);
@@ -107,7 +109,7 @@ export function buildCourseReport(project: Project, target = 'scorm12', now = ne
 // Counts shown in the report header and the inspector footer.
 export function courseStats(project: Project): CourseReport['stats'] {
   return {
-    slides: project.slides.length,
+    slides: project.slides.filter((s) => !s.master).length,
     objects: project.slides.reduce((n, s) => n + s.layers.reduce((m, l) => m + walk(l.blocks).length, 0), 0),
     triggers: project.slides.reduce((n, s) => n + s.triggers.length, 0),
     assets: collectMedia(project).media.length

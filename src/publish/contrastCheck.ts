@@ -3,6 +3,7 @@
 // Judged from the slide model, so only when both colors are certain: the
 // text's own colors, and a solid fill under it (a shape, a button, or the
 // slide's color or gradient). Text over a picture or video is skipped.
+import { resolveMasters } from '../engine/masters';
 import type { Block, Project, Slide } from '../schema/types';
 import { contrast, parseHex } from '../shared/accent';
 
@@ -83,7 +84,9 @@ function backdrop(slide: Slide, layerIndex: number, blockIndex: number, b: Block
 
 const large = (size: number, weight: number) => size >= 24 || (size >= 18.66 && weight >= 700);
 
-export function lowContrastText(project: Project): ContrastFinding[] {
+export function lowContrastText(authored: Project): ContrastFinding[] {
+  // Text is judged over what is really behind it, master artwork included.
+  const project = resolveMasters(authored);
   const out: ContrastFinding[] = [];
   for (const slide of project.slides) {
     slide.layers.forEach((layer, li) => {

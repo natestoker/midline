@@ -1179,6 +1179,12 @@ select.input { appearance: auto; }
    mask every block underneath it. Blocks re-enable hit testing. */
 .stage-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 .stage-layer.dimmed { opacity: 0.35; }
+.stage-master { z-index: 0; }
+.masters-run { display: flex; flex-direction: column; gap: var(--sp-2); }
+.masters-header { display: flex; align-items: center; gap: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--border); }
+.masters-name { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.masters-count { flex: none; font-family: var(--mono); font-size: var(--fs-micro); color: var(--muted); }
+.slide-item.is-master .slide-num { background: var(--accent); color: var(--accent-ink); }
 .stage-layer.dimmed .stage-block { pointer-events: none; }
 
 .stage-block {
