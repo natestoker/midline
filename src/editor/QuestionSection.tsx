@@ -1,7 +1,7 @@
 // Slide inspector: freeform question (Storyline's Convert to Freeform). The
 // slide's own objects become the answers; the player grades them on Submit.
 import { useEffect, useState } from 'react';
-import type { Block, Layer, Slide, SlideQuestion, SlideQuestionKind } from '../schema/types';
+import type { Block, DropSnap, Layer, Slide, SlideDragOptions, SlideQuestion, SlideQuestionKind } from '../schema/types';
 import { useProjectStore, selectedIds } from '../state/projectStore';
 import { blockDisplayName } from '../shared/blockName';
 import { createBlock, createLayer, uid } from '../schema/factory';
@@ -35,6 +35,23 @@ function feedbackLayer(slide: Slide, name: string, text: string, ok: boolean): {
   const trigger = { id: uid('trg'), event: 'onClick' as const, sourceBlockId: btn.id, conditions: [], actions: [ok ? { type: 'nextSlide' as const } : { type: 'hideLayer' as const, layerId: layer.id }] };
   return { layer, trigger };
 }
+
+const SNAP_OPTIONS = [
+  { value: 'stackOffset', label: 'Stacks, each a little lower' },
+  { value: 'stackRandom', label: 'Stacks in a loose pile' },
+  { value: 'tile', label: 'Sits side by side in the target' },
+  { value: 'center', label: 'Sits on the target\'s center' },
+  { value: 'free', label: 'Stays where it was let go' }
+];
+const RETURN_OPTIONS = [
+  { value: 'any', label: 'Unless it lands on a target' },
+  { value: 'correct', label: 'Unless it lands on its right target' },
+  { value: 'never', label: 'Never' }
+];
+const STATE_OPTIONS = [
+  { value: 'submit', label: 'After Submit' },
+  { value: 'drop', label: 'As soon as it is dropped' }
+];
 
 export function QuestionSection({ slide }: { slide: Slide }) {
   const mutate = useProjectStore((s) => s.mutate);
@@ -121,6 +138,26 @@ export function QuestionSection({ slide }: { slide: Slide }) {
       s.layers.push(f.layer); s.triggers.push(f.trigger); s.question.incorrectLayerId = f.layer.id;
     }
   });
+  const setDrag = (fn: (d: SlideDragOptions) => void) => edit((x) => {
+    const d = { ...(x.drag ?? {}) };
+    fn(d);
+    if (Object.keys(d).length) x.drag = d; else delete x.drag;
+  });
+  const hasLook = (b: Block | undefined, name: string) => Object.keys(b?.customStates ?? {}).some((k) => k.toLowerCase() === name);
+  const needLooks = q?.kind === 'dragDrop' && q.choices.some((c) => { const b = base.find((y) => y.id === c.blockId); return !hasLook(b, 'drop correct') || !hasLook(b, 'drop incorrect'); });
+  // A green and a red look, on every drag item that has no look yet.
+  const addDropLooks = () => mutate((p) => {
+    const s = p.slides.find((x) => x.id === slide.id);
+    if (!s?.question) return;
+    for (const c of s.question.choices) {
+      const b = s.layers[0].blocks.find((y) => y.id === c.blockId);
+      if (!b) continue;
+      const looks = { ...(b.customStates ?? {}) };
+      if (!hasLook(b, 'drop correct')) looks['Drop Correct'] = { fill: '#1f9d55', borderColor: '#14713c', textColor: '#ffffff' };
+      if (!hasLook(b, 'drop incorrect')) looks['Drop Incorrect'] = { fill: '#c53030', borderColor: '#9b2424', textColor: '#ffffff' };
+      b.customStates = looks;
+    }
+  });
   const problems = questionProblems(slide);
   const entryFields = base.filter((b) => b.type === 'textEntry');
   const dragIds = new Set(q?.kind === 'dragDrop' ? q.choices.map((c) => c.blockId) : []);
@@ -128,7 +165,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
   const haveBoth = Boolean(clean?.correctLayerId && layers.some((l) => l.id === clean.correctLayerId) && clean?.incorrectLayerId && layers.some((l) => l.id === clean.incorrectLayerId));
 
   return (
-    <Section id="slide.question" title="Question" keywords="freeform convert quiz pick one pick many drag drop text entry shortcut key choices correct answer feedback attempts submit graded score" summary={summary}>
+    <Section id="slide.question" title="Question" keywords="freeform convert quiz pick one pick many drag drop snap tile stack one at a time return drop correct incorrect states capacity text entry shortcut key choices correct answer feedback attempts submit graded score" summary={summary}>
       <Field label="Question type">
         <SelectInput ariaLabel="Question type" value={q?.kind ?? ''} options={[{ value: '', label: 'Not a question' }, ...QUESTION_KINDS.map((k) => ({ value: k.value, label: k.label }))]} onChange={setKind} />
       </Field>
@@ -186,6 +223,28 @@ export function QuestionSection({ slide }: { slide: Slide }) {
               );
             })}
           </ul>
+          {q.kind === 'dragDrop' && (
+            <>
+              <div className="question-head">Drag and drop options</div>
+              <div className="insp-grid">
+                <Field label="A dropped item">
+                  <SelectInput ariaLabel="A dropped item" value={q.drag?.snap ?? 'stackOffset'} options={SNAP_OPTIONS} onChange={(v) => setDrag((d) => { if (v === 'stackOffset') delete d.snap; else d.snap = v as DropSnap; })} />
+                </Field>
+                <Field label="Goes back to its start">
+                  <SelectInput ariaLabel="Goes back to its start" value={q.drag?.returnTo ?? 'any'} options={RETURN_OPTIONS} onChange={(v) => setDrag((d) => { if (v === 'any') delete d.returnTo; else d.returnTo = v as 'correct' | 'never'; })} />
+                </Field>
+                <Field label="Correct and incorrect looks show">
+                  <SelectInput ariaLabel="Correct and incorrect looks show" value={q.drag?.dropStates ?? 'submit'} options={STATE_OPTIONS} onChange={(v) => setDrag((d) => { if (v === 'submit') delete d.dropStates; else d.dropStates = 'drop'; })} />
+                </Field>
+              </div>
+              <CheckboxInput label="Show the drag items one at a time" checked={Boolean(q.drag?.oneAtATime)} onChange={(v) => setDrag((d) => { if (v) d.oneAtATime = true; else delete d.oneAtATime; })} />
+              <CheckboxInput label="Each target holds one item" checked={Boolean(q.drag?.onePerTarget)} onChange={(v) => setDrag((d) => { if (v) d.onePerTarget = true; else delete d.onePerTarget; })} />
+              {q.choices.length > 0 && (needLooks
+                ? <button type="button" className="btn" onClick={addDropLooks}>Add correct and incorrect looks</button>
+                : <p className="hint">Every drag item has a Drop Correct and a Drop Incorrect look.</p>)}
+              <p className="hint">A drag item with states named Drop Correct, Drop Incorrect or Drag Over (as Storyline names them) changes to them by itself. A second item on a full target sends the first one back.</p>
+            </>
+          )}
           {pick && (
             <CheckboxInput
               label="Score by choice"

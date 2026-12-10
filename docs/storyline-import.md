@@ -150,6 +150,11 @@ Written:
   block there is no slide to name, so the trigger is left out and the report
   says so. Print results travels as Execute JavaScript (`window.print()`).
   Not yet opened in Storyline.
+- Drag and drop options on a freeform question (snap style, one item per
+  target, one at a time, return to start, when the drop states show) are
+  not written or read: their XML is not known. The export reports them. The
+  Drop Correct, Drop Incorrect and Drag Over states themselves come and go
+  as custom states with those names, and Midline switches to them by name.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in
   `shape > dropLst`), confirmed in Storyline. Drag over triggers are left out
   and reported: `OnDragOver` with the target in `dropLst` or `hoverLst`

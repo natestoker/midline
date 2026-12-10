@@ -1,5 +1,5 @@
 import type { MultipleChoiceProps,
-  Action, Block, BlockState, Condition, Project, Slide, SlideQuestion, SwipeDir, Trigger, VariableValue
+  Action, Block, BlockState, Condition, Project, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
@@ -22,6 +22,15 @@ import { textEntryVariableName } from '../schema/factory';
 // Still no compound logic and no JS-execute. Depth guard stops loops.
 
 const MAX_DEPTH = 25;
+const NO_IDS: Set<string> = new Set();
+// Storyline's names for a drag item's built-in states, lower case.
+const DRAG_STATES = ['drag over', 'drop correct', 'drop incorrect'];
+const TILE_GAP = 6;
+function hashOf(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
+}
 
 // Blocks including group children (groups nest their blocks in props).
 function walk(blocks: Block[]): Block[] {
@@ -801,6 +810,7 @@ export class Runtime {
   }
 
   isBlockVisible(blockId: string): boolean {
+    if (this.dragWaiting().has(blockId)) return false;
     return this.snapshot.blockVisible[blockId] ?? true;
   }
 
@@ -859,6 +869,14 @@ export class Runtime {
       this.droppedOn = { ...given.dropped };
       if (Object.keys(given.offsets).length) this.snapshot = { ...this.snapshot, dragOffset: { ...given.offsets } };
       if (given.point) this.hotspotPoint = { ...given.point };
+      // The submitted answer shows with its Drop Correct / Incorrect states.
+      if (slide.question.kind === 'dragDrop') {
+        for (const c of slide.question.choices) {
+          const on = given.dropped[c.blockId];
+          const st = on ? this.namedState(c.blockId, on === (c.targetId ?? null) ? 'drop correct' : 'drop incorrect') : null;
+          if (st) this.blockStates[c.blockId] = st;
+        }
+      }
     }
     this.viewedSlideIds.add(slideId);
     this.slideEnteredAt = Date.now();
@@ -1008,6 +1026,91 @@ export class Runtime {
     return this.snapshot.dragOffset?.[blockId] ?? null;
   }
 
+  // ---- drag and drop options (Slide.question.drag) ----
+
+  private dragOptions(): SlideDragOptions {
+    const q = this.slideQuestion();
+    return q?.kind === 'dragDrop' ? q.drag ?? {} : {};
+  }
+
+  // One at a time: the drag items still waiting their turn. The items
+  // already on a target show, and so does the first one that is not.
+  private dragWaiting(): Set<string> {
+    const raw = this.currentSlide()?.question;
+    if (raw?.kind !== 'dragDrop' || !raw.drag?.oneAtATime) return NO_IDS;
+    const q = this.slideQuestion()!;
+    const open = q.choices.filter((c) => !this.droppedOn[c.blockId]).map((c) => c.blockId);
+    return new Set(open.slice(1));
+  }
+
+  // A block's custom state by Storyline's name for it, whatever the case.
+  private namedState(blockId: string, name: string): BlockState | null {
+    const key = Object.keys(this.findBlock(blockId)?.customStates ?? {}).find((k) => k.toLowerCase() === name);
+    return key ? `custom:${key}` : null;
+  }
+
+  private isDragState(blockId: string, st: BlockState): boolean {
+    return DRAG_STATES.some((n) => this.namedState(blockId, n) === st);
+  }
+
+  // Put a drag item in one of its drag states (or back to normal). A state
+  // the author set by hand is left alone.
+  private showDragState(blockId: string, name: string | null): void {
+    const now = this.getBlockState(blockId);
+    const want = name ? this.namedState(blockId, name) : null;
+    if (want) { if (now !== want && (now === 'normal' || this.isDragState(blockId, now))) this.setBlockState(blockId, want); }
+    else if (this.isDragState(blockId, now)) this.setBlockState(blockId, 'normal');
+  }
+
+  // Drop Correct or Drop Incorrect on every placed item; the rest go back
+  // to normal.
+  private showDropStates(): void {
+    const q = this.slideQuestion();
+    if (q?.kind !== 'dragDrop') return;
+    for (const c of q.choices) {
+      const on = this.droppedOn[c.blockId];
+      this.showDragState(c.blockId, on ? (on === (c.targetId ?? null) ? 'drop correct' : 'drop incorrect') : null);
+    }
+  }
+
+  private sendHome(blockId: string): void {
+    delete this.droppedOn[blockId];
+    const rest = { ...this.snapshot.dragOffset };
+    delete rest[blockId];
+    this.snapshot = { ...this.snapshot, dragOffset: rest };
+    this.showDragState(blockId, null);
+  }
+
+  // Lay out the question's items on a target, in the order they landed.
+  private layoutTarget(targetId: string): void {
+    const snap = this.dragOptions().snap ?? 'stackOffset';
+    const target = this.findBlock(targetId);
+    if (snap === 'free' || !target) return;
+    const ids = Object.keys(this.droppedOn).filter((id) => this.droppedOn[id] === targetId);
+    const offsets = { ...this.snapshot.dragOffset };
+    const tOff = offsets[targetId] ?? { x: 0, y: 0 };
+    // Tile: rows across the target from its top left, wrapping at its width.
+    let tx = TILE_GAP, ty = TILE_GAP, rowH = 0;
+    ids.forEach((id, i) => {
+      const b = this.findBlock(id);
+      if (!b) return;
+      const at = this.centreOffset(id, targetId);
+      if (snap === 'center') offsets[id] = at;
+      else if (snap === 'stackOffset') offsets[id] = { x: at.x + i * 14, y: at.y + i * 14 };
+      else if (snap === 'stackRandom') {
+        // The same pile every time, so a resumed slide looks as it was left.
+        const h = hashOf(id);
+        offsets[id] = { x: at.x + ((h % 41) - 20), y: at.y + (((h >> 8) % 31) - 15) };
+      } else {
+        if (tx > TILE_GAP && tx + b.w > target.w - TILE_GAP) { tx = TILE_GAP; ty += rowH + TILE_GAP; rowH = 0; }
+        offsets[id] = { x: target.x + tOff.x + tx - b.x, y: target.y + tOff.y + ty - b.y };
+        tx += b.w + TILE_GAP;
+        rowH = Math.max(rowH, b.h);
+      }
+    });
+    this.snapshot = { ...this.snapshot, dragOffset: offsets };
+  }
+
   // The learner moved a dragged block (offset from its slide position) and
   // the pointer is over overId (or nothing). Drag over triggers run when the
   // block comes over a new target.
@@ -1015,6 +1118,13 @@ export class Runtime {
     this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: offset } };
     const was = this.dragOverId[blockId] ?? null;
     this.dragOverId[blockId] = overId;
+    if (overId !== was && this.isQuestionDrag(blockId)) {
+      // Storyline's Drag Over state, on the item and on the target under it.
+      const named = overId ? this.dragTargets(blockId).includes(overId) : false;
+      this.showDragState(blockId, named ? 'drag over' : null);
+      if (was) this.showDragState(was, null);
+      if (named && overId) this.showDragState(overId, 'drag over');
+    }
     if (overId && overId !== was) {
       const matches = this.liveTriggers().filter((t) => t.event === 'onDragOver' && t.sourceBlockId === blockId && t.targetBlockId === overId);
       this.runTriggers(matches, 0);
@@ -1025,30 +1135,41 @@ export class Runtime {
 
   // The learner let go over targetId (or nothing). Drop on triggers for that
   // target run; a block set to return goes back when no trigger names the
-  // target, and a snapping block centres on a named target.
+  // target, and a snapping block centers on a named target.
   dropBlock(blockId: string, targetId: string | null): void {
+    const over = this.dragOverId[blockId];
     this.dragOverId[blockId] = null;
     this.whyBegin('drop', { blockId, ...(targetId ? { targetId } : {}) });
     const block = this.findBlock(blockId);
     const named = targetId ? this.dragTargets(blockId).includes(targetId) : false;
     const target = targetId ? this.findBlock(targetId) : undefined;
-    // A question's drag item snaps onto its target and goes home when it
-    // misses, so where it sits always says what the answer is.
-    const asAnswer = this.isQuestionDrag(blockId);
-    if (asAnswer) {
+    if (this.isQuestionDrag(blockId)) {
+      // A question's drag item: where it sits says what the answer is.
+      const opt = this.dragOptions();
+      const q = this.slideQuestion()!;
+      const own = q.choices.find((c) => c.blockId === blockId)?.targetId ?? null;
       this.notice = '';
-      if (named && targetId) this.droppedOn[blockId] = targetId;
-      else delete this.droppedOn[blockId];
-    }
-    if (block && !named && (asAnswer || block.drag?.returnIfMissed)) {
+      if (over) this.showDragState(over, null);
+      for (const t of new Set([over, targetId])) if (t) this.showDragState(t, null);
+      const from = this.droppedOn[blockId] ?? null;
+      const lands = named && !!targetId && (opt.returnTo !== 'correct' || targetId === own);
+      delete this.droppedOn[blockId];
+      if (lands && targetId) {
+        // One per target: whatever was there goes back to its start.
+        if (opt.onePerTarget) for (const id of Object.keys(this.droppedOn)) if (this.droppedOn[id] === targetId) this.sendHome(id);
+        this.droppedOn[blockId] = targetId;
+        this.layoutTarget(targetId);
+        this.showDragState(blockId, null);
+      } else if (named || (opt.returnTo ?? 'any') !== 'never') this.sendHome(blockId);
+      else this.showDragState(blockId, null);
+      if (from && from !== targetId) this.layoutTarget(from);
+      if (opt.dropStates === 'drop') this.showDropStates();
+    } else if (block && !named && block.drag?.returnIfMissed) {
       const rest = { ...this.snapshot.dragOffset };
       delete rest[blockId];
       this.snapshot = { ...this.snapshot, dragOffset: rest };
-    } else if (block && named && target && (asAnswer || block.drag?.snap)) {
-      const at = this.centreOffset(blockId, target.id);
-      // Items sharing a target fan out a little so each stays in reach.
-      const stacked = asAnswer ? Object.entries(this.droppedOn).filter(([id, t]) => id !== blockId && t === target.id).length : 0;
-      this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: { x: at.x + stacked * 14, y: at.y + stacked * 14 } } };
+    } else if (block && named && target && block.drag?.snap) {
+      this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: this.centreOffset(blockId, target.id) } };
     }
     const matches = targetId ? this.liveTriggers().filter((t) => t.event === 'onDropOn' && t.sourceBlockId === blockId && t.targetBlockId === targetId) : [];
     if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
@@ -1149,7 +1270,7 @@ export class Runtime {
     return q.kind === 'pickMany' ? 'checkbox' : 'radio';
   }
 
-  private isQuestionDrag(blockId: string): boolean {
+  isQuestionDrag(blockId: string): boolean {
     const q = this.slideQuestion();
     return q?.kind === 'dragDrop' && q.choices.some((c) => c.blockId === blockId);
   }
@@ -1265,6 +1386,7 @@ export class Runtime {
     const offsets: Record<string, { x: number; y: number }> = {};
     for (const c of q.choices) { const o = this.snapshot.dragOffset?.[c.blockId]; if (o) offsets[c.blockId] = o; }
     this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets, point: this.hotspotPoint ? { ...this.hotspotPoint } : null };
+    if (q.kind === 'dragDrop') this.showDropStates();
     this.reportInteraction(id, response, correct, undefined, pts?.earned);
     const layers = new Set(slide.layers.slice(1).map((l) => l.id));
     const more = !this.attemptsExhausted(id);
@@ -1336,8 +1458,12 @@ export class Runtime {
       for (const c of q.choices) {
         const to = right ? c.targetId ?? null : targets.find((t) => t !== c.targetId) ?? (c.targetId ? null : targets[0]);
         this.dropBlock(c.blockId, to);
-        if (to) moved = true;
       }
+      moved = q.choices.some((c) => this.droppedOn[c.blockId]);
+      // Items that only stay on their own target: a wrong answer is one
+      // item placed and the others left out.
+      const owned = q.choices.filter((c) => c.targetId);
+      if (!moved && !right && owned.length > 1) { this.dropBlock(owned[0].blockId, owned[0].targetId!); moved = Boolean(this.droppedOn[owned[0].blockId]); }
       // A wrong answer still has to put something somewhere.
       if (!moved && !right) return false;
       return moved || right;
