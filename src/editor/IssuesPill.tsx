@@ -128,6 +128,16 @@ export function IssuesPill() {
                       {c.items.map((it) => {
                         const hit = find(it.slideId, it.blockId);
                         const src = hit ? String((hit.block.props as { src?: string }).src ?? '') : '';
+                        // Objects other than pictures (low-contrast text, say)
+                        // get a plain row: their name and a Show button.
+                        if (hit && hit.block.type !== 'image') return (
+                          <li key={it.blockId} className="issues-sub-item">
+                            <div className="issues-sub-body">
+                              <span className="issues-sub-name">{it.label}</span>
+                            </div>
+                            <button type="button" className="btn" aria-label={`Show ${it.label} on its slide`} onClick={() => show(it.slideId, it.blockId)}>Show</button>
+                          </li>
+                        );
                         return (
                           <li key={it.blockId} className="issues-sub-item">
                             <button type="button" className="issues-thumb" title="Show this image on its slide" aria-label={`Show ${it.label} on its slide`} onClick={() => show(it.slideId, it.blockId)}>

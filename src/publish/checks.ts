@@ -11,6 +11,7 @@ import { encodeResume } from '../tracking/adapter';
 import type { CompactResume } from '../tracking/adapter';
 import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
+import { lowContrastText } from './contrastCheck';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
 // Errors block publishing (the course would be broken); warnings do not.
@@ -372,6 +373,22 @@ export function runChecks(project: Project, target: string): Check[] {
     const bg = parseHex(cap.background ?? '#000000');
     const ratio = fg && bg ? contrast(fg, bg) : 21;
     if (ratio < 4.5) out.push({ sev: 'warn', title: 'Caption text is hard to read', detail: `The caption text and box colors have a contrast of ${ratio.toFixed(1)}:1; 4.5:1 is the minimum. Change them in Course settings > Player > Captions.` });
+  }
+
+  // Learner text on a solid fill it is hard to read against (WCAG 1.4.3).
+  const low = lowContrastText(project);
+  if (low.length) {
+    const label = (f: { slideId: string; blockId: string; ratio: number; need: number }) => {
+      const b = project.slides.find((s) => s.id === f.slideId)?.layers.flatMap((l) => l.blocks).find((x) => x.id === f.blockId);
+      return `Slide ${slideNo(f.slideId)} · ${b?.name || (b?.type === 'button' ? 'button' : 'text')} (${f.ratio}:1, needs ${f.need}:1)`;
+    };
+    out.push({
+      sev: 'warn',
+      title: low.length === 1 ? 'Text is hard to read against its background' : `${low.length} texts are hard to read against their background`,
+      detail: `${label(low[0])}. Text needs a contrast of 4.5:1 with what is behind it (3:1 when large). Darken or lighten the text or the fill behind it.`,
+      fix: { label: 'Go to text', slideId: low[0].slideId, blockId: low[0].blockId },
+      items: low.map((f) => ({ slideId: f.slideId, blockId: f.blockId, label: label(f) }))
+    });
   }
 
   const order: Record<Severity, number> = { error: 0, warn: 1, pass: 2 };
