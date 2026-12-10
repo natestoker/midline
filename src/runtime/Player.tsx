@@ -372,6 +372,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // button there to close it); it comes back open on the next slide.
   const navOpen = navOpenRaw && slide.nav?.menu !== false;
   const [ccOn, setCcOn] = useState(true);
+  // Player.DisplayCaptions reads this.
+  useEffect(() => { runtime.setCaptionsOn(ccOn); }, [runtime, ccOn]);
   const [infoPanel, setInfoPanel] = useState<'resources' | 'glossary' | 'notes' | 'transcript' | null>(null);
   // Learner playback controls (Course settings > Player turns them on).
   const [rate, setRate] = useState(playbackPrefs.rate);
