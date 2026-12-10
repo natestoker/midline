@@ -115,6 +115,16 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
     }
   };
 
+  const saveStoryboard = async () => {
+    try {
+      const { downloadStoryboard } = await import('../publish/wordStoryboard');
+      const name = await downloadStoryboard(project);
+      useUiStore.getState().setToast({ message: `Saved ${name}` });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not make the Word storyboard.');
+    }
+  };
+
   const saveStory = async () => {
     try {
       const { exportStory } = await import('../publish/storyExport');
@@ -263,6 +273,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               </button>
               <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
                 <Lucide name="globe" size={15} /> Translate
+              </button>
+              <button className="menu-item" title="A Word document of every slide's text, answers, notes and triggers, for review" onClick={() => { close(); void saveStoryboard(); }}>
+                <Lucide name="file-text" size={15} /> Word storyboard
               </button>
               <div className="menu-sep" />
               <button className="menu-item" title="Every keyboard shortcut in the editor (Shift+?)" onClick={() => { close(); useUiStore.getState().setTool('shortcuts'); }}>
