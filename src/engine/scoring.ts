@@ -1,4 +1,4 @@
-import type { Block, Project } from '../schema/types';
+import type { Block, Project, Quiz } from '../schema/types';
 
 // Scoring helpers shared by the runtime and the Publish dialog.
 //
@@ -40,7 +40,25 @@ export function gradedBlockIds(project: Project, onlySlides?: Set<string>): stri
   return ids;
 }
 
+// The quiz the course reports, when Publish names one that still exists.
+export function reportedQuiz(project: Project): Quiz | undefined {
+  const id = project.completion?.quizId;
+  return id ? project.quizzes?.find((q) => q.id === id) : undefined;
+}
+
+// A quiz's name as text references spell it: "Quiz 1" is %Quiz1.ScorePercent%.
+export const quizRefName = (quiz: Quiz): string => quiz.name.replace(/[^A-Za-z0-9_]/g, '') || 'Quiz';
+
+// The pass mark of one quiz: its own, or the course's.
+export function quizPassingScore(project: Project, quiz: Quiz | undefined): number {
+  const own = quiz?.passingScore;
+  const n = typeof own === 'number' && isFinite(own) ? own : project.completion?.passingScore;
+  return typeof n === 'number' && isFinite(n) ? Math.max(0, Math.min(100, n)) : DEFAULT_PASSING_SCORE;
+}
+
 export function passingScoreOf(project: Project): number {
+  const quiz = reportedQuiz(project);
+  if (quiz) return quizPassingScore(project, quiz);
   const n = project.completion?.passingScore;
   return typeof n === 'number' && isFinite(n) ? Math.max(0, Math.min(100, n)) : DEFAULT_PASSING_SCORE;
 }

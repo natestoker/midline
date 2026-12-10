@@ -326,6 +326,25 @@ export function runChecks(project: Project, target: string): Check[] {
     out.push({ sev: 'pass', title: 'Question banks draw a random selection per learner', detail: 'The score counts only the questions each learner is given.' });
   }
 
+  // 4c. Quizzes.
+  const quizIds = new Set((project.quizzes ?? []).map((q) => q.id));
+  for (const quiz of project.quizzes ?? []) {
+    const live = quiz.slideIds.filter((id) => project.slides.some((s) => s.id === id));
+    if (gradedBlockIds(project, new Set(live)).length === 0) out.push({ sev: 'warn', title: `Quiz "${quiz.name}" has no scored questions`, detail: 'Pick its question slides in Course settings, Quizzes, or delete it.' });
+    if ((quiz.timeLimit ?? 0) > 0 && !(quiz.resultSlideId && project.slides.some((s) => s.id === quiz.resultSlideId))) {
+      out.push({ sev: 'warn', title: `"${quiz.name}" is timed but has nowhere to go when time runs out`, detail: 'The learner stays on a locked question. Choose a slide in Course settings, Quizzes.' });
+    }
+  }
+  if (project.completion?.quizId && !quizIds.has(project.completion.quizId)) {
+    out.push({ sev: 'warn', title: 'The quiz sent to the LMS was deleted', detail: 'The score counts every question until you choose another in Course settings, Quizzes.' });
+  }
+  for (const slide of project.slides) {
+    for (const b of slide.layers.flatMap((l) => l.blocks)) {
+      const quizId = b.type === 'results' ? (b.props as { quizId?: string }).quizId : undefined;
+      if (quizId && !quizIds.has(quizId)) out.push({ sev: 'warn', title: `A results card on "${slide.name}" shows a deleted quiz`, detail: 'It shows the course score instead. Choose a quiz in its settings.', fix: { label: 'Go to slide', slideId: slide.id } });
+    }
+  }
+
   // 5. SCORM 1.2 suspend data.
   if (target === 'scorm12') {
     const used = suspendEstimate(project);

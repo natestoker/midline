@@ -5,12 +5,13 @@ import type {
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { gradedBlockIds, quizRefName } from '../engine/scoring';
 
 // SHA-256 as lowercase hex, for media hashed by newer Storyline builds.
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -72,6 +73,10 @@ function isoSeconds(v: string | null | undefined, fallback: number): number {
   if (!m) return fallback;
   return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
 }
+
+// The quizzes of the file being read, by the name text references use, when
+// it has more than one (set at the start of an import).
+let keepQuizRefs = new Set<string>();
 
 // ---------- theme ----------
 // <textMargin l t r b>: -1 (or missing) is Storyline's default, 10 px across
@@ -371,8 +376,9 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   }
   // A result slide reads the quiz through Storyline's own variables; here
   // the score and pass mark are built-in references, both in percent.
-  const html = parts.join('').replace(/%\w+\.ScorePercent%/g, '%Score%').replace(/%\w+\.PassPercent%/g, '%PassPercent%')
-    .replace(/%\w+\.ScorePoints%/g, '%ScorePoints%').replace(/%\w+\.PassPoints%/g, '%PassPoints%');
+  // A file with several quizzes keeps each quiz's own references.
+  const one: Record<string, string> = { ScorePercent: 'Score', PassPercent: 'PassPercent', ScorePoints: 'ScorePoints', PassPoints: 'PassPoints' };
+  const html = parts.join('').replace(/%(\w+)\.(ScorePercent|PassPercent|ScorePoints|PassPoints)%/g, (m, quiz: string, prop: string) => (keepQuizRefs.has(quiz) ? m : `%${one[prop]}%`));
   return { html, fontSize: firstSize || 16, align, color: firstColor, font: firstFont, lineHeight, letterSpacing: firstSpacing || null };
 }
 
@@ -429,6 +435,8 @@ interface Ctx {
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string }[];
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
+  quizOfVar: Map<string, string>;      // a quiz variable's g -> our quiz id, when the file has several quizzes
+  quizPass: Map<string, number>;       // our quiz id -> its pass mark
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
   // Line motion paths by their own g: which object moves, how far, how long.
@@ -1508,7 +1516,8 @@ function convertTrigger(
     } else if (ctx.scoreVars.get(c.getAttribute('varG') ?? '') === 'score') {
       // "Score at least the pass mark", or a score against a number.
       const againstPass = ctx.scoreVars.get(c.getAttribute('varG2') ?? '') === 'pass';
-      conditions.push({ variableId: '', score: true, operator, value: againstPass ? ctx.passScore ?? 80 : num(c, 'floatVal1') });
+      const quizId = ctx.quizOfVar.get(c.getAttribute('varG') ?? '');
+      conditions.push({ variableId: '', score: true, ...(quizId ? { quizId } : {}), operator, value: againstPass ? (quizId ? ctx.quizPass.get(quizId) : undefined) ?? ctx.passScore ?? 80 : num(c, 'floatVal1') });
     } else if (ctx.builtInByG?.has(c.getAttribute('varG') ?? '') && c.getAttribute('dataType') !== 'var') {
       const name = ctx.builtInByG.get(c.getAttribute('varG') ?? '')!;
       const type = builtInDef(name)!.type;
@@ -1700,7 +1709,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), passScore: null,
+    picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -1738,9 +1747,17 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   }
 
   // Quizzes: which built-in variables hold the score and the pass mark.
-  for (const quiz of Array.from(story.getElementsByTagName('quiz'))) {
-    for (const a of ['scorePct', 'scorePoints']) ctx.scoreVars.set(quiz.getAttribute(a) ?? '', 'score');
+  // A file with one untimed quiz is a course with one score, as before.
+  // Several quizzes, or a time limit, come in as quizzes of their own.
+  const quizEls = Array.from(story.getElementsByTagName('quiz'));
+  const quizzesIn = quizEls.length > 1 || quizEls.some((q) => q.getAttribute('timed') === 'true')
+    ? quizEls.map((el, i) => ({ el, id: uid('quiz'), name: el.getAttribute('name') || `Quiz${i + 1}` })) : [];
+  keepQuizRefs = new Set(quizEls.length > 1 ? quizzesIn.map((q) => quizRefName({ id: '', name: q.name, slideIds: [] })) : []);
+  for (const quiz of quizEls) {
+    const mine = quizEls.length > 1 ? quizzesIn.find((q) => q.el === quiz) : undefined;
+    for (const a of ['scorePct', 'scorePoints']) { ctx.scoreVars.set(quiz.getAttribute(a) ?? '', 'score'); if (mine) ctx.quizOfVar.set(quiz.getAttribute(a) ?? '', mine.id); }
     for (const a of ['passPct', 'passPoints']) ctx.scoreVars.set(quiz.getAttribute(a) ?? '', 'pass');
+    if (mine && quiz.hasAttribute('passScore')) ctx.quizPass.set(mine.id, num(quiz, 'passScore', 80));
     if (ctx.passScore === null && quiz.hasAttribute('passScore')) ctx.passScore = num(quiz, 'passScore', 80);
   }
   const points = num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10);
@@ -2003,16 +2020,36 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     if (a.type === 'openFile' && remap.has(a.resourceId)) a.resourceId = remap.get(a.resourceId)!;
   }
 
+  // Quizzes: each one's question slides, pass mark, time limit and result
+  // slide; the one the LMS is sent is the quiz manager's result slide.
+  const quizzes: Quiz[] = quizzesIn.map(({ el, id, name }) => {
+    const listed = new Set(kids(kid(el, 'questionIdLst'), 'item').map((x) => ctx.slideByG.get((x.textContent ?? '').trim())).filter((x): x is string => !!x));
+    const limit = el.getAttribute('timed') === 'true' ? Math.round(isoSeconds(el.getAttribute('timeLimit'), 0)) : 0;
+    const result = ctx.slideByG.get(el.getAttribute('resultSldG') ?? '');
+    if (!listed.size && quizzesIn.length > 1) warnings.push(`The questions of the quiz "${name}" could not be told apart; pick its slides in Course settings, Quizzes.`);
+    return {
+      id, name,
+      // A lone timed quiz with no list covers every question.
+      slideIds: slides.filter((s) => (listed.size ? listed.has(s.id) : quizzesIn.length === 1 && gradedBlockIds({ slides: [s] } as Project).length > 0)).map((s) => s.id),
+      ...(el.hasAttribute('passScore') ? { passingScore: Math.max(0, Math.min(100, num(el, 'passScore', 80))) } : {}),
+      ...(limit > 0 ? { timeLimit: limit } : {}),
+      ...(result ? { resultSlideId: result } : {})
+    };
+  });
+  const lmsSlide = ctx.slideByG.get(Array.from(story.getElementsByTagName('quizMgr'))[0]?.getAttribute('lmsResultSlideG') ?? '');
+  const lmsQuiz = quizzes.length === 1 ? quizzes[0] : quizzes.find((q) => lmsSlide && q.resultSlideId === lmsSlide);
+
   return {
     project: {
       id: uid('prj'),
       title: fileName.replace(/\.story$/i, ''),
+      ...(quizzes.length ? { quizzes } : {}),
       ...(resources.length ? { resources } : {}),
       ...(scenes.length > 1 ? { scenes } : {}),
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.
-      completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}) } : {}) },
+      completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
       fonts: [...ctx.fonts]
     },
     warnings

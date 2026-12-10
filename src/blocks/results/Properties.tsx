@@ -1,13 +1,25 @@
 import { LabelStyleFields } from '../../editor/LabelStyleFields';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { ResultsProps } from '../../schema/types';
+import { useProjectStore } from '../../state/projectStore';
 import { CheckboxInput, Field, NumberInput, SelectInput, TextArea, TextInput } from '../../editor/fields';
 
 export function ResultsProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as ResultsProps;
   const set = (fn: (p: ResultsProps) => void) => onUpdateProps(fn);
+  const quizzes = useProjectStore((s) => s.project.quizzes) ?? [];
   return (
     <>
+      {quizzes.length > 0 && (
+        <Field label="Shows the score of">
+          <SelectInput
+            ariaLabel="Shows the score of"
+            value={quizzes.some((q) => q.id === props.quizId) ? props.quizId! : ''}
+            options={[{ value: '', label: 'The course' }, ...quizzes.map((q) => ({ value: q.id, label: q.name }))]}
+            onChange={(v) => set((p) => { if (v) p.quizId = v; else delete p.quizId; })}
+          />
+        </Field>
+      )}
       <Field label="Heading">
         <TextInput value={props.heading} onChange={(v) => set((p) => { p.heading = v; })} />
       </Field>
@@ -41,6 +53,8 @@ export function ResultsProperties({ block, onUpdateProps }: PropertiesRendererPr
       <p className="hint">
         Shows the course score and compares it with the pass mark set in Publish. Turn on
         Calculate from answers there, or use a Set score trigger, so there is a score to show.
+        With quizzes set up in Course settings, the card can show one quiz instead; its Review,
+        Retry and Print buttons then work on that quiz alone.
       </p>
     </>
   );

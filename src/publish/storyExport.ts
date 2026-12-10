@@ -1,3 +1,4 @@
+import { quizPassingScore, reportedQuiz } from '../engine/scoring';
 import JSZip from 'jszip';
 import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
@@ -2299,12 +2300,24 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   let quizVars = '';
   if (ctx.quiz && ctx.quiz.resultSlideG !== ZERO) {
     const q = ctx.quiz;
-    const pass = Math.max(0, Math.min(100, Math.round(project.completion?.passingScore ?? 80)));
+    // Storyline tracks a quiz per result slide and this file has one: the
+    // quiz the course reports, or its only quiz. Its own slides, pass mark
+    // and time limit go with it.
+    const main = reportedQuiz(project) ?? (project.quizzes?.length === 1 ? project.quizzes[0] : undefined);
+    const others = (project.quizzes ?? []).filter((x) => x !== main);
+    if (others.length) warn(ctx, main
+      ? `only the quiz "${main.name}" was saved as a Storyline quiz; add a result slide in Storyline for ${others.map((x) => `"${x.name}"`).join(', ')}`
+      : 'the quizzes were saved as one Storyline quiz over every question; add a result slide for each in Storyline');
+    if (others.some((x) => (x.timeLimit ?? 0) > 0)) warn(ctx, 'a time limit on a quiz that was not saved was left out; set it on that quiz\'s result slide in Storyline');
+    const pass = Math.max(0, Math.min(100, Math.round(main ? quizPassingScore(project, main) : project.completion?.passingScore ?? 80)));
+    const limit = Math.max(0, Math.round(main?.timeLimit ?? 0));
+    const iso = limit ? `PT${Math.floor(limit / 3600) ? `${Math.floor(limit / 3600)}H` : ''}${Math.floor((limit % 3600) / 60) ? `${Math.floor((limit % 3600) / 60)}M` : ''}${limit % 60 ? `${limit % 60}S` : ''}` : 'PT1H';
+    const mine = main ? new Set(main.slideIds.map((id) => ctx.slideG.get(id))) : null;
     const path = partId(q.g).slice(1);
     const qv = (g: string, name: string, prop: string) => `<var g="${g}" verG="${guid()}" name="Quiz1.${name}" dataType="num" val="0" type="prop" propPath="_player.${path}.$${prop}" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
     quizVars = qv(q.scorePct, 'ScorePercent', 'PercentScore') + qv(q.score, 'ScorePoints', 'Score') + qv(q.pass, 'PassPoints', 'PassScore') + qv(q.passPct, 'PassPercent', 'PassPercent');
-    const items = ctx.questionSlides.map((g) => `<item>${g}</item>`).join('');
-    const quizXml = `<quiz g="${q.g}" verG="${guid()}" timed="false" name="Quiz1" passScore="${pass}" timeLimit="PT1H" timerMode="course" passPoints="${q.pass}" passPct="${q.passPct}" scorePoints="${q.score}" scorePct="${q.scorePct}" passG="${ZERO}" totalQuizzesG="${ZERO}" passedQuizzesG="${ZERO}" failedQuizzesG="${ZERO}" resultSldG="${q.resultSlideG}" resultMode="qstn" showcorrectincorrectinreview="true" reviewincorrectquestionsonly="false" resetincorrectquestionsonly="false" mustPass="false" onlyScoreViewedQuestions="false" roundUpScorePercent="false">${items ? `<questionIdLst>${items}</questionIdLst>` : '<questionIdLst />'}<dataLst /></quiz>`;
+    const items = ctx.questionSlides.filter((g) => !mine || mine.has(g)).map((g) => `<item>${g}</item>`).join('');
+    const quizXml = `<quiz g="${q.g}" verG="${guid()}" timed="${limit ? 'true' : 'false'}" name="Quiz1" passScore="${pass}" timeLimit="${iso}" timerMode="course" passPoints="${q.pass}" passPct="${q.passPct}" scorePoints="${q.score}" scorePct="${q.scorePct}" passG="${ZERO}" totalQuizzesG="${ZERO}" passedQuizzesG="${ZERO}" failedQuizzesG="${ZERO}" resultSldG="${q.resultSlideG}" resultMode="qstn" showcorrectincorrectinreview="true" reviewincorrectquestionsonly="false" resetincorrectquestionsonly="false" mustPass="false" onlyScoreViewedQuestions="false" roundUpScorePercent="false">${items ? `<questionIdLst>${items}</questionIdLst>` : '<questionIdLst />'}<dataLst /></quiz>`;
     if (!story.includes('<quizLst />')) warn(ctx, 'the result slide could not be linked to a quiz in the Storyline file');
     story = story.replace('<quizLst />', `<quizLst>${quizXml}</quizLst>`);
     // Track the course by this result slide: it is what an LMS gets the

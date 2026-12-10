@@ -1,14 +1,14 @@
 import type { RuntimeRendererProps } from '../blockApi';
 import type { ResultsProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
-import { passingScoreOf } from '../../engine/scoring';
 
 // Live results card. The player re-renders blocks on every runtime change, so
 // the score and the pass or fail message follow the learner as they answer.
 export function ResultsRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as ResultsProps;
-  const score = runtime.getScore();
-  const pass = passingScoreOf(runtime.project);
+  const quizId = runtime.quizById(props.quizId) ? props.quizId : undefined;
+  const score = runtime.scoreOf(quizId);
+  const pass = runtime.passMarkOf(quizId);
   const passed = score !== null && score >= pass;
   return (
     <div className="rs-block live" style={{ textAlign: props.align }} role="status" aria-live="polite">
@@ -24,9 +24,9 @@ export function ResultsRuntime({ block, runtime }: RuntimeRendererProps) {
       )}
       {(props.showReview || props.showRetry || props.showPrint) && (
         <div className="rs-actions" onClick={(e) => e.stopPropagation()}>
-          {props.showReview && score !== null && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('review')}>{props.reviewLabel || 'Review'}</button>}
-          {props.showRetry && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('retry')}>{props.retryLabel || 'Retry'}</button>}
-          {props.showPrint && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('print')}>{props.printLabel || 'Print'}</button>}
+          {props.showReview && score !== null && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('review', quizId)}>{props.reviewLabel || 'Review'}</button>}
+          {props.showRetry && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('retry', quizId)}>{props.retryLabel || 'Retry'}</button>}
+          {props.showPrint && <button type="button" className="rs-btn" onClick={() => runtime.resultsButton('print', quizId)}>{props.printLabel || 'Print'}</button>}
         </div>
       )}
     </div>

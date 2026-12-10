@@ -1,5 +1,5 @@
 import type { MultipleChoiceProps,
-  Action, Block, BlockState, Condition, Project, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
+  Action, Block, BlockState, Condition, Project, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { drawBank } from './banks';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
@@ -8,7 +8,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
-import { choicePoints, completionNeedsPass, gradedBlockIds, passingScoreOf, slideQuestionId } from './scoring';
+import { choicePoints, completionNeedsPass, gradedBlockIds, passingScoreOf, quizPassingScore, quizRefName, reportedQuiz, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
 
@@ -96,7 +96,15 @@ export interface ResumeState {
   attempts?: Record<string, number>;
   // Points earned on questions scored by choice.
   points?: Record<string, number>;
+  // Quiz clocks and which quizzes are finished, by quiz id.
+  quizzes?: Record<string, { ms: number; done?: boolean; expired?: boolean; submitted?: boolean }>;
 }
+
+// One quiz's score as it stands.
+export interface QuizScore { percent: number | null; points: number; max: number; pass: number; passed: boolean }
+// A timed quiz's clock, for the player.
+export interface QuizTimer { quizId: string; name: string; limitMs: number; elapsedMs: number; leftMs: number }
+interface QuizClock { ms: number; since: number | null; done: boolean; expired: boolean }
 
 // Open a Resources file in a new tab. Browsers refuse to navigate a tab to a
 // data: URL, so a packed file goes through a blob URL first; files a browser
@@ -189,6 +197,11 @@ export class Runtime {
   // Survey questions answered this session.
   private surveyAnswered = new Set<string>();
   private gradedIds: string[] | null = null;
+  // Timed quizzes: time used so far, and when the clock last started.
+  private quizClock: Record<string, QuizClock> = {};
+  private quizSubmitted = new Set<string>();
+  private quizIdCache: Record<string, string[]> = {};
+  private timeUpQuiz: string | null = null;
   private attempts: Record<string, number> = {};
   private slideEnteredAt = Date.now();
   // The slides a learner steps through, in order: question banks drawn and
@@ -226,6 +239,20 @@ export class Runtime {
       case 'RandomNumber': return String(1 + Math.floor(Math.random() * 100));
       default: {
         if (builtInDef(name)) return String(this.builtInValue(name));
+        // One quiz's numbers: %Quiz1.ScorePercent% and so on.
+        const dot = name.indexOf('.');
+        const quiz = dot > 0 ? this.project.quizzes?.find((q) => quizRefName(q) === name.slice(0, dot)) : undefined;
+        if (quiz) {
+          const sc = this.quizScore(quiz.id)!;
+          switch (name.slice(dot + 1)) {
+            case 'ScorePercent': return String(sc.percent ?? 0);
+            case 'PassPercent': return String(quizPassingScore(this.project, quiz));
+            case 'ScorePoints': return String(sc.points);
+            case 'PassPoints': return String(sc.pass);
+            case 'MaxPoints': return String(sc.max);
+            default: return null;
+          }
+        }
         const v = this.project.variables.find((vr) => vr.name === name);
         if (!v) return null;
         return String(this.snapshot.variables[v.id] ?? v.defaultValue);
@@ -282,11 +309,126 @@ export class Runtime {
   }
 
   private points(): { score: number; max: number; pass: number } {
-    if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
-    const ids = this.gradedIds;
+    const ids = this.scoredIds();
     const max = ids.reduce((n, id) => n + this.maxPointsFor(id), 0);
     const score = Math.max(0, ids.reduce((n, id) => n + this.earnedFor(id), 0));
     return { score, max, pass: Math.round((max * passingScoreOf(this.project)) / 100) };
+  }
+
+  // The questions the course score counts: the reported quiz's, or all.
+  private scoredIds(): string[] {
+    const quiz = reportedQuiz(this.project);
+    if (quiz) return this.quizQuestionIds(quiz);
+    if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
+    return this.gradedIds;
+  }
+
+  // ---- quizzes (Project.quizzes) ----
+
+  quizById(id: string | undefined): Quiz | undefined {
+    return id ? this.project.quizzes?.find((q) => q.id === id) : undefined;
+  }
+
+  // A quiz's graded questions, on the slides this learner gets.
+  private quizQuestionIds(quiz: Quiz): string[] {
+    return (this.quizIdCache[quiz.id] ??= gradedBlockIds(this.project, new Set(quiz.slideIds.filter((id) => this.order.includes(id)))));
+  }
+
+  // One quiz's score. percent is null until one of its questions has an
+  // answer or the quiz is finished (submitted, or out of time).
+  quizScore(quizId: string): QuizScore | null {
+    const quiz = this.quizById(quizId);
+    if (!quiz) return null;
+    const ids = this.quizQuestionIds(quiz);
+    const max = ids.reduce((n, id) => n + this.maxPointsFor(id), 0);
+    const points = Math.max(0, ids.reduce((n, id) => n + this.earnedFor(id), 0));
+    const passMark = quizPassingScore(this.project, quiz);
+    const started = this.quizSubmitted.has(quiz.id) || ids.some((id) => id in this.answers);
+    const percent = started && max > 0 ? Math.round((points / max) * 100) : null;
+    return { percent, points, max, pass: Math.round((max * passMark) / 100), passed: percent !== null && percent >= passMark };
+  }
+
+  // The score a results card, a condition or a text reference reads: one
+  // quiz's, or the course's.
+  scoreOf(quizId?: string): number | null {
+    return this.quizById(quizId) ? this.quizScore(quizId!)!.percent : this.getScore();
+  }
+
+  passMarkOf(quizId?: string): number {
+    const quiz = this.quizById(quizId);
+    return quiz ? quizPassingScore(this.project, quiz) : passingScoreOf(this.project);
+  }
+
+  // The clock of the timed quiz in play: the one this slide belongs to, or
+  // any other still running. Null when none is.
+  quizTimer(now = Date.now()): QuizTimer | null {
+    const running = (this.project.quizzes ?? []).filter((q) => this.quizClock[q.id]?.since != null && (q.timeLimit ?? 0) > 0);
+    const quiz = running.find((q) => q.slideIds.includes(this.snapshot.slideId)) ?? running[0];
+    if (!quiz) return null;
+    const c = this.quizClock[quiz.id];
+    const limitMs = quiz.timeLimit! * 1000;
+    const elapsedMs = Math.min(limitMs, c.ms + Math.max(0, now - c.since!));
+    return { quizId: quiz.id, name: quiz.name, limitMs, elapsedMs, leftMs: limitMs - elapsedMs };
+  }
+
+  hasTimedQuiz(): boolean {
+    return (this.project.quizzes ?? []).some((q) => (q.timeLimit ?? 0) > 0);
+  }
+
+  // The quiz that just ran out of time, until the learner moves on.
+  timeUp(): Quiz | undefined {
+    return this.quizById(this.timeUpQuiz ?? undefined);
+  }
+
+  quizExpired(quizId: string): boolean {
+    return Boolean(this.quizClock[quizId]?.expired);
+  }
+
+  // Called by the player a few times a second: ends any quiz whose time is
+  // up. Its questions lock, what was not answered counts as wrong, the
+  // score is worked out and the learner goes to the quiz's result slide.
+  tickQuizTimers(now = Date.now()): void {
+    for (const quiz of this.project.quizzes ?? []) {
+      const c = this.quizClock[quiz.id];
+      const limit = (quiz.timeLimit ?? 0) * 1000;
+      if (!c || c.since == null || limit <= 0 || c.ms + (now - c.since) < limit) continue;
+      this.quizClock[quiz.id] = { ms: limit, since: null, done: true, expired: true };
+      this.quizSubmitted.add(quiz.id);
+      this.timeUpQuiz = quiz.id;
+      const reported = reportedQuiz(this.project);
+      if (!reported || reported.id === quiz.id) this.recomputeAutoScore();
+      const to = quiz.resultSlideId;
+      if (to && to !== this.snapshot.slideId && this.project.slides.some((s) => s.id === to)) {
+        this.review = null;
+        this.enterSlide(to);
+        this.timeUpQuiz = quiz.id;
+      }
+      this.emit();
+    }
+  }
+
+  private stopQuizClock(quizId: string, now = Date.now()): void {
+    const c = this.quizClock[quizId];
+    if (!c || c.done) return;
+    this.quizClock[quizId] = { ms: c.ms + (c.since != null ? Math.max(0, now - c.since) : 0), since: null, done: true, expired: false };
+  }
+
+  // Coming onto a slide: a timed quiz starts with the first of its slides
+  // and stops at its result slide.
+  private quizClocksOnEnter(slideId: string): void {
+    for (const quiz of this.project.quizzes ?? []) {
+      if (quiz.resultSlideId === slideId) { this.stopQuizClock(quiz.id); continue; }
+      if (!((quiz.timeLimit ?? 0) > 0) || this.review || this.quizClock[quiz.id] || this.quizSubmitted.has(quiz.id)) continue;
+      if (quiz.slideIds.includes(slideId)) this.quizClock[quiz.id] = { ms: 0, since: Date.now(), done: false, expired: false };
+    }
+  }
+
+  // True for a question in a quiz that ran out of time.
+  private inExpiredQuiz(blockId: string): boolean {
+    for (const quiz of this.project.quizzes ?? []) {
+      if (this.quizClock[quiz.id]?.expired && this.quizQuestionIds(quiz).includes(blockId)) return true;
+    }
+    return false;
   }
 
   // The choices of a question scored by choice, with their points, or null
@@ -389,7 +531,7 @@ export class Runtime {
     if (this.conditionsPass(t.conditions, t.conditionLogic ?? 'and')) { e.steps.push({ triggerId: t.id, result: 'ran' }); return; }
     const failed = t.conditions.map((c, index) => ({ c, index })).filter(({ c }) => !this.conditionsPass([c])).map(({ c, index }) => ({
       index,
-      saw: c.blockId ? this.getBlockState(c.blockId) : c.score ? (this.scoreSet ? this.lastScore : 0) : (this.snapshot.variables[c.variableId] ?? null)
+      saw: c.blockId ? this.getBlockState(c.blockId) : c.score ? (this.scoreOf(c.quizId) ?? 0) : (this.snapshot.variables[c.variableId] ?? null)
     }));
     e.steps.push({ triggerId: t.id, result: 'conditions', failed });
   }
@@ -457,6 +599,7 @@ export class Runtime {
     if (!this.order.length) this.order = [project.slides[0].id];
     this.bankDraw = draws;
     this.gradedIds = null;
+    this.quizIdCache = {};
   }
 
   // Slides in the order a learner sees them.
@@ -533,7 +676,8 @@ export class Runtime {
     this.answers[blockId] = correct;
     if (typeof points === 'number') this.earned[blockId] = points; else delete this.earned[blockId];
     this.emit();
-    if (this.project.completion?.autoScore) this.recomputeAutoScore();
+    // A question outside the quiz the course reports leaves its score alone.
+    if (this.project.completion?.autoScore && (!reportedQuiz(this.project) || this.scoredIds().includes(blockId))) this.recomputeAutoScore();
   }
 
   // A survey answer: sent to the LMS as a neutral interaction. Not scored,
@@ -586,6 +730,7 @@ export class Runtime {
   attemptsExhausted(blockId: string): boolean {
     // In review every question is read only and shows its right answer.
     if (this.reviewInfo()) return true;
+    if (this.inExpiredQuiz(blockId)) return true;
     const max = this.maxAttemptsFor(blockId);
     return max > 0 && (this.attempts[blockId] ?? 0) >= max;
   }
@@ -595,14 +740,28 @@ export class Runtime {
   // they work through the course rather than starting at 100.
   // Submit results: score the quiz now from the latest answers, whether or
   // not the course scores as the learner goes.
-  submitResults(): void {
+  submitResults(quizId?: string): void {
+    const quiz = this.quizById(quizId);
+    if (quiz) {
+      // One quiz: it is finished and its clock stops. The course score
+      // follows only when this is the quiz the course reports.
+      this.quizSubmitted.add(quiz.id);
+      this.stopQuizClock(quiz.id);
+      const reported = reportedQuiz(this.project);
+      if (!reported || reported.id === quiz.id) this.recomputeAutoScore();
+      this.emit();
+      return;
+    }
+    const reported = reportedQuiz(this.project);
+    if (reported) { this.quizSubmitted.add(reported.id); this.stopQuizClock(reported.id); }
     this.recomputeAutoScore();
   }
 
   // The learner's result on each graded question, in the learner's slide
   // order, for review and print. Slides a bank draw left out are not listed.
-  questionResults(): QuestionResult[] {
-    const ids = new Set(gradedBlockIds(this.project, new Set(this.order)));
+  questionResults(quizId?: string): QuestionResult[] {
+    const quiz = this.quizById(quizId);
+    const ids = new Set(quiz ? this.quizQuestionIds(quiz) : gradedBlockIds(this.project, new Set(this.order)));
     const out: QuestionResult[] = [];
     for (const slideId of this.order) {
       const slide = this.project.slides.find((s) => s.id === slideId);
@@ -617,8 +776,8 @@ export class Runtime {
   }
 
   // Review results: walk the question slides read only, then come back.
-  startReview(depth = 0): void {
-    const slides = [...new Set(this.questionResults().map((q) => q.slideId))];
+  startReview(depth = 0, quizId?: string): void {
+    const slides = [...new Set(this.questionResults(quizId).map((q) => q.slideId))];
     if (!slides.length) return;
     // Hold on to every answered question's learner state, the slide being
     // left included, so the questions show their answers.
@@ -638,8 +797,7 @@ export class Runtime {
   }
 
   private recomputeAutoScore(): void {
-    if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
-    if (this.gradedIds.length === 0) return;
+    if (this.scoredIds().length === 0) return;
     // Points earned over points possible. With no questions scored by choice
     // every question is worth the same, so this is the share answered right.
     const { score, max } = this.points();
@@ -703,8 +861,24 @@ export class Runtime {
       ...(this.scoreSet ? { score: this.lastScore } : {}),
       ...(Object.keys(this.answers).length ? { answers: { ...this.answers } } : {}),
       ...(Object.keys(this.attempts).length ? { attempts: { ...this.attempts } } : {}),
-      ...(Object.keys(this.earned).length ? { points: { ...this.earned } } : {})
+      ...(Object.keys(this.earned).length ? { points: { ...this.earned } } : {}),
+      ...this.quizResume()
     };
+  }
+
+  private quizResume(): { quizzes?: ResumeState['quizzes'] } {
+    const out: NonNullable<ResumeState['quizzes']> = {};
+    const now = Date.now();
+    for (const quiz of this.project.quizzes ?? []) {
+      const c = this.quizClock[quiz.id];
+      const submitted = this.quizSubmitted.has(quiz.id);
+      if (!c && !submitted) continue;
+      out[quiz.id] = {
+        ms: c ? Math.round(c.ms + (c.since != null ? Math.max(0, now - c.since) : 0)) : 0,
+        ...(c?.done ? { done: true } : {}), ...(c?.expired ? { expired: true } : {}), ...(submitted ? { submitted: true } : {})
+      };
+    }
+    return Object.keys(out).length ? { quizzes: out } : {};
   }
 
   // The small, position-based form the player stores (see CompactResume).
@@ -729,6 +903,13 @@ export class Runtime {
     if (this.scoreSet) out.sc = this.lastScore;
     if (this.bankDraw.length) out.bk = this.bankDraw.map((ids) => ids.map((id) => slides.findIndex((s) => s.id === id)));
     if (Object.keys(rich.variables).length) out.vr = rich.variables;
+    // Quiz clocks by quiz position: [ms used, 1 done + 2 expired + 4 submitted + 8 clock started].
+    if (rich.quizzes) {
+      out.qz = (this.project.quizzes ?? []).map((q) => {
+        const z = rich.quizzes![q.id];
+        return z ? [z.ms, (z.done ? 1 : 0) + (z.expired ? 2 : 0) + (z.submitted ? 4 : 0) + (this.quizClock[q.id] ? 8 : 0)] : [0, 0];
+      });
+    }
     return out;
   }
 
@@ -766,7 +947,11 @@ export class Runtime {
         ...(typeof input.sc === 'number' ? { score: input.sc } : {}),
         answers,
         attempts,
-        points
+        points,
+        ...(input.qz && input.qz.length === (this.project.quizzes?.length ?? 0) ? {
+          quizzes: Object.fromEntries((this.project.quizzes ?? []).map((q, i) => [q.id, input.qz![i]] as const).filter(([, z]) => z[1] > 0)
+            .map(([id, z]) => [id, { ms: z[0], done: Boolean(z[1] & 1), expired: Boolean(z[1] & 2), submitted: Boolean(z[1] & 4), clock: Boolean(z[1] & 8) }]))
+        } : {})
       };
     } else {
       state = input;
@@ -781,6 +966,13 @@ export class Runtime {
     if (state.answers) this.answers = { ...state.answers };
     if (state.attempts) this.attempts = { ...state.attempts };
     if (state.points) this.earned = { ...state.points };
+    // A clock that was running picks up where it stopped, from now.
+    for (const [id, z] of Object.entries(state.quizzes ?? {})) {
+      if (!this.quizById(id)) continue;
+      if (z.submitted) this.quizSubmitted.add(id);
+      const hadClock = (z as { clock?: boolean }).clock ?? (z.ms > 0 || z.done || z.expired);
+      if (hadClock) this.quizClock[id] = { ms: z.ms, since: z.done || z.expired ? null : Date.now(), done: Boolean(z.done || z.expired), expired: Boolean(z.expired) };
+    }
     if (state.slideId && this.project.slides.some((s) => s.id === state.slideId)) {
       this.enterSlide(state.slideId);
     } else {
@@ -880,6 +1072,8 @@ export class Runtime {
     }
     this.viewedSlideIds.add(slideId);
     this.slideEnteredAt = Date.now();
+    this.timeUpQuiz = null;
+    this.quizClocksOnEnter(slideId);
     // Player button gating resets on each slide visit.
     this.playerButtons = { next: true, back: true, submit: true };
     this.playerButtonsHidden = { next: false, back: false, submit: false };
@@ -1753,7 +1947,7 @@ export class Runtime {
         const match = this.getBlockState(c.blockId) === (c.blockState ?? 'visited');
         return (c.operator ?? 'eq') === 'ne' ? !match : match;
       }
-      const actual = c.builtIn ? this.builtInValue(c.builtIn) : c.score ? (this.scoreSet ? this.lastScore : 0) : this.snapshot.variables[c.variableId];
+      const actual = c.builtIn ? this.builtInValue(c.builtIn) : c.score ? (this.scoreOf(c.quizId) ?? 0) : this.snapshot.variables[c.variableId];
       const expected = c.value !== undefined ? c.value : c.equals;
       const s = (v: unknown) => String(v ?? '').toLowerCase();
       switch (c.operator ?? 'eq') {
@@ -1798,14 +1992,37 @@ export class Runtime {
     }
   }
 
+  // Start one quiz over and leave the others as they are.
+  private resetOneQuiz(quiz: Quiz): void {
+    const ids = this.quizQuestionIds(quiz);
+    for (const id of ids) {
+      delete this.answers[id]; delete this.earned[id]; delete this.attempts[id];
+      delete this.kept[id]; delete this.answerKept[id];
+    }
+    for (const slideId of quiz.slideIds) {
+      delete this.questionAnswers[slideId]; delete this.slideDrops[slideId]; delete this.slideMemory[slideId];
+    }
+    delete this.quizClock[quiz.id];
+    this.quizSubmitted.delete(quiz.id);
+    if (this.timeUpQuiz === quiz.id) this.timeUpQuiz = null;
+    this.review = null;
+    this.hotspotPoint = null;
+    this.lastCorrect = false;
+    // The course score: gone when nothing it counts is answered any more.
+    if (!this.scoredIds().some((id) => id in this.answers)) { this.lastScore = 0; this.scoreSet = false; }
+    else if (this.project.completion?.autoScore) this.recomputeAutoScore();
+    this.emit();
+  }
+
   // A results block's buttons: Review, Retry (reset results, then the first
   // question) and Print, run as one learner event.
-  resultsButton(kind: 'review' | 'retry' | 'print'): void {
-    if (kind === 'review') this.applyAction({ type: 'reviewResults' }, 0);
-    else if (kind === 'print') this.applyAction({ type: 'printResults' }, 0);
+  resultsButton(kind: 'review' | 'retry' | 'print', quizId?: string): void {
+    const q = this.quizById(quizId) ? { quizId } : {};
+    if (kind === 'review') this.applyAction({ type: 'reviewResults', ...q }, 0);
+    else if (kind === 'print') this.applyAction({ type: 'printResults', ...q }, 0);
     else {
-      const first = this.questionResults()[0]?.slideId;
-      this.applyAction({ type: 'resetQuiz' }, 0);
+      const first = this.questionResults(quizId)[0]?.slideId;
+      this.applyAction({ type: 'resetQuiz', ...q }, 0);
       if (first) this.enterSlide(first, 0);
     }
     this.emit();
@@ -1977,7 +2194,11 @@ export class Runtime {
         this.gradeQuestion(depth + 1);
         break;
       case 'resetQuiz':
+        if (this.quizById(action.quizId)) { this.resetOneQuiz(this.quizById(action.quizId)!); break; }
         // Start the quiz over: no answers, no attempts used, no score yet.
+        this.quizClock = {};
+        this.quizSubmitted = new Set();
+        this.timeUpQuiz = null;
         this.answers = {};
         this.earned = {};
         this.attempts = {};
@@ -1994,10 +2215,10 @@ export class Runtime {
         this.emit();
         break;
       case 'submitResults':
-        this.submitResults();
+        this.submitResults(action.quizId);
         break;
       case 'reviewResults':
-        this.startReview(depth);
+        this.startReview(depth, action.quizId);
         break;
       case 'printResults':
         // Printing needs the page, which the Player owns.

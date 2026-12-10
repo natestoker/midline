@@ -53,11 +53,13 @@ eq('contrast: Variables panel, light', await contrastOnly('.sidebar-right'), [])
 await page.evaluate(() => window.__forgeStore.getState().mutate((p) => {
   const ids = p.slides.slice(1, 4).map((s) => s.id);
   p.banks = [{ id: 'bk', name: 'Practice', slideIds: ids, draw: 0, shuffle: false, groups: [{ id: 'g1', name: 'Easy', slideIds: ids.slice(0, 2), draw: 1 }] }];
+  // A timed quiz with its own pass mark, so the Quizzes scan sees every row.
+  p.quizzes = [{ id: 'qz', name: 'Final exam', slideIds: ids, passingScore: 70, timeLimit: 600, resultSlideId: ids[0] }];
 }));
 await page.getByRole('button', { name: 'Course', exact: true }).click();
 await page.waitForSelector('.cs-root');
 eq('axe: Course settings Theme, light', await axeViolations(page, '.cs-root'), []);
-for (const sec of ['Player', 'Resources', 'Glossary', 'Question banks']) {
+for (const sec of ['Player', 'Resources', 'Glossary', 'Question banks', 'Quizzes']) {
   await page.locator('.cs-nav-item', { hasText: sec }).click();
   await page.waitForTimeout(200);
   // axe reads the live-preview caption against the white dialog behind the

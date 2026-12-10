@@ -189,7 +189,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource' | 'scene';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource' | 'scene' | 'quiz';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -221,10 +221,10 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   sendEmail: { verb: 'send email to', icon: 'mail', group: G_NAV, params: ['email'] },
   completeCourse: { verb: 'complete course', icon: 'circle-check', group: G_NAV, params: [] },
   exitCourse: { verb: 'exit course', icon: 'log-out', group: G_NAV, params: [] },
-  submitResults: { verb: 'submit results', icon: 'circle-check', group: G_VARS, params: [] },
-  reviewResults: { verb: 'review results', icon: 'eye', group: G_VARS, params: [] },
-  resetQuiz: { verb: 'reset results', icon: 'rotate-ccw', group: G_VARS, params: [] },
-  printResults: { verb: 'print results', icon: 'file-text', group: G_VARS, params: [] },
+  submitResults: { verb: 'submit results', icon: 'circle-check', group: G_VARS, params: ['quiz'] },
+  reviewResults: { verb: 'review results', icon: 'eye', group: G_VARS, params: ['quiz'] },
+  resetQuiz: { verb: 'reset results', icon: 'rotate-ccw', group: G_VARS, params: ['quiz'] },
+  printResults: { verb: 'print results', icon: 'file-text', group: G_VARS, params: ['quiz'] },
   markCorrect: { verb: "mark this slide's question correct", icon: 'circle-check', group: G_VARS, params: [] },
   markIncorrect: { verb: "mark this slide's question incorrect", icon: 'x', group: G_VARS, params: [] },
   submitQuestion: { verb: "submit this slide's question", icon: 'circle-check', group: G_VARS, params: [] },
@@ -475,6 +475,12 @@ export function TriggersPanel() {
         const sc = project.scenes?.find((x) => x.id === id);
         return sc ? { text: sc.name } : { text: 'deleted scene', deleted: true };
       }
+      case 'quiz': {
+        const id = anyA.quizId as string | undefined;
+        if (!id) return { text: 'of every question', empty: !project.quizzes?.length };
+        const qz = project.quizzes?.find((x) => x.id === id);
+        return qz ? { text: `of ${qz.name}` } : { text: 'deleted quiz', deleted: true };
+      }
       case 'lightbox': {
         const id = anyA.slideId as string;
         if (!id) return { text: 'choose…', empty: true };
@@ -543,7 +549,9 @@ export function TriggersPanel() {
     const bi = c.builtIn ? builtInDef(c.builtIn) : undefined;
     if (c.builtIn && !bi) return { text: 'unknown built-in', bad: true };
     if (!v && !c.score && !bi) return { text: c.variableId ? 'deleted variable' : 'choose variable…', bad: true };
-    const vname = bi ? bi.name : c.score ? 'Quiz score' : variableLabel(project, v!);
+    const cq = c.score && c.quizId ? project.quizzes?.find((x) => x.id === c.quizId) : undefined;
+    if (c.score && c.quizId && !cq) return { text: 'deleted quiz', bad: true };
+    const vname = bi ? bi.name : c.score ? (cq ? `${cq.name} score` : 'Quiz score') : variableLabel(project, v!);
     const op = c.operator ?? 'eq';
     const opLabel = OPERATORS.find((o) => o.value === op)?.label ?? op;
     const val = (x: VariableValue | undefined) => (typeof x === 'string' ? `"${x}"` : String(x ?? ''));
@@ -685,7 +693,7 @@ export function TriggersPanel() {
         const bi = c.builtIn ? builtInDef(c.builtIn) : undefined;
         const variable = bi ? ({ id: '', name: bi.name, type: bi.type, defaultValue: bi.type === 'number' ? 0 : bi.type === 'boolean' ? false : '' } as Variable)
           : c.score ? ({ id: '', name: 'Quiz score', type: 'number', defaultValue: 0 } as Variable) : variables.find((v) => v.id === c.variableId);
-        const subject = c.builtIn ? `bi:${c.builtIn}` : c.score ? 'score:' : c.blockId ? `blk:${c.blockId}` : `var:${c.variableId}`;
+        const subject = c.builtIn ? `bi:${c.builtIn}` : c.score ? `score:${c.quizId ?? ''}` : c.blockId ? `blk:${c.blockId}` : `var:${c.variableId}`;
         return (
           <Tray title="Edit condition" onClose={close}>
             <div className="tp-form">
@@ -694,7 +702,8 @@ export function TriggersPanel() {
                 value={subject}
                 options={[
                   ...(c.variableId || c.blockId || c.score || c.builtIn ? [] : [{ value: 'var:', label: 'Choose…' }]),
-                  { value: 'score:', label: 'Quiz score (percent)' },
+                  { value: 'score:', label: project.quizzes?.length ? 'Course score (percent)' : 'Quiz score (percent)' },
+                  ...(project.quizzes ?? []).map((qz) => ({ value: `score:${qz.id}`, label: `${qz.name} score (percent)` })),
                   ...variables.map((v) => ({ value: `var:${v.id}`, label: variableLabel(project, v) })),
                   ...BUILT_INS.map((b) => ({ value: `bi:${b.name}`, label: `${b.name}: ${b.label}` })),
                   ...blocks.map(({ block, layerName }) => ({ value: `blk:${block.id}`, label: `state of ${blockLabel(block)} (${layerName})` }))
@@ -702,14 +711,15 @@ export function TriggersPanel() {
                 onChange={(raw) => edit(t.id, (x) => {
                   const cc = x.conditions[ci];
                   cc.score = undefined;
+                  delete cc.quizId;
                   delete cc.builtIn;
                   if (raw.startsWith('bi:')) {
                     const def = builtInDef(raw.slice(3));
                     cc.builtIn = raw.slice(3); cc.variableId = ''; cc.blockId = undefined; cc.blockState = undefined;
                     cc.operator = def?.type === 'number' ? 'gte' : 'eq';
                     cc.value = def?.type === 'number' ? 0 : def?.type === 'boolean' ? true : ''; cc.value2 = undefined; delete cc.equals;
-                  } else if (raw === 'score:') {
-                    cc.score = true; cc.variableId = ''; cc.blockId = undefined; cc.blockState = undefined;
+                  } else if (raw.startsWith('score:')) {
+                    cc.score = true; if (raw.length > 6) cc.quizId = raw.slice(6); cc.variableId = ''; cc.blockId = undefined; cc.blockState = undefined;
                     cc.operator = 'gte'; cc.value = 80; cc.value2 = undefined; delete cc.equals;
                   } else if (raw.startsWith('blk:')) {
                     cc.blockId = raw.slice(4); cc.blockState = cc.blockState ?? 'visited'; cc.variableId = '';
@@ -779,7 +789,7 @@ export function TriggersPanel() {
           label: cap(ACTIONS[k].verb), icon: ACTIONS[k].icon, group: ACTIONS[k].group, selected: current === k,
           pick: () => {
             edit(t.id, (x) => { x.actions[idx] = newAction(k); });
-            const first = ACTIONS[k].params[0];
+            const first = ACTIONS[k].params.filter((p) => p !== 'quiz' || project.quizzes?.length)[0];
             setOpen(first ? { tid: t.id, field: `ap:${first}`, i: idx } : null);
           }
         })));
@@ -813,6 +823,11 @@ export function TriggersPanel() {
           return list('Choose scene', (project.scenes ?? []).map((sc) => ({
             label: sc.name, icon: 'library', selected: anyA.sceneId === sc.id, pick: () => setAction(t.id, ai, { sceneId: sc.id })
           })), { note: 'No scenes yet. In the Slides panel, choose New scene to start one.' });
+        case 'quiz':
+          return list('Choose quiz', [
+            { label: 'Every question in the course', icon: 'list-checks', selected: !anyA.quizId, pick: () => edit(t.id, (x) => { delete (x.actions[ai] as { quizId?: string }).quizId; }) },
+            ...(project.quizzes ?? []).map((qz) => ({ label: qz.name, icon: 'timer', selected: anyA.quizId === qz.id, pick: () => setAction(t.id, ai, { quizId: qz.id }) }))
+          ], { note: 'Set up quizzes in Course settings, Quizzes.' });
         case 'lightbox':
           return list('Choose lightbox', project.slides.filter((s) => s.lightbox).map((s) => ({
             label: s.name, icon: 'maximize', selected: anyA.slideId === s.id, pick: () => setAction(t.id, ai, { slideId: s.id })
@@ -1136,7 +1151,7 @@ export function TriggersPanel() {
                     <span className="tp-word">{ai ? 'AND' : 'THEN'}</span>
                     <div className="tp-chips">
                       <Chip icon={def.icon} strong active={isOpen(t.id, 'actType', ai)} onClick={() => toggleOpen(t.id, 'actType', ai)}>{def.verb}</Chip>
-                      {def.params.map((p) => {
+                      {def.params.filter((p) => p !== 'quiz' || project.quizzes?.length || (a as { quizId?: string }).quizId).map((p) => {
                         const pt = paramText(t, a, p);
                         return (
                           <Chip

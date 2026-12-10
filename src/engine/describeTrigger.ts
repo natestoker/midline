@@ -70,7 +70,8 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
   if (c.blockId) {
     return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
   }
-  const subject = c.builtIn ? c.builtIn : c.score ? 'the score' : varName(c.variableId);
+  const quiz = c.score && c.quizId ? project.quizzes?.find((q) => q.id === c.quizId) : undefined;
+  const subject = c.builtIn ? c.builtIn : c.score ? (c.quizId ? `the score of ${quiz ? quiz.name : 'a deleted quiz'}` : 'the score') : varName(c.variableId);
   switch (c.operator ?? 'eq') {
     case 'eq': return `${subject} is ${quote(value)}`;
     case 'ne': return `${subject} is not ${quote(value)}`;
@@ -92,6 +93,7 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
 export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
   const { blockName, layerName, slideName, sceneName, varName } = makeNames(slide, project);
 
+  const quizWords = (id?: string): string => (id ? ` of ${project.quizzes?.find((q) => q.id === id)?.name ?? 'a deleted quiz'}` : '');
   const action = (a: Action): string => {
     switch (a.type) {
       case 'showLayer': return `show layer ${layerName(a.layerId)}`;
@@ -118,10 +120,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'sendEmail': return a.to?.trim() ? `start an email to ${a.to.trim()}${a.subject ? ` with the subject "${a.subject}"` : ''}` : 'start an email (no address set)';
       case 'completeCourse': return 'complete the course';
       case 'exitCourse': return 'exit the course';
-      case 'resetQuiz': return 'reset the results';
-      case 'submitResults': return 'submit the results';
-      case 'reviewResults': return 'review the results';
-      case 'printResults': return 'print the results';
+      case 'resetQuiz': return `reset the results${quizWords(a.quizId)}`;
+      case 'submitResults': return `submit the results${quizWords(a.quizId)}`;
+      case 'reviewResults': return `review the results${quizWords(a.quizId)}`;
+      case 'printResults': return `print the results${quizWords(a.quizId)}`;
       case 'markCorrect': return "mark this slide's question correct";
       case 'markIncorrect': return "mark this slide's question incorrect";
       case 'submitQuestion': return "submit this slide's question";

@@ -3389,3 +3389,37 @@ Drag and drop options.
   question check flags two items that belong on a target that holds one.
 - Not done yet: the options are not written to or read from a .story
   (their XML is not known); the export says so.
+
+# 0.2.55-alpha
+
+Several quizzes and a quiz timer.
+
+- Course settings has a Quizzes page. A quiz is a set of question slides
+  scored together, with its own pass mark, so a course can hold a pretest
+  and a final exam and keep them apart. With no quizzes a course works as
+  before: one score over every question.
+- A results card can show one quiz, and its Review, Retry and Print
+  buttons then work on that quiz alone. The submit, review, reset and
+  print results actions and the score condition can each name a quiz, and
+  text can read one with `%Quiz1.ScorePercent%`, `PassPercent`,
+  `ScorePoints`, `PassPoints` and `MaxPoints` (the Quizzes page shows the
+  name to use).
+- "The score sent to the LMS" picks the quiz that decides the reported
+  score and pass or fail. Answers in the other quizzes leave it alone.
+- A quiz can be timed. The clock starts on the first of its slides and
+  shows in the player (time left, time used, time used out of the limit,
+  or hidden: Course settings, Player). When it runs out the quiz's
+  questions lock, anything unanswered counts as wrong, the learner goes to
+  the slide you chose, and "time is up" is shown and spoken. One minute
+  left is spoken once. The clock is saved with the learner's progress.
+- The clock's wording is in all seven player languages.
+- Storyline: a file with several quizzes or a timed quiz opens with a quiz
+  for each, with its slides, pass mark, time limit and result slide.
+  Saving writes the reported quiz, timed when it is; other quizzes are
+  listed in the report.
+- Publish checks flag a quiz with no questions, a timed quiz with nowhere
+  to go, and a results card or LMS setting that names a deleted quiz.
+- Not done yet: more than one quiz in a saved .story, the timer's start
+  setting, and Storyline's player timer format. A time limit has no way
+  for a learner to ask for more time.
+
