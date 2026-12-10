@@ -3297,3 +3297,25 @@ Motion paths: curve, freeform and Storyline's path options.
 - Fix: since 0.2.47 the Insert tab no longer fit at 1280 px. Survey
   question and Likert scale now share a Survey menu, and Marker sits
   under Text Entry.
+
+# 0.2.51-alpha
+
+Scrolling panels.
+
+- Insert > Panels > Scrolling panel adds a box whose content runs past its
+  bottom edge. Learners scroll it with the mouse wheel, by dragging on a
+  touch screen, or with the arrow keys, Page Up/Down, Home and End once it
+  has focus. It is announced as a region named for the panel.
+- Any group can become one: tick Scrolling panel in its properties, then
+  make the box shorter than what it holds. The items inside keep their own
+  size. Panel fill and Panel border set the background and outline.
+- In the editor the panel is clipped to its box, with a scroll bar hint.
+  While it is selected, what sits past the bottom edge shows faintly.
+- Fix: click triggers on an object inside a group never fired in the
+  player, and a group hid everything inside it from screen readers. A
+  grouped object with a click trigger now takes clicks, Enter and Space,
+  and each item in a group is exposed or hidden on its own.
+- Save as Storyline writes a scrolling panel's items at full length and
+  says so in the report: Storyline's scrolling panel XML is not known yet.
+  Open Storyline still marks a Storyline scrolling panel with an outline.
+- Tabs moved into the new Panels menu on the Insert tab.

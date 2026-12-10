@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -1857,6 +1857,11 @@ function noteXml(notes: string | undefined): string {
 async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
   let out = '';
   const blocks = flatBlocks(layer.blocks).filter((b) => !(b.type === 'audio'));
+  // Storyline's scrolling panel XML is not known yet, so a scrolling panel is
+  // written as its items at full length, past the bottom of the box.
+  for (const b of layer.blocks) {
+    if (b.type === 'group' && (b.props as GroupProps).scroll) warn(ctx, `"${b.name ?? 'Scrolling panel'}" is saved as its items at full length; select them in Storyline and use Insert > Scrolling Panel to scroll them again`);
+  }
   let z = 0;
   if (backdrop) {
     const src = await backgroundPng(backdrop, ctx.w, ctx.h);

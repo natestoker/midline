@@ -245,11 +245,13 @@ export interface CodeProps {
 
 export interface GroupProps {
   blocks: Block[];
+  // Scrolling panel, as in Storyline: the group's box is a viewport and the
+  // learner scrolls its children vertically. Children keep their own sizes.
+  scroll?: boolean;
+  panelFill?: string;
+  panelBorder?: string;
 }
 
-// Fill-in-the-blank: a prompt (use ___ to show the blank) and an input the
-// learner types into; scored against acceptable answers on Check. Sets
-// fb_{blockId}_correct like MC's variable.
 // A marker, as in Storyline: a small round icon that opens a label (title
 // and text) beside it, on click or on hover. The block's box is the icon;
 // the label floats outside it. Opening it sets mk_{blockId}_done.
@@ -284,6 +286,9 @@ export interface LikertProps {
   message?: string;
 }
 
+// Fill-in-the-blank: a prompt (use ___ to show the blank) and an input the
+// learner types into; scored against acceptable answers on Check. Sets
+// fb_{blockId}_correct like MC's variable.
 export interface FillBlankProps {
   question: string;
   correctAnswers: string[]; // any match passes

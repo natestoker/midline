@@ -4921,3 +4921,20 @@ label.cs-line { cursor: default; }
 .focus-order-btn:hover:not(:disabled) { background: var(--border); color: var(--text); }
 .focus-order-btn:disabled { opacity: .35; cursor: default; }
 .focus-order-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Scrolling panel (a group with scroll on). */
+.scroll-panel {
+  width: 100%; height: 100%;
+  overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+  scrollbar-width: thin;
+}
+.scroll-panel:focus-visible { outline: 2px solid var(--accent, #1fa871); outline-offset: 2px; }
+.scroll-panel-canvas { border-radius: var(--r-md); }
+.scroll-panel-canvas.open { outline: 1px dashed var(--accent, #1fa871); outline-offset: 0; }
+.scroll-panel-bar {
+  position: absolute; top: 2px; right: 2px; bottom: 2px; width: 6px;
+  border-radius: var(--r-md); background: rgba(127, 127, 127, 0.2);
+}
+.scroll-panel-bar > div { width: 100%; border-radius: var(--r-md); background: rgba(127, 127, 127, 0.6); }

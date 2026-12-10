@@ -631,7 +631,6 @@ export function createDemoProject(): Project {
 }
 
 // True / false preset: a single-answer multiple choice with two choices,
-// True marked correct. Used by Insert > True/False and command search.
 // A survey question: pick one, no right answer, not scored.
 export function makeSurvey(b: Block): void {
   const p = b.props as MultipleChoiceProps;
@@ -645,6 +644,29 @@ export function makeSurvey(b: Block): void {
   b.name = 'Survey';
 }
 
+// A scrolling panel: a group with scroll on, holding a long text block that
+// runs past the bottom of the box. Used by Insert > Panels > Scrolling panel.
+export function makeScrollPanel(b: Block): void {
+  const text = createBlock('text', 16, 12);
+  text.w = 448;
+  text.h = 400;
+  text.name = 'Panel text';
+  const paras = [
+    'A scrolling panel holds more than fits in its box. Learners scroll it with the mouse wheel, by dragging on a touch screen, or with the arrow keys once it has focus.',
+    'Double-click the panel to edit what is inside it. Anything you place below the bottom edge is reached by scrolling.',
+    'Resize the box to change how much shows at once. The items inside keep their own size.',
+    'Triggers on items inside the panel work as they do anywhere else on the slide.'
+  ];
+  (text.props as { html: string; fontSize: number }).html = paras.map((t) => `<p>${t}</p>`).join('');
+  (text.props as { fontSize: number }).fontSize = 22;
+  b.w = 480;
+  b.h = 300;
+  b.name = 'Scrolling panel';
+  b.props = { blocks: [text], scroll: true, panelFill: '#ffffff', panelBorder: '#c9d1cc' };
+}
+
+// True/False: a two-choice multiple choice with True marked correct. Used by
+// Insert > True/False and command search.
 export function makeTrueFalse(b: Block): void {
   const t = uid('ch');
   const f = uid('ch');

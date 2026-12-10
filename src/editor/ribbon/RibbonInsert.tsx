@@ -1,4 +1,4 @@
-import { makeSurvey, makeTrueFalse } from '../../schema/factory';
+import { makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -273,7 +273,10 @@ export function RibbonInsert() {
       <div className="ribbon-group">
         <div className="ribbon-items">
           <div className="rbn-grid3">
-            <MBtn icon="tabs" label="Tabs" onClick={() => addBlock('tabs')} />
+            <MenuBtn icon="tabs" label="Panels" items={[
+              { label: 'Tabs', onClick: () => addBlock('tabs') },
+              { label: 'Scrolling panel', onClick: () => addBlock('group', makeScrollPanel) }
+            ]} />
             <MBtn icon="statement" label="Statement" onClick={() => addBlock('statement')} />
             <MBtn icon="progress" label="Progress" onClick={() => addBlock('progress')} />
             <MBtn icon="timer" label="Timer" onClick={() => addBlock('timer')} />
