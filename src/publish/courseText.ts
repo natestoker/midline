@@ -290,3 +290,27 @@ export function applyTranslations(project: Project, translations: Map<string, st
   }
   return { applied, missing };
 }
+
+// ---------- spelling ----------
+
+// Words typed twice in a row ("the the"), which a browser's spell checker
+// lets through. Numbers and single letters are skipped ("1 1", "a a" in a
+// list). Rich text is read as words, without its tags.
+export interface RepeatedWord { unit: TextUnit; word: string; snippet: string }
+export function repeatedWords(units: TextUnit[]): RepeatedWord[] {
+  const out: RepeatedWord[] = [];
+  for (const u of units) {
+    // Block tags end a line, so the last word of one paragraph and the
+    // first of the next are not a repeat; inline tags just go.
+    const plain = u.format === 'html'
+      ? u.text.replace(/<(script|style|math)[\s\S]*?<\/\1>/gi, ' ').replace(/<\/(p|div|li|h[1-6]|td|th)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+      : u.text;
+    const re = /(?<![\p{L}\p{N}])(\p{L}{2,})[ \t\u00A0]+\1(?![\p{L}\p{N}])/giu;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(plain))) {
+      const at = m.index;
+      out.push({ unit: u, word: m[1], snippet: plain.slice(Math.max(0, at - 30), at + m[0].length + 30).replace(/\s+/g, ' ').trim() });
+    }
+  }
+  return out;
+}

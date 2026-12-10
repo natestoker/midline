@@ -23,6 +23,7 @@ import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TranslateDialog } from './TranslateDialog';
+import { SpellingDialog } from './SpellingDialog';
 import { CourseReport } from './CourseReport';
 import { CommandPalette } from './CommandPalette';
 import { Toast } from './Toast';
@@ -134,6 +135,13 @@ export function App() {
         ui.setTool(ui.tool === want ? null : want);
         return;
       }
+      // F7: spelling, as in Storyline and Office.
+      if (e.key === 'F7' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        const ui = useUiStore.getState();
+        ui.setTool(ui.tool === 'spelling' ? null : 'spelling');
+        return;
+      }
       // Shift+? opens the keyboard shortcuts list.
       if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
@@ -224,6 +232,7 @@ export function App() {
       <ReplaceFontsDialog />
       <ShortcutsDialog />
       <TranslateDialog />
+      <SpellingDialog />
       <CourseReport />
       <CommandPalette />
       <StoryImportReport />

@@ -21,6 +21,7 @@ export function DragDropRuntime({ block, runtime }: RuntimeRendererProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const locked = runtime.attemptsExhausted(block.id);
   const qid = useId();
+  const howId = useId();
   // Keyboard path: Enter or Space picks an item up, then a Place button on the
   // zone you want drops it. Dragging with a pointer works as before.
   const [picked, setPicked] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function DragDropRuntime({ block, runtime }: RuntimeRendererProps) {
     if (!item || !pickable) return;
     const next = picked === itemId ? null : itemId;
     setPicked(next);
-    setNote(next ? `${item.text} picked up. Choose a place for it.` : `${item.text} put down.`);
+    setNote(next ? `${item.text} picked up. Choose a place for it, or press Escape.` : `${item.text} put down.`);
   };
 
   const startDrag = (e: React.PointerEvent, itemId: string) => {
@@ -145,6 +146,7 @@ export function DragDropRuntime({ block, runtime }: RuntimeRendererProps) {
       aria-label={`${i.text}, in ${zoneLabel(placement[i.id] ?? 'bank')}`}
       onPointerDown={(e) => startDrag(e, i.id)}
       onKeyDown={(e) => {
+        if (e.key === 'Escape' && picked === i.id) { e.preventDefault(); e.stopPropagation(); togglePick(i.id); return; }
         if (!pickable || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         togglePick(i.id);
@@ -159,17 +161,30 @@ export function DragDropRuntime({ block, runtime }: RuntimeRendererProps) {
     ) : null;
 
   return (
-    <div className="dd-block live" ref={rootRef} role="group" aria-labelledby={qid} onClick={(e) => e.stopPropagation()}>
+    <div
+      className="dd-block live" ref={rootRef} role="group" aria-labelledby={qid} aria-describedby={pickable ? howId : undefined}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // Escape anywhere in the question puts a picked-up item back down
+        // and returns focus to it, like Storyline's accessible drag and drop.
+        if (e.key !== 'Escape' || !picked) return;
+        e.preventDefault(); e.stopPropagation();
+        const id = picked;
+        togglePick(id);
+        window.setTimeout(() => rootRef.current?.querySelector<HTMLElement>(`[data-dd-item="${id}"]`)?.focus({ preventScroll: true }), 30);
+      }}
+    >
       <p className="dd-question" id={qid}>{props.question}</p>
+      <p className="sr-only" id={howId}>Drag and drop. Press Enter or Space on an item to pick it up, then choose a Place button for where it goes. Escape puts it down again.</p>
       <div className="sr-only" role="status" aria-live="polite">{result === null ? note : ''}</div>
       {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
-      <div className="dd-bank" data-zone="bank">
+      <div className="dd-bank" data-zone="bank" role="group" aria-label={`Item bank, ${bank.length} ${bank.length === 1 ? 'item' : 'items'}`}>
         {bank.length === 0 ? <span className="dd-bank-empty">All placed</span> : bank.map(renderItem)}
         {placeButton('bank')}
       </div>
       <div className="dd-targets">
         {props.targets.map((t) => (
-          <div key={t.id} className="dd-target" data-zone={t.id}>
+          <div key={t.id} className="dd-target" data-zone={t.id} role="group" aria-label={`${t.label}, ${inTarget(t.id).length} ${inTarget(t.id).length === 1 ? 'item' : 'items'}`}>
             <div className="dd-target-label">{t.label}</div>
             {placeButton(t.id)}
             <div className="dd-target-items">
