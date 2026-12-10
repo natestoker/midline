@@ -258,6 +258,10 @@ export interface FillBlankProps {
   // correctAnswers is ignored.
   numeric?: NumericRule;
   maxAttempts?: number;
+  // Word bank (Storyline's Word Bank question): when set, learners drag or
+  // pick a word into the blank instead of typing. The bank holds the first
+  // accepted answer plus these other words, shuffled.
+  wordBank?: string[];
 }
 
 export type NumericOp = 'eq' | 'ne' | 'between' | 'gt' | 'gte' | 'lt' | 'lte';

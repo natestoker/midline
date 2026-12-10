@@ -54,6 +54,15 @@ export function FillBlankProperties({ block, onUpdateProps }: PropertiesRenderer
             />
           </Field>
           <CheckboxInput label="Case sensitive" checked={props.caseSensitive ?? false} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.caseSensitive = v || undefined; })} />
+          <CheckboxInput label="Word bank (learners drag a word into the blank)" checked={Boolean(props.wordBank)} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.wordBank = v ? (p.wordBank ?? []) : undefined; })} />
+          {props.wordBank && (
+            <>
+              <Field label="Other words in the bank (one per line)">
+                <TextArea value={props.wordBank.join('\n')} rows={4} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.wordBank = v.split('\n'); })} />
+              </Field>
+              <p className="hint">The bank shows the first accepted answer and these words in a random order. Learners can drag a word or press it to place it.</p>
+            </>
+          )}
         </>
       )}
       <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.maxAttempts = v; })} />

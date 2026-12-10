@@ -3197,3 +3197,16 @@ Scoring by choice and feedback by choice.
 - Test course answers questions scored by choice both ways.
 - Save as Storyline warns that scoring and feedback by choice were not
   saved, because their Storyline XML is not known yet.
+
+# 0.2.46-alpha
+
+Word bank questions.
+
+- Fill in the blank has a Word bank option, like Storyline's Word Bank
+  question. Learners drag a word into the blank, or press a word (mouse or
+  keyboard) to place it. Pressing the blank empties it. The bank holds the
+  first accepted answer plus the author's other words, shuffled for each
+  visit.
+- It reports to the LMS as a choice interaction.
+- Opening a .story with a Word Bank form question (`whichWordIntr`) now
+  gives a word bank blank instead of a multiple choice block.
