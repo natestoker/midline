@@ -3479,3 +3479,9 @@ Captions from speech.
   is tested. Try it on a real recording before relying on it.
 - Not done yet: captions for audio on a layer other than the base layer,
   and word-by-word timing.
+
+# 0.2.58-alpha
+
+- A slide master lists the slides that use it, in the Slide inspector
+  (click one to go to it) and in the slide list's tooltip, like
+  Storyline's "find where a layout is used".
