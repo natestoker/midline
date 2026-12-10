@@ -4826,3 +4826,15 @@ label.cs-line { cursor: default; }
 .btn-block-ctl-label { min-width: 0; }
 .player-block.set-selected { outline: 3px solid var(--player-accent, #2f9e6e); outline-offset: 2px; border-radius: 6px; }
 .player-block.clickable[role="checkbox"]:focus-visible, .player-block.clickable[role="radio"]:focus-visible { outline: 2px solid var(--player-accent, #2f9e6e); outline-offset: 3px; }
+
+/* Slide inspector: Focus order list. */
+.focus-order-layer { margin-top: 8px; }
+.focus-order-head { font-size: var(--fs-sm); font-weight: 600; color: var(--text-soft); margin: 6px 0 4px; }
+.focus-order-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.focus-order-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: var(--r-sm); background: var(--well); }
+.focus-order-num { font-family: var(--font-mono, monospace); font-size: var(--fs-sm); color: var(--text-soft); min-width: 18px; text-align: right; }
+.focus-order-name { flex: 1; min-width: 0; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-order-btn { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--text-soft); cursor: pointer; }
+.focus-order-btn:hover:not(:disabled) { background: var(--border); color: var(--text); }
+.focus-order-btn:disabled { opacity: .35; cursor: default; }
+.focus-order-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

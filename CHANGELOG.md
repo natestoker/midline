@@ -3027,3 +3027,18 @@ Storyline gap.
   the first of each. The save report lists both.
 - Opening the result in Midline gives back the same exits: type, side,
   length and when the object leaves.
+
+# 0.2.35-alpha
+
+Custom focus order per slide, the eighth medium Storyline gap.
+
+- **Focus order** in the Slide inspector: turn on Custom focus order and
+  move objects earlier or later. Tab and screen readers then go through
+  each layer in that order. Objects added later come after the listed ones.
+- The player puts the objects in the page in focus order and keeps their
+  stacking with z-index, so nothing changes on screen.
+- Duplicating a slide keeps its focus order.
+- **Storyline files**: the focus order is not written yet (Storyline's
+  Focus Order has no known XML form); Save as Storyline names each slide
+  that had one so it can be set again there. The phone column keeps its own
+  reading order.

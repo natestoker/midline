@@ -75,6 +75,7 @@ export function cloneSlideFresh(slide: Slide, variables: Variable[]): { slide: S
     }
   };
   s.triggers.forEach(remapTrigger);
+  if (s.focusOrder) s.focusOrder = s.focusOrder.map((id) => blockMap.get(id) ?? id);
 
   return { slide: s, newVariables };
 }

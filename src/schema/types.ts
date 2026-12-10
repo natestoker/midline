@@ -813,6 +813,9 @@ export interface Slide {
   // answers, timeline position). 'auto': resume when the slide has something
   // to work on, reset otherwise.
   revisit?: 'auto' | 'reset' | 'resume';
+  // Custom focus order: top-level block ids in the order Tab and screen
+  // readers take them (within each layer). Absent = stacking order.
+  focusOrder?: string[];
   // The scene this slide starts or belongs to (see Project.scenes).
   sceneId?: string;
   // Author-only alignment guides (Illustrator/PowerPoint style): a fixed
