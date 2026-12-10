@@ -367,6 +367,66 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   const [playing, setPlaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [downId, setDownId] = useState<string | null>(null);
+  // Freeform drag (drag over / drop on triggers). Pointer drags track the
+  // start point; the keyboard picks a block up and steps between its targets.
+  const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef<string | null>(null);
+  const [kbDrag, setKbDrag] = useState<{ id: string; i: number; origin: { x: number; y: number } } | null>(null);
+  const [dragMsg, setDragMsg] = useState('');
+  // Most blocks ignore the pointer (pointer-events: none), so hit testing
+  // goes by rect: the topmost block under the point, preferring one that a
+  // drag trigger names.
+  const dropTargetAt = (x: number, y: number, self: string): string | null => {
+    const hosts = Array.from(document.querySelectorAll<HTMLElement>('.player-stage [data-block-id]'));
+    const under = hosts.filter((el) => {
+      const id = el.getAttribute('data-block-id');
+      if (!id || id === self || el.closest(`[data-block-id="${self}"]`)) return false;
+      if (el.closest('[inert]') || getComputedStyle(el).visibility === 'hidden') return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }).map((el) => el.getAttribute('data-block-id')!);
+    if (!under.length) return null;
+    const named = runtime.dragTargets(self);
+    for (let i = under.length - 1; i >= 0; i--) if (named.includes(under[i])) return under[i];
+    return under[under.length - 1];
+  };
+  useEffect(() => { setKbDrag(null); setDragMsg(''); dragRef.current = null; }, [slide.id]);
+  const nameOf = (id: string) => { const b = slide.layers.flatMap((l) => l.blocks).find((x) => x.id === id); return b ? blockDisplayName(b) : 'the object'; };
+  const dragKey = (e: React.KeyboardEvent, id: string): boolean => {
+    const targets = runtime.dragTargets(id);
+    if (!kbDrag || kbDrag.id !== id) {
+      if (e.key !== 'Enter' && e.key !== ' ') return false;
+      e.preventDefault();
+      setKbDrag({ id, i: -1, origin: runtime.dragOffsetOf(id) ?? { x: 0, y: 0 } });
+      setDragMsg(`Picked up ${nameOf(id)}. ${targets.length ? `Arrow keys move it between ${targets.length} target${targets.length === 1 ? '' : 's'}; Enter drops it, Escape puts it back.` : 'It has no targets; Escape puts it back.'}`);
+      return true;
+    }
+    const step = (d: number) => {
+      if (!targets.length) return;
+      const i = (kbDrag.i + d + targets.length) % targets.length;
+      setKbDrag({ ...kbDrag, i });
+      runtime.dragMove(id, runtime.centreOffset(id, targets[i]), targets[i]);
+      setDragMsg(`Over ${nameOf(targets[i])}`);
+    };
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); step(1); return true; }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(kbDrag.i < 0 ? 0 : -1); return true; }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const target = kbDrag.i >= 0 ? targets[kbDrag.i] : null;
+      setKbDrag(null);
+      runtime.dropBlock(id, target);
+      setDragMsg(target ? `Dropped ${nameOf(id)} on ${nameOf(target)}` : `Dropped ${nameOf(id)}`);
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      runtime.dragMove(id, kbDrag.origin, null);
+      setKbDrag(null);
+      setDragMsg(`${nameOf(id)} put back`);
+      return true;
+    }
+    return false;
+  };
   const [navOpenRaw, setNavOpen] = useState(false);
   // A slide that turns the menu off hides an open menu too (there is no
   // button there to close it); it comes back open on the next slide.
@@ -779,6 +839,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           <h1 className="sr-only">{`${slide.name}, slide ${slideIndex + 1} of ${slideTotal}`}</h1>
           {/* A live region is what screen readers reliably speak when the slide changes; focus alone was silent in Orca. Empty on first load. */}
           {announcedSlide && <div className="sr-only" role="alert" key={slide.id}>{announcedSlide}</div>}
+          <div className="sr-only player-drag-status" aria-live="assertive">{dragMsg}</div>
           {narrow && (
             <div className="player-topbar" aria-hidden="true">
               <span className="player-topbar-title">{project.title}</span>
@@ -978,13 +1039,15 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     : pState !== 'normal' ? block.stateStyles?.[pState as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
                 if (clickable && downId === block.id && block.stateStyles?.down) stateStyle = block.stateStyles.down;
                 else if (clickable && hoverId === block.id && block.stateStyles?.hover && pState === 'normal') stateStyle = block.stateStyles.hover;
+                const draggable = !reflow && !disabled && runtime.isDragSource(block.id);
+                const dragOff = runtime.dragOffsetOf(block.id);
                 const entrance = reflow && Boolean(block.timing?.animIn || block.timing?.animInStack?.length);
                 const revealed = seen.has(block.id) && (!tState || tState.present);
                 return (
                   <div
                     key={block.id}
                     data-block-id={block.id}
-                    className={`player-block ${clickable ? 'clickable' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
+                    className={`player-block ${clickable ? 'clickable' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
                     ref={entrance && !seen.has(block.id) ? (el) => { if (el) revealObserver.current?.observe(el); } : undefined}
                     style={reflow ? {
                       // One column: natural height, full width. Timed blocks fade
@@ -996,19 +1059,23 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                       ...(block.type === 'button' ? { minHeight: 48 } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
-                      left: block.x, top: block.y, width: block.w, height: block.h,
+                      left: block.x + (dragOff?.x ?? 0), top: block.y + (dragOff?.y ?? 0), width: block.w, height: block.h,
+                      ...(draggable ? { touchAction: 'none' as const } : {}),
                       ...(tState ? styleFor(tState) : {}),
                       ...(stateStyle?.opacity !== undefined ? { opacity: stateStyle.opacity } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     }}
-                    tabIndex={clickable ? 0 : undefined}
-                    role={clickable ? 'button' : undefined}
+                    tabIndex={clickable || draggable ? 0 : undefined}
+                    role={clickable || draggable ? 'button' : undefined}
+                    aria-roledescription={draggable ? 'draggable' : undefined}
                     aria-disabled={disabled || undefined}
-                    aria-hidden={acc.hidden || undefined}
-                    aria-label={acc.label ?? (clickable && !acc.hidden ? blockDisplayName(block) : undefined)}
+                    aria-hidden={(acc.hidden && !draggable) || undefined}
+                    aria-label={acc.label ?? ((clickable || draggable) && (!acc.hidden || draggable) ? blockDisplayName(block) : undefined)}
                     onKeyDown={
-                      clickable
+                      clickable || draggable
                         ? (e) => {
+                            if (draggable && dragKey(e, block.id)) return;
+                            if (!clickable) return;
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
                               runtime.clickBlock(block.id);
@@ -1018,9 +1085,32 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     }
                     onPointerEnter={() => { setHoverId(block.id); runtime.hoverBlock(block.id); }}
                     onPointerLeave={() => { setHoverId((h) => (h === block.id ? null : h)); setDownId((d) => (d === block.id ? null : d)); runtime.leaveBlock(block.id); }}
-                    onPointerDown={() => clickable && setDownId(block.id)}
-                    onPointerUp={() => setDownId((d) => (d === block.id ? null : d))}
-                    onClick={clickable ? () => runtime.clickBlock(block.id) : undefined}
+                    onPointerDown={(e) => {
+                      if (clickable) setDownId(block.id);
+                      if (draggable && e.button === 0) {
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        const o = runtime.dragOffsetOf(block.id) ?? { x: 0, y: 0 };
+                        dragRef.current = { id: block.id, sx: e.clientX, sy: e.clientY, ox: o.x, oy: o.y, moved: false };
+                      }
+                    }}
+                    onPointerMove={draggable ? (e) => {
+                      const d = dragRef.current;
+                      if (!d || d.id !== block.id) return;
+                      const dx = (e.clientX - d.sx) / scale;
+                      const dy = (e.clientY - d.sy) / scale;
+                      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+                      d.moved = true;
+                      runtime.dragMove(block.id, { x: d.ox + dx, y: d.oy + dy }, dropTargetAt(e.clientX, e.clientY, block.id));
+                    } : undefined}
+                    onPointerUp={(e) => {
+                      setDownId((d) => (d === block.id ? null : d));
+                      const d = dragRef.current;
+                      if (d && d.id === block.id) {
+                        dragRef.current = null;
+                        if (d.moved) { suppressClick.current = block.id; runtime.dropBlock(block.id, dropTargetAt(e.clientX, e.clientY, block.id)); }
+                      }
+                    }}
+                    onClick={clickable ? () => { if (suppressClick.current === block.id) { suppressClick.current = null; return; } runtime.clickBlock(block.id); } : () => { suppressClick.current = null; }}
                     onDoubleClick={() => runtime.doubleClickBlock(block.id)}
                     onContextMenu={(e) => {
                       // Only swallow the browser menu when a trigger wants it.

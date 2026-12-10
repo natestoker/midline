@@ -536,6 +536,11 @@ export interface Block {
   // The author's own states by name, each with its look. A trigger sets one
   // as `custom:<name>`.
   customStates?: Record<string, StateStyle>;
+  // Freeform drag (Storyline's drop triggers): when a trigger drags this
+  // block over or drops it on another object, the learner can drag it.
+  // returnIfMissed sends it back when dropped anywhere but a named target;
+  // snap centres it on the target it is dropped on.
+  drag?: { returnIfMissed?: boolean; snap?: boolean };
 }
 
 // A mirrored reflection hugging one edge of the block (CSS -webkit-box-reflect).
@@ -618,6 +623,8 @@ export type TriggerEvent =
   | 'onKeyPress'           // a keyboard key (Trigger.key) is pressed on this slide
   | 'onNext'               // the player Next button; replaces going to the next slide
   | 'onBack'               // the player Back button; replaces going to the previous slide
+  | 'onDragOver'           // the source block is dragged over targetBlockId
+  | 'onDropOn'             // the source block is dropped on targetBlockId
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
@@ -754,6 +761,7 @@ export interface Trigger {
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
   swipeDir?: SwipeDir;      // onSwipe: which way the finger moved
   time?: number;            // onTimelineTime: seconds into the slide timeline
+  targetBlockId?: string;   // onDragOver / onDropOn: the drop target
   // Authoring switch: false skips the trigger in the player without deleting
   // it. Absent = on.
   enabled?: boolean;

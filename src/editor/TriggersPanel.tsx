@@ -163,6 +163,8 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
   onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },
   onRightClick: { label: 'is right-clicked', short: 'right-clicked', icon: 'mouse-pointer-2', scope: 'block' },
+  onDragOver: { label: 'is dragged over', short: 'dragged over', icon: 'move', scope: 'block' },
+  onDropOn: { label: 'is dropped on', short: 'dropped on', icon: 'move', scope: 'block' },
   onSlideLoad: { label: 'loads', short: 'loads', icon: 'presentation', scope: 'slide' },
   onTimelineStart: { label: 'timeline starts', short: 'timeline starts', icon: 'play', scope: 'slide' },
   onTimelineEnd: { label: 'timeline ends', short: 'timeline ends', icon: 'timer', scope: 'slide' },
@@ -638,6 +640,11 @@ export function TriggersPanel() {
           pick: () => edit(t.id, (x) => { x.cueId = c.id; })
         })), { note: 'Add a cue on the timeline ruler first (right-click the ruler).' });
       }
+      case 'dropTarget':
+        return list('Drop target', blocks.filter(({ block }) => block.id !== t.sourceBlockId).map(({ block, layerName }) => ({
+          label: `${blockLabel(block)} (${layerName})`, icon: blockIcon(block.type), selected: t.targetBlockId === block.id,
+          pick: () => edit(t.id, (x) => { x.targetBlockId = block.id; })
+        })));
       case 'watchLayer':
         return list('Which layer', slide.layers.slice(1).map((l) => ({
           label: l.name, icon: 'layers', selected: t.layerId === l.id, pick: () => edit(t.id, (x) => { x.layerId = l.id; })
@@ -1041,6 +1048,14 @@ export function TriggersPanel() {
                     return (
                       <Chip icon="flag" chevron error={!c} active={isOpen(t.id, 'cue')} onClick={() => toggleOpen(t.id, 'cue')}>
                         {c ? `${c.name} (${c.time.toFixed(1)}s)` : 'choose cue…'}
+                      </Chip>
+                    );
+                  })()}
+                  {(t.event === 'onDragOver' || t.event === 'onDropOn') && (() => {
+                    const tb = t.targetBlockId ? blockById(t.targetBlockId) : null;
+                    return (
+                      <Chip icon="move" chevron error={!tb} active={isOpen(t.id, 'dropTarget')} onClick={() => toggleOpen(t.id, 'dropTarget')}>
+                        {tb ? blockLabel(tb) : t.targetBlockId ? 'deleted block' : 'choose target…'}
                       </Chip>
                     );
                   })()}

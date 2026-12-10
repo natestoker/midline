@@ -33,6 +33,9 @@ export interface RuntimeSnapshot {
   layerVisible: Record<string, boolean>;
   blockVisible: Record<string, boolean>; // absent = default (visible)
   variables: Record<string, VariableValue>; // by variable id
+  // Where the learner dragged blocks to, as offsets from their slide
+  // position. Absent = not moved.
+  dragOffset?: Record<string, { x: number; y: number }>;
 }
 
 // The "Why?" log (Preview only). For each learner action, which triggers
@@ -49,7 +52,8 @@ export interface WhyStep {
 }
 export interface WhyEvent {
   id: number;
-  what: 'click' | 'doubleClick' | 'rightClick' | 'swipe' | 'key' | 'submit' | 'next' | 'back';
+  what: 'click' | 'doubleClick' | 'rightClick' | 'swipe' | 'key' | 'submit' | 'next' | 'back' | 'drop';
+  targetId?: string;
   swipeDir?: SwipeDir;
   slideId: string;
   blockId?: string;
@@ -122,7 +126,8 @@ export class Runtime {
   // resume comes back the same way. Blocks keep their own learner state
   // (answers picked, items placed, shuffled order) in `kept`, which the
   // useKept hook reads and writes.
-  private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number }> = {};
+  private slideMemory: Record<string, { blockStates: Record<string, BlockState>; blockVisible: Record<string, boolean>; layerVisible: Record<string, boolean>; time: number; dragOffset?: Record<string, { x: number; y: number }> }> = {};
+  private dragOverId: Record<string, string | null> = {};
   private kept: Record<string, Record<string, unknown>> = {};
   private resumedAt: number | null = null;
   private playerButtons = { next: true, back: true, submit: true };
@@ -663,7 +668,8 @@ export class Runtime {
     this.resumedAt = saved ? saved.time : null;
     const layerVisible: Record<string, boolean> = {};
     for (const layer of slide.layers) layerVisible[layer.id] = saved?.layerVisible[layer.id] ?? layer.visibleByDefault;
-    this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {} };
+    this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {}, dragOffset: saved?.dragOffset ? { ...saved.dragOffset } : undefined };
+    this.dragOverId = {};
     // Otherwise block states reset on every visit (like layer visibility and
     // button gating); triggers then set them (setState / show / hide actions).
     for (const layer of slide.layers) {
@@ -698,7 +704,7 @@ export class Runtime {
     const blocks = slide.layers.flatMap((l) => walk(l.blocks));
     if (blocks.some((b) => interactive.has(b.type))) return 'resume';
     const ids = new Set(blocks.map((b) => b.id));
-    return slide.triggers.some((t) => t.sourceBlockId && ids.has(t.sourceBlockId) && ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave'].includes(t.event)) ? 'resume' : 'reset';
+    return slide.triggers.some((t) => t.sourceBlockId && ids.has(t.sourceBlockId) && ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onDragOver', 'onDropOn'].includes(t.event)) ? 'resume' : 'reset';
   }
 
   private rememberSlide(slideId: string): void {
@@ -714,7 +720,7 @@ export class Runtime {
         if (b.id in this.snapshot.blockVisible) blockVisible[b.id] = this.snapshot.blockVisible[b.id];
       }
     }
-    this.slideMemory[slideId] = { blockStates, blockVisible, layerVisible, time: this.slideMemory[slideId]?.time ?? 0 };
+    this.slideMemory[slideId] = { blockStates, blockVisible, layerVisible, time: this.slideMemory[slideId]?.time ?? 0, ...(this.snapshot.dragOffset ? { dragOffset: { ...this.snapshot.dragOffset } } : {}) };
   }
 
   // The Player reports where a slide's timeline was when the learner left it.
@@ -758,6 +764,73 @@ export class Runtime {
     const matches = this.liveTriggers().filter(
       (t) => t.event === 'onClick' && t.sourceBlockId === blockId
     );
+    if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
+    this.runTriggers(matches, 0);
+    this.whyEnd();
+    this.emit();
+  }
+
+  // ---- freeform drag (Storyline's drag over / drop on triggers) ----
+
+  // Can the learner drag this block? Yes when a drag over or drop on
+  // trigger on this slide names it as the dragged object.
+  isDragSource(blockId: string): boolean {
+    const st = this.getBlockState(blockId);
+    if (st === 'disabled' || st === 'hidden') return false;
+    return this.liveTriggers().some((t) => (t.event === 'onDragOver' || t.event === 'onDropOn') && t.sourceBlockId === blockId);
+  }
+
+  // The objects this block's drag triggers name as targets, in slide order.
+  dragTargets(blockId: string): string[] {
+    const ids = new Set(this.liveTriggers().filter((t) => (t.event === 'onDragOver' || t.event === 'onDropOn') && t.sourceBlockId === blockId && t.targetBlockId).map((t) => t.targetBlockId!));
+    const slide = this.currentSlide();
+    return slide.layers.flatMap((l) => walk(l.blocks)).map((b) => b.id).filter((id) => ids.has(id));
+  }
+
+  // The offset that puts blockId's centre on targetId's centre.
+  centreOffset(blockId: string, targetId: string): { x: number; y: number } {
+    const block = this.findBlock(blockId);
+    const target = this.findBlock(targetId);
+    if (!block || !target) return { x: 0, y: 0 };
+    const tOff = this.snapshot.dragOffset?.[target.id] ?? { x: 0, y: 0 };
+    return { x: target.x + tOff.x + target.w / 2 - (block.x + block.w / 2), y: target.y + tOff.y + target.h / 2 - (block.y + block.h / 2) };
+  }
+
+  dragOffsetOf(blockId: string): { x: number; y: number } | null {
+    return this.snapshot.dragOffset?.[blockId] ?? null;
+  }
+
+  // The learner moved a dragged block (offset from its slide position) and
+  // the pointer is over overId (or nothing). Drag over triggers run when the
+  // block comes over a new target.
+  dragMove(blockId: string, offset: { x: number; y: number }, overId: string | null): void {
+    this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: offset } };
+    const was = this.dragOverId[blockId] ?? null;
+    this.dragOverId[blockId] = overId;
+    if (overId && overId !== was) {
+      const matches = this.liveTriggers().filter((t) => t.event === 'onDragOver' && t.sourceBlockId === blockId && t.targetBlockId === overId);
+      this.runTriggers(matches, 0);
+    }
+    this.emit();
+  }
+
+  // The learner let go over targetId (or nothing). Drop on triggers for that
+  // target run; a block set to return goes back when no trigger names the
+  // target, and a snapping block centres on a named target.
+  dropBlock(blockId: string, targetId: string | null): void {
+    this.dragOverId[blockId] = null;
+    this.whyBegin('drop', { blockId, ...(targetId ? { targetId } : {}) });
+    const block = this.findBlock(blockId);
+    const named = targetId ? this.dragTargets(blockId).includes(targetId) : false;
+    const target = targetId ? this.findBlock(targetId) : undefined;
+    if (block && !named && block.drag?.returnIfMissed) {
+      const rest = { ...this.snapshot.dragOffset };
+      delete rest[blockId];
+      this.snapshot = { ...this.snapshot, dragOffset: rest };
+    } else if (block && named && target && block.drag?.snap) {
+      this.snapshot = { ...this.snapshot, dragOffset: { ...this.snapshot.dragOffset, [blockId]: this.centreOffset(blockId, target.id) } };
+    }
+    const matches = targetId ? this.liveTriggers().filter((t) => t.event === 'onDropOn' && t.sourceBlockId === blockId && t.targetBlockId === targetId) : [];
     if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
     this.runTriggers(matches, 0);
     this.whyEnd();
