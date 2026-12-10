@@ -2,6 +2,7 @@ import type { NavOverride, Project, PlayerSettings } from '../schema/types';
 import type { Runtime } from '../engine/runtime';
 import { useMemo, useState } from 'react';
 import { slideMatches, slideSearchIndex } from './menuSearch';
+import { groupByScene } from '../engine/scenes';
 
 // Player chrome, split in two:
 // - PlayerSideNav: the hamburger-toggled left drawer holding ONLY the
@@ -21,6 +22,10 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
   const index = useMemo(() => (settings.menu.search ? slideSearchIndex(project) : null), [project, settings.menu.search]);
   const slides = runtime.effectiveSlides().map((s, i) => ({ s, i }));
   const shown = index && query.trim() ? slides.filter(({ s }) => slideMatches(index, s.id, query)) : slides;
+  // Scene headings only when the course has more than one scene.
+  const groups = (project.scenes?.length ?? 0) > 1
+    ? groupByScene(project, shown, ({ s }) => s.id)
+    : [{ scene: null, items: shown }];
   return (
     <div className="player-sidenav-inner">
       {settings.logo && <img className="player-menu-logo" src={settings.logo} alt="" />}
@@ -41,17 +46,27 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
         </div>
       )}
       <div className="player-sidenav-list">
-        {shown.map(({ s, i }) => (
-          <button
-            key={s.id}
-            className={`player-menu-item ${i === slideIndex ? 'active' : ''}`}
-            disabled={settings.menu.locked ? i > slideIndex && !runtime.slideVisited(s.id) : false}
-            onClick={() => { runtime.enterSlide(s.id); onNavigate?.(); }}
-          >
-            <span className="player-menu-num">{i + 1}</span>
-            <span className="player-menu-label">{s.name}</span>
-          </button>
-        ))}
+        {groups.map((g, gi) => {
+          const items = g.items.map(({ s, i }) => (
+            <button
+              key={s.id}
+              className={`player-menu-item ${i === slideIndex ? 'active' : ''}`}
+              disabled={settings.menu.locked ? i > slideIndex && !runtime.slideVisited(s.id) : false}
+              onClick={() => { runtime.enterSlide(s.id); onNavigate?.(); }}
+            >
+              <span className="player-menu-num">{i + 1}</span>
+              <span className="player-menu-label">{s.name}</span>
+            </button>
+          ));
+          if (!g.scene) return <div key={`g${gi}`}>{items}</div>;
+          const headId = `player-scene-${gi}`;
+          return (
+            <div key={`g${gi}`} role="group" aria-labelledby={headId} className="player-menu-scene-group">
+              <div id={headId} className="player-menu-scene">{g.scene.name}</div>
+              {items}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

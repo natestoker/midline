@@ -11,7 +11,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 
 | Storyline | Midline |
 | --- | --- |
-| Scenes and slide order | Slides in the same order (scene names are not kept yet) |
+| Scenes and slide order | Slides in the same order; two or more scenes become Midline scenes with their names (one scene is just Storyline's default and is dropped) |
 | Slide size | Slide size |
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
 | Pictures and SVGs | Image blocks, with alt text and rotation |
@@ -134,6 +134,10 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
+- Scenes, with their names, in story.xml, the menu tree and the file
+  summary. The first scene keeps the blank project's scene id, which the
+  story names as its primary scene. Go to scene is written as a jump to the
+  scene's first slide. Not yet opened in Storyline.
 - When revisiting on slides and layers, Hide other slide layers, Allow
   seeking. Read as `resetMode` (`auto`, `y` reset, `n` resume), `top` and
   `seek` (`auto`, `y`, `n`), following CourseCraft's notes on real files;

@@ -2897,3 +2897,23 @@ comes back to it.
   clicking on the base layer now opens as Midline's block base (no dimming)
   instead of a modal layer, which dims. The attribute values come from
   CourseCraft's notes on real files and still need opening in Storyline.
+
+# 0.2.29-alpha
+
+Scenes, the second medium Storyline gap.
+
+- **Scenes** group slides in the Slides panel. New scene (the books button
+  beside Add slide) starts a scene at the selected slide; on a slide that
+  already starts its scene it adds a blank slide in a new scene after it.
+  Each scene has a header with its name, slide count, rename, collapse and
+  remove (its slides join the scene before it). Dragging a slide into
+  another scene moves it there, and deleting the first slide of a scene
+  keeps the rest of that scene together.
+- **Go to scene** trigger action: jumps to the scene's first slide the
+  learner can reach. Trigger checks flag a deleted scene, Logic Guard treats
+  it as a jump, and the unreachable-slide check follows it.
+- The **player menu** shows a heading per scene when there are two or more.
+  Scene names are listed for translation and find and replace.
+- **Storyline files**: scenes and their names are read and written, along
+  with the menu tree and file summary entries Storyline keeps for them. Not
+  yet opened in Storyline.

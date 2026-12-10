@@ -686,6 +686,7 @@ export type Action =
   | { type: 'showBlock'; blockId: string }
   | { type: 'hideBlock'; blockId: string }
   | { type: 'goToSlide'; slideId: string }
+  | { type: 'goToScene'; sceneId: string }
   | { type: 'setVariable'; variableId: string; value: VariableValue }
   | { type: 'adjustVariable'; variableId: string; delta: number }
   | { type: 'completeCourse' }
@@ -783,6 +784,8 @@ export interface Slide {
   // answers, timeline position). 'auto': resume when the slide has something
   // to work on, reset otherwise.
   revisit?: 'auto' | 'reset' | 'resume';
+  // The scene this slide starts or belongs to (see Project.scenes).
+  sceneId?: string;
   // Author-only alignment guides (Illustrator/PowerPoint style): a fixed
   // line at `pos` (slide px) that blocks snap to while dragging/resizing.
   // Never rendered in the player.
@@ -1025,10 +1028,20 @@ export interface BankGroup {
 // How hard the Compress buttons in the Publish dialog squeeze media.
 export type MediaQuality = 'high' | 'standard' | 'small';
 
+// A scene (Storyline's grouping of slides). Scenes are runs of consecutive
+// slides: a slide belongs to the scene named by its sceneId, and a slide
+// without one stays in the scene of the slide before it. A course with no
+// scenes is one scene.
+export interface Scene {
+  id: string;
+  name: string;
+}
+
 export interface Project {
   id: string;
   title: string;
   slides: Slide[];
+  scenes?: Scene[];
   banks?: QuestionBank[];
   variables: Variable[];
   completion?: CompletionSettings; // absent in v1 projects -> allSlides

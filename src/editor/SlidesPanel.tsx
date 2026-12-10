@@ -4,6 +4,7 @@ import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
 import { Lucide } from './lucide';
+import { addScene, adoptNeighbourScene, pinScenes, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
 
 // Thumbnail: a scaled-down render of the real slide (see SlidePreview).
 function SlideThumb({ slide, index }: { slide: Slide; index: number }) {
@@ -17,6 +18,7 @@ function SlideThumb({ slide, index }: { slide: Slide; index: number }) {
 
 export function SlidesPanel() {
   const slides = useProjectStore((s) => s.project.slides);
+  const project = useProjectStore((s) => s.project);
   const banks = useProjectStore((s) => s.project.banks);
   const templates = useProjectStore((s) => s.project.templates);
   const selection = useProjectStore((s) => s.selection);
@@ -39,6 +41,24 @@ export function SlidesPanel() {
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [renamingScene, setRenamingScene] = useState<string | null>(null);
+  const [sceneDraft, setSceneDraft] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  const newScene = () => {
+    let first: string | null = null;
+    mutate((p) => { first = addScene(p, selection.slideId); });
+    const p = useProjectStore.getState().project;
+    const s = p.slides.find((x) => x.id === first);
+    if (s) select({ slideId: s.id, layerId: s.layers[0].id, blockId: null });
+  };
+  const commitSceneName = (id: string) => {
+    mutate((p) => {
+      const sc = p.scenes?.find((x) => x.id === id);
+      if (sc && sceneDraft.trim()) sc.name = sceneDraft.trim();
+    });
+    setRenamingScene(null);
+  };
 
   const startSlideDrag = (e: React.PointerEvent, id: string, startIdx: number) => {
     if (e.button !== 0) return;
@@ -58,13 +78,16 @@ export function SlidesPanel() {
       mutate((p) => {
         const idx = p.slides.findIndex(s => s.id === id);
         if (idx === -1) return;
+        pinScenes(p);
         const [s] = p.slides.splice(idx, 1);
         p.slides.splice(target, 0, s);
+        adoptNeighbourScene(p, id);
       }, false);
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      if (recorded) mutate((p) => pruneScenes(p), false);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -84,11 +107,16 @@ export function SlidesPanel() {
               {'\u25a4'}
             </button>
           )}
+          <button className="btn btn-ghost btn-icon" title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
           <button className="btn btn-ghost btn-icon" title="Add slide" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
         </span>
       </div>
       <div className="panel-body slides-list">
-        {slides.map((slide, i) => {
+        {sceneGroups(project).map((g) => {
+          const sc = g.scene;
+          const shut = !!sc && collapsed.has(sc.id);
+          const list = g.slides.map((slide) => {
+          const i = slides.indexOf(slide);
           const active = slide.id === selection.slideId;
           return (
             <div
@@ -143,6 +171,33 @@ export function SlidesPanel() {
                   </div>
                 )}
               </div>
+            </div>
+          );
+        });
+          if (!sc) return <div key="all" className="scene-run">{list}</div>;
+          const count = `${g.slides.length} slide${g.slides.length === 1 ? '' : 's'}`;
+          return (
+            <div key={sc.id} className="scene-run" role="group" aria-label={`Scene ${sc.name}`}>
+              <div className="scene-header">
+                <button className="btn btn-ghost btn-icon" aria-expanded={!shut} aria-label={`${shut ? 'Expand' : 'Collapse'} scene ${sc.name}`}
+                  onClick={() => setCollapsed((c) => { const n = new Set(c); if (n.has(sc.id)) n.delete(sc.id); else n.add(sc.id); return n; })}>
+                  <Lucide name={shut ? 'chevron-right' : 'chevron-down'} size={14} />
+                </button>
+                {renamingScene === sc.id ? (
+                  <input className="input input-inline" autoFocus aria-label="Scene name" value={sceneDraft}
+                    onChange={(e) => setSceneDraft(e.target.value)}
+                    onBlur={() => commitSceneName(sc.id)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenamingScene(null); }} />
+                ) : (
+                  <span className="scene-name" title="Double-click to rename" onDoubleClick={() => { setRenamingScene(sc.id); setSceneDraft(sc.name); }}>{sc.name}</span>
+                )}
+                <span className="scene-count">{count}</span>
+                <button className="btn btn-ghost btn-icon" title="Rename scene" aria-label={`Rename scene ${sc.name}`}
+                  onClick={() => { setRenamingScene(sc.id); setSceneDraft(sc.name); }}><Lucide name="pencil" size={13} /></button>
+                <button className="btn btn-ghost btn-icon" title="Remove scene (its slides join the scene before it)" aria-label={`Remove scene ${sc.name}`}
+                  onClick={() => mutate((p) => removeScene(p, sc.id))}><Lucide name="x" size={13} /></button>
+              </div>
+              {!shut && list}
             </div>
           );
         })}

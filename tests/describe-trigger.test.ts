@@ -16,7 +16,7 @@ const slide: any = {
   ]
 };
 const project: any = {
-  id: 'p', title: 't',
+  id: 'p', title: 't', scenes: [{ id: 'sc1', name: 'Module 2' }],
   variables: [{ id: 'v1', name: 'Score', type: 'number', defaultValue: 0 }, { id: 'v2', name: 'LearnerName', type: 'text', defaultValue: '' }],
   resources: [{ id: 'r1', title: 'Job aid.pdf', url: 'data:application/pdf;base64,JVBERg==' }, { id: 'r2', title: 'Plan.docx', url: '' }],
   slides: [{ id: 's0', name: 'Welcome', layers: [], triggers: [] }, slide, { id: 's2', name: 'Results', layers: [], triggers: [] }]
@@ -27,6 +27,9 @@ const d = (tr: any) => describeTrigger(tr, slide, project);
 eq('click, show layer, number condition',
   d(t('onClick', [{ type: 'showLayer', layerId: 'l1' }], { sourceBlockId: 'b1', conditions: [{ variableId: 'v1', operator: 'gte', value: 80 }] })),
   'Show layer Feedback when Submit is clicked, if Score is at least 80.');
+eq('go to a scene by name',
+  d(t('onClick', [{ type: 'goToScene', sceneId: 'sc1' }], { sourceBlockId: 'b1' })),
+  'Go to scene Module 2 when Submit is clicked.');
 eq('go to a slide by number and name',
   d(t('onClick', [{ type: 'goToSlide', slideId: 's2' }], { sourceBlockId: 'b2' })),
   'Go to slide 3, Results when Hint is clicked.');
@@ -87,7 +90,7 @@ eq('open file with no file attached says so', d(t('onClick', [{ type: 'openFile'
 const ACTIONS: any[] = [
   { type: 'showLayer', layerId: 'l1' }, { type: 'hideLayer', layerId: 'l1' }, { type: 'showBlock', blockId: 'b1' }, { type: 'hideBlock', blockId: 'b1' },
   { type: 'toggleBlock', blockId: 'b1' }, { type: 'setState', blockId: 'b1', state: 'disabled' }, { type: 'resetBlock', blockId: 'b1' },
-  { type: 'pulseBlock', blockId: 'b1', emphasis: 'shake' }, { type: 'playMotion', blockId: 'b1' }, { type: 'goToSlide', slideId: 's0' },
+  { type: 'pulseBlock', blockId: 'b1', emphasis: 'shake' }, { type: 'playMotion', blockId: 'b1' }, { type: 'goToSlide', slideId: 's0' }, { type: 'goToScene', sceneId: 'sc1' }, { type: 'goToScene', sceneId: 'gone' },
   { type: 'nextSlide' }, { type: 'prevSlide' }, { type: 'restartSlide' }, { type: 'openLightbox', slideId: 's2' }, { type: 'closeLightbox' },
   { type: 'openUrl', url: 'https://example.com' }, { type: 'openFile', resourceId: 'r1' }, { type: 'openFile', resourceId: '' }, { type: 'completeCourse' }, { type: 'exitCourse' }, { type: 'resetQuiz' }, { type: 'markCorrect' },
   { type: 'markIncorrect' }, { type: 'setVariable', variableId: 'v1', value: 3 }, { type: 'adjustVariable', variableId: 'v1', delta: 1 },

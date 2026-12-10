@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
+import { sceneGroups } from '../engine/scenes';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
@@ -1004,6 +1005,11 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
   switch (a.type) {
     case 'nextSlide': return { action: 'jumpToSlide', sub: 'next' };
     case 'prevSlide': return { action: 'jumpToSlide', sub: 'prev' };
+    case 'goToScene': {
+      // Storyline jumps to a scene's first slide; write it as that jump.
+      const first = sceneGroups(ctx.project).find((g) => g.scene?.id === a.sceneId)?.slides[0];
+      return first && ctx.slideG.has(first.id) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(first.id)}" ` } : 'a jump to a deleted scene';
+    }
     case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(a.slideId)}" ` } : 'a jump to a deleted slide';
     case 'showLayer': return ctx.layerG.has(a.layerId) ? { action: 'showSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" ` } : 'show a deleted layer';
     case 'hideLayer': return ctx.layerG.has(a.layerId) ? { action: 'hideSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" hideG="${ctx.layerG.get(a.layerId)}" ` } : 'hide a deleted layer';
@@ -2062,9 +2068,19 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
     const theme = await read('story/theme/theme.xml');
     put('story/theme/theme.xml', BOM + theme.replace('<assetLst><mediaLst /></assetLst>', `<assetLst><mediaLst>${mediaXml}</mediaLst></assetLst>`));
   }
-  story = story.replace(/<sldIdLst>.*?<\/sldIdLst>/, `<sldIdLst>${slideIds.map((id) => `<sldId>${id}</sldId>`).join('')}</sldIdLst>`);
-  const tocEntries = project.slides.map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}" refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
-  story = story.replace(/(<tocSceneEntry [^>]*>)<entryLst>.*?<\/entryLst>(<localizedName \/><\/tocSceneEntry>)/, `$1<entryLst>${tocEntries}</entryLst>$2`);
+  // Scenes: the shell's one scene becomes the first (story pG names it), and
+  // each further Midline scene gets its own scene, toc entry and summary row.
+  const shellScene = /<scene g="([^"]+)"[^>]* name="([^"]*)"/.exec(story);
+  const shellSceneG = shellScene?.[1] ?? guid();
+  const groups = exportSceneGroups(project).map((g, i) => ({ ...g, g: i === 0 ? shellSceneG : guid(), name: g.name ?? shellScene?.[2] ?? 'Scene 1' }));
+  const sceneXml = groups.map((g) => `<scene g="${g.g}" verG="${guid()}" name="${xa(g.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false"><sldIdLst>${g.slides.map((sl) => `<sldId>${partId(ctx.slideG.get(sl.id)!)}</sldId>`).join('')}</sldIdLst><localizedName /></scene>`).join('');
+  story = story.replace(/<sceneLst>.*?<\/sceneLst>/, `<sceneLst>${sceneXml}</sceneLst>`);
+  void slideIds;
+  const tocScenes = groups.map((g) => {
+    const slides = g.slides.map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}" refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
+    return `<tocSceneEntry g="${guid()}" verG="${guid()}" refG="${g.g}" corG="${guid()}" expanded="true"><entryLst>${slides}</entryLst><localizedName /></tocSceneEntry>`;
+  }).join('');
+  story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);
   story = story.replace(/<prop id="15"><sz w="\d+" h="\d+" \/><\/prop>/, `<prop id="15"><sz w="${ctx.w}" h="${ctx.h}" /></prop>`);
   put('story/story.xml', BOM + story);
 
@@ -2089,8 +2105,8 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   // The summary lists scenes and slides for Storyline's Open dialog.
   let summary = await read('docProps/summary.xml');
   const thumb = /thumbnail="([^"]*)"/.exec(summary)?.[1] ?? '';
-  const sumSlides = project.slides.map((s) => `<slide name="${xa(s.name)}" g="${ctx.slideG.get(s.id)}" verG="${guid()}" note="" thumbnail="${thumb}" />`).join('');
-  summary = summary.replace(/<slides>.*?<\/slides>/, `<slides>${sumSlides}</slides>`).replace(/slidecount="\d+"/, `slidecount="${project.slides.length}"`);
+  const sumScenes = groups.map((g) => `<scene name="${xa(g.name)}" g="${g.g}"><slides>${g.slides.map((s) => `<slide name="${xa(s.name)}" g="${ctx.slideG.get(s.id)}" verG="${guid()}" note="" thumbnail="${thumb}" />`).join('')}</slides></scene>`).join('');
+  summary = summary.replace(/<scene name="[^"]*" g="[^"]*"><slides>.*?<\/slides><\/scene>/, sumScenes).replace(/slidecount="\d+"/, `slidecount="${project.slides.length}"`);
   // The start path names the first slide by its part id.
   if (project.slides[0] && shellSlideRel) summary = summary.replace(`.${shellSlideRel.slice(1)}"`, `.${partId(ctx.slideG.get(project.slides[0].id)!).slice(1)}"`);
   void oldG;
@@ -2098,4 +2114,10 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
 
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
   return { blob, slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)) };
+}
+
+// Scenes for the export: one per Midline scene, or a single unnamed scene
+// (keeping the shell's name) when the course has none.
+function exportSceneGroups(project: Project): { name: string | null; slides: Slide[] }[] {
+  return sceneGroups(project).map((g) => ({ name: g.scene?.name ?? null, slides: g.slides }));
 }

@@ -4,6 +4,7 @@ import {
   cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide, dragDropVariableName, fillBlankVariableName,
   mcVariableName, outerTagOf, reassignBlockIds, setOuterTag, textEntryVariableName, timerDoneVariableName, uid
 } from '../schema/factory';
+import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 
 // History design note (open question #1 from the brief):
 // snapshot history behind a single record() gate. Every user-visible mutation
@@ -335,7 +336,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     const { project, selection } = get();
     if (project.slides.length <= 1) return;
     const at = project.slides.findIndex((s) => s.id === slideId);
-    get().mutate((p) => { p.slides = p.slides.filter((s) => s.id !== slideId); });
+    // Pin scenes first: the slides after a deleted scene opener would
+    // otherwise fall into the scene before it.
+    get().mutate((p) => { pinScenes(p); p.slides = p.slides.filter((s) => s.id !== slideId); pruneScenes(p); });
     if (selection.slideId === slideId) {
       // Land on the neighbor that took its place, not back on slide 1: jumping
       // to the top made the canvas and the slide list lurch after every delete.
@@ -350,8 +353,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const i = p.slides.findIndex((s) => s.id === slideId);
       const j = i + dir;
       if (i < 0 || j < 0 || j >= p.slides.length) return;
+      pinScenes(p);
       const [s] = p.slides.splice(i, 1);
       p.slides.splice(j, 0, s);
+      adoptNeighbourScene(p, slideId);
+      pruneScenes(p);
     });
   },
 

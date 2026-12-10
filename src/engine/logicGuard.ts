@@ -32,7 +32,7 @@ export interface LogicFinding {
 // Actions that leave the slide. The runtime ends the event there (v6.52),
 // so anything after one in the same trigger never runs. Restart slide is not
 // one of them: it re-enters the same slide and later actions still run.
-const JUMPS = new Set<Action['type']>(['goToSlide', 'nextSlide', 'prevSlide', 'exitCourse']);
+const JUMPS = new Set<Action['type']>(['goToSlide', 'goToScene', 'nextSlide', 'prevSlide', 'exitCourse']);
 
 // True when a slide keeps its place in every learner's order: it is in no
 // bank, or its bank draws all of its slides without shuffling.

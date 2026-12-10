@@ -180,7 +180,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
-  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource';
+  | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource' | 'scene';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -201,6 +201,7 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   pulseBlock: { verb: 'emphasize', icon: 'activity', group: G_BLOCKS, params: ['block', 'emphasis'] },
   playMotion: { verb: 'play motion path of', icon: 'activity', group: G_BLOCKS, params: ['block'] },
   goToSlide: { verb: 'go to slide', icon: 'arrow-right', group: G_NAV, params: ['slide'] },
+  goToScene: { verb: 'go to scene', icon: 'arrow-right', group: G_NAV, params: ['scene'] },
   nextSlide: { verb: 'go to next slide', icon: 'skip-forward', group: G_NAV, params: [] },
   prevSlide: { verb: 'go to previous slide', icon: 'skip-back', group: G_NAV, params: [] },
   restartSlide: { verb: 'restart this slide', icon: 'rotate-ccw', group: G_NAV, params: [] },
@@ -341,6 +342,7 @@ export function TriggersPanel() {
       case 'showBlock': case 'hideBlock': case 'toggleBlock': case 'resetBlock': case 'playMotion': case 'setFocus':
         return { type, blockId: '' };
       case 'goToSlide': return { type, slideId: '' };
+      case 'goToScene': return { type, sceneId: project.scenes?.[0]?.id ?? '' };
       case 'openLightbox': return { type, slideId: '' };
       case 'setVariable': return { type, variableId: '', value: '' };
       case 'adjustVariable': return { type, variableId: '', delta: 1 };
@@ -453,6 +455,12 @@ export function TriggersPanel() {
         if (!id) return { text: 'choose…', empty: true };
         const i = project.slides.findIndex((x) => x.id === id);
         return i >= 0 ? { text: `${i + 1}. ${project.slides[i].name}` } : { text: 'deleted slide', deleted: true };
+      }
+      case 'scene': {
+        const id = String(anyA.sceneId ?? '');
+        if (!id) return { text: 'choose…', empty: true };
+        const sc = project.scenes?.find((x) => x.id === id);
+        return sc ? { text: sc.name } : { text: 'deleted scene', deleted: true };
       }
       case 'lightbox': {
         const id = anyA.slideId as string;
@@ -769,6 +777,10 @@ export function TriggersPanel() {
           return list('Choose slide', project.slides.map((s, i) => ({
             label: `${i + 1}. ${s.name}`, icon: 'presentation', selected: anyA.slideId === s.id, pick: () => setAction(t.id, ai, { slideId: s.id })
           })));
+        case 'scene':
+          return list('Choose scene', (project.scenes ?? []).map((sc) => ({
+            label: sc.name, icon: 'library', selected: anyA.sceneId === sc.id, pick: () => setAction(t.id, ai, { sceneId: sc.id })
+          })), { note: 'No scenes yet. In the Slides panel, choose New scene to start one.' });
         case 'lightbox':
           return list('Choose lightbox', project.slides.filter((s) => s.lightbox).map((s) => ({
             label: s.name, icon: 'maximize', selected: anyA.slideId === s.id, pick: () => setAction(t.id, ai, { slideId: s.id })

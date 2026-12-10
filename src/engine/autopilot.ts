@@ -63,7 +63,7 @@ const ANSWER_VARIABLE: Record<string, (id: string) => string> = {
   sequence: sequenceVariableName
 };
 
-const forward = (t: Trigger) => t.actions.some((a) => a.type === 'goToSlide' || a.type === 'nextSlide' || a.type === 'completeCourse' || a.type === 'showLayer' || a.type === 'setPlayerButton');
+const forward = (t: Trigger) => t.actions.some((a) => a.type === 'goToSlide' || a.type === 'goToScene' || a.type === 'nextSlide' || a.type === 'completeCourse' || a.type === 'showLayer' || a.type === 'setPlayerButton');
 
 function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: Runtime } {
   const rt = new Runtime(project);
