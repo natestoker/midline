@@ -3276,3 +3276,24 @@ Markers.
   button that shows a layer holding the label (click the label to close
   it), and the report says so. Storyline's own marker object is not
   written: its XML is not confirmed.
+
+# 0.2.50-alpha
+
+Motion paths: curve, freeform and Storyline's path options.
+
+- Two new paths on the Animate tab: Curve (a smooth line through points
+  you drag on the canvas) and Freeform (straight segments through them).
+  Add point and Remove last point change how many there are.
+- New options for every path: Orient to path (the object turns with the
+  path), Reverse path direction, Auto reverse (go and come back), and for
+  paths played by a trigger, Relative start point (each play starts where
+  the last one ended).
+- Reduce motion still puts the object where the path ends, now including
+  reversed and auto-reversing paths.
+- Save as Storyline writes reverse, autoReverse, relativeStart and
+  orientShape on line paths, and Open Storyline reads them. Curve,
+  freeform, arc and circle paths are still left out of the .story and
+  reported: their XML is not confirmed.
+- Fix: since 0.2.47 the Insert tab no longer fit at 1280 px. Survey
+  question and Likert scale now share a Survey menu, and Marker sits
+  under Text Entry.

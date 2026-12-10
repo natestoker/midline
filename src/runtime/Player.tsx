@@ -14,7 +14,7 @@ import { Lightbox } from './Lightbox';
 import { BlockFx } from './BlockFx';
 import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
-import { motionOffsetAt } from '../engine/motionPath';
+import { motionEnd, motionOffsetAt, motionRunTime } from '../engine/motionPath';
 import { slideBackgroundStyle } from '../shared/background';
 import { TimelineClock, playbackPrefs } from './TimelineClock';
 import { TimedMedia } from './TimedMedia';
@@ -325,21 +325,25 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         if (blk?.motion && el) {
           const m = blk.motion;
           const easeFn = gsap.parseEase(m.ease) ?? ((n: number) => n);
-          motionTweenRef.current.get(action.blockId)?.kill();
+          const prev = motionTweenRef.current.get(action.blockId);
+          prev?.progress(1).kill();
+          // Relative start point: this run starts where the last one left
+          // the object, so each play moves it further.
+          const base = m.relativeStart
+            ? { x: Number(gsap.getProperty(el, 'x')) || 0, y: Number(gsap.getProperty(el, 'y')) || 0, r: Number(gsap.getProperty(el, 'rotation')) || 0 }
+            : { x: 0, y: 0, r: 0 };
+          const place = (o: { x: number; y: number; angle: number }) => gsap.set(el, { x: base.x + o.x, y: base.y + o.y, rotation: base.r + o.angle });
           if (motionReduced()) {
             // Reduce motion: no travel, the object lands where the path ends.
-            const end = motionOffsetAt(m, m.start + m.duration, easeFn);
-            gsap.set(el, { x: end.x, y: end.y });
+            place(motionEnd(m));
             return;
           }
+          const run = motionRunTime(m);
           const proxy = { p: 0 };
           const tw = gsap.to(proxy, {
-            p: 1, duration: Math.max(0.05, m.duration), ease: 'none',
+            p: 1, duration: Math.max(0.05, run), ease: 'none',
             repeat: m.loop ? -1 : 0,
-            onUpdate: () => {
-              const off = motionOffsetAt(m, m.start + proxy.p * m.duration, easeFn);
-              gsap.set(el, { x: off.x, y: off.y });
-            }
+            onUpdate: () => place(motionOffsetAt({ ...m, loop: false }, m.start + proxy.p * run, easeFn))
           });
           motionTweenRef.current.set(action.blockId, tw);
         }

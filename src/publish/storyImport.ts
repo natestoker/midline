@@ -432,7 +432,7 @@ interface Ctx {
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
   // Line motion paths by their own g: which object moves, how far, how long.
-  motionPaths: Map<string, { vector: { x: number; y: number }; duration: number; ease: string }>;
+  motionPaths: Map<string, { vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
   currentSlide: Slide | null;          // the slide whose triggers are being read (pass 3)
   note: (slide: string, msg: string) => void;
 }
@@ -1225,7 +1225,11 @@ async function importShapes(
       ctx.motionPaths.set(shape.getAttribute('g') ?? '', {
         vector: { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) },
         duration: isoSeconds(shape.getAttribute('aniDur'), 0.5),
-        ease: gsapEase(shape.getAttribute('easingType'), shape.getAttribute('easingDir'))
+        ease: gsapEase(shape.getAttribute('easingType'), shape.getAttribute('easingDir')),
+        ...(shape.getAttribute('reverse') === 'true' ? { reverse: true } : {}),
+        ...(shape.getAttribute('autoReverse') === 'true' ? { autoReverse: true } : {}),
+        ...(shape.getAttribute('relativeStart') === 'true' ? { relativeStart: true } : {}),
+        ...(shape.getAttribute('orientShape') === 'true' ? { orient: true } : {})
       });
     } else if (tag === 'textEntry') {
       // A standalone text entry field: it writes what the learner types into
@@ -1425,7 +1429,7 @@ function convertTrigger(
       if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
       // The object waits at its start until this trigger plays the path.
       for (const b of slideBlocksDeep(ctx.currentSlide)) {
-        if (ids.includes(b.id)) b.motion = { preset: 'line', vector: path.vector, start: 0, duration: path.duration, ease: path.ease, trigger: true };
+        if (ids.includes(b.id)) b.motion = { preset: 'line', start: 0, trigger: true, ...path };
       }
       actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
       break;

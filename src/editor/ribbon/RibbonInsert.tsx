@@ -82,6 +82,43 @@ function MBtn({ icon, label, onClick }: { icon: string; label: string; onClick: 
   );
 }
 
+// A ribbon button that opens a short menu of related inserts.
+function MenuBtn({ icon, label, items }: { icon: string; label: string; items: { label: string; onClick: () => void }[] }) {
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAt(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAt(null); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [at]);
+  return (
+    <div className="menu-anchor" ref={ref}>
+      <button
+        className="rbn-mbtn"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt((cur) => (cur ? null : { left: r.left, top: r.bottom + 4 }));
+        }}
+      >
+        {ICONS[icon]}
+        <span>{label} {'\u25BE'}</span>
+      </button>
+      {at && (
+        <div className="menu" role="menu" style={{ position: 'fixed', left: at.left, top: at.top }}>
+          {items.map((it) => (
+            <button key={it.label} className="menu-item" role="menuitem" onClick={() => { setAt(null); it.onClick(); }}>{it.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RibbonInsert() {
   const addBlock = useProjectStore((s) => s.addBlock);
   const svgInput = useRef<HTMLInputElement>(null);
@@ -115,6 +152,7 @@ export function RibbonInsert() {
           <div className="rbn-col">
             <MBtn icon="text" label="Text" onClick={() => addBlock('text')} />
             <MBtn icon="textEntry" label="Text Entry" onClick={() => addBlock('textEntry')} />
+            <MBtn icon="marker" label="Marker" onClick={() => addBlock('marker')} />
           </div>
         </div>
         <span className="ribbon-group-title">Text</span>
@@ -211,7 +249,7 @@ export function RibbonInsert() {
 
       <div className="ribbon-group">
         <div className="ribbon-items">
-          <div className="rbn-grid5">
+          <div className="rbn-grid4">
             <MBtn icon="button" label="Button" onClick={() => addBlock('button')} />
             <MBtn icon="hotspot" label="Hotspot" onClick={() => addBlock('hotspot')} />
             <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
@@ -221,11 +259,12 @@ export function RibbonInsert() {
             <MBtn icon="dragDrop" label="Drag & Drop" onClick={() => addBlock('dragDrop')} />
             <MBtn icon="flashcards" label="Flashcards" onClick={() => addBlock('flashcards')} />
             <MBtn icon="sequence" label="Sequence" onClick={() => addBlock('sequence')} />
-            <MBtn icon="marker" label="Marker" onClick={() => addBlock('marker')} />
             <MBtn icon="labeledGraphic" label="Labeled Graphic" onClick={() => addBlock('labeledGraphic')} />
             <MBtn icon="scenario" label="Scenario" onClick={() => addBlock('scenario')} />
-            <MBtn icon="survey" label="Survey" onClick={() => addBlock('multipleChoice', makeSurvey)} />
-            <MBtn icon="likert" label="Likert" onClick={() => addBlock('likert')} />
+            <MenuBtn icon="survey" label="Survey" items={[
+              { label: 'Survey question', onClick: () => addBlock('multipleChoice', makeSurvey) },
+              { label: 'Likert scale', onClick: () => addBlock('likert') }
+            ]} />
           </div>
         </div>
         <span className="ribbon-group-title">Interactive</span>

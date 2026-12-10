@@ -537,8 +537,22 @@ export interface BlockTiming {
 // preset + one control vector (px offset of the draggable handle from the
 // block's authored position); the polyline is generated on demand.
 export interface MotionPath {
-  preset: 'line' | 'arc' | 'circle';
+  // curve: a smooth line through `points`; freeform: straight segments
+  // through them (Storyline's Curve and Freeform paths).
+  preset: 'line' | 'arc' | 'circle' | 'curve' | 'freeform';
   vector: { x: number; y: number };
+  // curve / freeform: the points after the start, as px offsets from the
+  // block's authored position. The last one is also kept in `vector`.
+  points?: { x: number; y: number }[];
+  // Turn the object to follow the path's direction (Orient shape to path).
+  orient?: boolean;
+  // Travel the path from its end back to its start.
+  reverse?: boolean;
+  // Go to the end, then come back the same way (doubles the time).
+  autoReverse?: boolean;
+  // Triggered paths: each play starts from wherever the object is now, so
+  // playing it again moves it further (Relative start point).
+  relativeStart?: boolean;
   start: number;    // seconds into the slide timeline
   duration: number; // seconds to traverse the path
   ease: string;

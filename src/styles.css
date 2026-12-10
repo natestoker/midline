@@ -2429,6 +2429,8 @@ select.input { appearance: auto; }
   cursor: grab; z-index: 7;
 }
 .motion-handle:active { cursor: grabbing; }
+/* The in-between points of a curve or freeform path: hollow. */
+.motion-handle.point { background: var(--bg); }
 /* Ghost preview of a block at its motion-path landing spot. Purely an author
    cue: non-interactive, dashed, faint, with a tiny label. */
 .motion-ghost {

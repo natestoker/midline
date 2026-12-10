@@ -9,7 +9,7 @@ import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
 import { CALLOUT_BODY, DEFAULT_TAIL } from '../blocks/shape/geometry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
-import { motionPoints } from '../engine/motionPath';
+import { motionEnd, motionPoints, pathNodes } from '../engine/motionPath';
 import { shadowStyle } from '../shared/shadow';
 
 import { Lucide } from './lucide';
@@ -97,7 +97,7 @@ export function BlockNode({
   startMarquee?: (e: React.PointerEvent) => void;
   onBlockMenu?: (x: number, y: number, block: Block) => void;
   startTail?: (e: React.PointerEvent, block: Block) => void;
-  startMotion?: (e: React.PointerEvent, block: Block) => void;
+  startMotion?: (e: React.PointerEvent, block: Block, index?: number) => void;
   previewStyle?: React.CSSProperties;
 }) {
   const openPen = useUiStore((s) => s.openPenEditor);
@@ -196,7 +196,7 @@ export function BlockNode({
             const hv = block.motion.vector;
             // Where the block comes to rest: the last path point (a circle
             // loops home, so its ghost sits back at the start).
-            const end = pts[pts.length - 1] ?? { x: 0, y: 0 };
+            const end = motionEnd(block.motion);
             return (
               <>
                 {/* Ghost: a translucent preview of the block at its landing spot. */}
@@ -210,12 +210,24 @@ export function BlockNode({
                 <svg className="motion-overlay" style={{ position: 'absolute', left: 0, top: 0, width: block.w, height: block.h, overflow: 'visible', pointerEvents: 'none' }}>
                   <path d={d} fill="none" stroke="#f0b429" strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />
                 </svg>
-                <div
-                  className="motion-handle"
-                  style={{ left: cx + hv.x, top: cy + hv.y }}
-                  title="Drag to set the motion path endpoint"
-                  onPointerDown={(e) => startMotion(e, block)}
-                />
+                {block.motion.preset === 'curve' || block.motion.preset === 'freeform'
+                  ? pathNodes(block.motion).slice(1).map((p, i, all) => (
+                    <div
+                      key={i}
+                      className={`motion-handle${i < all.length - 1 ? ' point' : ''}`}
+                      style={{ left: cx + p.x, top: cy + p.y }}
+                      title={i < all.length - 1 ? `Drag to move point ${i + 1} of the path` : 'Drag to set the motion path endpoint'}
+                      onPointerDown={(e) => startMotion(e, block, i)}
+                    />
+                  ))
+                  : (
+                    <div
+                      className="motion-handle"
+                      style={{ left: cx + hv.x, top: cy + hv.y }}
+                      title="Drag to set the motion path endpoint"
+                      onPointerDown={(e) => startMotion(e, block)}
+                    />
+                  )}
               </>
             );
           })()}
@@ -237,6 +249,8 @@ interface Gesture {
   handle?: { l: number; t: number; r: number; b: number };
   // For motion drags: the path's control vector at gesture start (px).
   motionVec?: { x: number; y: number };
+  // Which point of a curve or freeform path is being dragged.
+  motionIndex?: number;
   // For multi-move: every selected block's starting position, keyed by id.
   group?: Record<string, { x: number; y: number }>;
   // For tail drags: the callout tail's starting point (0..100 space).
@@ -532,7 +546,13 @@ export function EditorCanvas() {
             };
           } else if (g.kind === 'motion' && g.motionVec && b.motion) {
             // Motion path endpoint: px offset from the block's position.
-            b.motion.vector = { x: Math.round(g.motionVec.x + dx), y: Math.round(g.motionVec.y + dy) };
+            const v = { x: Math.round(g.motionVec.x + dx), y: Math.round(g.motionVec.y + dy) };
+            if (g.motionIndex !== undefined && b.motion.points?.length) {
+              b.motion.points[g.motionIndex] = v;
+              if (g.motionIndex === b.motion.points.length - 1) b.motion.vector = v;
+            } else {
+              b.motion.vector = v;
+            }
           } else if (g.handle) {
             let { x, y, w, h } = g.start;
             if (g.handle.r) w = Math.max(MIN_SIZE, snap(g.start.w + dx, noSnap));
@@ -751,17 +771,19 @@ export function EditorCanvas() {
     };
   };
 
-  const startMotion = (e: React.PointerEvent, block: Block) => {
+  const startMotion = (e: React.PointerEvent, block: Block, index?: number) => {
     e.stopPropagation();
     if (!block.motion) return;
     record();
+    const pt = index !== undefined ? block.motion.points?.[index] : undefined;
     gestureRef.current = {
       kind: 'motion',
       blockId: block.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
       start: { x: block.x, y: block.y, w: block.w, h: block.h },
-      motionVec: { ...block.motion.vector }
+      motionVec: { ...(pt ?? block.motion.vector) },
+      ...(pt ? { motionIndex: index } : {})
     };
   };
 
