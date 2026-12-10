@@ -37,13 +37,20 @@ function answers(slide: Slide): string[] {
   for (const b of blocks) {
     if (b.type !== 'multipleChoice') continue;
     const p = b.props as MultipleChoiceProps;
-    const right = p.choices.filter((c) => p.correctChoiceIds.includes(c.id)).map((c) => plain(c.text));
-    if (right.length) out.push(`${plain(p.question) || blockDisplayName(b)}: ${right.join('; ')}`);
+    if (p.scoreByChoice) {
+      out.push(`${plain(p.question) || blockDisplayName(b)}, scored by choice: ${p.choices.map((c) => `${plain(c.text)} (${p.choicePoints?.[c.id] ?? 0})`).join('; ')}`);
+    } else {
+      const right = p.choices.filter((c) => p.correctChoiceIds.includes(c.id)).map((c) => plain(c.text));
+      if (right.length) out.push(`${plain(p.question) || blockDisplayName(b)}: ${right.join('; ')}`);
+    }
+    for (const c of p.choices) if (p.choiceFeedback?.[c.id]) out.push(`Feedback for ${plain(c.text)}: ${p.choiceFeedback[c.id]}`);
   }
   const q = slide.question;
   if (q) {
     const name = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockDisplayName(b as Block) : 'a deleted object'; };
-    if (q.kind === 'pickOne' || q.kind === 'pickMany') {
+    if (q.scoreByChoice && (q.kind === 'pickOne' || q.kind === 'pickMany' || q.kind === 'hotspot')) {
+      out.push(`${q.kind === 'pickOne' ? 'Pick one' : q.kind === 'pickMany' ? 'Pick many' : 'Hotspot'}, scored by choice: ${q.choices.map((c) => `${name(c.blockId)} (${c.points ?? 0})`).join('; ')}`);
+    } else if (q.kind === 'pickOne' || q.kind === 'pickMany') {
       const right = q.choices.filter((c) => c.correct).map((c) => name(c.blockId));
       if (right.length) out.push(`Pick ${q.kind === 'pickOne' ? 'one' : 'many'}: ${right.join('; ')}`);
     } else if (q.kind === 'hotspot') {

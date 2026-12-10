@@ -66,6 +66,7 @@ export interface CompactResume {
   an?: string;                // one char per question: 1 right, 0 wrong, - unanswered
   at?: string;                // one char per question: attempts so far (0-9)
   sc?: number;                // score
+  pt?: Record<string, number>; // question position: points earned, for questions scored by choice
   bk?: number[][];            // question banks: for each, the slide positions drawn, in order
   vr?: Record<string, VariableValue>; // non-default variables, by name
 }

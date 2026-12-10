@@ -157,6 +157,25 @@ export function QuestionSection({ slide }: { slide: Slide }) {
                       <span>Correct</span>
                     </label>
                   )}
+                  {c && pick && q.scoreByChoice && (
+                    <input
+                      className="input question-row-points" type="number" step={1}
+                      aria-label={`Points for ${name}`} title="Points (can be negative)"
+                      value={c.points ?? 0}
+                      onChange={(e) => { const n = Number(e.target.value); edit((x) => { const cc = x.choices.find((y) => y.blockId === b.id); if (cc) cc.points = Number.isFinite(n) ? n : 0; }); }}
+                    />
+                  )}
+                  {c && pick && (
+                    <select
+                      className="input question-row-layer"
+                      aria-label={`Layer to show when ${name} is picked`}
+                      value={c.feedbackLayerId ?? ''}
+                      onChange={(e) => { const v = e.target.value; edit((x) => { const cc = x.choices.find((y) => y.blockId === b.id); if (cc) { if (v) cc.feedbackLayerId = v; else delete cc.feedbackLayerId; } }); }}
+                    >
+                      <option value="">No layer of its own</option>
+                      {layers.map((l) => <option key={l.id} value={l.id}>Show {l.name}</option>)}
+                    </select>
+                  )}
                   {c && q.kind === 'dragDrop' && (
                     <select className="input question-row-target" aria-label={`${name} belongs on`} value={c.targetId ?? ''} onChange={(e) => setTarget(b.id, e.target.value)}>
                       <option value="">No target (stays put)</option>
@@ -167,6 +186,19 @@ export function QuestionSection({ slide }: { slide: Slide }) {
               );
             })}
           </ul>
+          {pick && (
+            <CheckboxInput
+              label="Score by choice"
+              checked={Boolean(q.scoreByChoice)}
+              onChange={(v) => edit((x) => {
+                if (!v) { delete x.scoreByChoice; return; }
+                x.scoreByChoice = true;
+                // Start from the answer key: right choices 10 points, the rest 0.
+                for (const c of x.choices) if (typeof c.points !== 'number') c.points = c.correct ? 10 : 0;
+              })}
+            />
+          )}
+          {pick && q.scoreByChoice && <p className="hint">Each picked choice earns its points (negative takes points away). Partial points count toward the score, and the question is right once it earns the most it can.</p>}
           {picked.some((id) => !choiceOf(id)) && <button type="button" className="btn" onClick={useSelected}>{pick ? 'Use selected objects as choices' : 'Use selected objects as drag items'}</button>}
         </>
       )}

@@ -5,6 +5,8 @@ import type { RuntimeRendererProps } from '../blockApi';
 import type { MultipleChoiceProps } from '../../schema/types';
 import { mcVariableName } from '../../schema/factory';
 import { useFocusOnResult } from '../../shared/useFocusOnResult';
+import { choicePoints } from '../../engine/scoring';
+import { fmt, playerLabels } from '../../runtime/playerLabels';
 
 function MarkIcon({ ok }: { ok?: boolean }) {
   return (
@@ -52,8 +54,13 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
   const submit = () => {
     if (selected.length === 0) return;
     const correctSet = new Set(props.correctChoiceIds);
-    const correct =
-      selected.length === correctSet.size && selected.every((id) => correctSet.has(id));
+    // Score by choice: the picked choices' points decide (partial credit).
+    const pts = props.scoreByChoice
+      ? choicePoints(props.choices.map((c) => ({ id: c.id, points: props.choicePoints?.[c.id] })), selected, props.allowMultiple)
+      : null;
+    const correct = pts
+      ? pts.correct
+      : selected.length === correctSet.size && selected.every((id) => correctSet.has(id));
     setResult(correct);
     // The contract from the brief: submit sets mc_{blockId}_correct, which
     // slide triggers can key off of.
@@ -71,8 +78,16 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
       choices: props.choices.map((c) => c.text),
       learner: idxOf(selected),
       correct: idxOf(props.correctChoiceIds)
-    });
+    }, pts?.earned);
   };
+
+  // Feedback by choice, for each choice the learner picked.
+  const choiceNotes = result === null ? [] : props.choices
+    .filter((c) => selected.includes(c.id) && props.choiceFeedback?.[c.id]?.trim())
+    .map((c) => ({ id: c.id, text: c.text, note: props.choiceFeedback![c.id] }));
+  const pointsLine = result !== null && props.scoreByChoice
+    ? fmt(playerLabels(runtime.project.player).pointsOf, { earned: runtime.earnedFor(block.id), max: runtime.maxPointsFor(block.id) })
+    : '';
 
   const retry = () => {
     setSelected([]);
@@ -110,7 +125,7 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
           );
         })}
       </div>
-      {result !== null && <div className="sr-only" role="alert">{result ? props.feedbackCorrect : props.feedbackIncorrect}</div>}
+      {result !== null && <div className="sr-only" role="alert">{[result ? props.feedbackCorrect : props.feedbackIncorrect, ...choiceNotes.map((n) => n.note), pointsLine].filter(Boolean).join(' ')}</div>}
       {result === null && locked ? (
         <p className="attempts-note">No attempts left.</p>
       ) : result === null ? (
@@ -121,6 +136,12 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
         <div className={`mc-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>
           <FeedbackMark correct={result} />
           <p>{result ? props.feedbackCorrect : props.feedbackIncorrect}</p>
+          {choiceNotes.length > 0 && (
+            <ul className="mc-choice-feedback">
+              {choiceNotes.map((n) => <li key={n.id}><b>{n.text}</b> {n.note}</li>)}
+            </ul>
+          )}
+          {pointsLine && <p className="mc-points">{pointsLine}</p>}
           {!result && !locked && (
             <button className="mc-submit live" onClick={retry}>Try again</button>
           )}

@@ -80,6 +80,12 @@ export interface MultipleChoiceProps {
   // Attempts allowed for this question; overrides Publish > Max attempts.
   // 0 = unlimited, absent = use the course setting.
   maxAttempts?: number;
+  // Score by choice: each choice is worth choicePoints[id] (can be
+  // negative). The question is right once the most it can earn is earned.
+  scoreByChoice?: boolean;
+  choicePoints?: Record<string, number>;
+  // Feedback for a single choice, shown when the learner picked it.
+  choiceFeedback?: Record<string, string>;
 }
 
 export interface MatchPair { id: string; left: string; right: string; }
@@ -864,6 +870,8 @@ export interface SlideQuestionChoice {
   blockId: string;
   correct?: boolean;   // pickOne, pickMany, hotspot
   targetId?: string;   // dragDrop: the object this one belongs on
+  points?: number;     // pickOne, pickMany, hotspot with scoreByChoice
+  feedbackLayerId?: string; // a layer shown when this choice was picked
 }
 export interface SlideQuestion {
   kind: SlideQuestionKind;
@@ -874,6 +882,8 @@ export interface SlideQuestion {
   key?: string;              // shortcutKey: the right key (KeyboardEvent.key)
   // Attempts allowed. Absent = the course setting, 0 = unlimited.
   maxAttempts?: number;
+  // Score by choice (pickOne, pickMany, hotspot): each choice's points.
+  scoreByChoice?: boolean;
   // Feedback layers, shown after grading. tryAgain shows on a wrong answer
   // while attempts are left (falling back to incorrect).
   correctLayerId?: string;

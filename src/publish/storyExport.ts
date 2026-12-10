@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -2107,6 +2107,10 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
   for (const s of project.slides) {
     ctx.slideG.set(s.id, guid());
     if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());
+    // Scoring and feedback by choice have no known Storyline XML yet.
+    const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
+    if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
+    if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
       ctx.layerG.set(l.id, guid());
       for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, guid());

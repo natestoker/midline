@@ -78,7 +78,8 @@ export const LABELS_EN = {
   notScored: 'not scored yet',
   passMark: '(pass mark {pass}%)',
   passed: 'Passed.',
-  notPassed: 'Not passed.'
+  notPassed: 'Not passed.',
+  pointsOf: '{earned} of {max} points'
 };
 
 export type LabelKey = keyof typeof LABELS_EN;
@@ -107,7 +108,7 @@ const ES: Labels = {
   correctAnswer: 'Respuesta correcta', notCorrectAnswer: 'No es una respuesta correcta', placedCorrectly: 'Colocado correctamente', notPlacedCorrectly: 'No colocado correctamente',
   noticeClick: 'Primero haga clic en su respuesta.', noticeChoose: 'Primero elija una respuesta.', noticeDrag: 'Primero arrastre un elemento a un destino.', noticeType: 'Primero escriba una respuesta.',
   results: 'Resultados de {title}', question: 'Pregunta', result: 'Resultado', correct: 'Correcta', incorrect: 'Incorrecta', notAnswered: 'Sin responder',
-  noQuestions: 'No hay preguntas.', score: 'Puntuación: {score}', notScored: 'aún sin puntuar', passMark: '(nota para aprobar {pass}%)', passed: 'Aprobado.', notPassed: 'No aprobado.'
+  noQuestions: 'No hay preguntas.', score: 'Puntuación: {score}', notScored: 'aún sin puntuar', passMark: '(nota para aprobar {pass}%)', passed: 'Aprobado.', notPassed: 'No aprobado.', pointsOf: '{earned} de {max} puntos'
 };
 
 const FR: Labels = {
@@ -133,7 +134,7 @@ const FR: Labels = {
   correctAnswer: 'Bonne réponse', notCorrectAnswer: 'Mauvaise réponse', placedCorrectly: 'Bien placé', notPlacedCorrectly: 'Mal placé',
   noticeClick: 'Cliquez d’abord sur votre réponse.', noticeChoose: 'Choisissez d’abord une réponse.', noticeDrag: 'Faites d’abord glisser un élément sur une cible.', noticeType: 'Saisissez d’abord une réponse.',
   results: 'Résultats : {title}', question: 'Question', result: 'Résultat', correct: 'Correct', incorrect: 'Incorrect', notAnswered: 'Sans réponse',
-  noQuestions: 'Aucune question.', score: 'Score : {score}', notScored: 'pas encore noté', passMark: '(seuil de réussite {pass} %)', passed: 'Réussi.', notPassed: 'Non réussi.'
+  noQuestions: 'Aucune question.', score: 'Score : {score}', notScored: 'pas encore noté', passMark: '(seuil de réussite {pass} %)', passed: 'Réussi.', notPassed: 'Non réussi.', pointsOf: '{earned} points sur {max}'
 };
 
 const DE: Labels = {
@@ -159,7 +160,7 @@ const DE: Labels = {
   correctAnswer: 'Richtige Antwort', notCorrectAnswer: 'Keine richtige Antwort', placedCorrectly: 'Richtig platziert', notPlacedCorrectly: 'Nicht richtig platziert',
   noticeClick: 'Klicken Sie zuerst auf Ihre Antwort.', noticeChoose: 'Wählen Sie zuerst eine Antwort.', noticeDrag: 'Ziehen Sie zuerst ein Element auf ein Ziel.', noticeType: 'Geben Sie zuerst eine Antwort ein.',
   results: 'Ergebnisse: {title}', question: 'Frage', result: 'Ergebnis', correct: 'Richtig', incorrect: 'Falsch', notAnswered: 'Nicht beantwortet',
-  noQuestions: 'Keine Fragen.', score: 'Ergebnis: {score}', notScored: 'noch nicht bewertet', passMark: '(Bestehensgrenze {pass} %)', passed: 'Bestanden.', notPassed: 'Nicht bestanden.'
+  noQuestions: 'Keine Fragen.', score: 'Ergebnis: {score}', notScored: 'noch nicht bewertet', passMark: '(Bestehensgrenze {pass} %)', passed: 'Bestanden.', notPassed: 'Nicht bestanden.', pointsOf: '{earned} von {max} Punkten'
 };
 
 const PT: Labels = {
@@ -185,7 +186,7 @@ const PT: Labels = {
   correctAnswer: 'Resposta correta', notCorrectAnswer: 'Não é uma resposta correta', placedCorrectly: 'Colocado corretamente', notPlacedCorrectly: 'Não colocado corretamente',
   noticeClick: 'Clique primeiro na sua resposta.', noticeChoose: 'Escolha uma resposta primeiro.', noticeDrag: 'Arraste primeiro um item até um destino.', noticeType: 'Digite uma resposta primeiro.',
   results: 'Resultados de {title}', question: 'Pergunta', result: 'Resultado', correct: 'Correta', incorrect: 'Incorreta', notAnswered: 'Sem resposta',
-  noQuestions: 'Nenhuma pergunta.', score: 'Pontuação: {score}', notScored: 'ainda sem pontuação', passMark: '(nota mínima {pass}%)', passed: 'Aprovado.', notPassed: 'Não aprovado.'
+  noQuestions: 'Nenhuma pergunta.', score: 'Pontuação: {score}', notScored: 'ainda sem pontuação', passMark: '(nota mínima {pass}%)', passed: 'Aprovado.', notPassed: 'Não aprovado.', pointsOf: '{earned} de {max} pontos'
 };
 
 const IT: Labels = {
@@ -211,7 +212,7 @@ const IT: Labels = {
   correctAnswer: 'Risposta corretta', notCorrectAnswer: 'Risposta non corretta', placedCorrectly: 'Posizionato correttamente', notPlacedCorrectly: 'Non posizionato correttamente',
   noticeClick: 'Fai prima clic sulla tua risposta.', noticeChoose: 'Scegli prima una risposta.', noticeDrag: 'Trascina prima un elemento su un obiettivo.', noticeType: 'Scrivi prima una risposta.',
   results: 'Risultati di {title}', question: 'Domanda', result: 'Risultato', correct: 'Corretta', incorrect: 'Errata', notAnswered: 'Senza risposta',
-  noQuestions: 'Nessuna domanda.', score: 'Punteggio: {score}', notScored: 'non ancora valutato', passMark: '(soglia di superamento {pass}%)', passed: 'Superato.', notPassed: 'Non superato.'
+  noQuestions: 'Nessuna domanda.', score: 'Punteggio: {score}', notScored: 'non ancora valutato', passMark: '(soglia di superamento {pass}%)', passed: 'Superato.', notPassed: 'Non superato.', pointsOf: '{earned} punti su {max}'
 };
 
 const NL: Labels = {
@@ -237,7 +238,7 @@ const NL: Labels = {
   correctAnswer: 'Goed antwoord', notCorrectAnswer: 'Geen goed antwoord', placedCorrectly: 'Goed geplaatst', notPlacedCorrectly: 'Niet goed geplaatst',
   noticeClick: 'Klik eerst op je antwoord.', noticeChoose: 'Kies eerst een antwoord.', noticeDrag: 'Sleep eerst een item naar een doel.', noticeType: 'Typ eerst een antwoord.',
   results: 'Resultaten van {title}', question: 'Vraag', result: 'Resultaat', correct: 'Goed', incorrect: 'Fout', notAnswered: 'Niet beantwoord',
-  noQuestions: 'Geen vragen.', score: 'Score: {score}', notScored: 'nog geen score', passMark: '(slaaggrens {pass}%)', passed: 'Geslaagd.', notPassed: 'Niet geslaagd.'
+  noQuestions: 'Geen vragen.', score: 'Score: {score}', notScored: 'nog geen score', passMark: '(slaaggrens {pass}%)', passed: 'Geslaagd.', notPassed: 'Niet geslaagd.', pointsOf: '{earned} van {max} punten'
 };
 
 export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels }[] = [
@@ -295,5 +296,5 @@ export const LABEL_GROUPS: { title: string; keys: LabelKey[] }[] = [
   { title: 'Start and end', keys: ['welcomeBack', 'resumeQuestion', 'resume', 'startOver', 'courseEnded', 'finishedCourse', 'exitedCourse', 'yourScore', 'progressSaved'] },
   { title: 'Phones', keys: ['fitHint', 'fitHintTurn', 'fitHintPinch', 'dismiss'] },
   { title: 'Questions', keys: ['noticeClick', 'noticeChoose', 'noticeDrag', 'noticeType', 'correctAnswer', 'notCorrectAnswer', 'placedCorrectly', 'notPlacedCorrectly'] },
-  { title: 'Printed results', keys: ['results', 'question', 'result', 'correct', 'incorrect', 'notAnswered', 'noQuestions', 'score', 'notScored', 'passMark', 'passed', 'notPassed'] }
+  { title: 'Printed results', keys: ['results', 'question', 'result', 'correct', 'incorrect', 'notAnswered', 'noQuestions', 'score', 'notScored', 'passMark', 'passed', 'notPassed', 'pointsOf'] }
 ];
