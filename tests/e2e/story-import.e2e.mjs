@@ -61,7 +61,7 @@ const menu = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-menu" name="Menu
     <trigLst>${trig({ event: 'OnClick', action: 'showSubSlide', inner: '<sldLayer showG="lay-more" />' })}${trig({ event: 'OnClick', action: 'LightboxSlide', inner: '<slide lightBoxG="sld-pop" />', cond: '<trigCond op="eq" boolVal="True" varG="v-seen" andOr="and"><shapeState shapeG="00000000-0000-0000-0000-000000000000" /></trigCond>' })}</trigLst>
     <stateLst /><bG><solidFill><clr><srgbClr val="FF8800" /></clr></solidFill><noLine /></bG><loc l="300" t="200" r="360" b="260" /><animEffect />
   </oval>
-  <slider g="shp-slider" name="Volume slider" rot="-1">${ctx()}<trigLst /><stateLst /><bG /><loc l="400" t="300" r="700" b="340" /><animEffect /></slider>
+  <scrollPanel g="shp-slider" name="Volume slider" rot="-1">${ctx()}<trigLst /><stateLst /><bG /><loc l="400" t="300" r="700" b="340" /><animEffect /></scrollPanel>
 </shapeLst>
 <sldLayerLst>
   <sldLayer g="lay-more" name="More info" modal="false">

@@ -403,6 +403,16 @@ export interface SliderProps {
   step: number;
   defaultValue: number;
   showValue: boolean;
+  // 'dial' draws a knob the learner turns, as in Storyline. Absent = bar.
+  kind?: 'bar' | 'dial';
+  // Dial only: how far the knob turns from min to max, in degrees, centered
+  // on 12 o'clock (Storyline's rotation, 150 to 360). Absent = 270.
+  sweep?: number;
+  // Dial only: knob and arc color. Absent = the course accent.
+  color?: string;
+  // Writes this course variable instead of slider_{blockId}_value, and
+  // starts from its value (Storyline binds sliders and dials this way).
+  variableId?: string;
 }
 
 // Checklist: tick items off; all checked sets cl_{blockId}_done (and

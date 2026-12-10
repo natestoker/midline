@@ -3319,3 +3319,27 @@ Scrolling panels.
   says so in the report: Storyline's scrolling panel XML is not known yet.
   Open Storyline still marks a Storyline scrolling panel with an outline.
 - Tabs moved into the new Panels menu on the Insert tab.
+
+# 0.2.52-alpha
+
+Dials, and Storyline sliders and dials open as real controls.
+
+- Insert > Slider > Dial adds a knob the learner turns, as in Storyline.
+  Drag it round, click a spot on it, or use the arrow keys, Page Up/Down,
+  Home and End. Screen readers hear it as a slider with its value.
+- A dial is the slider block's second style, so it has the same min, max,
+  step and start value, plus Turn (how many degrees from min to max, 30
+  to 360) and Dial color. Style switches between Slider bar and Dial.
+- Sliders and dials can now write a course variable you pick instead of
+  their own slider_..._value, and start from its value, the way
+  Storyline binds them.
+- Open Storyline: a Storyline slider or dial now comes in as a slider
+  block (a dial as a dial) with its range, step, turn and variable,
+  instead of an outline. Field names come from CourseCraft's census and
+  have not been checked against a real dial yet. Custom dial artwork is
+  not kept, and the report says so.
+- Save as Storyline still writes sliders as a web object; a dial is
+  written as a slider bar there, and a bound one sets its course
+  variable.
+- Logic Guard no longer says a variable "never changes" when a text
+  entry field, slider or dial is bound to it.

@@ -1253,6 +1253,27 @@ async function importShapes(
         }
       } as Block);
       if (!v && shape.getAttribute('createVarG')) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
+    } else if (tag === 'slider' || tag === 'dial') {
+      // Sliders and dials come in as Midline's slider block (a dial is its
+      // knob form), bound to the variable they write. Field names are from
+      // CourseCraft's census: slider > track@start/end and @varG; dial >
+      // dialData@increment/@rotation/@varG > values@start/end.
+      const data = tag === 'dial' ? shape.getElementsByTagName('dialData')[0] : undefined;
+      const range = tag === 'dial' ? (data ? kid(data, 'values') : undefined) : kid(shape, 'track');
+      const v = ctx.varByG.get((data ?? shape).getAttribute('varG') ?? '');
+      const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
+      const step = tag === 'dial' ? num(data ?? null, 'increment', 1) : num(kid(shape, 'ticks') ?? null, 'step', 1);
+      const start = typeof v?.defaultValue === 'number' ? v.defaultValue : min;
+      made.push({
+        id: uid('blk'), type: 'slider', ...box, ...common, name: name ?? (tag === 'dial' ? 'Dial' : 'Slider'),
+        props: {
+          label: '', min, max, step: step > 0 ? step : 1, defaultValue: Math.max(Math.min(min, max), Math.min(Math.max(min, max), start)), showValue: false,
+          ...(tag === 'dial' ? { kind: 'dial', sweep: Math.max(30, Math.min(360, num(data ?? null, 'rotation', 270))) } : {}),
+          ...(v && v.type === 'number' ? { variableId: v.id } : {})
+        }
+      } as Block);
+      if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
+      ctx.note(slideName, `"${name ?? tag}" came in as Midline's ${tag === 'dial' ? 'dial' : 'slider'}; its custom artwork was not kept`);
     } else if (tag === 'marker') {
       // A marker: a round icon that opens a label. Comes in as Midline's own
       // marker block, so it plays and edits as a marker.

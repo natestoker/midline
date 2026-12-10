@@ -525,11 +525,16 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
   }
   if (b.type === 'slider') {
     const min = Number(p.min ?? 0), max = Number(p.max ?? 100), step = Number(p.step ?? 1) || 1, start = Number(p.defaultValue ?? min);
-    const name = safeVar(sliderVariableName(b.id));
-    ensureVar(ctx, sliderVariableName(b.id), 'num', String(start));
+    // A slider bound to a course variable sets that one, as Storyline's do.
+    const boundVar = ctx.project.variables.find((v) => v.id === p.variableId && v.type === 'number');
+    const name = safeVar(boundVar?.name ?? sliderVariableName(b.id));
+    if (!boundVar) ensureVar(ctx, sliderVariableName(b.id), 'num', String(start));
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    // A dial is written as a slider bar in its web object (Storyline's own
+    // dial XML is not confirmed).
+    if (p.kind === 'dial') warn(ctx, 'dials were saved as a slider bar inside a web object');
     return {
-      label: 'Slider',
+      label: p.kind === 'dial' ? 'Dial' : 'Slider',
       html: pageShell(
         `<div class="w"><label for="r">${esc(String(p.label ?? ''))}</label><div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}">${p.showValue === false ? '' : `<output id="o">${start}</output>`}</div></div>`,
         `.w{box-sizing:border-box;height:100%;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}`,
