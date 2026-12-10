@@ -114,7 +114,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   results: { w: 440, h: 260 },
   labeledGraphic: { w: 560, h: 380 },
   scenario: { w: 560, h: 360 },
-  likert: { w: 640, h: 300 }
+  likert: { w: 640, h: 300 },
+  marker: { w: 40, h: 40 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -223,6 +224,14 @@ export function defaultProps(type: BlockType): BlockProps {
           { id: uid('fc'), front: 'Term two', back: 'Definition of term two.' },
           { id: uid('fc'), front: 'Term three', back: 'Definition of term three.' }
         ]
+      };
+    case 'marker':
+      return {
+        title: 'Did you know?',
+        body: 'Markers hold extra detail without crowding the slide.',
+        icon: 'plus', color: '#1f6feb', iconColor: '#ffffff',
+        openOn: 'click', labelPos: 'auto', labelW: 280,
+        labelFill: '#ffffff', labelBorder: '#c9d2ca', labelText: '#1c211d', fontSize: 15, pulse: true
       };
     case 'likert':
       return {
@@ -335,6 +344,10 @@ export function sliderVariableName(blockId: string): string {
 export function checklistDoneVariableName(blockId: string): string {
   return `cl_${blockId}_done`;
 }
+export function markerDoneVariableName(blockId: string): string {
+  return `mk_${blockId}_done`;
+}
+
 export function labeledGraphicDoneVariableName(blockId: string): string {
   return `lg_${blockId}_done`;
 }

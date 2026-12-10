@@ -880,7 +880,7 @@ export class Runtime {
   revisitMode(slide: Slide): 'reset' | 'resume' {
     const mode = slide.revisit ?? 'reset';
     if (mode !== 'auto') return mode;
-    const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot', 'likert']);
+    const interactive = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'textEntry', 'slider', 'checklist', 'flashcards', 'tabs', 'labeledGraphic', 'scenario', 'hotspot', 'likert', 'marker']);
     const blocks = slide.layers.flatMap((l) => walk(l.blocks));
     if (slide.question || blocks.some((b) => interactive.has(b.type))) return 'resume';
     const ids = new Set(blocks.map((b) => b.id));

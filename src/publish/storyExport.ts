@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -1656,6 +1656,44 @@ async function labeledGraphicXml(ctx: Ctx, b: Block, zStart: number, totalMs: nu
   return { shapes, count: z - zStart, layers, added: markers.length };
 }
 
+// A marker: Storyline's own marker object has no confirmed XML here, so it
+// is saved the way Midline used to import one: a round button that shows a
+// layer holding the label, and the label hides it again when clicked.
+function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, layerId: number, ownTrigs: string): { shape: string; layer: string } {
+  const p = b.props as unknown as MarkerProps;
+  const k = scaleOf(ctx);
+  const px = (v: number) => Math.round(v * k);
+  const g = ctx.blockG.get(b.id) ?? guid();
+  const lg = guid();
+  const glyph: Record<string, string> = { plus: '+', info: 'i', question: '?', pin: '\u2022', star: '\u2605', dot: '\u2022', image: '' };
+  const fill = hex6(p.color, '1F6FEB');
+  const open = trigXml(g, { event: p.openOn === 'hover' ? 'OnMouseHover' : 'OnClick', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` });
+  const shape = boxShape(ctx, { tag: 'roundRect', g, name: b.name || `Marker: ${p.title}`.slice(0, 60), z, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, fill, line: 'FFFFFF', lineW: Math.max(2, px(2)), radius: 0.5,
+    text: { value: glyph[p.icon] ?? '+', size: Math.round(b.h * 0.55), color: hex6(p.iconColor, 'FFFFFF'), bold: true, align: 'center', pad: 0 }, trigs: open + ownTrigs });
+  // The label beside the marker, on the side its position setting names,
+  // kept on the slide.
+  const lw = Math.min(ctx.w - 16, Math.round(p.labelW ?? 280));
+  const titleH = p.title ? px(30) : 0;
+  const size = Math.round(p.fontSize ?? 15);
+  const lh = Math.min(ctx.h - 16, Math.round(p.labelH ?? Math.max(80, titleH + px(24) + textHeight(xa(p.body || ' '), lw - px(28), size, DEFAULT_FONT, false))));
+  const right = p.labelPos === 'tr' || p.labelPos === 'br' || (p.labelPos === 'auto' && b.x + b.w / 2 <= ctx.w / 2);
+  const down = p.labelPos === 'br' || p.labelPos === 'bl' || (p.labelPos === 'auto' && b.y + b.h / 2 <= ctx.h / 2);
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, gap = 10;
+  const x = Math.round(Math.max(8, Math.min(ctx.w - lw - 8, right ? cx + gap : cx - gap - lw)));
+  const y = Math.round(Math.max(8, Math.min(ctx.h - lh - 8, down ? cy + gap : cy - gap - lh)));
+  const panelG = guid();
+  const close = (sg: string) => trigXml(sg, { event: 'OnClick', action: 'hideSubSlide', sub: 'spec', layer: `showG="${lg}" hideG="${lg}" ` });
+  const pad = px(14);
+  const textColor = hex6(p.labelText, '1C211D');
+  const titleG = guid(), bodyG = guid();
+  const card =
+    boxShape(ctx, { tag: 'roundRect', g: panelG, name: 'Label', z: 0, x, y, w: lw, h: lh, totalMs, fill: hex6(p.labelFill, 'FFFFFF'), line: hex6(p.labelBorder, '333333'), lineW: 1, radius: 0.04, trigs: close(panelG) }) +
+    (p.title ? boxShape(ctx, { tag: 'textBox', g: titleG, name: 'Label title', z: 1, x: x + pad, y: y + px(8), w: lw - pad * 2, h: titleH, totalMs, fill: null, line: null, lineW: 0, text: { value: p.title, size: Math.round(size * 1.07), color: textColor, bold: true, align: 'left', pad: 0 }, trigs: close(titleG) }) : '') +
+    boxShape(ctx, { tag: 'textBox', g: bodyG, name: 'Label text', z: 2, x: x + pad, y: y + px(8) + titleH, w: lw - pad * 2, h: Math.max(px(20), lh - titleH - px(16)), totalMs, fill: null, line: null, lineW: 0, grow: true, text: { value: p.body, size, color: textColor, bold: false, align: 'left', pad: 0 }, trigs: close(bodyG) });
+  const layer = layerXml(ctx, { g: lg, id: layerId, name: `${p.title || 'Marker'} label`.slice(0, 60), shapes: `<shapeLst>${card}</shapeLst>`, trigs: '', modal: false, pause: false, ms: totalMs });
+  return { shape, layer };
+}
+
 // Flashcards: one shape per card. The front is its Normal state and the back
 // its Selected state, which Storyline toggles on click with no trigger.
 function flashcardsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
@@ -1855,6 +1893,14 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'checklist') {
       const c = checklistXml(ctx, b, z, totalMs);
       out += c.shapes; z += c.count;
+      continue;
+    }
+    if (b.type === 'marker' && asQuestion) {
+      const m = markerXml(ctx, b, z++, totalMs, asQuestion.firstLayerId + ctx.addedLayers, blockTrigs.get(b.id) ?? '');
+      out += m.shape;
+      ctx.extraLayers += m.layer;
+      ctx.addedLayers += 1;
+      warn(ctx, 'markers were saved as a round button that shows a layer with the label; Storyline marker objects are not written yet');
       continue;
     }
     if (b.type === 'labeledGraphic' && asQuestion) {

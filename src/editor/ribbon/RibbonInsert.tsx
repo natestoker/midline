@@ -47,6 +47,7 @@ const ICON_NAMES: Record<string, string> = {
   slider: 'sliders-horizontal',
   checklist: 'list-checks',
   likert: 'chart-column',
+  marker: 'circle-dot',
   survey: 'message-square',
   results: 'chart-column',
   varDisplay: 'hash',
@@ -220,6 +221,7 @@ export function RibbonInsert() {
             <MBtn icon="dragDrop" label="Drag & Drop" onClick={() => addBlock('dragDrop')} />
             <MBtn icon="flashcards" label="Flashcards" onClick={() => addBlock('flashcards')} />
             <MBtn icon="sequence" label="Sequence" onClick={() => addBlock('sequence')} />
+            <MBtn icon="marker" label="Marker" onClick={() => addBlock('marker')} />
             <MBtn icon="labeledGraphic" label="Labeled Graphic" onClick={() => addBlock('labeledGraphic')} />
             <MBtn icon="scenario" label="Scenario" onClick={() => addBlock('scenario')} />
             <MBtn icon="survey" label="Survey" onClick={() => addBlock('multipleChoice', makeSurvey)} />

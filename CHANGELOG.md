@@ -3254,3 +3254,25 @@ cmi5 publishing.
   written. Exit course returns to the LMS's return URL after terminated
   is sent.
 - Not run in a real cmi5 LMS yet. Tests use a mocked LMS and LRS.
+
+# 0.2.49-alpha
+
+Markers.
+
+- New Marker block (Insert > Marker), like Storyline's: a round icon that
+  opens a label with a title and text. Icon (plus, info, question mark,
+  pin, star, dot or a picture), marker and icon colors, open on click or
+  hover, label position (automatic picks the side with more room, or one
+  of four corners), label width, height, text size and colors, and an
+  optional pulse until first opened. Resize the block to resize the icon.
+- In the player the icon is a button with aria-expanded; the label closes
+  with Escape, its close button, a click outside or a second click, and
+  sits in front of every other object while open. Opening it sets
+  mk_{blockId}_done when the course has that variable.
+- Open Storyline: marker objects now come in as Marker blocks, keeping
+  their text, label position and size, and colors. They used to become a
+  dot plus a layer.
+- Save as Storyline: a marker on the base layer is saved as a round
+  button that shows a layer holding the label (click the label to close
+  it), and the report says so. Storyline's own marker object is not
+  written: its XML is not confirmed.
