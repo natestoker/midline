@@ -1,5 +1,7 @@
 import { Runtime } from '../src/engine/runtime';
 import { encodeResume, decodeResume } from '../src/tracking/adapter';
+import { learnerSlideCount, runChecks } from '../src/publish/checks';
+import { bankKeepsAll } from '../src/engine/banks';
 
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -96,6 +98,38 @@ for (let i = 0; i < 40; i++) mids.add(order(new Runtime(mk([bank({ locked: ['q1'
 eq('the free place is still drawn at random', mids.size > 1, true);
 eq('more locked than the draw: all locked come, nothing else', order(new Runtime(mk([bank({ locked: ['q2', 'q4', 'q5'], draw: 2 })]))).slice(1, -1), ['q2', 'q4', 'q5']);
 eq('a locked id that is not a member is ignored', order(new Runtime(mk([bank({ locked: ['intro'], draw: 0 })]))).length, 8);
+
+// Groups: draw a set number from each, mixed together (Storyline: one draw
+// slide pulling from several banks). Slides in no group are always given.
+const grouped = (over: any = {}) => bank({ draw: 99, groups: [
+  { id: 'gA', name: 'Easy', slideIds: ['q1', 'q2', 'q3'], draw: 2 },
+  { id: 'gB', name: 'Hard', slideIds: ['q4', 'q5'], draw: 1 }
+], ...over });
+let groupOk = true;
+const groupDraws = new Set<string>();
+for (let i = 0; i < 60; i++) {
+  const d = order(new Runtime(mk([grouped()]))).slice(1, -1);
+  const a = d.filter((id) => ['q1', 'q2', 'q3'].includes(id)).length;
+  const b = d.filter((id) => ['q4', 'q5'].includes(id)).length;
+  if (d.length !== 4 || a !== 2 || b !== 1 || !d.includes('q6')) { groupOk = false; eq('groups: 2 easy, 1 hard, and the ungrouped slide', d, '2 of q1-q3, 1 of q4-q5, q6'); break; }
+  groupDraws.add(d.join(','));
+}
+if (groupOk) eq('groups: 2 easy, 1 hard, and the ungrouped slide, every time', true, true);
+eq('groups: the draw varies', groupDraws.size > 3, true);
+eq('groups unshuffled keep course order', (() => { const d = order(new Runtime(mk([grouped()]))).slice(1, -1); return JSON.stringify(d) === JSON.stringify([...d].sort()); })(), true);
+const mixed = new Set<string>();
+for (let i = 0; i < 40; i++) { const d = order(new Runtime(mk([grouped({ shuffle: true })]))).slice(1, -1); mixed.add(d.map((id) => (['q1', 'q2', 'q3'].includes(id) ? 'A' : 'B')).join('')); }
+eq('groups shuffled mix together', mixed.size > 2, true);
+eq('a group drawing 0 gives all of it', order(new Runtime(mk([bank({ groups: [{ id: 'g', name: 'All', slideIds: ['q1', 'q2'], draw: 0 }] })]))).length, 8);
+eq('learnerSlideCount follows the groups', learnerSlideCount(mk([grouped()])), 6);
+const gsaved = new Runtime(mk([grouped({ shuffle: true })]));
+const g2 = new Runtime(mk([grouped({ shuffle: true })]));
+g2.restoreState(decodeResume(encodeResume(gsaved.exportResume()))!);
+eq('groups: resume keeps the draw', order(g2), order(gsaved));
+eq('a bank of groups that keeps everything stays put for Logic Guard', bankKeepsAll(bank({ groups: [{ id: 'g', name: 'x', slideIds: ['q1'], draw: 0 }] }), ['q1', 'q2']), true);
+eq('a bank of groups that drops slides does not', bankKeepsAll(grouped(), ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']), false);
+const warnTitles = runChecks(mk([bank({ groups: [{ id: 'g', name: 'Empty', slideIds: [], draw: 1 }, { id: 'h', name: 'Small', slideIds: ['q1'], draw: 3 }] })]), 'web').map((c) => c.title);
+eq('checks: an empty group and an over-drawn group are flagged', [warnTitles.some((t) => t.includes('"Empty"') && t.includes('no slides')), warnTitles.some((t) => t.includes('"Small"') && t.includes('draws 3'))], [true, true]);
 
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

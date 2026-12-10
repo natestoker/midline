@@ -1,6 +1,7 @@
 import type {
   Action, Block, BlockState, Condition, Project, Slide, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
+import { drawBank } from './banks';
 import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
@@ -65,6 +66,34 @@ export interface ResumeState {
   score?: number;
   answers?: Record<string, boolean>;
   attempts?: Record<string, number>;
+}
+
+// Open a Resources file in a new tab. Browsers refuse to navigate a tab to a
+// data: URL, so a packed file goes through a blob URL first; files a browser
+// can't show (zip, docx) download under their own name instead.
+export function openResourceFile(url: string, title: string): void {
+  if (!url.startsWith('data:')) { window.open(url, '_blank', 'noopener'); return; }
+  try {
+    const comma = url.indexOf(',');
+    const meta = url.slice(5, comma);
+    const mime = meta.split(';')[0] || 'application/octet-stream';
+    const raw = meta.includes(';base64') ? atob(url.slice(comma + 1)) : decodeURIComponent(url.slice(comma + 1));
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const href = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const viewable = /^(application\/pdf|image\/|text\/|audio\/|video\/)/.test(mime);
+    // No 'noopener' here: Chromium can't load a blob URL in a tab opened
+    // that way (it stays blank), so cut the link by hand instead.
+    if (viewable) { const w = window.open(href, '_blank'); if (w) w.opener = null; }
+    else {
+      const a = document.createElement('a');
+      a.href = href; a.download = title || 'file';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+  } catch (err) {
+    console.warn('[Midline] could not open file', err);
+  }
 }
 
 export class Runtime {
@@ -268,23 +297,7 @@ export class Runtime {
       if (saved?.[bi] && saved[bi].every((id) => members.includes(id))) {
         chosen = saved[bi];
       } else {
-        const want = bank.draw > 0 && bank.draw < members.length ? bank.draw : members.length;
-        const locked = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
-        const pool = members.filter((id) => !locked.has(id));
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        const free = pool.slice(0, Math.max(0, want - locked.size));
-        if (!bank.shuffle) free.sort((a, b) => members.indexOf(a) - members.indexOf(b));
-        // Locked slides keep their place in the bank's order; the drawn ones
-        // fill the places around them.
-        chosen = [];
-        let k = 0;
-        for (const id of members) {
-          if (locked.has(id)) chosen.push(id);
-          else if (k < free.length) chosen.push(free[k++]);
-        }
+        chosen = drawBank(bank, members);
       }
       draws.push(chosen);
       const positions = members.map((id) => slots.indexOf(id)).filter((p) => p >= 0).sort((a, b) => a - b);
@@ -992,6 +1005,11 @@ export class Runtime {
       case 'openUrl':
         if (typeof window !== 'undefined') window.open(action.url, '_blank', 'noopener');
         break;
+      case 'openFile': {
+        const res = this.project.resources?.find((r) => r.id === action.resourceId);
+        if (res?.url && typeof window !== 'undefined') openResourceFile(res.url, res.title);
+        break;
+      }
       case 'sendEmail': {
         const href = mailtoHref(action);
         if (href && typeof window !== 'undefined') window.open(href, '_blank', 'noopener');

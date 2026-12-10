@@ -703,6 +703,7 @@ export type Action =
   | { type: 'resumeTimeline' }
   | { type: 'seekTimeline'; seconds: number }
   | { type: 'openUrl'; url: string }
+  | { type: 'openFile'; resourceId: string }    // open a file packed under Resources (Storyline: Jump to file)
   // Opens the learner's mail app with a new message (a mailto: link).
   | { type: 'sendEmail'; to: string; subject?: string; body?: string }
   | { type: 'toggleBlock'; blockId: string }
@@ -754,6 +755,9 @@ export interface Trigger {
 export interface Slide {
   id: string;
   name: string;
+  // The template this slide was made from (or saved as), so the Templates
+  // list can say how many slides use each one, like Storyline's layout usage.
+  templateId?: string;
   width: number;
   height: number;
   layers: Layer[]; // layers[0] is always the base layer
@@ -899,6 +903,13 @@ export interface PlayerSettings {
   // 'readonly' never; 'afterComplete' once the slide's timeline has played
   // to the end, on that visit or a later one.
   seekbar?: 'drag' | 'readonly' | 'afterComplete';
+  // Storyline's player accessibility options. focusColor tints the outline
+  // round whatever has keyboard focus (absent = the default green).
+  // accessibilityMenu adds a learner Accessibility button: keyboard
+  // shortcuts on or off, reduce motion, and larger captions, remembered in
+  // the browser.
+  focusColor?: string;
+  accessibilityMenu?: boolean;
   // Closed caption look. Every field optional; absent = white 17px text on
   // a 78% black box at the bottom of the slide.
   captionStyle?: CaptionStyle;
@@ -985,6 +996,17 @@ export interface QuestionBank {
   // (Storyline's "lock in place"): the draw and the shuffle only move the
   // others around them.
   locked?: string[];
+  // Groups inside the bank, each with its own draw count, mixed together
+  // (Storyline: one draw slide pulling from several banks). Slides in no
+  // group are always given. With groups, `draw` above is not used.
+  groups?: BankGroup[];
+}
+
+export interface BankGroup {
+  id: string;
+  name: string;
+  slideIds: string[];
+  draw: number;      // 0 (or >= the group's size) = all of them
 }
 
 // How hard the Compress buttons in the Publish dialog squeeze media.

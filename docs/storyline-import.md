@@ -50,6 +50,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | Lightbox slide, close lightbox | Open lightbox / close lightbox |
 | Play emphasis animation | Pulse block |
 | Jump to URL | Open URL |
+| Jump to file (a file on the author's computer) | Open file, aimed at an empty Resources entry named after the file; attach the file under Course settings, Resources. A packed resource with the same name is used instead. Saving to Storyline writes Open file on a web resource as Jump to URL/file; a packed file is left out with a note. |
 | Complete course, exit course | Complete course / exit course |
 | Execute JavaScript | Run JavaScript, with a note that GetPlayer() calls need rewriting |
 | Conditions on variables and object states | Conditions (and / or) |

@@ -2811,3 +2811,29 @@ Fixes from the Codex reviews of 0.2.23 and 0.2.24.
 - Copy style and the format painter leave objects on a locked layer alone.
 - A random number whose bounds hold no whole number (1.2 to 1.8) now does
   nothing in the player too, matching the Storyline export.
+
+# 0.2.26-alpha
+
+More of the small Storyline gaps.
+
+- **Open file** trigger action (Storyline's Jump to file). It opens a file
+  packed under Resources: PDFs and pictures in a new tab, other files as a
+  download. The action's tray can add the file straight away. A Storyline
+  Jump to file on the author's computer comes in as Open file aimed at an
+  empty Resources entry, and the trigger checks say the file still needs
+  attaching.
+- **Bank groups**: a question bank can split its slides into groups, each
+  with its own draw count, mixed together (Storyline's slide that draws from
+  several banks). Slides in no group are always given. Checks warn about an
+  empty group or one that draws more slides than it has.
+- **Screen reader toggle** on every timeline row, like Storyline's
+  accessibility column. It shows what Auto works out and a click pins the
+  other choice.
+- **Player accessibility**: a focus outline colour, and an optional learner
+  Accessibility menu (keyboard shortcuts on or off, reduce motion, larger
+  captions) that the browser remembers. Slide transitions also respect the
+  system's reduce-motion setting.
+- **Console in Preview**: what Execute JavaScript triggers print and the
+  errors they throw, with a box to run a line with `forge` in scope.
+- **Template usage**: the Templates list says how many slides use each
+  template and which ones.

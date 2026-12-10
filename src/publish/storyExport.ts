@@ -1030,6 +1030,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return { action: 'executeJavaScript', js: `// From Midline. forge.get / forge.set calls need rewriting for Storyline: GetPlayer().GetVar / SetVar.\n${a.code}` };
     case 'openUrl':
       return { action: 'jumpToFileUrl', open: a.url };
+    case 'openFile': {
+      // A web address travels as Jump to URL/file. A packed file can't: the
+      // .story keeps only a path on the author's computer.
+      const r = ctx.project.resources?.find((x) => x.id === a.resourceId);
+      if (r && /^https?:/i.test(r.url)) return { action: 'jumpToFileUrl', open: r.url };
+      return r ? `opening the packed file "${r.title}" (add it again in Storyline with Jump to URL/file)` : 'opening a deleted file';
+    }
     case 'resetVariable': {
       const v = variable(a.variableId);
       return v ? { action: 'executeJavaScript', js: `GetPlayer().SetVar(${JSON.stringify(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}, ${JSON.stringify(v.defaultValue)});` } : 'reset a deleted variable';

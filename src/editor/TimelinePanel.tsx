@@ -8,6 +8,7 @@ import type { Block, Layer } from '../schema/types';
 import { useWaveform } from '../shared/useWaveform';
 import { ScrubAudio } from './scrubAudio';
 import { uid } from '../schema/factory';
+import { accessibilityFor } from '../runtime/accessibility';
 
 // Storyline-style timeline strip.
 // Uses a clean, aligned two-column layout:
@@ -527,6 +528,26 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
             <button className="tl-row-action-btn" style={{ opacity: b.editorHidden ? 0.5 : 1 }} title="Toggle visibility in editor" aria-label="Toggle visibility in editor" onPointerDown={(e) => { e.stopPropagation(); updateBlock(b.id, blk => { blk.editorHidden = !blk.editorHidden; }, false); }}>
               <Lucide name={b.editorHidden ? 'eye-off' : 'eye'} size={14} />
             </button>
+            {(() => {
+              // Screen reader toggle, like Storyline's accessibility column.
+              // Auto blocks show their computed exposure; a click pins the
+              // opposite choice so the author always sees the effect.
+              const read = !accessibilityFor(b).hidden;
+              const label = read ? 'Hide from screen readers' : 'Read by screen readers';
+              return (
+                <button
+                  className={`tl-row-action-btn tl-acc-btn ${read ? '' : 'off'}`}
+                  title={`${read ? 'Read by screen readers' : 'Hidden from screen readers'}${b.aria && b.aria !== 'auto' ? '' : ' (auto)'}. Click to change.`}
+                  aria-label={label}
+                  aria-pressed={read}
+                  data-acc={read ? 'read' : 'hidden'}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); updateBlock(b.id, (blk) => { blk.aria = read ? 'exclude' : 'include'; }); }}
+                >
+                  <Lucide name="accessibility" size={14} />
+                </button>
+              );
+            })()}
             {/* Rows list top-most first (the lists are reversed), so index 0
                 is already frontmost - it can't come further forward. */}
           </div>

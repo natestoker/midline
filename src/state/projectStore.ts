@@ -301,9 +301,13 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (!slide) return;
     // Store a plain snapshot; ids are regenerated on insert.
     const snapshot = structuredClone(slide);
+    delete snapshot.templateId;
+    const id = uid('tpl');
     get().mutate((p) => {
       p.templates = p.templates ?? [];
-      p.templates.push({ id: uid('tpl'), name: name || slide.name, slide: snapshot });
+      p.templates.push({ id, name: name || slide.name, slide: snapshot });
+      const src = p.slides.find((s) => s.id === slideId);
+      if (src) src.templateId = id;
     });
   },
 
@@ -313,6 +317,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (!tpl) return;
     const { slide, newVariables } = cloneSlideFresh(tpl.slide, project.variables);
     slide.name = tpl.name;
+    slide.templateId = tpl.id;
     get().mutate((p) => {
       p.slides.push(slide);
       if (newVariables.length) p.variables.push(...newVariables);
@@ -321,7 +326,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   deleteTemplate: (templateId) =>
-    get().mutate((p) => { if (p.templates) p.templates = p.templates.filter((t) => t.id !== templateId); }),
+    get().mutate((p) => {
+      if (p.templates) p.templates = p.templates.filter((t) => t.id !== templateId);
+      for (const s of p.slides) if (s.templateId === templateId) delete s.templateId;
+    }),
 
   deleteSlide: (slideId) => {
     const { project, selection } = get();

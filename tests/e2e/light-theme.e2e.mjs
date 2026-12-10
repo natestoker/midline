@@ -49,6 +49,11 @@ await page.locator('.rtab', { hasText: 'Variables' }).click();
 await page.waitForTimeout(200);
 eq('contrast: Variables panel, light', await contrastOnly('.sidebar-right'), []);
 
+// A bank with groups, so the Question banks scan sees the group rows too.
+await page.evaluate(() => window.__forgeStore.getState().mutate((p) => {
+  const ids = p.slides.slice(1, 4).map((s) => s.id);
+  p.banks = [{ id: 'bk', name: 'Practice', slideIds: ids, draw: 0, shuffle: false, groups: [{ id: 'g1', name: 'Easy', slideIds: ids.slice(0, 2), draw: 1 }] }];
+}));
 await page.getByRole('button', { name: 'Course', exact: true }).click();
 await page.waitForSelector('.cs-root');
 eq('axe: Course settings Theme, light', await axeViolations(page, '.cs-root'), []);

@@ -5,7 +5,7 @@ import { SELF_TARGET } from '../schema/types';
 // layer, slide or variable) or that were never given a target. Used by the
 // Triggers panel (red badges) and the Publish checks (a blocking error).
 
-export type TargetKind = 'block' | 'layer' | 'slide' | 'variable' | 'cue' | 'key';
+export type TargetKind = 'block' | 'layer' | 'slide' | 'variable' | 'cue' | 'key' | 'file';
 
 export interface TriggerIssue {
   slideId: string;
@@ -46,6 +46,7 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
   const slides = new Set(project.slides.map((s) => s.id));
   const variables = new Set(project.variables.map((v) => v.id));
   const lightboxes = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
+  const files = new Map((project.resources ?? []).map((r) => [r.id, r.url]));
   const cues = new Set((slide.timeline?.cues ?? []).map((c) => c.id));
   const issues: TriggerIssue[] = [];
 
@@ -86,7 +87,7 @@ export function slideTriggerIssues(slide: Slide, project: Project): TriggerIssue
       }
     });
 
-    t.actions.forEach((a, i) => actionIssue(a, t, i, { blocks, layers, slides, lightboxes, variables }, add));
+    t.actions.forEach((a, i) => actionIssue(a, t, i, { blocks, layers, slides, lightboxes, variables, files }, add));
   }
   return issues;
 }
@@ -95,7 +96,7 @@ function actionIssue(
   a: Action,
   t: Trigger,
   i: number,
-  have: { blocks: Set<string>; layers: Set<string>; slides: Set<string>; lightboxes: Set<string>; variables: Set<string> },
+  have: { blocks: Set<string>; layers: Set<string>; slides: Set<string>; lightboxes: Set<string>; variables: Set<string>; files?: Map<string, string> },
   add: (part: TriggerIssue['part'], kind: TargetKind, missing: 'deleted' | 'unset', message: string, index?: number) => void
 ): void {
   const check = (kind: TargetKind, id: string | undefined, set: Set<string>, noun: string) => {
@@ -114,6 +115,11 @@ function actionIssue(
     check('slide', a.slideId, have.slides, 'slide');
   } else if (a.type === 'openLightbox') {
     check('slide', a.slideId, have.lightboxes, 'lightbox slide');
+  } else if (a.type === 'openFile') {
+    const url = have.files?.get(a.resourceId);
+    if (!a.resourceId) add('action', 'file', 'unset', 'Choose a file to open.', i);
+    else if (url === undefined) add('action', 'file', 'deleted', 'The file was removed from Resources. Choose a new one.', i);
+    else if (!url) add('action', 'file', 'unset', 'The file has no content yet. Attach it under Course settings, Resources.', i);
   } else if (VARIABLE_ACTIONS.has(a.type)) {
     check('variable', (a as { variableId?: string }).variableId, have.variables, 'variable');
     if (a.type === 'mathVariable' && a.op === 'copy') check('variable', a.fromVariableId, have.variables, 'variable to copy from');

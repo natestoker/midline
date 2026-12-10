@@ -283,6 +283,16 @@ function PlayerSection() {
           <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
           <Line label="When a learner comes back" hint="To a course with saved progress">{select(player.resume ?? 'always', [['always', 'Pick up where they left off'], ['prompt', 'Ask them'], ['never', 'Start over']], (v) => set((pl) => { pl.resume = v === 'always' ? undefined : (v as 'prompt'); }))}</Line>
         </Section>
+        <Section label="Accessibility">
+          <Toggle label="Accessibility menu" hint="Learners can turn keyboard shortcuts off, reduce motion and enlarge captions" checked={player.accessibilityMenu ?? false} onChange={(v) => set((pl) => { pl.accessibilityMenu = v || undefined; })} />
+          <div className="cs-line">
+            <div className="cs-line-text"><b>Focus outline color</b><span>The ring round whatever has keyboard focus</span></div>
+            <div className="cs-line-control">
+              <ColorInput ariaLabel="Focus outline color" value={player.focusColor ?? '#3ddc97'} onChange={(v) => set((pl) => { pl.focusColor = v.toLowerCase() === '#3ddc97' ? undefined : v; })} />
+              {player.focusColor && <button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.focusColor = undefined; })}>Default</button>}
+            </div>
+          </div>
+        </Section>
         <CustomTabsSection player={player} set={set} />
         <Section label="Captions">
           <Line label="Caption position">{select(player.captionStyle?.position ?? 'bottom', [['bottom', 'Bottom of the slide'], ['top', 'Top of the slide']], (v) => setCap({ position: v === 'top' ? 'top' : undefined }))}</Line>

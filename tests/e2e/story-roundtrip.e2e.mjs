@@ -48,6 +48,8 @@ const project = {
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't9', event: 'onClick', sourceBlockId: 'b-card2', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'multiply', value: 3 }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', value: 2.5 }] },
+      { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
+      { id: 't11', event: 'onClick', sourceBlockId: 'b-leaf', conditions: [], actions: [{ type: 'openUrl', url: 'https://example.com/plan.pdf' }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -117,6 +119,7 @@ const cond = /<data [^>]*event="OnClick" action="adjustVar"[\s\S]*?<\/data><cond
 check('"is selected" and "is not selected" are state conditions on the right objects', new RegExp(`dataType="state" andOr="and"><shapeState shapeG="${g('Card one')}" op="eq" name="Selected" />[\\s\\S]*dataType="state" andOr="and"><shapeState shapeG="${g('Card two')}" op="noteq" name="Selected" />`).test(cond), cond.slice(0, 700));
 // Ladder of 2026-12-09: Storyline opened op="mult" and op="div".
 check('multiply and divide are Storyline variable math, not JavaScript', new RegExp(`varG="[^"]+" op="mult" varVal1="" useVar="false" dblVal="3"`).test(xml) && /op="div" varVal1="" useVar="false" dblVal="2\.5"/.test(xml));
+check('Open file on a web resource is Jump to URL/file', new RegExp(`action="jumpToFileUrl"[\\s\\S]{0,400}open="https://example\\.com/midline"`).test(xml), /action="jumpToFileUrl"[\s\S]{0,500}/.exec(xml)?.[0]);
 check('the scoring mark writes no trigger of its own', !/Midline action with no Storyline equivalent/.test(xml));
 // Shapes.
 check('the star keeps its points and depth', /<prstGeom><star vertexSet="false" radius="0\.4" points="5" \/>/.test(xml), /<prstGeom><star[^>]*>/.exec(xml)?.[0]);
@@ -164,7 +167,11 @@ check('every GUID a trigger points at exists', [...xml.matchAll(/(?:setStateG|mo
 // Open what was just saved, after setting the picture's transparent colour
 // (Storyline's Set Transparent Color) to a near-white a shade off its own.
 const slideFile = names.find((f) => /^story\/slides\/slide\.xml$/.test(f));
-const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*name="Logo"[^>]*?) assetG=/, '$1 clrKey="FFFFFEFA" assetG=');
+// The leaf's link becomes a file on the author's computer, the way a
+// Storyline author's Jump to file is saved.
+const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*name="Logo"[^>]*?) assetG=/, '$1 clrKey="FFFFFEFA" assetG=')
+  .replace('open="https://example.com/plan.pdf"', 'open="C:\\Users\\someone\\Docs\\Plan.pdf"');
+check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
 zip.file(slideFile, withKey);
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
@@ -212,7 +219,11 @@ const alpha = await ed.evaluate(async (src) => {
 }, by('Logo')?.props.src);
 eq('the near-white half turns see-through and the red half stays', alpha, [0, 255]);
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
-eq('both resources come back', (back.resources ?? []).map((r) => [r.title, r.url.slice(0, 20)]), [['Handout', 'data:application/pdf'], ['Midline', 'https://example.com/']]);
+const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
+const slot = (back.resources ?? []).find((r) => r.title === 'Plan.pdf');
+check('a jump to a local file comes back as Open file on an empty Resources entry', leafActs.length === 1 && leafActs[0].type === 'openFile' && slot?.id === leafActs[0].resourceId && slot.url === '', JSON.stringify([leafActs, slot]));
+check('the web resource comes back as Open URL', s.triggers.filter((t) => t.sourceBlockId === by('Star')?.id).flatMap((t) => t.actions).some((a) => a.type === 'openUrl' && a.url === 'https://example.com/midline'));
+eq('both resources come back, plus the file waiting to be attached', (back.resources ?? []).map((r) => [r.title, r.url.slice(0, 20)]), [['Handout', 'data:application/pdf'], ['Midline', 'https://example.com/'], ['Plan.pdf', '']]);
 
 await browser.close();
 finish();

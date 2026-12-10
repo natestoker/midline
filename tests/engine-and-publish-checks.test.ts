@@ -74,6 +74,15 @@ eq('"this object" is fine with a source', is.some((i: any) => i.message.includes
 eq('goToSlide to a real slide is fine', is.filter((i: any) => i.kind === 'slide').length, 0);
 eq('project-wide issues equal per-slide', projectTriggerIssues(p).length, is.length);
 
+// Open file: no file chosen, a removed file, and an empty Resources entry.
+const pf = { ...mk([slide('s0', [blk('b1')], [
+  trig('onClick', [{ type: 'openFile', resourceId: '' }], { sourceBlockId: 'b1' }),
+  trig('onClick', [{ type: 'openFile', resourceId: 'gone' }], { sourceBlockId: 'b1' }),
+  trig('onClick', [{ type: 'openFile', resourceId: 'empty' }], { sourceBlockId: 'b1' }),
+  trig('onClick', [{ type: 'openFile', resourceId: 'ok' }], { sourceBlockId: 'b1' })
+])]), resources: [{ id: 'empty', title: 'Plan.docx', url: '' }, { id: 'ok', title: 'Aid.pdf', url: 'data:application/pdf;base64,JVBERg==' }] };
+eq('open file findings', slideTriggerIssues(pf.slides[0], pf).map((i: any) => `${i.kind}:${i.missing}`), ['file:unset', 'file:deleted', 'file:unset']);
+
 // publish checks
 const clean = mk([slide('s0', [blk('q', 'multipleChoice')], []), slide('s1', [])], [], { completion: { mode: 'viewedAndPassed', autoScore: true } });
 let ch = runChecks(clean, 'scorm2004');

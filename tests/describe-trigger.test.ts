@@ -18,6 +18,7 @@ const slide: any = {
 const project: any = {
   id: 'p', title: 't',
   variables: [{ id: 'v1', name: 'Score', type: 'number', defaultValue: 0 }, { id: 'v2', name: 'LearnerName', type: 'text', defaultValue: '' }],
+  resources: [{ id: 'r1', title: 'Job aid.pdf', url: 'data:application/pdf;base64,JVBERg==' }, { id: 'r2', title: 'Plan.docx', url: '' }],
   slides: [{ id: 's0', name: 'Welcome', layers: [], triggers: [] }, slide, { id: 's2', name: 'Results', layers: [], triggers: [] }]
 };
 const t = (event: string, actions: any[], extra: any = {}) => ({ id: 't', event, conditions: [], actions, ...extra }) as any;
@@ -79,13 +80,16 @@ eq('right-click, swipe, timeline time and mouse-out sentences',
   ['Show layer Feedback when Hint is right-clicked.', 'Go to the next slide when the learner swipes up.', 'Pause the timeline when the timeline reaches 2.5s.',
     'Start an email to a@b.co with the subject "Help" when the pointer leaves the slide.']);
 
+eq('open file names the file', d(t('onClick', [{ type: 'openFile', resourceId: 'r1' }], { sourceBlockId: 'b2' })), 'Open the file "Job aid.pdf" when Hint is clicked.');
+eq('open file with no file attached says so', d(t('onClick', [{ type: 'openFile', resourceId: 'r2' }], { sourceBlockId: 'b2' })), 'Open the file "Plan.docx" (no file attached) when Hint is clicked.');
+
 // Every action type and event produces text with no ids, arrows or em dashes.
 const ACTIONS: any[] = [
   { type: 'showLayer', layerId: 'l1' }, { type: 'hideLayer', layerId: 'l1' }, { type: 'showBlock', blockId: 'b1' }, { type: 'hideBlock', blockId: 'b1' },
   { type: 'toggleBlock', blockId: 'b1' }, { type: 'setState', blockId: 'b1', state: 'disabled' }, { type: 'resetBlock', blockId: 'b1' },
   { type: 'pulseBlock', blockId: 'b1', emphasis: 'shake' }, { type: 'playMotion', blockId: 'b1' }, { type: 'goToSlide', slideId: 's0' },
   { type: 'nextSlide' }, { type: 'prevSlide' }, { type: 'restartSlide' }, { type: 'openLightbox', slideId: 's2' }, { type: 'closeLightbox' },
-  { type: 'openUrl', url: 'https://example.com' }, { type: 'completeCourse' }, { type: 'exitCourse' }, { type: 'resetQuiz' }, { type: 'markCorrect' },
+  { type: 'openUrl', url: 'https://example.com' }, { type: 'openFile', resourceId: 'r1' }, { type: 'openFile', resourceId: '' }, { type: 'completeCourse' }, { type: 'exitCourse' }, { type: 'resetQuiz' }, { type: 'markCorrect' },
   { type: 'markIncorrect' }, { type: 'setVariable', variableId: 'v1', value: 3 }, { type: 'adjustVariable', variableId: 'v1', delta: 1 },
   { type: 'resetVariable', variableId: 'v1' }, { type: 'setScore', score: 50 }, { type: 'playAudio', blockId: 'b1' }, { type: 'pauseAudio', blockId: 'b1' },
   { type: 'pauseTimeline' }, { type: 'resumeTimeline' }, { type: 'seekTimeline', seconds: 4 }, { type: 'restartTimeline' },

@@ -46,12 +46,13 @@ export function TextInput(props: {
 }
 
 export function NumberInput(props: {
-  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean;
+  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; ariaLabel?: string;
 }) {
   return (
     <input
       className="input input-number"
       type="number"
+      aria-label={props.ariaLabel}
       value={props.value}
       min={props.min}
       max={props.max}

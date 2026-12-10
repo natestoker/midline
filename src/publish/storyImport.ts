@@ -406,6 +406,7 @@ interface PickQuestion {
 
 interface Ctx {
   picks: Map<string, PickQuestion>;    // interaction g -> question
+  fileSlots: Map<string, string>;      // Jump to file name -> resource id waiting for the file
   zip: JSZip;
   warnings: string[];
   fonts: Set<string>;
@@ -1424,7 +1425,14 @@ function convertTrigger(
       const url = other?.getAttribute('open') ?? '';
       // Storyline packs a local file in only when it publishes, so the .story
       // has the path on the author's computer and not the file.
-      actions = /^https?:/i.test(url) ? [{ type: 'openUrl', url }] : unsupported(`it opens "${fileNameOf(url)}", a file on the author's computer that Storyline adds only when it publishes; add it under Resources or link to it`);
+      if (/^https?:/i.test(url)) { actions = [{ type: 'openUrl', url }]; break; }
+      if (!url) { actions = unsupported('it opens a file with no path'); break; }
+      // The file itself is not in the .story, so the trigger becomes Open
+      // file aimed at an empty Resources entry the author fills in.
+      const name = fileNameOf(url);
+      let id = ctx.fileSlots.get(name);
+      if (!id) { id = uid('res'); ctx.fileSlots.set(name, id); ctx.note(slideName, `"${name}" was a file on the author's computer: attach it under Course settings, Resources`); }
+      actions = [{ type: 'openFile', resourceId: id }];
       break;
     }
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
@@ -1621,7 +1629,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const warnings: string[] = [];
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    zip, warnings, fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
+    zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
     picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
@@ -1880,6 +1888,17 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   }
 
   const resources = await importResources(ctx);
+  // Jump to file names that match a packed resource use that file; the rest
+  // become empty entries waiting for the file.
+  const remap = new Map<string, string>();
+  for (const [name, id] of ctx.fileSlots) {
+    const match = resources.find((r) => r.title === name || r.title === name.replace(/\.[^.]+$/, ''));
+    if (match) remap.set(id, match.id);
+    else resources.push({ id, title: name, url: '' });
+  }
+  if (remap.size) for (const s of slides) for (const t of s.triggers) for (const a of t.actions) {
+    if (a.type === 'openFile' && remap.has(a.resourceId)) a.resourceId = remap.get(a.resourceId)!;
+  }
 
   return {
     project: {

@@ -150,18 +150,31 @@ export function SlidesPanel() {
       {templates && templates.length > 0 && (
         <div className="templates-section">
           <div className="templates-header">Templates</div>
-          {templates.map((t) => (
-            <div key={t.id} className="template-item">
-              <button
-                className="template-insert"
-                title="Add a new slide from this template"
-                onClick={() => addSlideFromTemplate(t.id)}
-              >
-                &#43; {t.name}
-              </button>
-              <button className="btn btn-ghost btn-icon btn-danger" title="Delete template" onClick={() => deleteTemplate(t.id)}>x</button>
-            </div>
-          ))}
+          {templates.map((t) => {
+            // Where each template is used, like Storyline's layout usage.
+            const users = slides.filter((s) => s.templateId === t.id);
+            const where = users.map((s) => `${slides.indexOf(s) + 1}. ${s.name}`).join(', ');
+            return (
+              <div key={t.id} className="template-item">
+                <button
+                  className="template-insert"
+                  title="Add a new slide from this template"
+                  onClick={() => addSlideFromTemplate(t.id)}
+                >
+                  &#43; {t.name}
+                </button>
+                <span className="template-usage" title={users.length ? `Used by ${where}` : 'No slide uses this template yet'}>
+                  {users.length ? `${users.length} slide${users.length === 1 ? '' : 's'}` : 'unused'}
+                </span>
+                <button
+                  className="btn btn-ghost btn-icon btn-danger"
+                  title={users.length ? `Delete template (the ${users.length} slide${users.length === 1 ? '' : 's'} made from it stay)` : 'Delete template'}
+                  aria-label={`Delete template ${t.name}`}
+                  onClick={() => deleteTemplate(t.id)}
+                >x</button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
