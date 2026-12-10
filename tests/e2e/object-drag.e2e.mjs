@@ -104,20 +104,21 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 const file = await download.path();
 await ed.waitForSelector('.story-report');
+check('the report says the drag over trigger was left out', (await ed.locator('.story-report').textContent()).includes('a "drag over" trigger was left out'));
 await ed.locator('.story-report .btn-accent').click();
 const zip = await JSZip.loadAsync(readFileSync(file));
 const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide\w*\.xml$/.test(n)).map(async (n) => (await zip.file(n).async('string'))))).join('');
 const gOf = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
 check('the drop is written on the apple with the basket in dropLst', xml.includes('event="OnDrop"') && xml.includes(`<dropLst><g>${gOf('Basket')}</g></dropLst>`));
-check('drag over names the bin', xml.includes('event="OnDragOver"') && xml.includes(`<dropLst><g>${gOf('Bin')}</g></dropLst>`));
+check('drag over is not written (Storyline rejects the only form tried)', !xml.includes('event="OnDragOver"'));
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Drag.story', mimeType: 'application/octet-stream', buffer: readFileSync(file) });
 await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
-eq('both triggers come back', await ed.evaluate(() => {
+eq('the drop trigger comes back', await ed.evaluate(() => {
   const s = window.__forgeStore.getState().project.slides[0];
   const name = (id) => s.layers.flatMap((l) => l.blocks).find((b) => b.id === id)?.name;
   return s.triggers.filter((t) => t.event === 'onDropOn' || t.event === 'onDragOver').map((t) => [t.event, name(t.sourceBlockId), name(t.targetBlockId)]).sort();
-}), [['onDragOver', 'Apple', 'Bin'], ['onDropOn', 'Apple', 'Basket']]);
+}), [['onDropOn', 'Apple', 'Basket']]);
 
 await browser.close();
 finish();

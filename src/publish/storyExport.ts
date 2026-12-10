@@ -1217,11 +1217,17 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
-        case 'onDropOn': case 'onDragOver': {
+        case 'onDragOver':
+          // Storyline rejects event="OnDragOver" (with the target in dropLst
+          // or hoverLst, Nathan's ladder of 2026-12-10), and no real file
+          // shows its true form yet, so it is left out and reported.
+          warn(ctx, 'a "drag over" trigger was left out (its Storyline form is not known yet); add it again in Storyline');
+          break;
+        case 'onDropOn': {
           // Storyline keeps a drop trigger on the dragged object and names
-          // its targets in shape > dropLst. OnDragOver is a guess by analogy.
+          // its targets in shape > dropLst (confirmed 2026-12-10).
           const tg = t.targetBlockId && ctx.blockG.get(t.targetBlockId);
-          if (src && tg) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: t.event === 'onDropOn' ? 'OnDrop' : 'OnDragOver', drop: [tg] }));
+          if (src && tg) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnDrop', drop: [tg] }));
           else warn(ctx, 'a drag trigger with no drop target was left out');
           break;
         }
