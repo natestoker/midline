@@ -753,6 +753,9 @@ export type Action =
   // quiz block to do it. One question per slide.
   | { type: 'markCorrect' }
   | { type: 'markIncorrect' }
+  // Grade this slide's freeform question (Slide.question) now, as the
+  // player's Submit does. For an author's own Submit button.
+  | { type: 'submitQuestion' }
   | { type: 'resetQuiz' }             // reset results: forget every answer, attempt and the score (a "Play again" button)
   | { type: 'submitResults' }         // score the quiz now from the answers given so far (Storyline's Submit results)
   | { type: 'reviewResults' }         // walk the question slides again, read only, each showing how it was answered
@@ -837,6 +840,40 @@ export interface Slide {
   // Lets an author set a colour/gradient/image without dropping a full-bleed
   // graphic on the base layer.
   background?: SlideBackground;
+  // A freeform question: this slide's own objects are the answers (see
+  // SlideQuestion). One per slide, graded on Submit.
+  question?: SlideQuestion;
+}
+
+// Storyline's "Convert to freeform": any slide becomes a graded question
+// whose answers are objects already on it.
+//  pickOne / pickMany: the learner selects choices; right when exactly the
+//    correct ones are selected.
+//  dragDrop: the learner drags each choice; right when every choice with a
+//    targetId sits on it and the rest sit on no target.
+//  textEntry: the text typed in a text entry block matches an answer.
+//  shortcutKey: pressing the key is right, any other key is wrong; graded
+//    on the key press, with no Submit.
+export type SlideQuestionKind = 'pickOne' | 'pickMany' | 'dragDrop' | 'textEntry' | 'shortcutKey';
+export interface SlideQuestionChoice {
+  blockId: string;
+  correct?: boolean;   // pickOne, pickMany
+  targetId?: string;   // dragDrop: the object this one belongs on
+}
+export interface SlideQuestion {
+  kind: SlideQuestionKind;
+  choices: SlideQuestionChoice[];
+  entryBlockId?: string;     // textEntry: the text entry block
+  answers?: string[];        // textEntry: accepted answers
+  caseSensitive?: boolean;   // textEntry
+  key?: string;              // shortcutKey: the right key (KeyboardEvent.key)
+  // Attempts allowed. Absent = the course setting, 0 = unlimited.
+  maxAttempts?: number;
+  // Feedback layers, shown after grading. tryAgain shows on a wrong answer
+  // while attempts are left (falling back to incorrect).
+  correctLayerId?: string;
+  incorrectLayerId?: string;
+  tryAgainLayerId?: string;
 }
 
 export interface SlideBackground {

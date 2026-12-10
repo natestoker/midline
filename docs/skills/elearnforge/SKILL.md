@@ -135,6 +135,23 @@ before touching `storyImport.ts` or `storyExport.ts`.
 - The course accent recolours the editor (`src/shared/accent.ts`).
 - Preview has a Live values panel in debug mode.
 
+## Freeform questions (0.2.36-alpha)
+
+- `Slide.question` (`SlideQuestion`: pickOne, pickMany, dragDrop, textEntry,
+  shortcutKey) makes a slide's own objects the answers. Helpers are in
+  `src/engine/slideQuestion.ts` (`questionOf` drops deleted objects,
+  `questionProblems`, `questionWantsSubmit`); the editor is
+  `src/editor/QuestionSection.tsx` (`data-section="slide.question"`).
+- The runtime grades in `gradeQuestion` (from `submit()`, the
+  `submitQuestion` action, or a key for shortcutKey) and reports under
+  `slideQuestionId(slide.id)`, the same id trigger-graded slides use.
+  `choiceRole`, `questionLocked`, `droppedTarget`, `choiceIsRight` and
+  `questionNotice` are what the Player reads; `answerQuestion(right)` is for
+  Test course.
+- Export: `slideQuestionXml` in `storyExport.ts` writes the question object
+  over the slide's own shapes; the author's feedback layers go out as
+  `feedBackLayer`. Import still turns freeform pick questions into triggers.
+
 ## Tests and checks
 
 - `npm test` runs the unit files in `tests/*.test.ts` through

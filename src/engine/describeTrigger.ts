@@ -124,6 +124,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'printResults': return 'print the results';
       case 'markCorrect': return "mark this slide's question correct";
       case 'markIncorrect': return "mark this slide's question incorrect";
+      case 'submitQuestion': return "submit this slide's question";
       case 'setVariable': return `set ${varName(a.variableId)} to ${quote(a.value)}`;
       case 'adjustVariable': return a.delta < 0 ? `subtract ${-a.delta} from ${varName(a.variableId)}` : `add ${a.delta} to ${varName(a.variableId)}`;
       case 'resetVariable': return `reset ${varName(a.variableId)}`;

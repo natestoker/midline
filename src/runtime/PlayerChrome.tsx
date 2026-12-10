@@ -3,6 +3,7 @@ import type { Runtime } from '../engine/runtime';
 import { useMemo, useState } from 'react';
 import { slideMatches, slideSearchIndex } from './menuSearch';
 import { groupByScene } from '../engine/scenes';
+import { questionWantsSubmit } from '../engine/slideQuestion';
 
 // Player chrome, split in two:
 // - PlayerSideNav: the hamburger-toggled left drawer holding ONLY the
@@ -94,9 +95,15 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
     // A trigger set the button to Hidden (Storyline's state).
     if (runtime.isPlayerButtonHidden(which)) return false;
     if (o === 'show' || o === 'disable') return true;
+    // A freeform question needs Submit even when the course hides it.
+    if (which === 'submit' && questionWantsSubmit(runtime.currentSlide())) return true;
     return settings[which].show;
   };
   const forcedOff = (which: 'next' | 'back' | 'submit'): boolean => nav?.[which] === 'disable';
+  // A finished freeform question has nothing left to submit (unless the
+  // slide's own Submit triggers still have work to do).
+  const here = runtime.currentSlide();
+  const questionDone = questionWantsSubmit(here) && runtime.questionLocked() && !here.triggers.some((t) => t.event === 'onSubmit' && t.enabled !== false);
   const hasNext = runtime.neighborSlideId(runtime.currentSlide().id, 1) !== null;
   const nextLocked = shown('next') && hasNext && (forcedOff('next') || !runtime.isPlayerButtonEnabled('next'));
   return (
@@ -105,7 +112,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
       {shown('submit') && (
         <button
           className="player-chrome-btn accent"
-          disabled={forcedOff('submit') || !runtime.isPlayerButtonEnabled('submit')}
+          disabled={forcedOff('submit') || !runtime.isPlayerButtonEnabled('submit') || questionDone}
           onClick={() => runtime.submit()}
         >
           {settings.submit.label}

@@ -209,6 +209,14 @@ Storyline allows one question per slide, so a second quiz block on the same
 slide stays an outlined box. Each question is worth 10 points with one
 attempt; change that in Storyline's Question tab.
 
+A slide's own **freeform question** (Slide inspector, Question) is saved
+the same way, but on the shapes already on the slide: the question object
+names your objects as its choices or drag items, your Correct, Incorrect and
+Try again layers become its feedback layers (made for you when you set
+none), and the player's Submit button submits it. Attempts of one, two or
+three are carried; anything else is saved as unlimited. A shortcut key
+question is not written. None of this has been opened in Storyline yet.
+
 **Fill in the blank** is saved as a freeform Text Entry question: a text-entry
 field under the question, with your accepted answers.
 

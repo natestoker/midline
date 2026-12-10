@@ -845,6 +845,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
           {/* A live region is what screen readers reliably speak when the slide changes; focus alone was silent in Orca. Empty on first load. */}
           {announcedSlide && <div className="sr-only" role="alert" key={slide.id}>{announcedSlide}</div>}
           <div className="sr-only player-drag-status" aria-live="assertive">{dragMsg}</div>
+          {/* Submit pressed on a freeform question with no answer given. */}
+          <div className={`player-question-notice${runtime.questionNotice() ? ' on' : ''}`} role="status">{runtime.questionNotice()}</div>
           {narrow && (
             <div className="player-topbar" aria-hidden="true">
               <span className="player-topbar-title">{project.title}</span>
@@ -1046,7 +1048,13 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 const disabled = pState === 'disabled';
                 const acc = accessibilityFor(block);
                 const control = block.type === 'button' ? (block.props as { control?: 'checkbox' | 'radio' }).control : undefined;
-                const clickable = !disabled && (runtime.blockHasInteractionTrigger(block.id) || Boolean(block.stateStyles?.selected || block.stateStyles?.visited || block.buttonSet || control));
+                // An answer to this slide's freeform question (pick one or pick
+                // many). It reads as a radio button or check box, and stops
+                // taking clicks once the question is finished.
+                const choice = runtime.choiceRole(block.id);
+                const choiceOpen = Boolean(choice) && !runtime.questionLocked();
+                const answerMark = runtime.choiceIsRight(block.id);
+                const clickable = !disabled && (runtime.blockHasInteractionTrigger(block.id) || choiceOpen || Boolean(block.stateStyles?.selected || block.stateStyles?.visited || block.buttonSet || control));
                 // Check boxes, radio buttons and button set members say whether
                 // they are on; a set member with no Selected look gets an outline.
                 const toggles = clickable && Boolean(control || block.buttonSet || block.stateStyles?.selected);
@@ -1070,7 +1078,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                   <div
                     key={block.id}
                     data-block-id={block.id}
-                    className={`player-block ${clickable ? 'clickable' : ''}${block.buttonSet && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
+                    className={`player-block ${clickable ? 'clickable' : ''}${(block.buttonSet || choice) && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${answerMark === true ? ' q-right' : answerMark === false && (on || !choice) ? ' q-wrong' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
                     ref={entrance && !seen.has(block.id) ? (el) => { if (el) revealObserver.current?.observe(el); } : undefined}
                     style={reflow ? {
                       // One column: natural height, full width. Timed blocks fade
@@ -1090,13 +1098,14 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                       ...(disabled ? { cursor: 'default' } : {})
                     }}
                     tabIndex={clickable || draggable ? 0 : undefined}
-                    role={control && clickable ? control : clickable || draggable ? 'button' : undefined}
-                    aria-checked={control && clickable ? on : undefined}
-                    aria-pressed={toggles && !control ? on : undefined}
+                    role={choice ? choice : control && clickable ? control : clickable || draggable ? 'button' : undefined}
+                    aria-checked={choice || (control && clickable) ? on : undefined}
+                    aria-pressed={toggles && !control && !choice ? on : undefined}
                     aria-roledescription={draggable ? 'draggable' : undefined}
-                    aria-disabled={disabled || undefined}
-                    aria-hidden={(acc.hidden && !draggable) || undefined}
-                    aria-label={acc.label ?? ((clickable || draggable) && (!acc.hidden || draggable) ? blockDisplayName(block) : undefined)}
+                    aria-disabled={disabled || (choice && !choiceOpen) || undefined}
+                    aria-description={answerMark === true ? (choice ? 'Correct answer' : 'Placed correctly') : answerMark === false && (on || !choice) ? (choice ? 'Not a correct answer' : 'Not placed correctly') : undefined}
+                    aria-hidden={(acc.hidden && !draggable && !choice) || undefined}
+                    aria-label={acc.label ?? ((clickable || draggable || choice) && (!acc.hidden || draggable || choice) ? blockDisplayName(block) : undefined)}
                     onKeyDown={
                       clickable || draggable
                         ? (e) => {
