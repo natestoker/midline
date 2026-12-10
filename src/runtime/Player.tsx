@@ -206,6 +206,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       console.warn('Midline exit failed to reach the host', err);
     }
     setExited(true);
+    if (adapter?.leave?.()) return;
     try { window.close(); } catch { /* not allowed; the end screen covers it */ }
   };
 

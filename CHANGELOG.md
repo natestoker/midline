@@ -3229,3 +3229,28 @@ Survey questions.
   the score or the question count.
 - Save as Storyline warns that survey questions were saved as ordinary
   questions. Likert blocks are not written yet.
+
+# 0.2.48-alpha
+
+cmi5 publishing.
+
+- Publish > cmi5 makes a ZIP with `cmi5.xml` (one course, one AU that
+  launches index.html). moveOn is Completed, or CompletedAndPassed when
+  completion depends on passing; the pass mark goes in as masteryScore
+  when one is set.
+- The published course follows the cmi5 launch rules: it trades the
+  one-time fetch URL for an auth token (kept for the tab, so a refresh
+  still reports), reads LMS.LaunchData, and builds every statement from
+  the LMS's context template with the registration.
+- initialized goes first and terminated last. completed, passed and
+  failed carry the cmi5 and moveon categories and a duration; passed and
+  failed carry the mastery score extension. The LMS's mastery score wins
+  over the course pass mark. Passed is sent once; a failing score is sent
+  once, at completion or exit, never mid-quiz.
+- Browse and Review launches send only initialized and terminated.
+  Slide views and answers go as allowed statements (experienced,
+  answered) with the AU as parent.
+- Resume uses the State API under its own id; LMS.LaunchData is never
+  written. Exit course returns to the LMS's return URL after terminated
+  is sent.
+- Not run in a real cmi5 LMS yet. Tests use a mocked LMS and LRS.

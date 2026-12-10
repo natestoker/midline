@@ -89,6 +89,9 @@ export interface TrackingAdapter {
   // Called on visibilitychange/pagehide with the latest resume state.
   saveResume(state: ResumeData): void;
   terminate(): void;
+  // Optional. Exit course, after terminate: hosts that send the learner
+  // somewhere (cmi5's return URL) do it here and return true.
+  leave?(): boolean;
 }
 
 // Shared helper: resume payloads must stay small. SCORM 1.2 caps

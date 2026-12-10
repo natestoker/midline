@@ -121,7 +121,7 @@ export function filterReport(items: ReportItem[], query: string): ReportItem[] {
   return items.filter((i) => [i.title, i.detail ?? '', i.group, i.where].some((t) => t.toLowerCase().includes(q)));
 }
 
-const TARGET_NAME: Record<string, string> = { scorm12: 'SCORM 1.2', scorm2004: 'SCORM 2004', xapi: 'xAPI', web: 'Web', storyline: 'Storyline web object', rise: 'Rise' };
+const TARGET_NAME: Record<string, string> = { scorm12: 'SCORM 1.2', scorm2004: 'SCORM 2004', xapi: 'xAPI', cmi5: 'cmi5', web: 'Web', storyline: 'Storyline web object', rise: 'Rise' };
 
 export function reportMarkdown(r: CourseReport): string {
   const lines: string[] = [];
