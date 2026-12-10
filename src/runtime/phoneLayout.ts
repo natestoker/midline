@@ -35,7 +35,7 @@ export function phoneLayoutFor(slide: Slide): PhoneDecision {
   for (const layer of slide.layers) {
     const all = flat(layer.blocks);
     const positional = all.find((b) => POSITIONAL.has(b.type));
-    if (positional) return { mode: 'fit', reason: positional.type === 'hotspot' ? 'it has a hotspot' : 'it has a labelled graphic' };
+    if (positional) return { mode: 'fit', reason: positional.type === 'hotspot' ? 'it has a hotspot' : 'it has a labeled graphic' };
     if (all.some((b) => b.motion && !isDecorative(b, slide))) return { mode: 'fit', reason: 'a block moves along a path' };
     if (layer.blocks.some((b) => b.type === 'group')) return { mode: 'fit', reason: 'it has grouped objects' };
     const real = layer.blocks.filter((b) => !b.editorHidden && !isDecorative(b, slide));

@@ -151,6 +151,6 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
 export const NAV_OVERRIDE_OPTIONS: { value: '' | NavOverride; label: string }[] = [
   { value: '', label: 'Course default' },
   { value: 'show', label: 'Show' },
-  { value: 'disable', label: 'Disable (greyed)' },
+  { value: 'disable', label: 'Disable (grayed out)' },
   { value: 'hide', label: 'Hide' }
 ];

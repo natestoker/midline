@@ -43,7 +43,7 @@ function paint(v: string | undefined, inherited: string | null, notes: Set<strin
   if (v === undefined || v === 'inherit') return inherited;
   if (v === 'none' || v === 'transparent') return null;
   if (v === 'currentColor') return '#000000';
-  if (v.startsWith('url(')) { notes.add('Gradients and patterns were replaced with a flat grey.'); return '#8a8f98'; }
+  if (v.startsWith('url(')) { notes.add('Gradients and patterns were replaced with a flat gray.'); return '#8a8f98'; }
   return v;
 }
 

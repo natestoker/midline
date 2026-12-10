@@ -126,7 +126,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
         setMessage(res.note ?? 'Nothing to save: it is already compact.');
       }
     } catch (err) {
-      setMessage(err instanceof DOMException && err.name === 'AbortError' ? 'Compression cancelled.' : (err instanceof Error ? err.message : 'Compression failed.'));
+      setMessage(err instanceof DOMException && err.name === 'AbortError' ? 'Compression canceled.' : (err instanceof Error ? err.message : 'Compression failed.'));
     } finally {
       abortRef.current = null;
       setSqueeze(null);

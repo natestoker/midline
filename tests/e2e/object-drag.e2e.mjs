@@ -93,7 +93,7 @@ await ed.waitForTimeout(300);
 const dragSec = ed.getByText('Drag and drop', { exact: true });
 if (await dragSec.count()) await dragSec.first().click();
 await ed.waitForTimeout(150);
-const snapBox = ed.getByLabel('Snap to the centre of the target');
+const snapBox = ed.getByLabel('Snap to the center of the target');
 check('the object has Drag and drop options', await snapBox.isChecked());
 await snapBox.uncheck();
 eq('turning snap off saves it', await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].drag), { returnIfMissed: true });

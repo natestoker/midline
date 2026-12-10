@@ -3077,3 +3077,9 @@ medium Storyline gaps (Storyline's Convert to Freeform).
   turned on. Not opened in Storyline yet. A shortcut key question is not
   written (no known form), and the save report says so. A freeform question
   opened from a .story file still arrives as triggers, as before.
+
+# 0.2.37-alpha
+
+American spelling in the interface: "center", "colors", "canceled",
+"grayed out", "labeled" and "gray" in the few labels and messages that used
+British spellings. Nothing else changes.
