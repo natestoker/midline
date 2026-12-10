@@ -1,3 +1,4 @@
+import { fmt, playerLabels } from './playerLabels';
 import type { NavOverride, Project, PlayerSettings } from '../schema/types';
 import type { Runtime } from '../engine/runtime';
 import { useMemo, useState } from 'react';
@@ -20,6 +21,7 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
   onNavigate?: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const L = playerLabels(settings);
   const index = useMemo(() => (settings.menu.search ? slideSearchIndex(project) : null), [project, settings.menu.search]);
   const slides = runtime.effectiveSlides().map((s, i) => ({ s, i }));
   const shown = index && query.trim() ? slides.filter(({ s }) => slideMatches(index, s.id, query)) : slides;
@@ -31,19 +33,19 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
     <div className="player-sidenav-inner">
       {settings.logo && <img className="player-menu-logo" src={settings.logo} alt="" />}
       <div className="player-menu-head">
-        <span>Contents</span>
+        <span>{L.contents}</span>
       </div>
       {index && (
         <div className="player-menu-search">
           <input
             type="search"
             className="player-menu-search-input"
-            aria-label="Search the course"
-            placeholder="Search"
+            aria-label={L.searchCourse}
+            placeholder={L.search}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {query.trim() && <p className="player-menu-search-count" role="status">{shown.length === 0 ? 'No slides match' : `${shown.length} ${shown.length === 1 ? 'slide matches' : 'slides match'}`}</p>}
+          {query.trim() && <p className="player-menu-search-count" role="status">{shown.length === 0 ? L.noMatches : shown.length === 1 ? L.oneMatch : fmt(L.manyMatches, { n: shown.length })}</p>}
         </div>
       )}
       <div className="player-sidenav-list">
@@ -80,6 +82,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
   slideIndex: number;
   settings: PlayerSettings;
 }) {
+  const L = playerLabels(settings);
   const go = (dir: 1 | -1) => {
     if (runtime.pressNav(dir)) return;
     const next = runtime.neighborSlideId(runtime.currentSlide().id, dir);
@@ -108,7 +111,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
   const nextLocked = shown('next') && hasNext && (forcedOff('next') || !runtime.isPlayerButtonEnabled('next'));
   return (
     <div className="player-navbar-buttons">
-      {nextLocked && <span className="player-nav-reason" id="player-next-reason">Finish this slide to continue</span>}
+      {nextLocked && <span className="player-nav-reason" id="player-next-reason">{L.nextLocked}</span>}
       {shown('submit') && (
         <button
           className="player-chrome-btn accent"
@@ -130,7 +133,7 @@ export function PlayerNavButtons({ runtime, project, slideIndex, settings, onFin
       )}
       {shown('next') && onFinish && runtime.neighborSlideId(runtime.currentSlide().id, 1) === null && !runtime.hasNavTrigger(1) && !forcedOff('next') && runtime.isPlayerButtonEnabled('next') ? (
         // The last slide: Next has nowhere to go, so it ends the course.
-        <button className="player-chrome-btn accent" onClick={onFinish}>Finish</button>
+        <button className="player-chrome-btn accent" onClick={onFinish}>{L.finish}</button>
       ) : shown('next') && (
         <button
           className="player-chrome-btn accent"

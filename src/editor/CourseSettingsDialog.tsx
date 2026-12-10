@@ -11,6 +11,7 @@ import { BanksEditor } from './BanksEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
+import { LABEL_GROUPS, LABELS_EN, PLAYER_LANGUAGES, languageLabels, type LabelKey } from '../runtime/playerLabels';
 
 // One dialog for everything that belongs to the course as a whole: theme,
 // player, resources, glossary and question banks. Settings apply as they
@@ -355,6 +356,7 @@ function PlayerSection() {
             </div>
           </div>
         </Section>
+        <TextLabelsSection player={player} set={set} />
         <p className="cs-note">Triggers can also enable or disable Next, Back and Submit on a single slide.</p>
       </div>
       <aside className="cs-split-side">
@@ -366,6 +368,52 @@ function PlayerSection() {
         </button>
       </aside>
     </div>
+  );
+}
+
+// ------------------------------------------------------------ text labels
+// The player's own words: a language, plus the author's wording by key.
+function TextLabelsSection({ player, set }: { player: PlayerSettings; set: (fn: (pl: PlayerSettings) => void) => void }) {
+  const lang = player.language ?? 'en';
+  const base = languageLabels(lang);
+  const own = player.labels ?? {};
+  const changed = Object.keys(own).filter((k) => own[k]?.trim()).length;
+  const setLanguage = (code: string) => set((pl) => {
+    const before = languageLabels(pl.language);
+    const after = languageLabels(code);
+    // Button labels still on the old language's words follow the new one;
+    // wording the author typed stays.
+    for (const k of ['next', 'back', 'submit'] as const) {
+      if (!pl[k].label.trim() || pl[k].label === before[k] || pl[k].label === LABELS_EN[k]) pl[k] = { ...pl[k], label: after[k] };
+    }
+    pl.language = code === 'en' ? undefined : code;
+  });
+  const setLabel = (k: LabelKey, v: string) => set((pl) => {
+    const next = { ...(pl.labels ?? {}) };
+    if (v.trim()) next[k] = v; else delete next[k];
+    pl.labels = Object.keys(next).length ? next : undefined;
+  });
+  return (
+    <Section label="Text labels">
+      <Line label="Player language" hint="The words the player shows and reads out: menu, controls, prompts and the printed results.">
+        <SelectInput value={lang} options={PLAYER_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} onChange={setLanguage} />
+      </Line>
+      <details className="cs-labels">
+        <summary>Change the wording{changed ? ` (${changed} changed)` : ''}</summary>
+        <p className="cs-note">Leave a box empty to use the language's own wording. Words in braces, like {'{n}'}, are filled in by the player.</p>
+        {LABEL_GROUPS.map((g) => (
+          <div key={g.title} className="cs-labels-group" role="group" aria-label={g.title}>
+            <h4 className="cs-labels-title">{g.title}</h4>
+            {g.keys.filter((k) => !['next', 'back', 'submit'].includes(k)).map((k) => (
+              <div key={k} className="cs-labels-row">
+                <span className="cs-labels-en">{LABELS_EN[k]}</span>
+                <TextInput ariaLabel={`Wording for "${LABELS_EN[k]}"`} value={own[k] ?? ''} placeholder={base[k]} onChange={(v) => setLabel(k, v)} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </details>
+    </Section>
   );
 }
 

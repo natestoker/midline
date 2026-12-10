@@ -38,6 +38,18 @@ is still self-contained; the bundler does that.
 | `src/state/` | Zustand stores (`__forgeStore` is exposed on `window` for tests) |
 | `docs/storyline-import.md` | what maps to what between Midline and Storyline |
 
+## Player words and theme fonts (0.2.43 to 0.2.44)
+
+- Every word the player itself shows or speaks lives in
+  `src/runtime/playerLabels.ts` (`LABELS_EN` plus es, fr, de, pt, it, nl).
+  `playerLabels(project.player)` merges `PlayerSettings.language` and the
+  author's `labels` overrides. A new player string needs a key in every
+  language and in `LABEL_GROUPS`; `tests/player-labels.test.ts` fails
+  otherwise. Runtime question notices stay English in the runtime and are
+  mapped by `noticeText`.
+- `project.theme.fonts` (heading, body) applies to text blocks with no
+  `fontFamily` through `--theme-body` / `--theme-heading` on the stage.
+
 ## Model
 
 - **Canvas per slide.** A slide has a size, a background (colour, gradient or

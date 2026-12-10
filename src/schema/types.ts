@@ -999,6 +999,10 @@ export interface PlayerSettings {
   // shortcuts on or off, reduce motion, and larger captions, remembered in
   // the browser.
   focusColor?: string;
+  // Player text labels: a language for the player's own words (menu,
+  // controls, prompts) plus the author's overrides by key (playerLabels.ts).
+  language?: string;
+  labels?: Partial<Record<string, string>>;
   accessibilityMenu?: boolean;
   // Closed caption look. Every field optional; absent = white 17px text on
   // a 78% black box at the bottom of the slide.

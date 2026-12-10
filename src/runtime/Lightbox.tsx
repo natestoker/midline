@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Scaled } from '../shared/Scaled';
 import type { Runtime } from '../engine/runtime';
+import { playerLabels } from './playerLabels';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
@@ -124,7 +125,7 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
             </div>
           ) : null
         )}
-        <button type="button" className="player-lightbox-close" aria-label="Close" onClick={() => runtime.closeLightbox()}>
+        <button type="button" className="player-lightbox-close" aria-label={playerLabels(runtime.project.player).close} onClick={() => runtime.closeLightbox()}>
           <Lucide name="x" size={18} />
         </button>
       </div>

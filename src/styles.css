@@ -4220,6 +4220,11 @@ label.cs-line { cursor: default; }
 .cs-navname { font-weight: 500; }
 .cs-nested { padding: var(--sp-3) var(--sp-4); }
 .cs-note { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.cs-labels { padding: var(--sp-2) var(--sp-4) var(--sp-3); border-top: 1px solid var(--border); }
+.cs-labels summary { cursor: pointer; font-weight: 500; padding: var(--sp-2) 0; }
+.cs-labels-title { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+.cs-labels-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: var(--sp-3); padding: var(--sp-1) 0; }
+.cs-labels-en { font-size: var(--fs-sm); color: var(--text-soft); overflow-wrap: anywhere; }
 .cs-split { display: flex; gap: var(--sp-5); align-items: flex-start; }
 .cs-split-main { flex: 1; min-width: 0; }
 .cs-split-side { width: 260px; flex: none; position: sticky; top: 0; }

@@ -30,6 +30,7 @@ import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts, themeFontVars } from '../shared/fonts';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
+import { fmt, noticeText, playerLabels, type Labels } from './playerLabels';
 
 // Standalone runtime module (per brief): takes Project JSON plus a variable
 // store, renders current slide/layer/block state, wires triggers, re-renders
@@ -189,11 +190,12 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   // top of it. Not on first load, so the course doesn't grab focus on open.
   const slideHeadingRef = useRef<HTMLElement>(null);
   const firstSlideRef = useRef(true);
+  const L = useMemo(() => playerLabels(project.player), [project.player]);
   const [announcedSlide, setAnnouncedSlide] = useState('');
   useEffect(() => {
     if (firstSlideRef.current) { firstSlideRef.current = false; return; }
     slideHeadingRef.current?.focus({ preventScroll: true });
-    setAnnouncedSlide(`${slide.name}, slide ${slideIndex + 1} of ${slideTotal}`);
+    setAnnouncedSlide(fmt(L.slideOf, { name: slide.name, n: slideIndex + 1, total: slideTotal }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide.id]);
   const exitCourse = () => {
@@ -839,19 +841,20 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} style={{ ['--player-accent' as string]: playerAccent, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} style={{ ['--player-accent' as string]: playerAccent, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
+          labels={L}
           onResume={() => { runtime.restoreState(pendingResume); setPendingResume(null); }}
           onRestart={() => { setPendingResume(null); clockRef.current?.play(); }}
         />
       )}
       {exited && (
-        <div className="player-exit" role="dialog" aria-label="Course ended">
+        <div className="player-exit" role="dialog" aria-label={L.courseEnded}>
           <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: 'var(--player-accent)' }}><circle cx="12" cy="12" r="10" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
-          <h2>{finished ? 'You have finished the course' : 'You have exited the course'}</h2>
-          {finished && runtime.getScore() !== null && <p className="player-exit-score">Your score: {runtime.getScore()}%</p>}
-          <p>Your progress was saved. You can close this window.</p>
+          <h2>{finished ? L.finishedCourse : L.exitedCourse}</h2>
+          {finished && runtime.getScore() !== null && <p className="player-exit-score">{fmt(L.yourScore, { score: runtime.getScore()! })}</p>}
+          <p>{L.progressSaved}</p>
         </div>
       )}
       <div className="player-body">
@@ -860,7 +863,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             never remounts between slides). */}
         <nav
           className={`player-sidenav ${navOpen ? 'open' : ''}`}
-          aria-label="Course menu"
+          aria-label={L.courseMenu}
           {...(!navOpen ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
         >
           <PlayerSideNav
@@ -870,22 +873,22 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             settings={settings}
           />
         </nav>
-        <main className="player-main" ref={slideHeadingRef} tabIndex={-1} aria-label={`${slide.name}, slide ${slideIndex + 1} of ${slideTotal}`}>
-          <h1 className="sr-only">{`${slide.name}, slide ${slideIndex + 1} of ${slideTotal}`}</h1>
+        <main className="player-main" ref={slideHeadingRef} tabIndex={-1} aria-label={fmt(L.slideOf, { name: slide.name, n: slideIndex + 1, total: slideTotal })}>
+          <h1 className="sr-only">{fmt(L.slideOf, { name: slide.name, n: slideIndex + 1, total: slideTotal })}</h1>
           {/* A live region is what screen readers reliably speak when the slide changes; focus alone was silent in Orca. Empty on first load. */}
           {announcedSlide && <div className="sr-only" role="alert" key={slide.id}>{announcedSlide}</div>}
           <div className="sr-only player-drag-status" aria-live="assertive">{dragMsg}</div>
           {/* Submit pressed on a freeform question with no answer given. */}
-          <div className={`player-question-notice${runtime.questionNotice() ? ' on' : ''}`} role="status">{runtime.questionNotice()}</div>
+          <div className={`player-question-notice${runtime.questionNotice() ? ' on' : ''}`} role="status">{noticeText(L, runtime.questionNotice())}</div>
           {narrow && (
             <div className="player-topbar" aria-hidden="true">
               <span className="player-topbar-title">{project.title}</span>
-              <span className="player-topbar-pos">{slideIndex + 1} of {slideTotal} · {slide.name}</span>
+              <span className="player-topbar-pos">{fmt(L.shortOf, { n: slideIndex + 1, total: slideTotal })} · {slide.name}</span>
             </div>
           )}
           {slide.nav?.menu !== false && <button
             className="player-hamburger"
-            aria-label={navOpen ? 'Hide navigation' : 'Show navigation'}
+            aria-label={navOpen ? L.hideNav : L.showNav}
             aria-expanded={navOpen}
             onClick={() => setNavOpen((o) => !o)}
           >
@@ -925,7 +928,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
             <div className="player-info-tabs">
               {transcriptShown && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'transcript' ? null : 'transcript'))} aria-pressed={infoPanel === 'transcript'}>
-                  Transcript
+                  {L.transcript}
                 </button>
               )}
               {customTabs.map((tb) => (
@@ -935,26 +938,26 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               ))}
               {notesShown && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'notes' ? null : 'notes'))} aria-pressed={infoPanel === 'notes'}>
-                  Notes
+                  {L.notes}
                 </button>
               )}
               {resources.length > 0 && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'resources' ? null : 'resources'))} aria-pressed={infoPanel === 'resources'}>
-                  Resources
+                  {L.resources}
                 </button>
               )}
               {glossary.length > 0 && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'glossary' ? null : 'glossary'))} aria-pressed={infoPanel === 'glossary'}>
-                  Glossary
+                  {L.glossary}
                 </button>
               )}
             </div>
           )}
           {infoPanel && (
-            <InfoPanelShell label={infoPanel} onClose={() => setInfoPanel(null)}>
+            <InfoPanelShell label={L[infoPanel]} onClose={() => setInfoPanel(null)}>
               <div className="player-info-panel-head">
-                <span>{infoPanel === 'resources' ? 'Resources' : infoPanel === 'notes' ? 'Notes' : infoPanel === 'transcript' ? 'Transcript' : 'Glossary'}</span>
-                <button className="player-info-close" aria-label="Close" onClick={() => setInfoPanel(null)}>×</button>
+                <span>{L[infoPanel]}</span>
+                <button className="player-info-close" aria-label={L.close} onClick={() => setInfoPanel(null)}>×</button>
               </div>
               <div className="player-info-panel-body">
                 {infoPanel === 'resources' && resources.map((r) => (
@@ -965,10 +968,10 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 ))}
                 {infoPanel === 'notes' && (notesShown
                   ? <div className="player-notes">{(slide.notes ?? '').split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
-                  : <p className="player-notes-empty">This slide has no notes.</p>)}
+                  : <p className="player-notes-empty">{L.noNotes}</p>)}
                 {infoPanel === 'transcript' && (transcriptShown
                   ? <div className="player-transcript">{cues.map((c, i) => <p key={i}>{c.text.replace(/<[^>]+>/g, '')}</p>)}</div>
-                  : <p className="player-notes-empty">This slide has no captions.</p>)}
+                  : <p className="player-notes-empty">{L.noCaptions}</p>)}
                 {infoPanel === 'glossary' && glossary.map((g) => (
                   <div key={g.id} className="player-glossary-term">
                     <div className="player-glossary-word">{g.term}</div>
@@ -1145,7 +1148,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     aria-pressed={toggles && !control && !choice ? on : undefined}
                     aria-roledescription={draggable ? 'draggable' : undefined}
                     aria-disabled={disabled || (choice && !choiceOpen) || undefined}
-                    aria-description={answerMark === true ? (choice ? 'Correct answer' : 'Placed correctly') : answerMark === false && (on || !choice) ? (choice ? 'Not a correct answer' : 'Not placed correctly') : undefined}
+                    aria-description={answerMark === true ? (choice ? L.correctAnswer : L.placedCorrectly) : answerMark === false && (on || !choice) ? (choice ? L.notCorrectAnswer : L.notPlacedCorrectly) : undefined}
                     aria-hidden={(acc.hidden && !draggable && !choice) || undefined}
                     aria-label={acc.label ?? ((clickable || draggable || choice) && (!acc.hidden || draggable || choice) ? blockDisplayName(block) : undefined)}
                     onKeyDown={
@@ -1236,8 +1239,8 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
       {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} />}
       {phone?.mode === 'fit' && !fitHintOff && (
         <div className="player-fit-hint" role="status">
-          <span>This slide is laid out for a wide screen. <b>Turn your phone sideways</b>, or pinch to zoom.</span>
-          <button type="button" aria-label="Dismiss" onClick={() => { setFitHintOff(true); try { sessionStorage.setItem('elearnforge.fitHint', '1'); } catch { /* private mode */ } }}>×</button>
+          <span>{L.fitHint} <b>{L.fitHintTurn}</b>{L.fitHintPinch}</span>
+          <button type="button" aria-label={L.dismiss} onClick={() => { setFitHintOff(true); try { sessionStorage.setItem('elearnforge.fitHint', '1'); } catch { /* private mode */ } }}>×</button>
         </div>
       )}
       {activeCue && (
@@ -1246,9 +1249,9 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
         </div>
       )}
       </div>
-          <div className="player-chrome-bar slim" role="region" aria-label="Course controls">
+          <div className="player-chrome-bar slim" role="region" aria-label={L.courseControls}>
             {settings.progressBar && (
-              <div className="player-course-progress" title={`Slide ${slideIndex + 1} of ${slideTotal}`}>
+              <div className="player-course-progress" title={fmt(L.progressOf, { n: slideIndex + 1, total: slideTotal })}>
                 <div className="player-course-progress-fill" style={{ width: `${((slideIndex + 1) / slideTotal) * 100}%` }} />
               </div>
             )}
@@ -1280,15 +1283,15 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                 <button
                   className="player-play"
                   onClick={() => (uiPlaying ? uiClock()?.pause() : uiClock()?.play())}
-                  aria-label={uiPlaying ? 'Pause' : 'Play'}
+                  aria-label={uiPlaying ? L.pause : L.play}
                 >
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">{uiPlaying ? <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></> : <path d="M8 5v14l11-7z" />}</svg>
                 </button>
                 {seekMode !== 'hide' && <input
                   className="player-seek"
                   disabled={seekLocked}
-                  aria-label="Seek the slide timeline"
-                  aria-valuetext={`${uiT.toFixed(1)} of ${uiDur.toFixed(1)} seconds`}
+                  aria-label={L.seek}
+                  aria-valuetext={fmt(L.seekValue, { t: uiT.toFixed(1), d: uiDur.toFixed(1) })}
                   type="range"
                   min={0}
                   max={uiDur}
@@ -1304,7 +1307,7 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
                     className={`player-cc ${ccOn ? 'on' : ''}`}
                     onClick={() => setCcOn((c) => !c)}
                     aria-pressed={ccOn}
-                    title={ccOn ? 'Hide captions' : 'Show captions'}
+                    title={ccOn ? L.hideCaptions : L.showCaptions}
                   >
                     CC
                   </button>
@@ -1324,33 +1327,33 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
               <div className="player-extras">
                 {settings.accessibilityMenu && (
                   <div className="player-a11y">
-                    <button className={`player-extra-btn${a11yOpen ? ' on' : ''}`} aria-expanded={a11yOpen} aria-controls="player-a11y-panel" aria-label="Accessibility settings" title="Accessibility settings" onClick={() => setA11yOpen((o) => !o)}>
+                    <button className={`player-extra-btn${a11yOpen ? ' on' : ''}`} aria-expanded={a11yOpen} aria-controls="player-a11y-panel" aria-label={L.a11ySettings} title={L.a11ySettings} onClick={() => setA11yOpen((o) => !o)}>
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1" /><path d="m18 19 1-7-6 1" /><path d="m5 8 3-3 5.5 3-2.36 3.5" /><path d="M4.24 14.5a5 5 0 0 0 6.88 6" /><path d="M13.76 17.5a5 5 0 0 0-6.88-6" /></svg>
                     </button>
                     {a11yOpen && (
-                      <div id="player-a11y-panel" className="player-a11y-panel" role="group" aria-label="Accessibility settings" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setA11yOpen(false); } }}>
-                        <label><input type="checkbox" checked={a11y.keyShortcuts} onChange={(e) => setA11y({ keyShortcuts: e.target.checked })} /> Keyboard shortcuts</label>
-                        <label><input type="checkbox" checked={a11y.reduceMotion} onChange={(e) => setA11y({ reduceMotion: e.target.checked })} /> Reduce motion</label>
-                        <label><input type="checkbox" checked={a11y.bigCaptions} onChange={(e) => setA11y({ bigCaptions: e.target.checked })} /> Larger captions</label>
+                      <div id="player-a11y-panel" className="player-a11y-panel" role="group" aria-label={L.a11ySettings} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setA11yOpen(false); } }}>
+                        <label><input type="checkbox" checked={a11y.keyShortcuts} onChange={(e) => setA11y({ keyShortcuts: e.target.checked })} /> {L.keyShortcuts}</label>
+                        <label><input type="checkbox" checked={a11y.reduceMotion} onChange={(e) => setA11y({ reduceMotion: e.target.checked })} /> {L.reduceMotion}</label>
+                        <label><input type="checkbox" checked={a11y.bigCaptions} onChange={(e) => setA11y({ bigCaptions: e.target.checked })} /> {L.largerCaptions}</label>
                       </div>
                     )}
                   </div>
                 )}
                 {settings.volume && (
                   <>
-                    <button className={`player-extra-btn${muted ? ' on' : ''}`} onClick={() => setMuted((m) => !m)} aria-pressed={muted} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
+                    <button className={`player-extra-btn${muted ? ' on' : ''}`} onClick={() => setMuted((m) => !m)} aria-pressed={muted} aria-label={muted ? L.unmute : L.mute} title={muted ? L.unmute : L.mute}>
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z" />{muted ? <><line x1="22" y1="9" x2="16" y2="15" /><line x1="16" y1="9" x2="22" y2="15" /></> : <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />}</svg>
                     </button>
-                    <input className="player-volume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} aria-label="Volume" aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`} onChange={(e) => { const v = Number(e.target.value); setVolume(v); setMuted(v === 0); }} />
+                    <input className="player-volume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} aria-label={L.volume} aria-valuetext={`${Math.round((muted ? 0 : volume) * 100)}%`} onChange={(e) => { const v = Number(e.target.value); setVolume(v); setMuted(v === 0); }} />
                   </>
                 )}
                 {settings.speed && (
-                  <select className="player-speed" aria-label="Playback speed" value={String(rate)} onChange={(e) => setRate(Number(e.target.value))}>
+                  <select className="player-speed" aria-label={L.speed} value={String(rate)} onChange={(e) => setRate(Number(e.target.value))}>
                     {[0.75, 1, 1.25, 1.5, 2].map((r) => <option key={r} value={String(r)}>{r}x</option>)}
                   </select>
                 )}
                 {settings.fullscreen && typeof document !== 'undefined' && document.fullscreenEnabled && (
-                  <button className="player-extra-btn" aria-label={isFull ? 'Exit full screen' : 'Full screen'} title={isFull ? 'Exit full screen' : 'Full screen'} onClick={() => {
+                  <button className="player-extra-btn" aria-label={isFull ? L.exitFullScreen : L.fullScreen} title={isFull ? L.exitFullScreen : L.fullScreen} onClick={() => {
                     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
                     else containerRef.current?.requestFullscreen().catch(() => {});
                   }}>
@@ -1422,18 +1425,18 @@ export function Player({ project, adapter, startSlideId, debug, onOpenTrigger }:
 
 // Asks a returning learner whether to pick up where they left off. The
 // slide behind it waits (its timeline is paused) until they answer.
-function ResumePrompt({ onResume, onRestart }: { onResume: () => void; onRestart: () => void }) {
+function ResumePrompt({ labels: L, onResume, onRestart }: { labels: Labels; onResume: () => void; onRestart: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref);
   useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('button')?.focus(); }, []);
   return (
     <div className="player-resume-backdrop">
       <div className="player-resume" ref={ref} role="dialog" aria-modal="true" aria-labelledby="player-resume-title">
-        <h2 id="player-resume-title">Welcome back</h2>
-        <p>Do you want to pick up where you left off?</p>
+        <h2 id="player-resume-title">{L.welcomeBack}</h2>
+        <p>{L.resumeQuestion}</p>
         <div className="player-resume-actions">
-          <button className="player-chrome-btn accent" onClick={onResume}>Resume</button>
-          <button className="player-chrome-btn" onClick={onRestart}>Start over</button>
+          <button className="player-chrome-btn accent" onClick={onResume}>{L.resume}</button>
+          <button className="player-chrome-btn" onClick={onRestart}>{L.startOver}</button>
         </div>
       </div>
     </div>

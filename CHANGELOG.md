@@ -3156,3 +3156,20 @@ Theme fonts for the whole course.
 - Changing the accent color no longer drops the brand colors or fonts.
 - Save as Storyline writes plain text in the body font. Headings go out in
   the body font too, since Midline has no per-paragraph font in the export yet.
+
+# 0.2.44-alpha
+
+Player text labels in other languages.
+
+- Course settings > Player has a new Text labels section. Pick the player's
+  language (English, Spanish, French, German, Portuguese, Italian or Dutch)
+  and every word the player shows or reads out changes: the menu, search,
+  playback controls, side panels, accessibility menu, resume prompt, end
+  screen, phone hint, question prompts, screen reader descriptions and the
+  printed results page.
+- Next, Back and Submit follow the language unless the author typed their
+  own label.
+- "Change the wording" lists every label so the author can replace any of
+  them. An empty box uses the language's own word.
+- The player marks its language with a `lang` attribute, so screen readers
+  pronounce it right.
