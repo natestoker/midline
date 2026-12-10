@@ -2988,3 +2988,27 @@ Submit, review, reset and print results, the fifth medium Storyline gap.
 - **Storyline files**: `SubmitQuizSL`, `ReviewQuizSL` and `ResetQuizSL` are
   read and written with `<customData>` naming the results slide. Review used
   to import as a jump to the first question. Not yet opened in Storyline.
+
+# 0.2.33-alpha
+
+Button sets and real check box and radio button controls, the sixth medium
+Storyline gap.
+
+- **Button sets**: any object can join a set (Inspect, Object, Button set,
+  or select several and choose Make a button set). Selecting one member,
+  by a click or a Set state trigger, returns the others on the slide to
+  Normal. Clicking the selected member again keeps it selected. A member
+  with no Selected look gets an outline so the choice shows.
+- **Check boxes and radio buttons**: a button can be drawn as a check box
+  or a radio button (Draw as). The box or circle shows the Selected state
+  without any state styling. A check box toggles; a radio button selects
+  and, in a set, clears the others.
+- Screen readers hear a check box as a checkbox and a radio button as a
+  radio, each with its checked state; set members are toggle buttons with a
+  pressed state. Enter and Space work on all of them.
+- **Storyline files**: standalone check boxes and radio buttons (`checkBox`,
+  `radio` outside a quiz question) now import as these controls. Which
+  button set a radio belongs to is not read yet, so the radio buttons on a
+  slide share one set. On export, sets and controls are written as Selected
+  states plus click triggers that clear the other members (a form Storyline
+  already opens), and the report says so.

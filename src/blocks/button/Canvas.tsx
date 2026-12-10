@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { ButtonProps } from '../../schema/types';
 import { fontStack } from '../../shared/fonts';
+import { ControlFace } from './Runtime';
 
 // Black or white text depending on the fill's perceived luminance.
 function autoContrast(hex: string): string {
@@ -37,6 +38,7 @@ export function buttonStyle(props: ButtonProps): CSSProperties {
 
 export function ButtonCanvas({ block }: CanvasRendererProps) {
   const props = block.props as ButtonProps;
+  if (props.control) return <ControlFace props={props} on={false} />;
   return <div style={buttonStyle(props)}>{buttonDecor(props)}<span style={{ position: 'relative' }}>{props.label}</span></div>;
 }
 

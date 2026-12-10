@@ -1098,6 +1098,20 @@ async function importShapes(
         if (cc && /-->/.test(cc)) ctx.captions = cc.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\nNOTE\n(?:.+\n)+/g, '\n');
       }
       if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true } } as Block);
+    } else if (tag === 'radio' || tag === 'checkBox') {
+      // A check box or radio button on its own (not part of a quiz
+      // question): a button drawn as that control. Its label can sit on the
+      // Normal state's shape. The button set a radio belongs to is not read
+      // yet, so the radio buttons on a slide share one set.
+      const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
+      const face = kids(kid(normal, 'shapeLst'))[0];
+      const text = parseText((kid(shape, 'text') ?? kid(face, 'text'))?.textContent, theme, ctx.fonts);
+      const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || name || (tag === 'radio' ? 'Option' : 'Check box');
+      made.push({
+        id: uid('blk'), type: 'button', ...box, ...common,
+        ...(tag === 'radio' ? { buttonSet: 'Radio buttons' } : {}),
+        props: { label, variant: 'outline', fontSize: text?.fontSize ?? 16, control: tag === 'radio' ? 'radio' : 'checkbox', ...(text?.color ? { textColor: text.color } : {}) }
+      } as Block);
     } else if (tag === 'btn') {
       // A styled button draws through its Normal state: the first shape in
       // that state holds the fill, the words (<text> / <plain>) and the look.

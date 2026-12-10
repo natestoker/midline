@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, ButtonProps, CodeProps, Condition, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -8,7 +8,7 @@ import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
 import { SHAPE_PATHS, SHAPE_POINTS, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
 import { encodeMp3 } from '../editor/audioBake';
-import { createBlock, createSlide, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { createBlock, createSlide, uid, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
 import { videoEmbed } from '../blocks/video/embed';
@@ -1914,8 +1914,50 @@ function withResultSlide(project: Project): Project {
   return { ...project, slides: [...project.slides, slide] };
 }
 
+// Button sets and check box / radio controls have no confirmed Storyline
+// form yet, so they travel as what Storyline builds them from: a Selected
+// state on each object (Storyline toggles it on click) and, for a set, a
+// click trigger per member that returns the other members to Normal.
+export function withButtonSets(project: Project): { project: Project; notes: string[] } {
+  const notes: string[] = [];
+  let touched = false;
+  const slides = project.slides.map((slide) => {
+    const all = slide.layers.flatMap((l) => flatBlocks(l.blocks));
+    const sets = new Map<string, string[]>();
+    let controls = 0;
+    for (const b of all) {
+      if (b.buttonSet) sets.set(b.buttonSet, [...(sets.get(b.buttonSet) ?? []), b.id]);
+      if (b.type === 'button' && (b.props as ButtonProps).control) controls++;
+    }
+    if (!sets.size && !controls) return slide;
+    touched = true;
+    if (controls) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
+    if (sets.size) notes.push(`"${slide.name}": button sets were saved as click triggers that clear the other members (set them up again in Storyline to get a real button set)`);
+    const needsSelected = new Set(all.filter((b) => b.buttonSet || (b.type === 'button' && (b.props as ButtonProps).control)).map((b) => b.id));
+    const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
+      let out = b;
+      if (needsSelected.has(b.id) && !b.stateStyles?.selected) {
+        const p = b.props as ButtonProps;
+        // A visible Selected look: the button's text colour as its fill.
+        const look: StateStyle = b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
+        out = { ...out, stateStyles: { ...out.stateStyles, selected: look } };
+      }
+      if (b.type === 'group') out = { ...out, props: { ...(out.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
+      return out;
+    });
+    const triggers: Trigger[] = [...slide.triggers];
+    for (const ids of sets.values()) {
+      if (ids.length < 2) continue;
+      for (const id of ids) triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: id, conditions: [], actions: ids.filter((o) => o !== id).map((o) => ({ type: 'setState', blockId: o, state: 'normal' } as Action)) });
+    }
+    return { ...slide, triggers, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) };
+  });
+  return { project: touched ? { ...project, slides } : project, notes };
+}
+
 export async function exportStory(input: Project): Promise<StoryExportResult> {
-  const project = withResultSlide(input);
+  const sets = withButtonSets(input);
+  const project = withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
   // No folder entries: a .story is an OPC package, and Storyline's reader
   // rejects a zip that lists directories as entries.
@@ -1941,6 +1983,7 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
     }
   }
   project.variables.forEach((v) => ctx.varG.set(v.id, guid()));
+  sets.notes.forEach((m) => warn(ctx, m));
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   fontScale = 960 / ctx.w;
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));

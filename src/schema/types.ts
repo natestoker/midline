@@ -108,6 +108,10 @@ export interface ButtonProps {
   // Extra shapes drawn inside the button, in percent of its box (a
   // Storyline styled button's Normal state can hold more than one shape).
   decor?: { x: number; y: number; w: number; h: number; fill: string }[];
+  // Draw as a check box or radio button: a box or circle that shows the
+  // Selected state, with the label beside it. A check box toggles; a radio
+  // button selects (put radios in a button set so one turns the others off).
+  control?: 'checkbox' | 'radio';
 }
 
 export interface HotspotProps {
@@ -548,6 +552,9 @@ export interface Block {
   // returnIfMissed sends it back when dropped anywhere but a named target;
   // snap centres it on the target it is dropped on.
   drag?: { returnIfMissed?: boolean; snap?: boolean };
+  // Button set (Storyline's): clicking one member selects it and returns the
+  // others on the slide with the same set name to Normal.
+  buttonSet?: string;
 }
 
 // A mirrored reflection hugging one edge of the block (CSS -webkit-box-reflect).

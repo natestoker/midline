@@ -817,7 +817,13 @@ export class Runtime {
     // Storyline-style automatics: a defined 'selected' style makes clicks
     // toggle selection; otherwise a defined 'visited' style marks it.
     const block = this.findBlock(blockId);
-    if (block?.stateStyles?.selected) {
+    const control = block?.type === 'button' ? (block.props as { control?: string }).control : undefined;
+    if (block?.buttonSet || control === 'radio') {
+      // A button set member or a radio button selects (setBlockState turns
+      // the rest of its set off). Clicking it again leaves it selected, as
+      // in Storyline.
+      if (st !== 'selected') this.setBlockState(blockId, 'selected');
+    } else if (block?.stateStyles?.selected || control === 'checkbox') {
       this.setBlockState(blockId, st === 'selected' ? 'normal' : 'selected');
     } else if (block?.stateStyles?.visited && st === 'normal') {
       this.setBlockState(blockId, 'visited');
@@ -1030,6 +1036,13 @@ export class Runtime {
   setBlockState(blockId: string, state: BlockState, depth = 0): void {
     if (this.blockStates[blockId] === state) return;
     this.blockStates[blockId] = state;
+    // Selecting one member of a button set returns the others to Normal.
+    const set = state === 'selected' ? this.findBlock(blockId)?.buttonSet : undefined;
+    if (set) {
+      for (const other of this.currentSlide().layers.flatMap((l) => walk(l.blocks))) {
+        if (other.id !== blockId && other.buttonSet === set && this.getBlockState(other.id) === 'selected') this.setBlockState(other.id, 'normal', depth);
+      }
+    }
     // onStateAll triggers on the current slide: fire when every watched
     // block is in the watched state.
     const matches = this.liveTriggers().filter((t) => {

@@ -61,6 +61,7 @@ function PropertiesTab() {
     return (
       <div className="panel-scroll">
         <p className="hint">Multiple blocks selected — size, align, and arrange them from the Arrange tab. Select a single block to edit its options here.</p>
+        <ButtonSetForMany ids={selectedIds(selection)} />
       </div>
     );
   }
@@ -120,11 +121,69 @@ function PropertiesTab() {
       </Section>
 
       <DragSection block={block} />
+      <ButtonSetSection block={block} />
 
       <Section id="audio" title="Audio" keywords="sound narration" summary={block.audio?.src ? 'Attached' : 'None'}>
         <BlockAudioSection block={block} />
       </Section>
     </div>
+  );
+}
+
+// Set names used on the selected slide, in order of first use.
+function useSlideSets(): string[] {
+  return useProjectStore((s) => {
+    const slide = s.project.slides.find((sl) => sl.id === s.selection.slideId);
+    const names: string[] = [];
+    const visit = (blocks: Block[]) => blocks.forEach((b) => {
+      if (b.buttonSet && !names.includes(b.buttonSet)) names.push(b.buttonSet);
+      if (b.type === 'group') visit((b.props as { blocks: Block[] }).blocks);
+    });
+    slide?.layers.forEach((l) => visit(l.blocks));
+    return names.join('\n');
+  }).split('\n').filter(Boolean);
+}
+const nextSetName = (sets: string[]) => { let i = sets.length + 1; while (sets.includes(`Set ${i}`)) i++; return `Set ${i}`; };
+
+// Button set: selecting one member returns the others to Normal.
+function ButtonSetSection({ block }: { block: Block }) {
+  const updateBlock = useProjectStore((s) => s.updateBlock);
+  const sets = useSlideSets();
+  const NEW = '\u0000new';
+  return (
+    <Section id="buttonset" title="Button set" keywords="button set radio group exclusive selected toggle" summary={block.buttonSet ?? 'None'}>
+      <Field label="Set">
+        <SelectInput
+          value={block.buttonSet ?? ''}
+          options={[{ value: '', label: 'None' }, ...sets.map((n) => ({ value: n, label: n })), { value: NEW, label: 'New set' }]}
+          onChange={(v) => updateBlock(block.id, (b) => { b.buttonSet = v === NEW ? nextSetName(sets) : v || undefined; })}
+        />
+      </Field>
+      {block.buttonSet && (
+        <Field label="Set name">
+          <TextInput value={block.buttonSet} onChange={(v) => {
+            const old = block.buttonSet;
+            const name = v.trim();
+            if (!name || name === old) return;
+            // Renaming renames the set for every member on the slide.
+            const ids = useProjectStore.getState().project.slides.find((sl) => sl.layers.some((l) => l.blocks.some((x) => x.id === block.id)))?.layers.flatMap((l) => l.blocks).filter((x) => x.buttonSet === old).map((x) => x.id) ?? [block.id];
+            ids.forEach((id, i) => updateBlock(id, (b) => { b.buttonSet = name; }, i === 0));
+          }} />
+        </Field>
+      )}
+      <p className="hint">Selecting one object in a set turns the others in the set back to Normal, like radio buttons.</p>
+    </Section>
+  );
+}
+
+// With several objects selected: put them all in a new button set.
+function ButtonSetForMany({ ids }: { ids: string[] }) {
+  const updateBlock = useProjectStore((s) => s.updateBlock);
+  const sets = useSlideSets();
+  return (
+    <button type="button" className="btn" onClick={() => { const name = nextSetName(sets); ids.forEach((id, i) => updateBlock(id, (b) => { b.buttonSet = name; }, i === 0)); }}>
+      Make a button set
+    </button>
   );
 }
 
