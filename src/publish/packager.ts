@@ -3,7 +3,7 @@ import { googleFontsHref } from '../shared/fonts';
 import type { Project } from '../schema/types';
 import type { PublishTarget } from '../tracking';
 import { completionNeedsPass, passingScoreOf } from '../engine/scoring';
-import { activityIdFor, aiccFiles, scorm12Manifest, scorm2004Manifest, tincanXml } from './manifests';
+import { activityIdFor, aiccFiles, cmi5Xml, scorm12Manifest, scorm2004Manifest, tincanXml } from './manifests';
 import { storylineReadme, storylineSnippet } from './storylineSnippet';
 import { riseReadme, riseSnippet } from './riseSnippet';
 // Baked at build time by the forgePlayerHtml vite plugin: the fully built,
@@ -81,6 +81,11 @@ export async function buildPackage(project: Project, target: PublishTarget | 'ri
     case 'xapi':
       zip.file('tincan.xml', tincanXml(project.title, activityIdFor(project.title)));
       break;
+    case 'cmi5':
+      zip.file('cmi5.xml', cmi5Xml(project.title, activityIdFor(project.title), {
+        needsPass: completionNeedsPass(project), masteryScore: manifestPassMark(project)
+      }));
+      break;
     case 'aicc':
       for (const [name, text] of Object.entries(aiccFiles(project.title, manifestPassMark(project)))) zip.file(name, text);
       break;
@@ -111,6 +116,7 @@ export function packageFilename(project: Project, target: PublishTarget | 'rise'
     target === 'scorm12' ? 'scorm12' :
     target === 'scorm2004' ? 'scorm2004' :
     target === 'xapi' ? 'xapi' :
+    target === 'cmi5' ? 'cmi5' :
     target === 'aicc' ? 'aicc' :
     target === 'rise' ? 'rise-code-block' : 'storyline-webobject';
   return `${base}-${suffix}.zip`;

@@ -155,7 +155,7 @@ export function runChecks(project: Project, target: string): Check[] {
   const out: Check[] = [];
   const n = (i: number) => i + 1;
   const slideNo = (id: string) => n(project.slides.findIndex((s) => s.id === id));
-  const tracked = target === 'scorm12' || target === 'scorm2004' || target === 'xapi' || target === 'aicc';
+  const tracked = target === 'scorm12' || target === 'scorm2004' || target === 'xapi' || target === 'cmi5' || target === 'aicc';
   const mode = project.completion?.mode ?? 'allSlides';
 
   // 1. Triggers that point at things that no longer exist.

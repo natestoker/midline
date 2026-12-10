@@ -8,7 +8,7 @@ import { fitsIdScheme, idOf, isoDuration, toWire } from './interactions';
 // are fire-and-forget POSTs; a failed LRS must never break playback.
 // Resume uses the xAPI State API when an endpoint exists, else localStorage.
 
-const VERBS = {
+export const VERBS = {
   initialized: { id: 'http://adlnet.gov/expapi/verbs/initialized', display: { 'en-US': 'initialized' } },
   experienced: { id: 'http://adlnet.gov/expapi/verbs/experienced', display: { 'en-US': 'experienced' } },
   answered: { id: 'http://adlnet.gov/expapi/verbs/answered', display: { 'en-US': 'answered' } },
@@ -19,9 +19,35 @@ const VERBS = {
   terminated: { id: 'http://adlnet.gov/expapi/verbs/terminated', display: { 'en-US': 'terminated' } }
 };
 
-const ATTEMPT_EXT = 'https://elearnforge.com/xapi/extensions/attempt';
+export const ATTEMPT_EXT = 'https://elearnforge.com/xapi/extensions/attempt';
 
 const lang = (s: string) => ({ 'en-US': s });
+
+// The question as an xAPI cmi.interaction activity: type, choices or
+// source/target lists, and the correct response pattern(s). Shared with cmi5.
+export function xapiInteractionObject(activityId: string, title: string, blockId: string, detail: InteractionDetail | undefined): any {
+  const obj: any = { objectType: 'Activity', id: `${activityId}/block/${blockId}` };
+  const description = detail && 'description' in detail ? detail.description : undefined;
+  const def: any = {
+    type: 'http://adlnet.gov/expapi/activities/cmi.interaction',
+    name: lang(`${title} - question`),
+    ...(description ? { description: lang(description) } : {})
+  };
+  const wire = detail && fitsIdScheme(detail) ? toWire(detail, 'delimited') : null;
+  if (detail && wire) {
+    const comp = (texts: string[]) => texts.map((t, i) => ({ id: idOf(i), description: lang(t) }));
+    def.interactionType = wire.kind;
+    if (wire.correct.length) def.correctResponsesPattern = wire.correct;
+    if (detail.kind === 'choice') def.choices = comp(detail.choices);
+    if (detail.kind === 'likert') def.scale = comp(detail.scale);
+    if (detail.kind === 'sequencing') def.choices = comp(detail.items);
+    if (detail.kind === 'matching') { def.source = comp(detail.sources); def.target = comp(detail.targets); }
+  } else {
+    def.interactionType = 'other';
+  }
+  obj.definition = def;
+  return obj;
+}
 
 export class XapiAdapter implements TrackingAdapter {
   private endpoint = '';
@@ -57,32 +83,6 @@ export class XapiAdapter implements TrackingAdapter {
     // Kept best-effort; a slow LRS should not delay first paint, so we only
     // read localStorage here and let saveResume write both.
     return decodeResume(localStorage.getItem(this.localKey()));
-  }
-
-  // The question as an xAPI cmi.interaction activity: type, choices or
-  // source/target lists, and the correct response pattern(s).
-  private interactionObject(blockId: string, detail: InteractionDetail | undefined): any {
-    const obj: any = { objectType: 'Activity', id: `${this.activityId}/block/${blockId}` };
-    const description = detail && 'description' in detail ? detail.description : undefined;
-    const def: any = {
-      type: 'http://adlnet.gov/expapi/activities/cmi.interaction',
-      name: lang(`${this.title} - question`),
-      ...(description ? { description: lang(description) } : {})
-    };
-    const wire = detail && fitsIdScheme(detail) ? toWire(detail, 'delimited') : null;
-    if (detail && wire) {
-      const comp = (texts: string[]) => texts.map((t, i) => ({ id: idOf(i), description: lang(t) }));
-      def.interactionType = wire.kind;
-      if (wire.correct.length) def.correctResponsesPattern = wire.correct;
-      if (detail.kind === 'choice') def.choices = comp(detail.choices);
-      if (detail.kind === 'likert') def.scale = comp(detail.scale);
-      if (detail.kind === 'sequencing') def.choices = comp(detail.items);
-      if (detail.kind === 'matching') { def.source = comp(detail.sources); def.target = comp(detail.targets); }
-    } else {
-      def.interactionType = 'other';
-    }
-    obj.definition = def;
-    return obj;
   }
 
   private localKey(): string {
@@ -133,7 +133,7 @@ export class XapiAdapter implements TrackingAdapter {
         this.send(
           VERBS.answered,
           {
-            object: this.interactionObject(event.blockId, event.detail),
+            object: xapiInteractionObject(this.activityId, this.title, event.blockId, event.detail),
             result: {
               ...(event.neutral ? {} : { success: event.correct }),
               completion: true,

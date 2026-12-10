@@ -149,3 +149,24 @@ export function aiccFiles(title: string, masteryScore?: number): Record<string, 
     ])
   };
 }
+
+// cmi5 course structure: one course with one AU that launches index.html.
+// moveOn tells the LMS what satisfies the AU; masteryScore (0..1) is the
+// pass mark the LMS hands back at launch.
+export function cmi5Xml(title: string, courseId: string, opts: { needsPass: boolean; masteryScore?: number }): string {
+  const mastery = opts.masteryScore === undefined ? '' : ` masteryScore="${(opts.masteryScore / 100).toFixed(2)}"`;
+  const moveOn = opts.needsPass ? 'CompletedAndPassed' : 'Completed';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<courseStructure xmlns="https://w3id.org/xapi/profiles/cmi5/v1/CourseStructure.xsd">
+  <course id="${esc(courseId)}">
+    <title><langstring lang="en-US">${esc(title)}</langstring></title>
+    <description><langstring lang="en-US">${esc(title)} - published with Midline</langstring></description>
+  </course>
+  <au id="${esc(courseId)}/au" moveOn="${moveOn}"${mastery} launchMethod="AnyWindow">
+    <title><langstring lang="en-US">${esc(title)}</langstring></title>
+    <description><langstring lang="en-US">${esc(title)}</langstring></description>
+    <url>index.html</url>
+  </au>
+</courseStructure>
+`;
+}

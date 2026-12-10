@@ -51,7 +51,7 @@ to `main`, after the tests pass.
 - **Scoring:** pass mark, pass-gated completion rules, score calculated from
   answers, max attempts.
 - **Publish:** web (single HTML), SCORM 1.2, SCORM 2004 4th edition,
-  xAPI, Storyline web object, Rise code block. A checks list and size estimate
+  xAPI, cmi5, Storyline web object, Rise code block. A checks list and size estimate
   run before publishing.
 
 Version-by-version detail is in [CHANGELOG.md](CHANGELOG.md).
@@ -83,7 +83,7 @@ Version-by-version detail is in [CHANGELOG.md](CHANGELOG.md).
 - `src/blocks/`      one folder per block: Canvas / Properties / Runtime
 - `src/editor/`      canvas, panels, ribbon, Triggers panel, Publish dialog
 - `src/runtime/`     standalone player (`player.html` entry)
-- `src/tracking/`    SCORM 1.2 / 2004, xAPI, Storyline bridge adapters
+- `src/tracking/`    SCORM 1.2 / 2004, xAPI, cmi5, AICC, Storyline bridge adapters
 - `src/publish/`     packaging, manifests, publish checks, PPTX import
 - `tests/`           unit tests (`npm test`); `tests/e2e/` browser suites (`npm run test:e2e`);
                      `tests/screen-reader/` real screen-reader pass (Linux, not in CI);

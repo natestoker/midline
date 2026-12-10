@@ -21,6 +21,8 @@ const TARGETS: { value: DialogTarget; name: string; sub: string; icon: string; n
   { value: 'scorm12', name: 'SCORM 1.2', sub: 'Broadest LMS support', icon: 'package' },
   { value: 'scorm2004', name: 'SCORM 2004', sub: '4th edition', icon: 'package-check' },
   { value: 'xapi', name: 'xAPI', sub: 'Statements to an LRS', icon: 'radio-tower' },
+  { value: 'cmi5', name: 'cmi5', sub: 'xAPI with LMS launch rules', icon: 'radio-tower',
+    note: 'For an LMS that imports cmi5 packages. The LMS sets the pass mark it sends at launch; if it sends none, the course pass mark is used when completion depends on passing.' },
   { value: 'aicc', name: 'AICC', sub: 'HACP, for older LMSes', icon: 'library',
     note: 'AICC reports status, score, time and resume data. Question-by-question results are not sent. The course must be hosted where it can reach the LMS address it is given.' },
   { value: 'storyline', name: 'Storyline web object', sub: 'Embed in a .story', icon: 'app-window',

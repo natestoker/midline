@@ -158,7 +158,7 @@ function CourseCards({ query }: { query: string }) {
     {
       id: 'completion', title: 'Completion and reporting', ok: Boolean(c),
       status: c ? `${COMPLETION[c.mode] ?? c.mode}${c.mode === 'passed' || c.mode === 'viewedAndPassed' ? ` · pass mark ${c.passingScore ?? 80}%` : ''}` : 'Not set up: every slide viewed',
-      keywords: 'scorm xapi lms tracking score pass publish',
+      keywords: 'scorm xapi cmi5 lms tracking score pass publish',
       open: () => window.dispatchEvent(new Event('midline:publish'))
     },
     {

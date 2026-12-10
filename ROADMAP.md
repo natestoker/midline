@@ -182,11 +182,10 @@ certain.
 **High-contrast editor theme.** A third token set beside light and dark. The
 token work in v6.46 makes this a values-only change, plus an axe pass.
 
-**cmi5 and AICC publishing.** cmi5 is xAPI plus a launch handshake and a
-`cmi5.xml` course structure; the xAPI adapter in `src/tracking/` is most of the
-way there. It is not done until it has run in a real cmi5 LMS, the same bar
-SCORM and xAPI were held to. AICC is old and rarely asked for; do it only on a
-real request.
+**cmi5 in a real LMS.** cmi5 publishing is in (0.2.48): fetch token,
+LMS.LaunchData, cmi5 statement rules and `cmi5.xml`, tested against a mocked
+LMS. It still has to run in a real cmi5 LMS (SCORM Cloud or the ADL cmi5
+test suite), the same bar SCORM and xAPI were held to. AICC is in too.
 
 **Translation, second pass.** Player button labels, captions (VTT) and
 glossary entries in the export; right-to-left text; and one package with a
