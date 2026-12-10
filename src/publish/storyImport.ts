@@ -2,6 +2,7 @@ import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type {
+  MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   Layer, Project, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
@@ -1249,45 +1250,33 @@ async function importShapes(
       } as Block);
       if (!v && shape.getAttribute('createVarG')) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
     } else if (tag === 'marker') {
-      // A marker is a small icon that opens a label. Here: the icon, plus a
-      // layer holding the label, shown when the icon is clicked and closed by
-      // clicking the label.
+      // A marker: a round icon that opens a label. Comes in as Midline's own
+      // marker block, so it plays and edits as a marker.
       const paint = paintOf(shape, theme);
       const icon = await mediaDataUrl(ctx, paint.fillImageG);
-      const dot: Block = icon
-        ? { id: uid('blk'), type: 'image', ...box, ...common, props: { src: icon, fit: 'contain', alt: alt ?? name ?? 'More information', clipKind: 'ellipse' } } as Block
-        : { id: uid('blk'), type: 'shape', ...box, ...common, props: { kind: 'ellipse', fill: theme.colors.accent1, borderColor: '#ffffff', borderWidth: 2, cornerRadius: 0 } } as Block;
-      made.push(dot);
       const mp = kid(shape, 'markerProps');
       const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts);
       const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts);
-      if (title || desc) {
-        const sld = kid(shape, 'sldSz');
-        const sw = num(sld, 'w', 960), sh = num(sld, 'h', 540);
-        const pw = Math.min(sw - 16, Math.max(180, num(mp, 'lblW', 320)));
-        const ph = Math.min(sh - 16, Math.max(80, num(mp, 'lblH', 160)));
-        const pos = mp?.getAttribute('pos') ?? 'br';
-        let px = pos.includes('l') ? box.x - pw - 8 : box.x + box.w + 8;
-        let py = pos.includes('t') ? box.y - ph - 8 : box.y + box.h + 8;
-        px = Math.max(8, Math.min(sw - pw - 8, px));
-        py = Math.max(8, Math.min(sh - ph - 8, py));
-        const bgEl = kid(mp, 'contentBg');
-        const fill = colorOf(kid(kid(bgEl, 'solidFill'), 'clr'), theme) ?? '#FFFFFF';
-        const line = colorOf(kid(kid(bgEl, 'solidLine'), 'clr'), theme) ?? '#333333';
-        const layer = createLayer(`${name ?? 'Marker'} label`, false);
-        const panel: Block = { id: uid('blk'), type: 'shape', x: px, y: py, w: pw, h: ph, name: 'Label', props: { kind: 'roundedRectangle', fill, borderColor: line, borderWidth: 1, cornerRadius: 6 } } as Block;
-        layer.blocks.push(panel);
-        const html = [title?.html, desc?.html].filter(Boolean).join('');
-        const first = title ?? desc!;
-        const text: Block = {
-          id: uid('blk'), type: 'text', x: px, y: py, w: pw, h: ph, name: 'Label text',
-          props: { html, fontSize: first.fontSize, align: 'left', valign: 'top', lineHeight: 1.25, scroll: true, ...(first.color ? { color: first.color } : {}), ...(first.font ? { fontFamily: first.font } : {}), inset: { top: 10, right: 12, bottom: 10, left: 12 } }
-        } as Block;
-        layer.blocks.push(text);
-        popups.push(layer);
-        popupTriggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: dot.id, conditions: [], actions: [{ type: 'showLayer', layerId: layer.id }] });
-        for (const b of [panel, text]) popupTriggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: b.id, conditions: [], actions: [{ type: 'hideLayer', layerId: layer.id }] });
-      }
+      const bgEl = kid(mp, 'contentBg');
+      const pos = mp?.getAttribute('pos') ?? 'auto';
+      const lblH = num(mp, 'lblH', 0);
+      const props: MarkerProps = {
+        title: plainOf(title?.html),
+        body: plainOf(desc?.html),
+        icon: icon ? 'image' : 'plus',
+        ...(icon ? { iconSrc: icon } : {}),
+        color: paint.fill ?? theme.colors.accent1,
+        iconColor: '#ffffff',
+        openOn: 'click',
+        labelPos: (['tl', 'tr', 'bl', 'br'].includes(pos) ? pos : 'auto') as MarkerLabelPos,
+        labelW: Math.max(120, num(mp, 'lblW', 320)),
+        ...(lblH > 0 ? { labelH: lblH } : {}),
+        labelFill: colorOf(kid(kid(bgEl, 'solidFill'), 'clr'), theme) ?? '#FFFFFF',
+        labelBorder: colorOf(kid(kid(bgEl, 'solidLine'), 'clr'), theme) ?? '#333333',
+        labelText: (desc ?? title)?.color ?? '#1c211d',
+        ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {})
+      };
+      made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
     } else {
       // Web objects, sliders, dials, quiz widgets: keep a labelled
       // placeholder where the object was, so nothing silently disappears.
@@ -2000,4 +1989,12 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     },
     warnings
   };
+}
+
+// Rich text from parseText as plain lines: a label's title and text.
+function plainOf(html: string | undefined): string {
+  if (!html) return '';
+  const withBreaks = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n');
+  const el = new DOMParser().parseFromString(withBreaks, 'text/html');
+  return (el.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim();
 }

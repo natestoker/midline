@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -250,6 +250,29 @@ export interface GroupProps {
 // Fill-in-the-blank: a prompt (use ___ to show the blank) and an input the
 // learner types into; scored against acceptable answers on Check. Sets
 // fb_{blockId}_correct like MC's variable.
+// A marker, as in Storyline: a small round icon that opens a label (title
+// and text) beside it, on click or on hover. The block's box is the icon;
+// the label floats outside it. Opening it sets mk_{blockId}_done.
+export type MarkerIcon = 'plus' | 'info' | 'question' | 'pin' | 'star' | 'dot' | 'image';
+export type MarkerLabelPos = 'auto' | 'tr' | 'tl' | 'br' | 'bl';
+export interface MarkerProps {
+  title: string;
+  body: string;
+  icon: MarkerIcon;
+  iconSrc?: string;        // icon 'image': a picture fills the circle
+  color: string;           // the circle
+  iconColor: string;       // the glyph on it
+  openOn: 'click' | 'hover';
+  labelPos: MarkerLabelPos;
+  labelW: number;          // slide px
+  labelH?: number;         // slide px; absent = fit the text
+  labelFill: string;
+  labelBorder: string;
+  labelText: string;       // text color in the label
+  fontSize?: number;       // label text, slide px
+  pulse?: boolean;         // a soft ring until first opened
+}
+
 // Likert scale survey: statements rated on one shared scale. Not scored; each
 // statement is reported as its own neutral likert interaction.
 export interface LikertStatement { id: string; text: string }
@@ -458,7 +481,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -

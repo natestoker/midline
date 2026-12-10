@@ -72,6 +72,9 @@ import { VarDisplayRuntime } from './varDisplay/Runtime';
 import { ResultsCanvas } from './results/Canvas';
 import { ResultsProperties } from './results/Properties';
 import { ResultsRuntime } from './results/Runtime';
+import { MarkerCanvas } from './marker/Canvas';
+import { MarkerProperties } from './marker/Properties';
+import { MarkerRuntime } from './marker/Runtime';
 import { LabeledGraphicCanvas } from './labeledGraphic/Canvas';
 import { LabeledGraphicProperties } from './labeledGraphic/Properties';
 import { LabeledGraphicRuntime } from './labeledGraphic/Runtime';
@@ -136,6 +139,7 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   results: { type: 'results', label: 'Results', glyph: 'RS', Canvas: ResultsCanvas, Properties: ResultsProperties, Runtime: ResultsRuntime },
   likert: { type: 'likert', label: 'Likert scale', glyph: 'LK', Canvas: LikertCanvas, Properties: LikertProperties, Runtime: LikertRuntime },
   varDisplay: { type: 'varDisplay', label: 'Score / value', glyph: '%', Canvas: VarDisplayCanvas, Properties: VarDisplayProperties, Runtime: VarDisplayRuntime },
+  marker: { type: 'marker', label: 'Marker', glyph: 'MK', Canvas: MarkerCanvas, Properties: MarkerProperties, Runtime: MarkerRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
   scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime }
 };

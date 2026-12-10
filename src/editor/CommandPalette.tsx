@@ -19,7 +19,8 @@ const ALSO: Partial<Record<BlockType, string>> = {
   fillBlank: 'fill in the blank cloze', textEntry: 'text entry input field', tabs: 'tabs accordion', varDisplay: 'score variable value',
   labeledGraphic: 'labeled graphic markers hotspots', scenario: 'scenario branching conversation', statement: 'statement callout quote',
   image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps',
-  likert: 'likert survey rating scale agree'
+  likert: 'likert survey rating scale agree',
+  marker: 'marker icon popup label tooltip info'
 };
 
 function buildCommands(): Command[] {
