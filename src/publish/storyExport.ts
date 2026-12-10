@@ -1,4 +1,5 @@
 import { quizPassingScore, reportedQuiz } from '../engine/scoring';
+import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
@@ -2150,7 +2151,10 @@ export function withButtonSets(project: Project): { project: Project; notes: str
   return { project: touched ? { ...project, slides } : project, notes };
 }
 
-export async function exportStory(input: Project): Promise<StoryExportResult> {
+export async function exportStory(authored: Project): Promise<StoryExportResult> {
+  // Storyline's own master XML is not written yet: every slide is saved with
+  // its own copy of its master's objects.
+  const input = resolveMasters(authored);
   const sets = withButtonSets(input);
   const project = withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
@@ -2163,6 +2167,7 @@ export async function exportStory(input: Project): Promise<StoryExportResult> {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
+  if (input !== authored && authored.slides.some((x) => !x.master && x.masterId)) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
     ctx.slideG.set(s.id, guid());
     if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());

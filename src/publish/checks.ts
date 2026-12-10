@@ -1,8 +1,9 @@
 import { phoneLayoutFor } from '../runtime/phoneLayout';
+import { resolveMasters } from '../engine/masters';
 import { bankWant } from '../engine/banks';
 import { sceneGroups } from '../engine/scenes';
 import type { Block, Project, Slide } from '../schema/types';
-import { gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
+import { GRADED_BLOCK_TYPES, gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
 import { questionProblems } from '../engine/slideQuestion';
@@ -87,7 +88,8 @@ export const formatBytes = (n: number): string =>
   n <= 0 ? '0 KB' : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 // Which slides a learner can get to, starting from slide 1.
-export function unreachableSlides(project: Project): Slide[] {
+export function unreachableSlides(authored: Project): Slide[] {
+  const project = resolveMasters(authored);
   const slides = project.slides;
   const player = project.player;
   if (player?.menu?.show && !player.menu.locked) return [];
@@ -137,7 +139,8 @@ function suspendEstimate(project: Project): number {
 
 // How many slides each learner's run holds: lightbox slides and the bank
 // slides a learner isn't drawn are not in it.
-export function learnerSlideCount(project: Project): number {
+export function learnerSlideCount(authored: Project): number {
+  const project = resolveMasters(authored);
   const lightbox = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
   const exists = new Set(project.slides.map((s) => s.id));
   const claimed = new Set<string>();
@@ -151,7 +154,9 @@ export function learnerSlideCount(project: Project): number {
   return Math.max(1, project.slides.length - lightbox.size - left);
 }
 
-export function runChecks(project: Project, target: string): Check[] {
+export function runChecks(authored: Project, target: string): Check[] {
+  // Checks read the course the way it plays: masters folded into slides.
+  const project = resolveMasters(authored);
   const out: Check[] = [];
   const n = (i: number) => i + 1;
   const slideNo = (id: string) => n(project.slides.findIndex((s) => s.id === id));
@@ -271,12 +276,14 @@ export function runChecks(project: Project, target: string): Check[] {
   }
 
   // 3. Big embedded files.
-  const { media } = collectMedia(project);
+  // Media is counted where it is stored (a master's picture once), and the
+  // path has to be one into the project the author is editing.
+  const { media } = collectMedia(authored);
   for (const m of media.filter((x) => x.bytes >= BIG_MEDIA_BYTES).slice(0, 3)) {
     out.push({
       sev: 'warn',
       title: 'Large media file',
-      detail: `${m.mime} ${m.slideIndex !== null ? `on slide ${n(m.slideIndex)}` : 'in the course settings'} is ${formatBytes(m.bytes)}. Large files slow the course and can hit LMS upload limits.`,
+      detail: `${m.mime} ${m.slideIndex !== null ? (authored.slides[m.slideIndex]?.master ? `on the master "${authored.slides[m.slideIndex].name}"` : `on slide ${n(m.slideIndex)}`) : 'in the course settings'} is ${formatBytes(m.bytes)}. Large files slow the course and can hit LMS upload limits.`,
       compress: isCompressible(m.mime) ? { path: m.path, mime: m.mime } : undefined
     });
   }
@@ -408,6 +415,34 @@ export function runChecks(project: Project, target: string): Check[] {
       fix: { label: 'Go to text', slideId: low[0].slideId, blockId: low[0].blockId },
       items: low.map((f) => ({ slideId: f.slideId, blockId: f.blockId, label: label(f) }))
     });
+  }
+
+  if (project !== authored) {
+    // Masters with things that only work on a real slide.
+    for (const m of authored.slides.filter((x) => x.master)) {
+      const graded = slideBlocks(m).some((b) => (GRADED_BLOCK_TYPES as readonly string[]).includes(b.type));
+      if (m.question || graded) out.push({ sev: 'warn', title: `Master "${m.name}" holds a question`, detail: 'A question on a master is not scored. Put the question on the slides themselves.', fix: { label: 'Go to master', slideId: m.id } });
+    }
+    // A finding about an object or trigger that comes from a master opens
+    // the master, where the author can change it.
+    const home = (slideId: string, id: string | undefined): { slideId: string; id: string | undefined } => {
+      if (!id || !id.endsWith(`@${slideId}`)) return { slideId, id };
+      const masterId = authored.slides.find((x) => x.id === slideId)?.masterId;
+      return masterId ? { slideId: masterId, id: id.slice(0, -slideId.length - 1) } : { slideId, id };
+    };
+    for (const c of out) {
+      if (c.fix) {
+        const b = home(c.fix.slideId, c.fix.blockId);
+        const t = home(c.fix.slideId, c.fix.triggerId);
+        const slideId = b.slideId !== c.fix.slideId ? b.slideId : t.slideId;
+        c.fix = { ...c.fix, slideId, blockId: b.id, triggerId: t.id };
+      }
+      if (c.items) {
+        const seen = new Set<string>();
+        c.items = c.items.map((it) => { const h = home(it.slideId, it.blockId); return { ...it, slideId: h.slideId, blockId: h.id! }; })
+          .filter((it) => { const k = `${it.slideId}/${it.blockId}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      }
+    }
   }
 
   const order: Record<Severity, number> = { error: 0, warn: 1, pass: 2 };

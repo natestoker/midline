@@ -12,7 +12,7 @@ export function BanksEditor() {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const banks = project.banks ?? [];
-  const slides = project.slides.filter((s) => !s.lightbox);
+  const slides = project.slides.filter((s) => !s.lightbox && !s.master);
 
   const edit = (id: string, fn: (b: NonNullable<typeof project.banks>[number]) => void, history = true) =>
     mutate((p) => { const b = p.banks?.find((x) => x.id === id); if (b) fn(b); }, history);

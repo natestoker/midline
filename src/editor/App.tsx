@@ -1,4 +1,5 @@
 import { copySelectedStyle, pasteStyle, watchPainter } from './formatPainter';
+import { realSlides } from '../engine/masters';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
@@ -254,7 +255,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
   return (
     <footer className="statusbar">
       <div className="statusbar-side">
-        <span>Slide {slideIdx + 1} of {project.slides.length}</span>
+        <span>{slide?.master ? `Master · ${slide.name}` : `Slide ${slideIdx + 1} of ${realSlides(project).length}`}</span>
         <span>Project · {project.title}</span>
         <span className="status-version" title={`Midline ${APP_VERSION}`}>Midline {versionLabel()}</span>
       </div>

@@ -12,7 +12,7 @@ export function QuizzesEditor() {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const quizzes = project.quizzes ?? [];
-  const slides = project.slides.filter((s) => !s.lightbox);
+  const slides = project.slides.filter((s) => !s.lightbox && !s.master);
   const hasQuestion = new Set(slides.filter((s) => gradedBlockIds(project, new Set([s.id])).length > 0).map((s) => s.id));
   const coursePass = project.completion?.passingScore ?? 80;
 

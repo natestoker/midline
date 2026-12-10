@@ -3423,3 +3423,33 @@ Several quizzes and a quiz timer.
   setting, and Storyline's player timer format. A time limit has no way
   for a learner to ask for more time.
 
+
+# 0.2.56-alpha
+
+Slide masters.
+
+- The slide list has a Masters group. A master is edited like a slide:
+  put a logo, a footer, a background or a Help button on it once.
+- A slide picks its master in the Slide inspector (Master). The master's
+  objects then show under the slide's own, on the stage, in thumbnails and
+  in the player, and the slide takes the master's background unless it has
+  its own. "Use on all slides" gives every slide the same master.
+- Triggers on a master work on every slide that uses it, each slide with
+  its own copy (hiding the logo on one slide leaves it on the next).
+- Master objects can't be selected or moved from a slide, so they can't be
+  knocked out of place. Change them on the master and every slide follows.
+- A master is never a slide of the course: it has no number, Next never
+  reaches it, and it is left out of the menu, scenes, banks, quizzes, slide
+  counts, completion and Test course. Deleting a master takes it off its
+  slides; undo brings it back.
+- A published course stores a master's pictures once.
+- The publish checks read each slide with its master (text contrast is
+  judged over the master's artwork) and a finding about a master's object
+  or trigger opens the master. A question on a master is flagged, since it
+  is not scored.
+- Storyline: saving writes each slide with its own copy of its master's
+  objects and says so in the report.
+- Not done yet: opening a .story or a PowerPoint still copies master and
+  layout artwork onto each slide instead of making masters, and saving
+  does not write Storyline masters. A master has no layouts under it, and
+  a master's extra layers can only be shown by the master's own triggers.

@@ -37,9 +37,10 @@ function buildCommands(): Command[] {
   add('Insert', 'Insert scrolling panel', () => { ui.setRibbonTab('insert'); ps.addBlock('group', makeScrollPanel); }, { words: 'scroll panel overflow long text' });
   add('Insert', 'Insert dial', () => { ui.setRibbonTab('insert'); ps.addBlock('slider', makeDial); }, { words: 'dial knob rotate turn slider' });
   add('Slides', 'Add a slide', () => ps.addSlide());
+  add('Slides', 'Add a slide master', () => ps.addMaster(), { words: 'master layout background logo every slide template' });
   add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
   ps.project.slides.forEach((s, i) =>
-    add('Go to slide', `Slide ${i + 1}: ${s.name || 'Untitled'}`, () => ps.select({ slideId: s.id, layerId: s.layers[0].id, blockId: null, blockIds: [] })));
+    add('Go to slide', s.master ? `Master: ${s.name || 'Untitled'}` : `Slide ${i + 1}: ${s.name || 'Untitled'}`, () => ps.select({ slideId: s.id, layerId: s.layers[0].id, blockId: null, blockIds: [] })));
 
   add('Edit', 'Undo', () => ps.undo(), { keys: 'Ctrl+Z' });
   add('Edit', 'Redo', () => ps.redo(), { keys: 'Ctrl+Shift+Z' });

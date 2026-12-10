@@ -10,11 +10,13 @@ export interface SceneGroup { scene: Scene | null; slides: Slide[] }
 
 export function sceneGroups(project: Project, slides: Slide[] = project.slides): SceneGroup[] {
   const scenes = project.scenes ?? [];
-  if (!scenes.length) return [{ scene: null, slides: [...slides] }];
+  if (!scenes.length) return [{ scene: null, slides: slides.filter((s) => !s.master) }];
   const byId = new Map(scenes.map((s) => [s.id, s]));
   const out: SceneGroup[] = [];
   let cur: Scene = scenes[0];
   for (const slide of project.slides) {
+    // Slide masters are not part of the course's flow or of any scene.
+    if (slide.master) continue;
     const own = slide.sceneId ? byId.get(slide.sceneId) : undefined;
     if (own) cur = own;
     if (!slides.includes(slide)) continue;

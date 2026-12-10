@@ -318,7 +318,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
             if (questions.length) {
               const ps = useProjectStore.getState();
               const first = ps.project.slides[0];
-              const { slides, variables } = questionSlides(questions, { width: first?.width ?? 1280, height: first?.height ?? 720 }, ps.project.slides.length + 1);
+              const { slides, variables } = questionSlides(questions, { width: first?.width ?? 1280, height: first?.height ?? 720 }, ps.project.slides.filter((x) => !x.master).length + 1);
               ps.mutate((p) => { p.slides.push(...slides); p.variables.push(...variables); });
               ps.select({ slideId: slides[0].id, layerId: slides[0].layers[0].id, blockId: null, blockIds: [] });
             }

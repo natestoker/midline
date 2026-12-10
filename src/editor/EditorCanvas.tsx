@@ -7,6 +7,8 @@ import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../st
 import { useUiStore } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
+import { masterOf } from '../engine/masters';
+import { PreviewBlock } from './SlidePreview';
 import { CALLOUT_BODY, DEFAULT_TAIL } from '../blocks/shape/geometry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
 import { motionEnd, motionPoints, pathNodes } from '../engine/motionPath';
@@ -271,6 +273,9 @@ export function EditorCanvas() {
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
   const themeFonts = useProjectStore((s) => s.project.theme?.fonts);
+  // The slide's master, drawn under the slide's own objects. It is changed
+  // on the master itself, so here it can't be selected.
+  const master = useProjectStore((s) => masterOf(s.project, s.project.slides.find((x) => x.id === s.selection.slideId)));
   const select = useProjectStore((s) => s.select);
   const record = useProjectStore((s) => s.record);
   const showGrid = useUiStore((s) => s.showGrid);
@@ -924,11 +929,16 @@ export function EditorCanvas() {
             position: 'absolute',
             top: PASTEBOARD * activeScale,
             left: PASTEBOARD * activeScale,
-            ...slideBackgroundStyle(slide.background)
+            ...slideBackgroundStyle(slide.background ?? master?.background)
           }}
           onPointerDown={startMarquee}
           onContextMenu={onStageContextMenu}
       >
+          {master && (
+            <div className="stage-layer stage-master" data-master-id={master.id} aria-hidden="true">
+              {(master.layers[0]?.blocks ?? []).map((b) => <PreviewBlock key={b.id} block={b} />)}
+            </div>
+          )}
           {showGrid && <div className="stage-grid" aria-hidden="true" />}
         {swapTargetId && (() => {
           const t = slide.layers.flatMap((l) => l.blocks).find((b) => b.id === swapTargetId);

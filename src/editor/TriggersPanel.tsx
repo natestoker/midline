@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { realSlides } from '../engine/masters';
 import type { ReactNode } from 'react';
 import type { BlockState, ConditionOperator, SwipeDir, VariableMathOp } from '../schema/types';
 import type {
@@ -816,7 +817,7 @@ export function TriggersPanel() {
             label: l.name, icon: 'layers', selected: anyA.layerId === l.id, pick: () => setAction(t.id, ai, { layerId: l.id })
           })));
         case 'slide':
-          return list('Choose slide', project.slides.map((s, i) => ({
+          return list('Choose slide', realSlides(project).map((s, i) => ({
             label: `${i + 1}. ${s.name}`, icon: 'presentation', selected: anyA.slideId === s.id, pick: () => setAction(t.id, ai, { slideId: s.id })
           })));
         case 'scene':

@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { resolveMasters } from '../engine/masters';
 import type { Block, MultipleChoiceProps, Project, Slide } from '../schema/types';
 import { collectText } from './courseText';
 import { describeTrigger } from '../engine/describeTrigger';
@@ -68,7 +69,9 @@ function answers(slide: Slide): string[] {
   return out;
 }
 
-export async function storyboardDocx(project: Project): Promise<Uint8Array> {
+export async function storyboardDocx(authored: Project): Promise<Uint8Array> {
+  // Each slide is listed with its master's objects, the way it plays.
+  const project = resolveMasters(authored);
   const units = collectText(project);
   const sceneName = (s: Slide) => project.scenes?.find((x) => x.id === s.sceneId)?.name;
   let body = para(project.title || 'Course', { bold: true, size: 36, after: 60 });

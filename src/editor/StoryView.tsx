@@ -103,7 +103,9 @@ function branchPath(a: NodePos, b: NodePos, h: number): string {
 }
 
 export function StoryView() {
-  const slides = useProjectStore((s) => s.project.slides);
+  const allSlides = useProjectStore((s) => s.project.slides);
+  // Masters are not part of the course's flow.
+  const slides = useMemo(() => allSlides.filter((s) => !s.master), [allSlides]);
   const selection = useProjectStore((s) => s.selection);
   const select = useProjectStore((s) => s.select);
   const setOpen = useUiStore((s) => s.setStoryViewOpen);

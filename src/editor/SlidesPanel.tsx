@@ -4,14 +4,15 @@ import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
 import { Lucide } from './lucide';
+import { masterSlides, masterUseCount, realSlides } from '../engine/masters';
 import { addScene, adoptNeighbourScene, pinScenes, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
 
 // Thumbnail: a scaled-down render of the real slide (see SlidePreview).
-function SlideThumb({ slide, index }: { slide: Slide; index: number }) {
+function SlideThumb({ slide, index, label }: { slide: Slide; index: number; label?: string }) {
   return (
     <div className="slide-thumb">
       <SlidePreview slide={slide} />
-      <span className="slide-num">{index + 1}</span>
+      <span className="slide-num">{label ?? index + 1}</span>
     </div>
   );
 }
@@ -24,6 +25,7 @@ export function SlidesPanel() {
   const selection = useProjectStore((s) => s.selection);
   const select = useProjectStore((s) => s.select);
   const addSlide = useProjectStore((s) => s.addSlide);
+  const addMaster = useProjectStore((s) => s.addMaster);
   const deleteSlide = useProjectStore((s) => s.deleteSlide);
   const duplicateSlide = useProjectStore((s) => s.duplicateSlide);
   const saveSlideAsTemplate = useProjectStore((s) => s.saveSlideAsTemplate);
@@ -71,7 +73,7 @@ export function SlidesPanel() {
     const ROW_H = card.offsetHeight + 8; // card height + list gap
     let recorded = false;
     const onMove = (ev: PointerEvent) => {
-      const target = Math.max(0, Math.min(slides.length - 1, startIdx + Math.round((ev.clientY - startY) / ROW_H)));
+      const target = Math.max(0, Math.min(realSlides(project).length - 1, startIdx + Math.round((ev.clientY - startY) / ROW_H)));
       if (target === cur) return;
       if (!recorded) { record(); recorded = true; }
       cur = target;
@@ -91,6 +93,73 @@ export function SlidesPanel() {
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+  };
+
+  const real = realSlides(project);
+  const masters = masterSlides(project);
+  const item = (slide: Slide) => {
+          const i = slides.indexOf(slide);
+          const active = slide.id === selection.slideId;
+          return (
+            <div
+              key={slide.id}
+              className={`slide-item ${active ? 'active' : ''}${slide.master ? ' is-master' : ''}`}
+              data-master={slide.master ? '' : undefined}
+              onClick={() =>
+                select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null })
+              }
+              onDoubleClick={() => { setRenamingId(slide.id); setDraft(slide.name); }}
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).tagName === 'INPUT') return;
+                if (!slide.master) startSlideDrag(e, slide.id, i);
+              }}
+            >
+              <SlideThumb slide={slide} index={i} label={slide.master ? 'M' : undefined} />
+              <div className="slide-caption-row">
+                {renamingId === slide.id ? (
+                  <input
+                    className="input input-inline"
+                    autoFocus
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => {
+                      mutate((p) => {
+                        const s = p.slides.find((sl) => sl.id === slide.id);
+                        if (s && draft.trim()) s.name = draft.trim();
+                      });
+                      setRenamingId(null);
+                    }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                  />
+                ) : (
+                  <span className="slide-name" title={slide.master ? 'Double-click to rename' : 'Double-click to rename; drag to reorder'}>{slide.name}</span>
+                )}
+                {(() => {
+                  const bank = banks?.find((b) => b.slideIds.includes(slide.id));
+                  return bank ? <span className="slide-bank-tag" title={`In question bank "${bank.name}"`}>{bank.name}</span> : null;
+                })()}
+                {slide.master && (() => {
+                  const n = masterUseCount(project, slide.id);
+                  return <span className="template-usage" title={n ? `${n} slide${n === 1 ? ' uses' : 's use'} this master` : 'No slide uses this master yet. Pick it under Slide, Master.'}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
+                })()}
+                {active && (
+                  <div className="slide-actions" onClick={(e) => e.stopPropagation()}>
+                    <button className="btn btn-ghost btn-icon" title={slide.master ? 'Duplicate this master' : 'Duplicate this slide'} aria-label={slide.master ? 'Duplicate this master' : 'Duplicate this slide'}
+                      onClick={() => duplicateSlide(slide.id)}><Lucide name="copy" size={14} /></button>
+                    {!slide.master && <button className="btn btn-ghost btn-icon" title="Save this slide as a reusable template" aria-label="Save this slide as a template"
+                      onClick={() => saveTemplate(slide.id, slide.name)}><Lucide name="panels-top-left" size={14} /></button>}
+                    <button className="btn btn-ghost btn-icon btn-danger" title={slide.master ? 'Delete master (slides that use it keep their own objects)' : 'Delete slide (you can undo)'} aria-label={slide.master ? 'Delete master' : 'Delete slide'}
+                      disabled={!slide.master && real.length <= 1}
+                      onClick={() => {
+                        const name = slide.name;
+                        deleteSlide(slide.id);
+                        useUiStore.getState().setToast({ message: `"${name}" deleted`, action: { label: 'Undo', run: () => useProjectStore.getState().undo() } });
+                      }}><Lucide name="trash-2" size={14} /></button>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
   };
 
   return (
@@ -115,65 +184,7 @@ export function SlidesPanel() {
         {sceneGroups(project).map((g) => {
           const sc = g.scene;
           const shut = !!sc && collapsed.has(sc.id);
-          const list = g.slides.map((slide) => {
-          const i = slides.indexOf(slide);
-          const active = slide.id === selection.slideId;
-          return (
-            <div
-              key={slide.id}
-              className={`slide-item ${active ? 'active' : ''}`}
-              onClick={() =>
-                select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null })
-              }
-              onDoubleClick={() => { setRenamingId(slide.id); setDraft(slide.name); }}
-              onPointerDown={(e) => {
-                if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).tagName === 'INPUT') return;
-                startSlideDrag(e, slide.id, i);
-              }}
-            >
-              <SlideThumb slide={slide} index={i} />
-              <div className="slide-caption-row">
-                {renamingId === slide.id ? (
-                  <input
-                    className="input input-inline"
-                    autoFocus
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={() => {
-                      mutate((p) => {
-                        const s = p.slides.find((sl) => sl.id === slide.id);
-                        if (s && draft.trim()) s.name = draft.trim();
-                      });
-                      setRenamingId(null);
-                    }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                  />
-                ) : (
-                  <span className="slide-name" title="Double-click to rename; drag to reorder">{slide.name}</span>
-                )}
-                {(() => {
-                  const bank = banks?.find((b) => b.slideIds.includes(slide.id));
-                  return bank ? <span className="slide-bank-tag" title={`In question bank "${bank.name}"`}>{bank.name}</span> : null;
-                })()}
-                {active && (
-                  <div className="slide-actions" onClick={(e) => e.stopPropagation()}>
-                    <button className="btn btn-ghost btn-icon" title="Duplicate this slide" aria-label="Duplicate this slide"
-                      onClick={() => duplicateSlide(slide.id)}><Lucide name="copy" size={14} /></button>
-                    <button className="btn btn-ghost btn-icon" title="Save this slide as a reusable template" aria-label="Save this slide as a template"
-                      onClick={() => saveTemplate(slide.id, slide.name)}><Lucide name="panels-top-left" size={14} /></button>
-                    <button className="btn btn-ghost btn-icon btn-danger" title="Delete slide (you can undo)" aria-label="Delete slide"
-                      disabled={slides.length <= 1}
-                      onClick={() => {
-                        const name = slide.name;
-                        deleteSlide(slide.id);
-                        useUiStore.getState().setToast({ message: `"${name}" deleted`, action: { label: 'Undo', run: () => useProjectStore.getState().undo() } });
-                      }}><Lucide name="trash-2" size={14} /></button>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        });
+          const list = g.slides.map(item);
           if (!sc) return <div key="all" className="scene-run">{list}</div>;
           const count = `${g.slides.length} slide${g.slides.length === 1 ? '' : 's'}`;
           return (
@@ -201,6 +212,14 @@ export function SlidesPanel() {
             </div>
           );
         })}
+        <div className="masters-run" role="group" aria-label="Slide masters">
+          <div className="masters-header">
+            <span className="masters-name">Masters</span>
+            {masters.length > 0 && <span className="masters-count">{masters.length}</span>}
+            <button className="btn btn-ghost btn-icon" title="New master: objects on it show on every slide that uses it" aria-label="New master" onClick={addMaster}><Lucide name="plus" size={13} /></button>
+          </div>
+          {masters.map(item)}
+        </div>
       </div>
       {templates && templates.length > 0 && (
         <div className="templates-section">

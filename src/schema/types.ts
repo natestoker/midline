@@ -894,6 +894,12 @@ export interface Slide {
   // A lightbox slide is shown as a popup over another slide (openLightbox
   // action). It is left out of Next/Back, the menu and completion.
   lightbox?: boolean;
+  // A slide master: its objects, background and triggers show on every
+  // slide that names it in masterId. Masters sit after the real slides in
+  // Project.slides and are never played on their own (see engine/masters.ts).
+  master?: boolean;
+  // The master this slide takes its backdrop objects from.
+  masterId?: string;
   triggers: Trigger[];
   timeline?: SlideTimeline; // absent = static slide, no clock or controls
   notes?: string;           // speaker notes (PPTX import lands here)

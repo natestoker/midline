@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { realSlides } from '../engine/masters';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
@@ -170,7 +171,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
         <div className="pd-head">
           <div className="pd-head-text">
             <div id="pd-title" className="pd-title">Publish course</div>
-            <div className="pd-sub">{project.title} · {project.slides.length} slide{project.slides.length === 1 ? '' : 's'}</div>
+            <div className="pd-sub">{project.title} · {realSlides(project).length} slide{realSlides(project).length === 1 ? '' : 's'}</div>
           </div>
           <button type="button" className="pd-close" aria-label="Close" onClick={onClose}><Lucide name="x" size={16} /></button>
         </div>

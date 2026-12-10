@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { masterUseCount, realSlides } from '../engine/masters';
 import { selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection, type InspectScope } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
@@ -53,7 +54,8 @@ export function InspectPanel() {
   } else if (shown === 'slide') {
     const at = project.slides.findIndex((s) => s.id === slide?.id);
     heading = slide?.name || 'Slide';
-    sub = `Slide ${at + 1} of ${project.slides.length}${slide ? ` · ${slide.width} × ${slide.height}` : ''}`;
+    const total = realSlides(project).length;
+    sub = slide?.master ? `Slide master · used by ${masterUseCount(project, slide.id)} of ${total}` : `Slide ${at + 1} of ${total}${slide ? ` · ${slide.width} × ${slide.height}` : ''}`;
   } else {
     heading = project.title || 'Course';
     sub = 'Settings for the whole course';
