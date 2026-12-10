@@ -200,7 +200,7 @@ function DragSection({ block }: { block: Block }) {
   return (
     <Section id="drag" title="Drag and drop" keywords="drag drop target snap return freeform" summary={summary}>
       <CheckboxInput label="Return to start if not dropped on a target" checked={!!block.drag?.returnIfMissed} onChange={(v) => set('returnIfMissed', v)} />
-      <CheckboxInput label="Snap to the centre of the target" checked={!!block.drag?.snap} onChange={(v) => set('snap', v)} />
+      <CheckboxInput label="Snap to the center of the target" checked={!!block.drag?.snap} onChange={(v) => set('snap', v)} />
     </Section>
   );
 }

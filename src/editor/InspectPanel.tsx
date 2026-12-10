@@ -169,7 +169,7 @@ function CourseCards({ query }: { query: string }) {
     },
     {
       id: 'theme', title: 'Theme', ok: true,
-      status: `Accent ${project.theme?.accent ?? 'default'}${project.theme?.palette?.length ? ` · ${project.theme.palette.length} theme colours` : ''}`,
+      status: `Accent ${project.theme?.accent ?? 'default'}${project.theme?.palette?.length ? ` · ${project.theme.palette.length} theme colors` : ''}`,
       keywords: 'colour color accent palette fonts transition',
       open: settings('theme')
     },
