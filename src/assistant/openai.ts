@@ -114,6 +114,6 @@ export function explainServiceError(e: unknown, name: string): string | null {
   }
   // fetch itself failed: no connection, a wrong address, or a server that
   // does not let a web page call it.
-  if (e instanceof TypeError) return `Could not reach ${name}. Check your connection and the address under Settings. A model running on your own computer must be set to accept requests from the browser.`;
+  if (e instanceof TypeError) return `Could not reach ${name.replace(/^The /, 'the ')}. Check your connection and the address under Settings. A model running on your own computer (Ollama, LM Studio) must be running and set to accept requests from this site (for Ollama, set OLLAMA_ORIGINS and restart it), and the browser may ask you to allow local network access.`;
   return null;
 }

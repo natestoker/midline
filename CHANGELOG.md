@@ -3958,6 +3958,96 @@ Not tested: the scripts inside Storyline. They only run in published output (Sto
 
 # 0.2.88-alpha
 
+Characters. Insert > Image > Character (also in command search) builds an illustrated person from Open Peeps parts: 65 bodies (standing, sitting, head and shoulders, including a wheelchair), 33 faces, 51 hair styles, 17 kinds of facial hair and 10 glasses, with line and fill colors.
+
+- Each part has a grid of thumbnails and Previous / Next buttons, so you can flick through faces while watching the preview. Random makes someone new. Mirror flips the character to face the other way.
+- Add to this slide places the character as an ordinary picture (SVG), sized for the slide and framed to the person, so states, animations and triggers work as they do on any picture.
+- The picture remembers its parts. Select it and click Edit character in the inspector to change the face, body or colors later. The height is kept, and undo brings the old version back in one step.
+- Open Peeps is by Pablo Stanley and is CC0, so no credit is needed. The picture's Credit line names it anyway.
+- Characters come from a generator that's plugged in, so other sets (your own character generators, for example) can sit beside Open Peeps in the same dialog later.
+- Save as Storyline writes a character as a PNG picture, like any other picture.
+
+Not in this version: photographic characters, and a single character with several expressions as states (make a second character with a different face for now). The parts add about 1.4 MB to the editor file. Published courses don't change size, because a character is saved as one picture.
+
+# 0.2.89-alpha
+
+Ribbon and phone fixes.
+
+- The Animate tab's effect gallery no longer gets cut off. The tiles are now in three short rows with the icon beside the name.
+- The More button only shows up when a tab really runs out of room. Before, the Animate tab always showed it, even on a wide screen.
+- Phone view (Reflow): text now wraps to the phone's width. Text boxes used to keep their desktop width inside the column, so the words ran off the side of the screen.
+- Phone view (Reflow): a picture that covers the whole slide is now drawn behind the column instead of sitting in it as the first item. Before, the column started with the picture and white text ended up on a white page.
+
+Not changed: the Console overlap and the too-big text in the phone and tablet previews from the Phishing deck. They didn't happen when the same slides were brought in from the saved .story, so they need the project file to track down.
+
+# 0.2.90-alpha
+
+Save as Storyline: fewer things left out.
+
+- **Curved motion paths** (curve, freeform, arc and circle) are no longer dropped. Storyline's file form for them isn't known yet, so each one is saved as a JavaScript trigger on its object that moves it along the same path, with the same timing, easing, looping and turning. Opening the file in Midline again brings the path back. A curved path that a trigger starts is still left out and reported.
+- **Rectangle callouts** are saved as Storyline's own rectangle callout, with the tail where you put it.
+- **The smiley face, oval callouts and the other shapes drawn with arcs** (hearts, clouds and so on) are saved as freeform shapes with their real outline. The smiley keeps its eyes and mouth as cut-outs. Before, these came out as plain rectangles.
+- The save report lists animations and motion paths that were kept as JavaScript triggers in a section of their own, saying that nothing was lost and that they play in the published course (Storyline 360 build 3.98 or later), not in Storyline's preview. Before, they were mixed in with the things that needed a look.
+- AI assistant: when a local model can't be reached, the message now names Ollama's OLLAMA_ORIGINS setting and the browser's local network access prompt.
+
+Not tested in Storyline yet: the rectangle callout, the freeform shapes with cut-outs, and the motion scripts. Test files are in the project files under storyline-ladder/round6.
+
+# 0.2.91-alpha
+
+AI assistant: tried for the first time with a real model (Qwen3 8B in Ollama). Asked to add a border around a slide, it said the tools couldn't do it.
+
+- The assistant's instructions now explain shape blocks (fill, outline only, border color and width, corners) and say that a border or frame around a slide is a no-fill rectangle the size of the slide. The add block tool carries that border as a worked example.
+- It is also told to check whether a block can make a visual change before saying the change is impossible.
+
+Small local models follow examples much better than general descriptions, so more worked examples may follow as other requests trip them up.
+
+# 0.2.92-alpha
+
+AI assistant: built to work with a small model running on your own computer, such as Qwen3 8B in Ollama.
+
+- **One-step tools for the common asks**: add a border, add a title or paragraph, restyle text (size, color, font, bold, alignment) on one slide or all, add a button that goes somewhere, add a button with a pop-up and a Close button, add a multiple choice question slide, and set the background. Each one does in a single call what took four or five, and copies the course's own fonts, sizes and colors. A small model manages one call far more reliably than a chain.
+- **Worked examples** in the assistant's instructions, one per common request, and in each tool's description.
+- **Slides by number or name** ("slide 1", "Summary") in every tool, not only by id.
+- **Forgiving of near misses**: tool names in another case or with dashes, common other names for a field (slide_id for slide, border_color for color, answers for choices ...), numbers sent as text, a single answer where a list is wanted, and arguments sent as a JSON string all work now.
+- **Errors that show the fix**: when a call is refused, the message lists the tool's fields and a correct example, and a wrong tool name gets the nearest names back.
+- docs/ai-assistant.md explains that Ollama gives a model only 4,000 tokens of context on most graphics cards, half of what the assistant's instructions and tools take, and how to raise it.
+
+Not tested with a real model here (the sandbox has none). A list of 25 everyday requests to try is in the project files under ai-assistant/small-model-tests.md.
+
+# 0.2.93-alpha
+
+AI assistant: a guard against unasked deletes.
+
+- The assistant can only delete a slide, layer, object, variable or trigger when your message asks for something to be deleted or removed. Testing with Qwen3 8B, "add a variable called Score" added the variable and then deleted it straight away. Now a delete like that is refused, and the model is told to finish the request and stop.
+- When something is deleted, the model is told exactly what (for example "Deleted the variable Score."), not just "Deleted.". The vague word was being mistaken for a request.
+
+# 0.2.94-alpha
+
+AI assistant: it can look things up now.
+
+- A new **find** tool answers "where is the hotspot3 variable used?", "what uses this button?" and "which slide talks about passwords?". For a variable, object, layer or slide it lists every trigger that sets, checks or points at it (each as a plain sentence with its slide number) and every bit of text that shows the variable. For words, it lists the slides and objects they appear on, and the notes. It only reads; nothing changes.
+- The assistant's instructions carry a worked example for it.
+
+Found when Qwen3 8B said it had no way to answer "where is hotspot3 used?".
+
+# 0.2.95-alpha
+
+A **Format tab** appears when you select one object, like PowerPoint's and Storyline's contextual tabs.
+
+- Click text and the ribbon opens on Format with font, size, bold, alignment, color, line height and vertical alignment. A shape gets fill (with No fill), outline color and weight, and corner rounding. A picture gets fit and alt text. A button gets its label, size, fill, text color and font. Anything else gets a name field.
+- Every object also gets size and position (X, Y, width, height, turn) in the same tab. Everything stays in the inspector too; this puts the common ones where you reach first.
+- The tab opens by itself when you click an object that was already on the slide, so the options for it are in front of you. It doesn't jump when you add an object from Insert (so you can keep inserting), or when you're on Animate. With two or more objects selected the tab goes away and Arrange has the align and group commands.
+- The format painter and copy and paste style are on the Format tab too.
+- New icons for bold and text alignment.
+
+# 0.2.96-alpha
+
+AI assistant: stops ending its replies with questions nobody asked for.
+
+- Testing with Qwen3 8B, a successful title was followed by "Would you like to adjust the color, size or position?", and answering "yes" got the same question again. The instructions now say to report what changed and stop, to act on a "yes" to something it offered, and to ask only when it truly can't go on.
+
+# 0.2.97-alpha
+
 ## 3D models
 - New block: **3D Model** (Insert > Image menu > 3D model, or search "3D" with Ctrl+K). It takes a .glb, .gltf
   (self-contained), .obj, .stl or .fbx file and draws it with three.js on the

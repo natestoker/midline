@@ -56,6 +56,8 @@ const blocksOnSlide = () => page.locator('.stage-block').count();
 
 // a broken file is reported, not inserted
 {
+  // Selecting a shape opens its Format tab; the import button is on Insert.
+  await page.locator('.ribbon-tab', { hasText: 'Insert' }).click();
   const before = await blocksOnSlide();
   let msg = '';
   page.once('dialog', async (d) => { msg = d.message(); await d.dismiss(); });
@@ -143,7 +145,8 @@ await page.waitForSelector('.pen-dialog');
 
 // ---- Ribbon: four command tabs, one height, nothing overflowing, at 1500 and 1280 wide
 {
-  eq('the ribbon has four tabs', await page.locator('.ribbon-tab').allInnerTexts(), ['Insert', 'Arrange', 'Animate', 'View']);
+  await page.evaluate(() => window.__forgeStore.getState().select({ blockId: null, blockIds: [] }));
+  eq('the ribbon has four tabs, and Format only with an object selected', await page.locator('.ribbon-tab').allInnerTexts(), ['Insert', 'Arrange', 'Animate', 'View']);
   for (const width of [1500, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.locator('.stage-block').first().click({ force: true });

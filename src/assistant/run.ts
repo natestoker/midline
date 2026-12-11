@@ -59,6 +59,13 @@ export interface TurnResult<M> {
   messages: M[];
 }
 
+// Small models sometimes undo their own work or tidy up unasked. A delete
+// only runs when the author's own message asks for one.
+const isDelete = (name: string) => /^delete/i.test(String(name ?? '').replace(/[^a-z]/gi, ''));
+export function asksToDelete(text: string): boolean {
+  return /\b(delete|deletes|deleting|remove|removing|clear|erase|get rid|drop|clean ?up|replace|take (it |them |that |this )?(out|off|away)|strip|trash|cut)\b/i.test(text);
+}
+
 // A turn that needs more rounds than this has gone wrong somewhere.
 export const MAX_ROUNDS = 40;
 
@@ -82,6 +89,7 @@ export async function runTurn<M>(history: M[], userText: string, context: string
     for (const call of reply.calls) {
       try {
         if (call.error) throw new Error(call.error);
+        if (isDelete(call.name) && !asksToDelete(userText)) throw new Error(`Not done: ${call.name} deletes, and the author's message did not ask for anything to be deleted or removed. Do not delete what you just made; finish the request and stop.`);
         const out = host.runTool(call.name, call.input);
         host.onStep(out.note, true);
         results.push({ id: call.id, name: call.name, content: out.result, isError: false });

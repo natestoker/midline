@@ -4,7 +4,7 @@ import { create } from 'zustand';
 // Editor-only state. Deliberately separate from the project store: nothing in
 // here is part of the document, so it never touches undo history or saves.
 
-export type RibbonTab = 'insert' | 'arrange' | 'animate' | 'view';
+export type RibbonTab = 'insert' | 'arrange' | 'animate' | 'view' | 'format';
 // The right panel: the inspector (selected block, or the slide when nothing
 // is selected), or the slide's triggers, or the project's variables.
 export type RightTab = 'inspect' | 'triggers' | 'variables' | 'assistant';
@@ -21,7 +21,7 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts' | 'shortcuts' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'publishVideo';
+export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts' | 'shortcuts' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'publishVideo' | 'character' | 'characterEdit';
 
 // What the pen editor draws: a custom shape, a picture's clip, or a
 // hotspot's click area.
@@ -71,8 +71,8 @@ interface UiStore {
   toggleShowGrid: () => void;
   // First-run welcome / quick tour; reopenable from the toolbar Help button.
   // What the last Storyline import could not convert, shown once after it opens.
-  storyImportReport: { fileName: string; slides: number; warnings: string[]; saved?: boolean } | null;
-  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; saved?: boolean } | null) => void;
+  storyImportReport: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null;
+  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.

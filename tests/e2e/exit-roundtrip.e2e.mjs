@@ -32,7 +32,7 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 const file = await download.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').textContent();
-check('the report says the blur and the stacked exit became JavaScript triggers', report.includes('saved as JavaScript triggers') && !report.includes('no Storyline match') && !report.includes('kept only the first'), report.slice(0, 400));
+check('the report says the blur and the stacked exit became JavaScript triggers', report.includes('Kept as JavaScript triggers') && report.includes('stacked entrance and exit effects') && !report.includes('no Storyline match') && !report.includes('kept only the first'), report.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(file));

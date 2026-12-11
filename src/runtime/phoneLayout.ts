@@ -16,7 +16,20 @@ const flat = (blocks: Block[]): Block[] =>
 
 // A shape with nothing to click and nothing to read is decoration: it is left
 // out of the reflowed column and ignored when looking for overlaps.
+// A picture or shape that covers (nearly) the whole slide and does nothing
+// is the slide's backdrop. The phone column paints it behind the column
+// instead of stacking it as a strip at the top.
+export function isBackdrop(block: Block, slide: Slide): boolean {
+  if (block.type !== 'image' && block.type !== 'shape') return false;
+  if (block.stateStyles && Object.keys(block.stateStyles).length) return false;
+  if (slide.triggers.some((t) => t.sourceBlockId === block.id)) return false;
+  const w = Math.min(block.x + block.w, slide.width) - Math.max(block.x, 0);
+  const h = Math.min(block.y + block.h, slide.height) - Math.max(block.y, 0);
+  return w > 0 && h > 0 && (w * h) / (slide.width * slide.height) >= 0.85;
+}
+
 export function isDecorative(block: Block, slide: Slide): boolean {
+  if (block.type === 'image') return isBackdrop(block, slide);
   if (block.type !== 'shape') return false;
   if (block.stateStyles && Object.keys(block.stateStyles).length) return false;
   return !slide.triggers.some((t) => t.sourceBlockId === block.id);

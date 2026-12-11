@@ -23,6 +23,31 @@ The model has to support tool calls. A model served on the author's own
 computer has to accept requests from a web page: for Ollama that means
 setting `OLLAMA_ORIGINS` to the address Midline is opened from.
 
+### Small local models
+
+The instructions and tool list come to about 8,000 tokens. Ollama gives a
+model 4,000 tokens of context on a graphics card with less than 24 GB, so
+at its default a local model never sees half of them. Raise the context
+length to 16,000 or more: the slider in the Ollama app's settings, or
+`OLLAMA_CONTEXT_LENGTH=16384` before `ollama serve` (on Windows,
+`setx OLLAMA_CONTEXT_LENGTH 16384` and restart Ollama).
+
+Small models also do better with one call than with a chain of them, and
+they get names slightly wrong. So the assistant has:
+
+- One-step tools for the common asks (below), listed first, with a worked
+  example in each description and in the instructions.
+- Slides named by number ("1" is the first), by name or by id, in every
+  tool.
+- A forgiving front door (`runTool` in `src/assistant/tools.ts`): tool
+  names match regardless of case and dashes, common other field names are
+  mapped (`slide_id` for `slide`, `border_color` for `color`, `answers` for
+  `choices` ...), numbers sent as text are read, a lone value is made a
+  list where a list is wanted, and arguments sent as a JSON string are
+  parsed. A wrong tool name gets the nearest names back.
+- Errors that say what a right call looks like: every refused call ends
+  with the tool's fields and its example.
+
 ## What is kept, and where
 
 - The key: in the browser's session storage (gone when the tab closes), or
@@ -42,6 +67,12 @@ and object names, text, positions, triggers and variables. Embedded files
 such as `[embedded file, 240 KB]`.
 
 ## Tools
+
+One-step tools (`src/assistant/recipes.ts`): `add_border`, `add_text`,
+`restyle_text`, `add_button`, `add_reveal` (a button and a pop-up layer
+with Close), `add_quiz_question` (a new multiple choice slide) and
+`set_background`. Each picks sizes, places and styles itself from what the
+slide and course already use.
 
 `get_course`, `get_slide` and `get_block_defaults` read. The rest change
 the course: `add_slide`, `update_slide`, `duplicate_slide`,

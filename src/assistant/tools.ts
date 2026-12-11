@@ -8,6 +8,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { slideTriggerIssues } from '../engine/validate';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { keepMastersLast, realSlides } from '../engine/masters';
+import { findSlide, RECIPE_RUN, RECIPE_TOOLS } from './recipes';
 
 // The tools the AI Assistant edits a course with. Each one is a plain
 // function over a Project, so it runs the same in the editor (inside one
@@ -153,7 +154,9 @@ const TRIGGER_SCHEMA = {
   required: ['event', 'actions']
 };
 
-export const TOOLS: ToolDef[] = [
+const SLIDE_ID = str('The slide id. Its number in the course (1 is the first) or its exact name also work.');
+
+const CORE_TOOLS: ToolDef[] = [
   {
     name: 'get_course', readOnly: true,
     description: 'The course at a glance: every slide with its id, name, layers and counts, plus the variables, scenes and quizzes. Call this first when you need ids or do not know the course yet.',
@@ -161,8 +164,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_slide', readOnly: true,
-    description: 'One slide in full: its layers, every block with position, size and props, its triggers (each with a plain sentence saying what it does), notes and background. Read a slide before you change it.',
-    input_schema: { type: 'object', properties: { slide_id: str('The slide id.') }, required: ['slide_id'] }
+    description: 'One slide in full: its layers, every block with position, size and props, its triggers (each with a plain sentence saying what it does), notes and background. Read a slide before you change it. Example: {slide_id: "2"}.',
+    input_schema: { type: 'object', properties: { slide_id: SLIDE_ID }, required: ['slide_id'] }
   },
   {
     name: 'get_block_defaults', readOnly: true,
@@ -171,7 +174,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_slide',
-    description: 'Add a slide. Returns its id and the id of its base layer.',
+    description: 'Add a blank slide. Returns its id and the id of its base layer. Example: {name: "Why it matters", after_slide_id: "3"}.',
     input_schema: {
       type: 'object',
       properties: {
@@ -189,7 +192,7 @@ export const TOOLS: ToolDef[] = [
     input_schema: {
       type: 'object',
       properties: {
-        slide_id: str('The slide id.'),
+        slide_id: SLIDE_ID,
         name: str('New title.'),
         notes: str('New speaker notes.'),
         background_color: str('A hex color.'),
@@ -208,7 +211,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'delete_slide',
     description: 'Delete a slide and everything on it. The course keeps at least one slide.',
-    input_schema: { type: 'object', properties: { slide_id: str('The slide id.') }, required: ['slide_id'] }
+    input_schema: { type: 'object', properties: { slide_id: SLIDE_ID }, required: ['slide_id'] }
   },
   {
     name: 'add_layer',
@@ -216,7 +219,7 @@ export const TOOLS: ToolDef[] = [
     input_schema: {
       type: 'object',
       properties: {
-        slide_id: str('The slide id.'),
+        slide_id: SLIDE_ID,
         name: str('The layer name.'),
         modal: { type: 'boolean', description: 'Block clicks on what is underneath while it shows.' },
         hide_others: { type: 'boolean', description: 'Hide the other layers when this one shows.' }
@@ -244,11 +247,11 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_block',
-    description: 'Put a block (an object: text, button, shape, image, a quiz question ...) on a slide. Positions and sizes are slide pixels from the top-left corner. Props you leave out keep their defaults. Returns the block id, and the result variable for types that have one.',
+    description: 'Put a block (an object: text, button, shape, image, a quiz question ...) on a slide. Positions and sizes are slide pixels from the top-left corner. Props you leave out keep their defaults. Returns the block id, and the result variable for types that have one. Example, a green border around a 1280 by 720 slide: type shape, x 0, y 0, w 1280, h 720, props {kind: "rectangle", noFill: true, borderColor: "#22c55e", borderWidth: 8}.',
     input_schema: {
       type: 'object',
       properties: {
-        slide_id: str('The slide id.'),
+        slide_id: SLIDE_ID,
         layer_id: str('The layer to put it on. Left out, the base layer.'),
         type: { type: 'string', enum: ADDABLE },
         name: str('A short label for the block, shown in the timeline and in trigger sentences.'),
@@ -260,7 +263,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'update_block',
-    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed.',
+    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed. Example: {block_id: "blk_abc", props: {color: "#ffffff", fontSize: 40}}.',
     input_schema: {
       type: 'object',
       properties: {
@@ -282,7 +285,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'delete_block',
-    description: 'Delete a block. Triggers that pointed at it will need fixing or deleting too.',
+    description: 'Delete a block. Triggers that pointed at it will need fixing or deleting too. Example: {block_id: "blk_abc"}.',
     input_schema: { type: 'object', properties: { block_id: str('The block id.') }, required: ['block_id'] }
   },
   {
@@ -314,24 +317,28 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_trigger',
-    description: 'Add a trigger to a slide. Every id it names must exist on that slide (blocks, layers) or in the course (slides, variables). Returns the trigger id and a sentence saying what it does.',
-    input_schema: { type: 'object', properties: { slide_id: str('The slide id.'), trigger: TRIGGER_SCHEMA }, required: ['slide_id', 'trigger'] }
+    description: 'Add a trigger to a slide. Every id it names must exist on that slide (blocks, layers) or in the course (slides, variables). Returns the trigger id and a sentence saying what it does. Example: {slide_id: "2", trigger: {event: "onClick", sourceBlockId: "blk_abc", actions: [{type: "showLayer", layerId: "lay_xyz"}]}}.',
+    input_schema: { type: 'object', properties: { slide_id: SLIDE_ID, trigger: TRIGGER_SCHEMA }, required: ['slide_id', 'trigger'] }
   },
   {
     name: 'update_trigger',
     description: 'Replace a trigger with a new definition (send the whole trigger, not only the changed parts).',
     input_schema: {
       type: 'object',
-      properties: { slide_id: str('The slide id.'), trigger_id: str('The trigger id.'), trigger: TRIGGER_SCHEMA },
+      properties: { slide_id: SLIDE_ID, trigger_id: str('The trigger id.'), trigger: TRIGGER_SCHEMA },
       required: ['slide_id', 'trigger_id', 'trigger']
     }
   },
   {
     name: 'delete_trigger',
     description: 'Delete a trigger.',
-    input_schema: { type: 'object', properties: { slide_id: str('The slide id.'), trigger_id: str('The trigger id.') }, required: ['slide_id', 'trigger_id'] }
+    input_schema: { type: 'object', properties: { slide_id: SLIDE_ID, trigger_id: str('The trigger id.') }, required: ['slide_id', 'trigger_id'] }
   }
 ];
+
+// The one-step recipe tools come right after get_course, so a small model
+// sees them before the general add_block / set_props tools.
+export const TOOLS: ToolDef[] = [CORE_TOOLS[0], ...RECIPE_TOOLS, ...CORE_TOOLS.slice(1)];
 
 // ---- helpers -----------------------------------------------------------------
 
@@ -349,8 +356,10 @@ function text(input: Input, key: string, required = true): string | undefined {
 function number(input: Input, key: string, required = false): number | undefined {
   const v = input[key];
   if (v === undefined || v === null) { if (required) fail(`${key} is required.`); return undefined; }
-  if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${key} must be a number.`);
-  return v as number;
+  // Small models often send numbers as text ("8").
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  if (typeof n !== 'number' || !Number.isFinite(n)) fail(`${key} must be a number, for example 40.`);
+  return n;
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -362,7 +371,8 @@ function walk(blocks: Block[]): Block[] {
 }
 
 function slideOf(project: Project, id: string | undefined): Slide {
-  return project.slides.find((s) => s.id === id) ?? fail(`There is no slide with the id ${id}. Call get_course for the ids.`);
+  // Small models often pass "slide 1" or a slide name instead of the id.
+  return project.slides.find((s) => s.id === id) ?? findSlide(project, id);
 }
 
 function findLayer(project: Project, id: string | undefined): { slide: Slide; layer: Layer } {
@@ -494,6 +504,7 @@ function slideSummary(project: Project, s: Slide, n: number | null): Record<stri
 type Run = (project: Project, input: Input) => ToolOutcome;
 
 const RUN: Record<string, Run> = {
+  ...(RECIPE_RUN as Record<string, Run>),
   get_course: (project) => {
     const real = realSlides(project);
     const out = {
@@ -609,7 +620,7 @@ const RUN: Record<string, Run> = {
     }
     for (const q of project.quizzes ?? []) q.slideIds = q.slideIds.filter((id) => id !== s.id);
     pruneScenes(project);
-    return { result: 'Deleted. Triggers on other slides that went to it now point nowhere; fix or delete them.', note: `Deleted the slide "${s.name}"` };
+    return { result: `Deleted the slide "${s.name}". Triggers on other slides that went to it now point nowhere; fix or delete them.`, note: `Deleted the slide "${s.name}"` };
   },
 
   add_layer: (project, input) => {
@@ -638,7 +649,7 @@ const RUN: Record<string, Run> = {
     const { slide, layer } = findLayer(project, text(input, 'layer_id'));
     if (slide.layers[0] === layer) fail('The base layer cannot be deleted.');
     slide.layers.splice(slide.layers.indexOf(layer), 1);
-    return { result: 'Deleted, with the blocks on it.', note: `Deleted the layer "${layer.name}"`, slideId: slide.id };
+    return { result: `Deleted the layer "${layer.name}" and the blocks on it.`, note: `Deleted the layer "${layer.name}"`, slideId: slide.id };
   },
 
   add_block: (project, input) => {
@@ -707,7 +718,7 @@ const RUN: Record<string, Run> = {
     });
     layer.blocks = drop(layer.blocks);
     const broken = slideTriggerIssues(slide, project).length;
-    return { result: broken ? 'Deleted. Some triggers on this slide pointed at it; call get_slide, then fix or delete them.' : 'Deleted.', note: `Deleted "${label(block)}" from "${slide.name}"`, slideId: slide.id };
+    return { result: `Deleted "${label(block)}" from "${slide.name}".${broken ? ' Some triggers on this slide pointed at it; call get_slide, then fix or delete them.' : ''}`, note: `Deleted "${label(block)}" from "${slide.name}"`, slideId: slide.id };
   },
 
   add_variable: (project, input) => {
@@ -744,7 +755,7 @@ const RUN: Record<string, Run> = {
       t.actions.some((a) => (a as { variableId?: string }).variableId === id || (a as { fromVariableId?: string }).fromVariableId === id)));
     if (users.length) fail(`${v.name} is still used by triggers on: ${users.map((s) => s.name).join(', ')}. Change or delete those first.`);
     project.variables = project.variables.filter((x) => x.id !== id);
-    return { result: 'Deleted.', note: `Deleted the variable ${v.name}` };
+    return { result: `Deleted the variable ${v.name}.`, note: `Deleted the variable ${v.name}` };
   },
 
   add_trigger: (project, input) => {
@@ -773,7 +784,7 @@ const RUN: Record<string, Run> = {
     const t = s.triggers.find((x) => x.id === id) ?? fail(`"${s.name}" has no trigger with the id ${id}.`);
     const says = describeTrigger(t, s, project);
     s.triggers = s.triggers.filter((x) => x.id !== id);
-    return { result: 'Deleted.', note: `Deleted a trigger on "${s.name}": ${says}`, slideId: s.id };
+    return { result: `Deleted the trigger on "${s.name}" that said: ${says}`, note: `Deleted a trigger on "${s.name}": ${says}`, slideId: s.id };
   }
 };
 
@@ -784,7 +795,93 @@ export function isReadOnly(name: string): boolean {
 // Runs one tool on the project (changing it in place). Throws when the tool
 // cannot do what was asked.
 export function runTool(project: Project, name: string, input: unknown): ToolOutcome {
-  const run = RUN[name];
-  if (!run) fail(`There is no tool named ${name}.`);
-  return run(project, isObject(input) ? input : {});
+  const tool = toolNamed(name);
+  const args = fixArgs(tool, input);
+  // A missing slide is left to the tool, whose message lists the slides.
+  const missing = (tool.input_schema.required ?? []).filter((k) => k !== 'slide' && k !== 'slide_id' && (args[k] === undefined || args[k] === null || args[k] === ''));
+  try {
+    if (missing.length) fail(`${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} required.`);
+    return RUN[tool.name](project, args);
+  } catch (e) {
+    // Tell the model what a right call looks like, so it can try again.
+    throw new Error(`${(e as Error).message} ${callHelp(tool)}`);
+  }
+}
+
+// ---- a forgiving front door --------------------------------------------------
+// Small local models get tool names and field names slightly wrong. Fix the
+// safe cases instead of failing, and when it does fail, say what is right.
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function toolNamed(name: string): ToolDef {
+  const want = norm(String(name ?? ''));
+  const hit = TOOLS.find((t) => norm(t.name) === want);
+  if (hit && RUN[hit.name]) return hit;
+  const near = TOOLS.map((t) => ({ t, d: distance(norm(t.name), want) })).sort((a, b) => a.d - b.d).slice(0, 3).map((x) => x.t.name);
+  return fail(`There is no tool named ${name}. Did you mean ${near.join(', ')}? The tools are: ${TOOLS.map((t) => t.name).join(', ')}.`);
+}
+
+// Other names models use for a field.
+const ALIASES: Record<string, string[]> = {
+  slide: ['slide_id', 'slideid', 'slide_number', 'slidenumber', 'slide_index', 'slidename', 'slide_name', 'page'],
+  slide_id: ['slide', 'slideid', 'slide_number', 'slidenumber', 'slide_index', 'id'],
+  block_id: ['block', 'blockid', 'id', 'object_id'],
+  layer_id: ['layer', 'layerid'],
+  text: ['content', 'words', 'body', 'html', 'message'],
+  color: ['colour', 'border_color', 'bordercolor', 'background', 'background_color', 'fill'],
+  width: ['border_width', 'borderwidth', 'thickness', 'stroke_width', 'size'],
+  label: ['text', 'button_text', 'buttontext', 'title', 'name'],
+  button_label: ['label', 'button_text', 'buttontext', 'button'],
+  goes_to: ['target', 'destination', 'action', 'link', 'url', 'go_to', 'goto', 'to'],
+  question: ['prompt', 'text', 'stem'],
+  choices: ['answers', 'options'],
+  correct: ['correct_answer', 'correct_answers', 'answer', 'right', 'correct_choice', 'correct_choices', 'correct_index'],
+  after_slide: ['after', 'after_slide_id', 'position'],
+  after_slide_id: ['after', 'after_slide'],
+  font_size: ['fontsize', 'size'],
+  type: ['block_type', 'blocktype', 'kind']
+};
+
+function fixArgs(tool: ToolDef, input: unknown): Input {
+  let raw: unknown = input;
+  // Some models send the arguments as a JSON string.
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = {}; } }
+  if (!isObject(raw)) return {};
+  const props = tool.input_schema.properties;
+  const out: Input = {};
+  const spare: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const exact = Object.keys(props).find((p) => p === k || norm(p) === norm(k));
+    if (exact) out[exact] = v; else spare[norm(k)] = v;
+  }
+  for (const p of Object.keys(props)) {
+    if (out[p] !== undefined) continue;
+    const alias = (ALIASES[p] ?? []).map(norm).find((a) => spare[a] !== undefined);
+    if (alias) { out[p] = spare[alias]; delete spare[alias]; }
+  }
+  // A lone value where a list is wanted: "correct": 1 -> [1].
+  for (const [p, def] of Object.entries(props)) {
+    if ((def as { type?: string }).type === 'array' && out[p] !== undefined && !Array.isArray(out[p])) {
+      const v = out[p];
+      out[p] = typeof v === 'string' && v.includes(',') ? v.split(',').map((x) => x.trim()).filter(Boolean) : [v];
+    }
+  }
+  return out;
+}
+
+function callHelp(tool: ToolDef): string {
+  const req = new Set(tool.input_schema.required ?? []);
+  const fields = Object.keys(tool.input_schema.properties).map((k) => (req.has(k) ? `${k} (required)` : k));
+  const example = /Example[^:]*: (\{.*\})\.?\s*$/.exec(tool.description)?.[1];
+  return `${tool.name} takes: ${fields.join(', ') || 'nothing'}.${example ? ` A right call looks like ${example}.` : ''}`;
+}
+
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return d[a.length][b.length];
 }

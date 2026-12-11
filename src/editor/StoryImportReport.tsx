@@ -24,6 +24,13 @@ export function StoryImportReport() {
             ? 'Everything in the file had an equivalent.'
             : `${report.warnings.length} ${report.warnings.length === 1 ? 'thing needs' : 'things need'} a look. Triggers that could not be converted are kept as JavaScript triggers that say what the original did.`}
         </p>
+        {report.kept && report.kept.length > 0 && (
+          <div className="story-report-kept">
+            <h3>Kept as JavaScript triggers</h3>
+            <p>Storyline has no built-in form for these, so each object got a JavaScript trigger that plays them. Nothing was lost. They play in the published course (Storyline 360 build 3.98 or later), not in Storyline's preview.</p>
+            <ul>{report.kept.map((k, i) => <li key={i}>{k}</li>)}</ul>
+          </div>
+        )}
         {bySlide.size > 0 && (
           <div className="story-report-list">
             {[...bySlide].map(([slide, notes]) => (
@@ -38,6 +45,7 @@ export function StoryImportReport() {
           <button className="btn" onClick={() => { void navigator.clipboard?.writeText(report.warnings.join('\n')); }}>Copy list</button>
           <button className="btn" title="Save this report as a Markdown file to keep with the course" onClick={() => {
             const md = `# ${report.saved ? 'Saved' : 'Opened'} ${report.fileName}\n\n${report.slides} ${report.slides === 1 ? 'slide' : 'slides'}. ${report.warnings.length} ${report.warnings.length === 1 ? 'note' : 'notes'}.\n\n` +
+              (report.kept?.length ? `## Kept as JavaScript triggers (play when published)\n\n${report.kept.map((k) => `- ${k}`).join('\n')}\n\n` : '') +
               [...bySlide].map(([slide, notes]) => `## ${slide}\n\n${notes.map((n) => `- ${n}`).join('\n')}\n`).join('\n');
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));

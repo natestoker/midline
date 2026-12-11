@@ -2,14 +2,15 @@ import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engi
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
-import { SHAPE_PATHS, SHAPE_POINTS, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
+import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
+import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, uid, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
@@ -17,7 +18,7 @@ import { mailtoHref } from '../engine/mailto';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
 import { hasVideoEdits } from '../blocks/video/edit';
-import { splitAnimations, animationScript, storylineObjectId } from './storyAnimJs';
+import { splitAnimations, animationScript, motionScript, storylineObjectId } from './storyAnimJs';
 
 // Save a project as an Articulate Storyline 360 file.
 //
@@ -33,7 +34,7 @@ import { splitAnimations, animationScript, storylineObjectId } from './storyAnim
 // timing, common entrance animations, notes, variables, and the triggers that
 // have a confirmed Storyline form.
 
-export interface StoryExportResult { blob: Blob; warnings: string[]; slides: number }
+export interface StoryExportResult { blob: Blob; warnings: string[]; kept: string[]; slides: number }
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const PX_TO_PT = 3 / 4;
@@ -318,6 +319,7 @@ interface Ctx {
   builtInG?: Map<string, string>;
   w: number; h: number;
   warnings: Map<string, number>;
+  kept: Map<string, number>;
   slideG: Map<string, string>;
   layerG: Map<string, string>;
   blockG: Map<string, string>;
@@ -370,6 +372,9 @@ interface VideoAsset {
   vtt: { g: string; file: string; bytes: Uint8Array; hash: string; name: string } | null;
 }
 const warn = (ctx: Ctx, msg: string) => ctx.warnings.set(msg, (ctx.warnings.get(msg) ?? 0) + 1);
+// Things kept in another form that still works (scripts that play when
+// published): listed apart from the warnings, since nothing needs fixing.
+const keep = (ctx: Ctx, msg: string) => ctx.kept.set(msg, (ctx.kept.get(msg) ?? 0) + 1);
 
 async function toPng(src: string): Promise<Uint8Array | null> {
   try {
@@ -747,6 +752,22 @@ function mergedGeom(nodes: PathNode[], w: number, h: number, rings: PathNode[][]
   return `<prstGeom><mergedShape vertexSet="false"><pathPoints>${pts.join('')}</pathPoints><pathTypes>${btoa(String.fromCharCode(...types))}</pathTypes></mergedShape></prstGeom>`;
 }
 // The outline of a shape Storyline has no confirmed preset for.
+// A shape's outline plus any other outlines, for a freeform shape. Preset
+// paths with arcs or several pieces go through the full path reader.
+export function outlineShape(p: Record<string, unknown>): { nodes: PathNode[]; rings: PathNode[][] } | null {
+  const simple = outlineNodes(p);
+  if (simple && simple.length >= 2) return { nodes: simple, rings: simple === p.nodes ? (p.rings as PathNode[][] | undefined) ?? [] : [] };
+  const kind = String(p.kind);
+  const d = kind.startsWith('callout') ? calloutPath(kind as ShapeKind, (p.tail as { x: number; y: number } | undefined) ?? DEFAULT_TAIL)
+    : SHAPE_PATHS[kind as keyof typeof SHAPE_PATHS];
+  if (!d) return null;
+  const closed = parsePathData(d).filter((x) => x.nodes.length >= 3);
+  if (!closed.length) return null;
+  const area = (ns: PathNode[]) => { const b = boundsOf(ns); return (b.maxX - b.minX) * (b.maxY - b.minY); };
+  const main = closed.reduce((a, x) => (area(x.nodes) > area(a.nodes) ? x : a));
+  return { nodes: main.nodes, rings: closed.filter((x) => x !== main).map((x) => x.nodes) };
+}
+
 function outlineNodes(p: Record<string, unknown>): PathNode[] | null {
   const own = p.nodes as PathNode[] | undefined;
   if (own && own.length >= 2) return own;
@@ -820,8 +841,13 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   const script = animationScript(storylineObjectId(partId(g)), b.timing, split);
   if (script) {
     trigs += trigXml(g, { event: 'OnStart', action: 'executeJavaScript', js: script.js });
-    warn(ctx, 'stacked entrance or exit effects, and effects Storyline has no match for, were saved as JavaScript triggers that play them when the course is published (Storyline 360 build 3.98 or later; they do not play in Storyline\'s preview)');
+    keep(ctx, 'stacked entrance and exit effects, and effects Storyline has no built-in match for');
     if (script.usesWipe) warn(ctx, 'a wipe inside a stack of effects plays as a fade (the JavaScript API cannot clip an object)');
+  }
+  const motion = scriptedMotion(b);
+  if (motion) {
+    trigs += trigXml(g, { event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0))) });
+    keep(ctx, 'curved, arc, circle and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const anim = !emphXml ? entr : entr === '<animEffect />' ? `<animEffect>${emphXml}</animEffect>` : entr.replace('</animEffect>', `${emphXml}</animEffect>`);
@@ -916,9 +942,21 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
       extra = ' defTextShadow="false"'; calloutAlign = true;
       geom = `<prstGeom><roundRectCallout vertexSet="true" showV="true"><v x="${n(tail.x / 100)}" y="${n(tail.y / 70)}" /></roundRectCallout></prstGeom>`;
       b = { ...b, h: b.h * 0.7 };
+    } else if (kind === 'calloutRectangle' && tail) {
+      // Same form as the rounded callout above; rectCallout is the element
+      // Storyline uses for its rectangle callout (CourseCraft census).
+      tag = 'rectCallout';
+      extra = ' defTextShadow="false"'; calloutAlign = true;
+      geom = `<prstGeom><rectCallout vertexSet="true" showV="true"><v x="${n(tail.x / 100)}" y="${n(tail.y / 70)}" /></rectCallout></prstGeom>`;
+      b = { ...b, h: b.h * 0.7 };
+    } else if ((kind === 'calloutRectangle' || kind === 'calloutRoundRect') && !tail) {
+      tag = kind === 'calloutRectangle' ? 'rect' : 'roundRect';
+      if (tag === 'roundRect') geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, 12 / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`;
     } else if (kind !== 'rectangle' || nodes || (p.points && !p.isLine)) {
-      const outline = outlineNodes(p);
-      if (outline && outline.length >= 2) { tag = 'mergedShape'; geom = mergedGeom(outline, b.w, b.h, outline === p.nodes ? (p.rings as PathNode[][] | undefined) ?? [] : []); extra = ' mergeAction="exclude" fromFreeformImport="true"'; }
+      // Everything else keeps its outline as a freeform shape: holes (the
+      // eyes and mouth of a smiley) go in as more outlines in the same path.
+      const shape = outlineShape(p);
+      if (shape) { tag = 'mergedShape'; geom = mergedGeom(shape.nodes, b.w, b.h, shape.rings); extra = ' mergeAction="exclude" fromFreeformImport="true"'; }
       else warn(ctx, `shape "${kind}" has no Storyline form and was saved as a rectangle`);
     }
     fill = p.noFill || p.fill === 'transparent' ? null : hex6(p.fill as string, 'FFFFFF');
@@ -2110,7 +2148,13 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   slide.layers.forEach((layer, li) => {
     for (const b of flatBlocks(layer.blocks)) {
       if (!b.motion) continue;
-      if (b.motion.preset !== 'line' || !PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path that is not a straight line (or sits on a block Storyline cannot move this way) was left out'); continue; }
+      if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
+      if (b.motion.preset !== 'line') {
+        // Curves, arcs, circles and freeform paths: played by a script on the
+        // object (see scriptedMotion), unless a trigger starts them.
+        if (b.motion.trigger) warn(ctx, 'a curved motion path that a trigger starts was left out (only straight paths can be started by a trigger in the saved file)');
+        continue;
+      }
       ctx.pathG.set(b.id, guid());
       if (b.motion.loop) warn(ctx, 'a looping motion path plays once in Storyline');
       if (b.motion.trigger) continue;
@@ -2258,7 +2302,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const read = async (p: string) => (await zip.file(p)!.async('string')).replace(/^\uFEFF/, '');
   const first = project.slides[0];
   const ctx: Ctx = {
-    project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(),
+    project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
@@ -2511,11 +2555,19 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   put('docProps/summary.xml', BOM + summary);
 
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
-  return { blob, slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)) };
+  return { blob, slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)), kept: [...ctx.kept].map(([m, c]) => `${m} (${c} ${c === 1 ? 'object' : 'objects'})`) };
 }
 
 // Scenes for the export: one per Midline scene, or a single unnamed scene
 // (keeping the shell's name) when the course has none.
 function exportSceneGroups(project: Project): { name: string | null; slides: Slide[] }[] {
   return sceneGroups(project).map((g) => ({ name: g.scene?.name ?? null, slides: g.slides }));
+}
+
+// A motion path the saved file can't hold natively but a script can play.
+const MOTION_SCRIPT_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
+function scriptedMotion(b: Block): MotionPath | null {
+  const m = b.motion;
+  if (!m || m.preset === 'line' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
+  return m;
 }

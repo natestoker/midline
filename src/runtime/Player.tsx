@@ -26,7 +26,7 @@ import { TimedMedia } from './TimedMedia';
 import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
-import { isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
+import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
 import { blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
@@ -1164,7 +1164,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             e.stopPropagation();
             runtime.hotspotClick((e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
           } : undefined}
-          style={reflow ? { ...slideBackgroundStyle(slide.background), ...themeFonts } : {
+          style={reflow ? { ...slideBackgroundStyle(slide.background), ...reflowBackdrop(slide), ...themeFonts } : {
             width: slide.width,
             height: slide.height,
             transform: `scale(${scale})`,
@@ -1648,4 +1648,14 @@ function QuizClock({ runtime, labels, format }: { runtime: Runtime; labels: Labe
       <div className={`player-time-up${up ? ' on' : ''}`} role="alert">{up ? `${up.name}: ${labels.timeUp}` : ''}</div>
     </>
   );
+}
+
+/* Phone column: a picture that covers the whole slide is left out of the
+   column, so paint it behind the column instead. Keeps white text readable. */
+function reflowBackdrop(slide: Slide): React.CSSProperties {
+  const base = slide.layers[0];
+  const pic = base?.blocks.find((b) => b.type === 'image' && isBackdrop(b, slide));
+  const src = pic ? (pic.props as { src?: string }).src : undefined;
+  if (!src) return {};
+  return { backgroundImage: `url("${src.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' };
 }
