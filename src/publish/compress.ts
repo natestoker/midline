@@ -1,4 +1,5 @@
-import type { MediaQuality } from '../schema/types';
+import type { MediaQuality, Project } from '../schema/types';
+import { collectMedia } from './checks';
 import { encodeMp3 } from '../editor/audioBake';
 
 // In-browser media compression for the Publish checks. Everything stays on the
@@ -179,4 +180,40 @@ export function getAtPath(root: unknown, path: (string | number)[]): unknown {
 export function setAtPath(root: unknown, path: (string | number)[], value: unknown): void {
   const parent = getAtPath(root, path.slice(0, -1)) as Record<string | number, unknown> | undefined;
   if (parent) parent[path[path.length - 1]] = value;
+}
+
+// Publish quality: compress every picture and audio file in a copy of the
+// project. The author's project is not touched. Video is left alone because
+// the browser can only re-encode it in real time. A file used in several
+// places is compressed once.
+export interface PublishSqueeze { project: Project; files: number; before: number; after: number; failed: number }
+
+export async function compressForPublish(
+  project: Project,
+  quality: MediaQuality,
+  onProgress?: (done: number, total: number) => void,
+  squeeze: (dataUrl: string, quality: MediaQuality) => Promise<CompressResult> = (d, q) => compressMedia(d, undefined, undefined, q)
+): Promise<PublishSqueeze> {
+  const copy = structuredClone(project);
+  const wanted = collectMedia(copy).media.filter((m) => !m.mime.startsWith('video/') && isCompressible(m.mime));
+  const cache = new Map<string, string>();
+  let before = 0, after = 0, failed = 0, done = 0;
+  for (const m of wanted) {
+    const original = getAtPath(copy, m.path);
+    if (typeof original === 'string') {
+      let next = cache.get(original);
+      if (next === undefined) {
+        try { next = (await squeeze(original, quality)).dataUrl; }
+        // A file the browser can't decode is published as it is.
+        catch { next = original; failed += 1; }
+        cache.set(original, next);
+        before += original.length;
+        after += next.length;
+      }
+      if (next !== original) setAtPath(copy, m.path, next);
+    }
+    done += 1;
+    onProgress?.(done, wanted.length);
+  }
+  return { project: copy, files: cache.size, before, after, failed };
 }

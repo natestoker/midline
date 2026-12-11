@@ -1348,6 +1348,10 @@ export interface Project {
   textStyles?: TextStyle[];
   // Compress quality in the Publish dialog. Absent = 'standard'.
   mediaQuality?: MediaQuality;
+  // Compress every picture and audio file in the published copy at this
+  // level. Absent = publish media as authored. The project keeps its
+  // originals either way.
+  publishQuality?: MediaQuality;
 }
 
 export interface ThemeFonts { heading?: string; body?: string }

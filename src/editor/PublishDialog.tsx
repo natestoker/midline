@@ -9,7 +9,7 @@ import { formatBytes, learnerSlideCount, runChecks, sizeEstimate, SIZE_LIMIT_BYT
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
-import { compressMedia, getAtPath, setAtPath, QUALITY } from '../publish/compress';
+import { compressForPublish, compressMedia, getAtPath, setAtPath, QUALITY } from '../publish/compress';
 import { gradedBlockIds, passingScoreOf } from '../engine/scoring';
 import type { CompletionMode, Scorm12StatusPair } from '../schema/types';
 import { Lucide } from './lucide';
@@ -56,6 +56,9 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   const [target, setTarget] = useState<DialogTarget>('scorm12');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  // Publish quality: what the compress step is doing, and what it saved.
+  const [stage, setStage] = useState('');
+  const [saved, setSaved] = useState('');
   const [message, setMessage] = useState('');
   const ready = publishAvailable();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -99,13 +102,23 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setMessage('');
     setDone(null);
+    setSaved('');
     try {
-      const result = await buildPackage(project, target);
+      let source = project;
+      if (project.publishQuality) {
+        setStage('Compressing media…');
+        const sq = await compressForPublish(project, project.publishQuality, (n, total) => setStage(`Compressing media, ${n} of ${total}…`));
+        source = sq.project;
+        if (sq.files) setSaved(sq.after < sq.before ? `Media compressed from ${formatBytes(sq.before)} to ${formatBytes(sq.after)}.` : 'The media was already compact.');
+      }
+      setStage('');
+      const result = await buildPackage(source, target);
       downloadBlob(result);
       setDone(result.filename);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Publish failed.');
     } finally {
+      setStage('');
       setBusy(false);
     }
   };
@@ -158,8 +171,8 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
   let status = nErr ? `Resolve ${nErr} error${nErr > 1 ? 's' : ''} to publish`
     : nWarn ? `${nWarn} warning${nWarn > 1 ? 's' : ''}. You can still publish.` : 'Ready to publish';
   let statusCls = nErr ? 'err' : '';
-  if (busy) { status = 'Building package…'; statusCls = ''; }
-  else if (done) { status = `Package ready · ${formatBytes(size.total)}`; statusCls = 'ok'; }
+  if (busy) { status = stage || 'Building package…'; statusCls = ''; }
+  else if (done) { status = saved ? `Package ready. ${saved}` : `Package ready · ${formatBytes(size.total)}`; statusCls = 'ok'; }
   else if (message) { status = message; statusCls = /failed|blocked/i.test(message) ? 'err' : ''; }
   else if (!ready) { status = 'Publishing needs the built app: run npm run build and publish from dist/index.html.'; statusCls = 'err'; }
 
@@ -269,6 +282,18 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                   <div className="pd-help">Pick 3rd or 2nd only if your LMS asks for it. The course works the same in all three, but 2nd edition keeps much less resume data.</div>
                 </div>
               )}
+              <div className="pd-card">
+                <label htmlFor="pd-publish-quality" className="pd-card-title">Media quality</label>
+                <select id="pd-publish-quality" className="input" value={project.publishQuality ?? ''} onChange={(e) => mutate((p) => { p.publishQuality = (e.target.value || undefined) as typeof p.publishQuality; })}>
+                  <option value="">As authored: no compression</option>
+                  {(Object.keys(QUALITY) as (keyof typeof QUALITY)[]).map((k) => <option key={k} value={k}>{QUALITY[k].label}</option>)}
+                </select>
+                <div className="pd-help">
+                  {project.publishQuality
+                    ? `Every picture is published at up to ${QUALITY[project.publishQuality].imageMax} pixels and every audio file as ${QUALITY[project.publishQuality].audioKbps} kbps MP3. Your project keeps the originals. Video is not changed.`
+                    : 'Pick a level to compress every picture and audio file in the published copy. Your project keeps the originals.'}
+                </div>
+              </div>
               <div className="pd-pair">
                 {target !== 'web' && (
                   <div className="pd-card">
