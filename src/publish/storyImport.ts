@@ -1231,6 +1231,7 @@ async function importShapes(
             ...(text.color ? { color: text.color } : {}),
             ...(text.font ? { fontFamily: text.font } : {}),
             ...(text.letterSpacing ? { letterSpacing: text.letterSpacing } : {}),
+            ...(shape.getAttribute('rtl') === 'true' ? { rtl: true } : {}),
             inset: insetOf(margin)
           }
         } as Block);

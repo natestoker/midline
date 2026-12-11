@@ -823,9 +823,17 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
       inset: p.inset ? { l: inset.left ?? 0, t: inset.top ?? 0, r: inset.right ?? 0, b: inset.bottom ?? 0 }
         : { l: 8, t: 8, r: 8, b: 8 }
     };
+    // Text options: right-to-left and sideways text have known attributes.
+    // Storyline's shrink-on-overflow, stacked text and columns are not
+    // known in the file yet, so they are reported.
+    const dir = p.direction === 'rot90' ? 'rot90' : p.direction === 'rot270' ? 'rot270' : 'not';
+    if (p.direction === 'stacked') warn(ctx, 'stacked text was saved as horizontal text; set Text Direction > Stacked again in Storyline');
+    if (p.autofit === 'shrink') warn(ctx, 'text set to shrink on overflow was saved as a fixed-size box; set Autofit > Shrink text on overflow again in Storyline');
+    if (Number(p.columns) > 1) warn(ctx, 'text in columns was saved as one column; set Columns again in Storyline');
     return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
       const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec);
-      return `<textBox ${o.head('Text')} autoFit="${t.fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
+      const fit = p.autofit === 'grow' ? 'resize' : p.autofit === 'shrink' || dir !== 'not' ? 'none' : t.fits ? 'none' : 'resize';
+      return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
     });
   }
 

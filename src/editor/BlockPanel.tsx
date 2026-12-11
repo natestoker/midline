@@ -86,7 +86,7 @@ function PropertiesTab() {
       </Field>
 
       {/* The block's own options come first and open; the rest fold away. */}
-      <Section id={`options.${block.type}`} title={`${def.label} options`} keywords="text label style font color fill border" defaultOpen>
+      <Section id={`options.${block.type}`} title={`${def.label} options`} keywords="text label style font color fill border autofit shrink columns direction rotate stacked right-to-left rtl" defaultOpen>
         <def.Properties
           block={block}
           onUpdateProps={(fn, history = true) => updateBlock(block.id, (b) => fn(b.props), history)}

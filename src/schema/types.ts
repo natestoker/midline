@@ -30,6 +30,16 @@ export interface TextProps {
   // Internal margins (space between the box edge and the text), in px, per
   // side. Absent sides = 0. PowerPoint calls this the internal text margin.
   inset?: { top?: number; right?: number; bottom?: number; left?: number };
+  // Autofit, as in Storyline's text box options. 'shrink' makes the text
+  // smaller until it fits the box; 'grow' makes the box taller (in the
+  // editor) to fit the text. Absent = the box keeps its size.
+  autofit?: 'shrink' | 'grow';
+  columns?: number; // 2..4 newspaper columns; absent = one
+  columnGap?: number; // px between columns; absent = 24
+  // Text direction: turned a quarter turn either way, or letters stacked
+  // one above the other. Absent = horizontal.
+  direction?: 'rot90' | 'rot270' | 'stacked';
+  rtl?: boolean; // right-to-left text (Arabic, Hebrew)
 }
 
 export interface ImageProps {

@@ -196,6 +196,38 @@ export function TextProperties({ block, onUpdateProps }: PropertiesRendererProps
           <span style={warningStyle}>⚠ Controlled by inline HTML styling</span>
         )}
       </Field>
+      <Field label="Autofit">
+        <SelectInput
+          value={props.autofit ?? 'none'}
+          options={[
+            { value: 'none', label: 'Do not autofit' },
+            { value: 'shrink', label: 'Shrink text on overflow' },
+            { value: 'grow', label: 'Resize box to fit text' }
+          ]}
+          onChange={(v) => onUpdateProps((p: TextProps) => { p.autofit = v === 'none' ? undefined : v as TextProps['autofit']; })}
+        />
+      </Field>
+      <Row>
+        <Field label="Columns">
+          <NumberInput value={props.columns ?? 1} min={1} max={4} step={1} onChange={(v) => onUpdateProps((p: TextProps) => { const c = Math.round(v); p.columns = c > 1 ? Math.min(4, c) : undefined; })} />
+        </Field>
+        <Field label="Column spacing (px)">
+          <NumberInput value={props.columnGap ?? 24} min={0} max={200} step={2} onChange={(v) => onUpdateProps((p: TextProps) => { p.columnGap = v === 24 ? undefined : v; })} />
+        </Field>
+      </Row>
+      <Field label="Text direction">
+        <SelectInput
+          value={props.direction ?? 'horizontal'}
+          options={[
+            { value: 'horizontal', label: 'Horizontal' },
+            { value: 'rot90', label: 'Rotate all text 90\u00b0' },
+            { value: 'rot270', label: 'Rotate all text 270\u00b0' },
+            { value: 'stacked', label: 'Stacked' }
+          ]}
+          onChange={(v) => onUpdateProps((p: TextProps) => { p.direction = v === 'horizontal' ? undefined : v as TextProps['direction']; })}
+        />
+      </Field>
+      <CheckboxInput label="Right-to-left text (Arabic, Hebrew)" checked={props.rtl ?? false} onChange={(v) => onUpdateProps((p: TextProps) => { p.rtl = v || undefined; })} />
       <CheckboxInput label="Scroll overflow (show scrollbar when text is too tall)" checked={props.scroll ?? false} onChange={(v) => onUpdateProps((p: TextProps) => { p.scroll = v || undefined; })} />
     </>
   );
