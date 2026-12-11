@@ -138,6 +138,11 @@ export const RECIPE_TOOLS: ToolDef[] = [
     }
   },
   {
+    name: 'add_highlight',
+    description: 'One step: put a colored box BEHIND an object, sized to it. Use for "a highlight behind the title", "a yellow box behind this text", a backdrop. target is "title" or an object name or id. Example: {slide: "1", target: "title", color: "#fde047"}. Add full_width: true for a bar across the whole slide.',
+    input_schema: { type: 'object', properties: { slide: SLIDE, target: str('"title", or the name or id of an object on the slide.'), color: str('Box color, default light yellow.'), padding: { type: 'number', description: 'Pixels of room around the object, default 16.' }, full_width: { type: 'boolean', description: 'Stretch the box across the whole slide.' } }, required: ['slide', 'target'] }
+  },
+  {
     name: 'add_text',
     description: 'One step: add a title, heading, paragraph or caption to a slide. It is sized, placed below what is there (or at the top for a title) and styled like the text already in the course. Example: {slide: "2", text: "Why it matters", kind: "title"}.',
     input_schema: {
@@ -290,6 +295,30 @@ export const RECIPE_RUN: Record<string, Run> = {
       s.layers[0].blocks.push(b);
     }
     return { result: `Added a border to ${plural(slides.length, 'slide')}.`, note: `Added a border to ${slides.length === 1 ? `"${slides[0].name}"` : plural(slides.length, 'slide')}`, slideId: slides[0]?.id };
+  },
+
+  add_highlight: (project, input) => {
+    const s = findSlide(project, input.slide);
+    const ref = textIn(input, 'target', '"title"')!.trim();
+    const layer = s.layers[0];
+    const texts = textBlocks(s);
+    let target: Block | undefined = layer.blocks.find((b) => b.id === ref || (b.name ?? '').toLowerCase() === ref.toLowerCase());
+    if (!target && /^title$/i.test(ref)) {
+      const max = Math.max(0, ...texts.map((b) => Number((b.props as { fontSize: number }).fontSize) || 0));
+      target = texts.find((b) => Number((b.props as { fontSize: number }).fontSize) === max);
+    }
+    if (!target) target = texts.find((b) => plain(String((b.props as { html?: string }).html ?? '')).toLowerCase().includes(ref.toLowerCase()));
+    if (!target) fail(`no object "${ref}" on this slide. Objects: ${layer.blocks.map((b) => `"${b.name || b.type}"`).join(', ') || 'none'}. Use "title" for the title.`);
+    const color = colorIn(input, 'color') ?? '#fde047';
+    const pad = Math.max(0, numIn(input, 'padding') ?? 16);
+    const b = createBlock('shape', target.x - pad, target.y - pad);
+    b.name = 'Highlight';
+    b.w = target.w + pad * 2; b.h = target.h + pad * 2;
+    if (input.full_width === true || String(input.full_width) === 'true') { b.x = 0; b.w = s.width; }
+    Object.assign(b.props, { kind: 'rectangle', fill: color, noFill: false });
+    // Blocks are drawn in order, so inserting just before the target puts the box behind it.
+    layer.blocks.splice(layer.blocks.indexOf(target), 0, b);
+    return { result: `Added a ${color} highlight box behind "${target.name || target.type}" on "${s.name}".`, note: `Added a highlight behind "${target.name || target.type}"`, slideId: s.id };
   },
 
   add_text: (project, input) => {

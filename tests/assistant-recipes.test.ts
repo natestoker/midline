@@ -22,7 +22,7 @@ const blocksOf = (p: Project, i: number): Block[] => realSlides(p)[i].layers.fla
 
 // ---- the list ----------------------------------------------------------------
 const names = TOOLS.map((t) => t.name);
-eq('recipes come right after get_course', names.slice(0, 9), ['get_course', 'find', 'add_border', 'add_text', 'restyle_text', 'add_button', 'add_reveal', 'add_quiz_question', 'set_background']);
+eq('recipes come right after get_course', names.slice(0, 10), ['get_course', 'find', 'add_border', 'add_highlight', 'add_text', 'restyle_text', 'add_button', 'add_reveal', 'add_quiz_question', 'set_background']);
 eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/Example: \{/.test(t.description)).map((t) => t.name), []);
 
 // ---- slides by number, name or id ------------------------------------------------
@@ -123,6 +123,23 @@ eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/
   const mc2 = last.layers[0].blocks.find((b) => b.type === 'multipleChoice')?.props as { allowMultiple: boolean; correctChoiceIds: string[] };
   eq('correct by text, two makes pick many', [mc2.allowMultiple, mc2.correctChoiceIds.length], [true, 2]);
   throws('correct out of range says which numbers', () => runTool(p, 'add_quiz_question', { question: 'q', choices: ['a', 'b'], correct: [5] }), '1 to 2');
+}
+
+// ---- add_highlight -----------------------------------------------------------------
+{
+  const p = fresh();
+  const s1 = realSlides(p)[0];
+  const layer = s1.layers[0];
+  const texts = layer.blocks.filter((b) => b.type === 'text');
+  const title = texts.reduce((a, b) => (Number((b.props as { fontSize: number }).fontSize) > Number((a.props as { fontSize: number }).fontSize) ? b : a));
+  runTool(p, 'add_highlight', { slide: '1', target: 'title', color: 'yellow' });
+  const box = layer.blocks.find((b) => b.name === 'Highlight')!;
+  yes('the box sits behind the title in drawing order', layer.blocks.indexOf(box) < layer.blocks.indexOf(title));
+  eq('the box surrounds the title with room', [box.x < title.x, box.y < title.y, box.x + box.w > title.x + title.w, box.y + box.h > title.y + title.h], [true, true, true, true]);
+  runTool(p, 'add_highlight', { slide: '1', target: 'title', full_width: true });
+  const wide = layer.blocks.filter((b) => b.name === 'Highlight').pop()!;
+  eq('full width spans the slide', [wide.x, wide.w], [0, s1.width]);
+  throws('an unknown target lists the objects', () => runTool(p, 'add_highlight', { slide: '1', target: 'nope' }), 'Objects:');
 }
 
 // ---- set_background ----------------------------------------------------------------
