@@ -261,11 +261,12 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
               {target === 'scorm2004' && (
                 <div className="pd-card">
                   <label htmlFor="pd-edition" className="pd-card-title">SCORM 2004 edition</label>
-                  <select id="pd-edition" className="input" value={String(project.completion?.scorm2004Edition ?? 4)} onChange={(e) => setCompletion({ scorm2004Edition: e.target.value === '3' ? 3 : undefined })}>
+                  <select id="pd-edition" className="input" value={String(project.completion?.scorm2004Edition ?? 4)} onChange={(e) => setCompletion({ scorm2004Edition: e.target.value === '3' ? 3 : e.target.value === '2' ? 2 : undefined })}>
                     <option value="4">4th edition</option>
                     <option value="3">3rd edition</option>
+                    <option value="2">2nd edition</option>
                   </select>
-                  <div className="pd-help">Pick 3rd only if your LMS asks for it. The course works the same in both.</div>
+                  <div className="pd-help">Pick 3rd or 2nd only if your LMS asks for it. The course works the same in all three, but 2nd edition keeps much less resume data.</div>
                 </div>
               )}
               <div className="pd-pair">

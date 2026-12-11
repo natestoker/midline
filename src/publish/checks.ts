@@ -37,6 +37,8 @@ export interface SizePart { label: string; bytes: number; color: string }
 export const SIZE_LIMIT_BYTES = 100 * 1024 * 1024;
 const BIG_MEDIA_BYTES = 10 * 1024 * 1024;
 const SCORM12_SUSPEND_CAP = 4096;
+// SCORM 2004 2nd edition; 3rd and 4th keep 64,000.
+const SCORM2004_2ND_SUSPEND_CAP = 4000;
 
 function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) =>
@@ -377,6 +379,16 @@ export function runChecks(authored: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 1.2 limits' : 'SCORM 1.2 caps resume data at 4,096 characters',
+      detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+    });
+  }
+
+  if (target === 'scorm2004' && project.completion?.scorm2004Edition === 2) {
+    const used = suspendEstimate(project);
+    const sev: Severity = used > SCORM2004_2ND_SUSPEND_CAP * 0.75 ? 'warn' : 'pass';
+    out.push({
+      sev,
+      title: sev === 'pass' ? 'Resume data fits SCORM 2004 2nd edition limits' : 'SCORM 2004 2nd edition caps resume data at 4,000 characters',
       detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
     });
   }

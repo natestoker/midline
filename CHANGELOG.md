@@ -3672,3 +3672,14 @@ An AI Assistant that edits the course, on the AI service each author chooses.
   real address from the editor, and to Claude's with curl, to check that
   the refusal comes back and is explained. docs/ai-assistant.md has the
   details.
+
+# 0.2.68-alpha
+
+- **SCORM 2004 2nd edition.** Publish > SCORM 2004 edition now offers 2nd
+  as well as 3rd and 4th, for an older LMS that asks for it. The manifest
+  calls itself "CAM 1.3", which is how 2nd edition was published. The
+  course makes the same calls to the LMS in all three.
+- 2nd edition keeps 4,000 characters of resume data where the later ones
+  keep 64,000, so the publish checks say how much this course would use
+  when 2nd is picked. Midline already trims resume data to 4,000.
+- Not tested: a 2nd edition package in a real LMS.

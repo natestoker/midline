@@ -107,6 +107,8 @@ await ed.waitForTimeout(800);
 await ed.locator('button', { hasText: 'SCORM 2004' }).first().click();
 await ed.locator('#pd-edition').selectOption('3');
 eq('3rd edition is saved with the course', await ed.evaluate(() => window.__forgeStore.getState().project.completion?.scorm2004Edition), 3);
+await ed.locator('#pd-edition').selectOption('2');
+eq('2nd edition is saved with the course', await ed.evaluate(() => window.__forgeStore.getState().project.completion?.scorm2004Edition), 2);
 await ed.locator('#pd-edition').selectOption('4');
 eq('4th is the default again', await ed.evaluate(() => window.__forgeStore.getState().project.completion?.scorm2004Edition ?? null), null);
 

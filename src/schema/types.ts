@@ -1216,8 +1216,9 @@ export interface CompletionSettings {
   // on the score, otherwise completed (the behavior before this setting).
   scorm12Status?: Scorm12StatusPair;
   // SCORM 2004 edition written in the manifest. Absent = 4th; some older
-  // LMSes only take 3rd. The runtime calls are the same in both.
-  scorm2004Edition?: 3 | 4;
+  // LMSes only take 3rd or 2nd. The runtime calls are the same in all three,
+  // but 2nd edition keeps only 4,000 characters of resume data.
+  scorm2004Edition?: 2 | 3 | 4;
   // Percent (0-100) needed to pass. Absent = 80, the old SCORM 2004 default.
   passingScore?: number;
   // When true, the score is the percent of graded questions (multiple choice,
