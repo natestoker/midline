@@ -1,6 +1,6 @@
 import { createDemoProject, createProject } from '../src/schema/factory';
 import { ACTION_HELP, EVENT_HELP, isReadOnly, runTool, TOOLS } from '../src/assistant/tools';
-import { MAX_ROUNDS, runTurn, type Dialect, type TurnHost } from '../src/assistant/run';
+import { asksToDelete, MAX_ROUNDS, runTurn, type Dialect, type TurnHost } from '../src/assistant/run';
 import { claudeDialect, readClaudeReply, type ClaudeMsg as Msg, type ClaudeReply as Reply } from '../src/assistant/claude';
 import { chatDialect, explainServiceError, readChatReply, ServiceError, type ChatMsg } from '../src/assistant/openai';
 import { baseUrlOf, isReady, modelOf, PROVIDERS, type AssistantSettings } from '../src/assistant/client';
@@ -190,6 +190,24 @@ async function loop() {
   const r2 = await runTurn(r.messages, 'Thanks', '[context]', scripted((m) => { sent.push(structuredClone(m)); return reply('end_turn', [say('Any time.')]); }), host, signal());
   eq('the next turn resends the first, unchanged', [sent[2].length, JSON.stringify(sent[2].slice(0, 4)) === JSON.stringify(r.messages)], [5, true]);
   eq('and adds to it', r2.messages.length, 6);
+
+  // A small model that deletes what the author did not ask it to.
+  const dv = createProject('Guard');
+  const dsteps: [string, boolean][] = [];
+  const dhost: TurnHost = { runTool: (name, input) => runTool(dv, name, input), onText: () => {}, onStep: (note, ok) => dsteps.push([note, ok]) };
+  let n = 0;
+  const unasked = [
+    reply('tool_use', [use('a1', 'add_variable', { name: 'Score', type: 'number', default_value: 0 })]),
+    reply('tool_use', [use('a2', 'delete_variable', { variable_id: '__last__' })]),
+    reply('end_turn', [say('Done.')])
+  ];
+  await runTurn([], 'add a variable called Score that starts at 0', '[c]', scripted(() => {
+    const r = unasked[n++];
+    for (const b of r.content as { type: string; input?: { variable_id?: string } }[]) if (b.input?.variable_id === '__last__') b.input.variable_id = dv.variables[dv.variables.length - 1].id;
+    return r;
+  }), dhost, signal());
+  eq('an unasked delete is refused and the variable stays', [dv.variables.some((v) => v.name === 'Score'), dsteps[1][1], dsteps[1][0].startsWith('Not done: delete_variable deletes')], [true, false, true]);
+  eq('asking to remove lets a delete run', [asksToDelete('remove the Score variable'), asksToDelete('get rid of slide 3'), asksToDelete('add a score')], [true, true, false]);
 
   // Endings that are not "done" leave the conversation as it was.
   for (const stop of ['refusal', 'max_tokens'] as const) {

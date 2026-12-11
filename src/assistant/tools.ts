@@ -619,7 +619,7 @@ const RUN: Record<string, Run> = {
     }
     for (const q of project.quizzes ?? []) q.slideIds = q.slideIds.filter((id) => id !== s.id);
     pruneScenes(project);
-    return { result: 'Deleted. Triggers on other slides that went to it now point nowhere; fix or delete them.', note: `Deleted the slide "${s.name}"` };
+    return { result: `Deleted the slide "${s.name}". Triggers on other slides that went to it now point nowhere; fix or delete them.`, note: `Deleted the slide "${s.name}"` };
   },
 
   add_layer: (project, input) => {
@@ -648,7 +648,7 @@ const RUN: Record<string, Run> = {
     const { slide, layer } = findLayer(project, text(input, 'layer_id'));
     if (slide.layers[0] === layer) fail('The base layer cannot be deleted.');
     slide.layers.splice(slide.layers.indexOf(layer), 1);
-    return { result: 'Deleted, with the blocks on it.', note: `Deleted the layer "${layer.name}"`, slideId: slide.id };
+    return { result: `Deleted the layer "${layer.name}" and the blocks on it.`, note: `Deleted the layer "${layer.name}"`, slideId: slide.id };
   },
 
   add_block: (project, input) => {
@@ -717,7 +717,7 @@ const RUN: Record<string, Run> = {
     });
     layer.blocks = drop(layer.blocks);
     const broken = slideTriggerIssues(slide, project).length;
-    return { result: broken ? 'Deleted. Some triggers on this slide pointed at it; call get_slide, then fix or delete them.' : 'Deleted.', note: `Deleted "${label(block)}" from "${slide.name}"`, slideId: slide.id };
+    return { result: `Deleted "${label(block)}" from "${slide.name}".${broken ? ' Some triggers on this slide pointed at it; call get_slide, then fix or delete them.' : ''}`, note: `Deleted "${label(block)}" from "${slide.name}"`, slideId: slide.id };
   },
 
   add_variable: (project, input) => {
@@ -754,7 +754,7 @@ const RUN: Record<string, Run> = {
       t.actions.some((a) => (a as { variableId?: string }).variableId === id || (a as { fromVariableId?: string }).fromVariableId === id)));
     if (users.length) fail(`${v.name} is still used by triggers on: ${users.map((s) => s.name).join(', ')}. Change or delete those first.`);
     project.variables = project.variables.filter((x) => x.id !== id);
-    return { result: 'Deleted.', note: `Deleted the variable ${v.name}` };
+    return { result: `Deleted the variable ${v.name}.`, note: `Deleted the variable ${v.name}` };
   },
 
   add_trigger: (project, input) => {
@@ -783,7 +783,7 @@ const RUN: Record<string, Run> = {
     const t = s.triggers.find((x) => x.id === id) ?? fail(`"${s.name}" has no trigger with the id ${id}.`);
     const says = describeTrigger(t, s, project);
     s.triggers = s.triggers.filter((x) => x.id !== id);
-    return { result: 'Deleted.', note: `Deleted a trigger on "${s.name}": ${says}`, slideId: s.id };
+    return { result: `Deleted the trigger on "${s.name}" that said: ${says}`, note: `Deleted a trigger on "${s.name}": ${says}`, slideId: s.id };
   }
 };
 
