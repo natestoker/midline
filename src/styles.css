@@ -314,6 +314,7 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .anim-tile:hover .fxicon-box { animation: none !important; }
   .hotspot-runtime.hint { animation: none !important; }
+  svg.hotspot-runtime.freeform.hint path { animation: none !important; stroke-opacity: 0.6; }
 }
 
 /* ---------- story view ---------- */
@@ -1888,6 +1889,19 @@ select.input { appearance: auto; }
   animation: hotspot-pulse 2.2s ease-in-out infinite;
 }
 .hotspot-canvas.oval, .hotspot-runtime.oval { border-radius: 50%; }
+/* Freeform: the outline is drawn in the editor and is the only part that
+   takes the pointer in the player. */
+.hotspot-canvas.freeform { position: relative; border: none; background: none; }
+.hotspot-canvas.freeform svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hotspot-canvas.freeform path { fill: rgba(var(--accent-rgb), 0.08); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+.hotspot-canvas.freeform span { position: relative; }
+svg.hotspot-runtime.freeform { display: block; overflow: visible; border-radius: 0; pointer-events: none; }
+svg.hotspot-runtime.freeform path { fill: transparent; stroke: none; pointer-events: all; }
+svg.hotspot-runtime.freeform.hint { animation: none; }
+svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); stroke-width: 3; animation: hotspot-outline-pulse 2.2s ease-in-out infinite; }
+.player-block:has(.hotspot-runtime.freeform) { pointer-events: none; }
+.player-block.clickable .hotspot-runtime.freeform path { cursor: pointer; }
+@keyframes hotspot-outline-pulse { 0%, 100% { stroke-opacity: 0; } 50% { stroke-opacity: 1; } }
 /* An oval hotspot only takes clicks inside its ellipse: the block box lets
    them through, and the rounded hotspot catches them (browsers hit-test
    the rounded corners), and they still bubble to the block's handlers. */
@@ -3209,6 +3223,9 @@ select.input { appearance: auto; }
 .pen-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
 .pen-head span:first-child { font-weight: 600; color: var(--txt, #e8ebe8); }
 .pen-hint { font-size: var(--fs-micro); color: var(--muted); }
+.pen-wrap { position: relative; margin: 0 auto; }
+.pen-backdrop { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r-md); pointer-events: none; opacity: 0.75; }
+.pen-canvas.over-slide { position: relative; background: transparent; }
 .pen-canvas { display: block; margin: 0 auto; background: var(--well); border-radius: var(--r-md); cursor: crosshair; touch-action: none; }
 .pen-node { fill: var(--accent); stroke: #06150d; stroke-width: 2; cursor: grab; }
 .pen-node:hover { fill: #fff; }

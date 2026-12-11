@@ -12,6 +12,7 @@ import { isCompact } from '../tracking/adapter';
 import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
+import { blockContains } from './hotspotShape';
 
 // Trigger engine v1: deliberately thin per the brief.
 // Events: onClick / onSlideLoad / onVariableChange.
@@ -1525,7 +1526,7 @@ export class Runtime {
     const ids = new Set(q.choices.map((c) => c.blockId));
     const visibleLayer = (id: string) => slide.layers.some((l) => (this.snapshot.layerVisible[l.id] ?? true) && walk(l.blocks).some((b) => b.id === id));
     const hits = slide.layers.flatMap((l) => walk(l.blocks)).filter((b) => ids.has(b.id) && visibleLayer(b.id) && this.getBlockState(b.id) !== 'hidden' && this.isBlockVisible(b.id)
-      && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      && blockContains(b, x, y));
     const hit = hits[hits.length - 1];
     if (hit) {
       this.pendingPoint = { x, y };

@@ -23,6 +23,10 @@ const THEME_KEY = 'midline.theme';
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
 export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts' | 'shortcuts' | 'spelling' | 'comments';
 
+// What the pen editor draws: a custom shape, a picture's clip, or a
+// hotspot's click area.
+export type PenMode = 'shape' | 'imageClip' | 'hotspot';
+
 interface UiStore {
   // Format painter: the copied look, and the block it came from while the
   // painter waits for the next click.
@@ -81,8 +85,8 @@ interface UiStore {
   setCourseSettings: (s: CourseSettingsSection | null) => void;
   setWelcomeOpen: (open: boolean) => void;
   // Pen editor: draw/edit a custom polygon for a shape block or an image clip.
-  penEditor: { blockId: string; mode: 'shape' | 'imageClip' } | null;
-  openPenEditor: (blockId: string, mode: 'shape' | 'imageClip') => void;
+  penEditor: { blockId: string; mode: PenMode } | null;
+  openPenEditor: (blockId: string, mode: PenMode) => void;
   closePenEditor: () => void;
   previewOpen: boolean;
   previewPhone: boolean;

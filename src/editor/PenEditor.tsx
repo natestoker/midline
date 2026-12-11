@@ -2,7 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
-import type { ImageProps, PathNode, ShapeProps } from '../schema/types';
+import type { HotspotProps, ImageProps, PathNode, ShapeProps } from '../schema/types';
+import type { PenMode } from '../state/uiStore';
+import { SlidePreview } from './SlidePreview';
 import {
   SHAPE_POINTS, SHAPE_PATHS, nodesFromPoints, nodesFromPresetPath, pathFromNodes
 } from '../blocks/shape/geometry';
@@ -39,7 +41,23 @@ function editSize(bw: number, bh: number): { w: number; h: number } {
   return { w: Math.max(MIN_EDIT, Math.round(w)), h: Math.max(MIN_EDIT, Math.round(h)) };
 }
 
-function seedNodes(mode: 'shape' | 'imageClip', props: ShapeProps | ImageProps): PathNode[] {
+// A circle as four smooth anchors (the usual 0.5523 handle length).
+function ovalNodes(): PathNode[] {
+  const k = 50 * 0.5523;
+  return [
+    { x: 50, y: 0, h1: { x: 50 - k, y: 0 }, h2: { x: 50 + k, y: 0 }, smooth: true },
+    { x: 100, y: 50, h1: { x: 100, y: 50 - k }, h2: { x: 100, y: 50 + k }, smooth: true },
+    { x: 50, y: 100, h1: { x: 50 + k, y: 100 }, h2: { x: 50 - k, y: 100 }, smooth: true },
+    { x: 0, y: 50, h1: { x: 0, y: 50 + k }, h2: { x: 0, y: 50 - k }, smooth: true }
+  ];
+}
+
+function seedNodes(mode: PenMode, props: ShapeProps | ImageProps | HotspotProps): PathNode[] {
+  if (mode === 'hotspot') {
+    const hp = props as HotspotProps;
+    if (hp.nodes && hp.nodes.length >= 3) return structuredClone(hp.nodes);
+    return hp.shape === 'oval' ? ovalNodes() : [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+  }
   if (mode === 'imageClip') {
     const ip = props as ImageProps;
     if (ip.clipNodes?.length) return structuredClone(ip.clipNodes);
@@ -95,6 +113,15 @@ export function PenEditor() {
       : undefined
   );
 
+  // For a hotspot, the slide it sits on is shown behind the drawing, so the
+  // outline can be traced over whatever it covers. Only for an object placed
+  // straight on a layer: one inside a group has its position in the group.
+  const backdropSlide = useProjectStore((s) =>
+    penEditor?.mode === 'hotspot'
+      ? s.project.slides.find((sl) => sl.layers.some((l) => l.blocks.some((b) => b.id === penEditor.blockId)))
+      : undefined
+  );
+
   const [nodes, setNodes] = useState<PathNode[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [freehand, setFreehand] = useState(false);
@@ -131,7 +158,7 @@ export function PenEditor() {
   // Seed when the target changes.
   useEffect(() => {
     if (penEditor && block) {
-      const seeded = seedNodes(penEditor.mode, block.props as ShapeProps | ImageProps);
+      const seeded = seedNodes(penEditor.mode, block.props as ShapeProps | ImageProps | HotspotProps);
       nodesRef.current = seeded; setNodes(seeded);
     }
     past.current = []; future.current = [];
@@ -305,9 +332,17 @@ export function PenEditor() {
         if (ip.clipNodes) ip.clipKind = undefined;
         return;
       }
+      // A hotspot's click area: the same trim to content as a shape, so
+      // the block's box is the outline's box. Fewer than three points
+      // takes it back to a rectangle.
+      const hot = penEditor.mode === 'hotspot';
       const sp = b.props as ShapeProps;
-      sp.points = undefined;
-      sp.smooth = undefined;
+      if (hot) {
+        (b.props as HotspotProps).shape = nodes.length >= 3 ? 'freeform' : undefined;
+      } else {
+        sp.points = undefined;
+        sp.smooth = undefined;
+      }
       if (nodes.length < 3) {
         sp.nodes = undefined;
         return;
@@ -353,16 +388,24 @@ export function PenEditor() {
       <div className="pen-dialog" role="dialog" aria-modal="true" aria-label="Pen tool" onClick={(e) => e.stopPropagation()}>
         <div className="cs-head">
           <div className="cs-head-text">
-            <h2>{penEditor.mode === 'imageClip' ? 'Custom image clip' : 'Custom shape'}</h2>
+            <h2>{penEditor.mode === 'imageClip' ? 'Custom image clip' : penEditor.mode === 'hotspot' ? 'Hotspot click area' : 'Custom shape'}</h2>
             <p>Click to add points, drag to move them. Click the outline to insert a point.</p>
           </div>
           <button type="button" className="cs-icon-btn" aria-label="Close" title="Close" onClick={close}><Lucide name="x" size={18} /></button>
         </div>
         <div className="pen-main">
           <div className="pen-stage">
+        <div className="pen-wrap" style={{ width: EW, height: EH }}>
+        {backdropSlide && (
+          <div className="pen-backdrop" aria-hidden="true">
+            <div style={{ position: 'absolute', width: backdropSlide.width * (EW / block.w), height: backdropSlide.height * (EH / block.h), left: -block.x * (EW / block.w), top: -block.y * (EH / block.h) }}>
+              <SlidePreview slide={backdropSlide} />
+            </div>
+          </div>
+        )}
         <svg
           ref={svgRef}
-          className="pen-canvas"
+          className={`pen-canvas${backdropSlide ? ' over-slide' : ''}`}
           width={EW}
           height={EH}
           viewBox={`0 0 ${EW} ${EH}`}
@@ -433,6 +476,7 @@ export function PenEditor() {
             />
           ))}
         </svg>
+        </div>
           </div>
           <aside className="pen-side">
             <section>
@@ -500,7 +544,7 @@ export function PenEditor() {
           <span className="pen-foot-actions">
             <button className="btn" onClick={close}>Cancel</button>
             <button className="btn btn-accent" onClick={apply} disabled={nodes.length > 0 && nodes.length < 3}>
-              {nodes.length === 0 ? (penEditor.mode === 'imageClip' ? 'Remove custom clip' : 'Remove custom shape') : 'Apply'}
+              {nodes.length === 0 ? (penEditor.mode === 'imageClip' ? 'Remove custom clip' : penEditor.mode === 'hotspot' ? 'Back to a rectangle' : 'Remove custom shape') : 'Apply'}
             </button>
           </span>
         </div>
