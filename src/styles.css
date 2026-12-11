@@ -5142,3 +5142,26 @@ label.cs-line { cursor: default; }
 .as-check { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
 .as-settings-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .as-sub { font-size: var(--fs-micro); line-height: 1.4; color: var(--muted); }
+
+/* Table block. The box clips on the canvas and scrolls in the player. */
+.table-block { width: 100%; height: 100%; overflow: hidden; line-height: 1.3; }
+.table-block.live { overflow: auto; }
+.table-block.live:focus-visible { outline: 3px solid var(--player-accent, #1f6feb); outline-offset: 2px; }
+.table-block table { width: 100%; min-height: 100%; border-collapse: collapse; table-layout: fixed; }
+.table-block caption { caption-side: top; text-align: left; font-weight: 700; padding: 0 0 0.4em; }
+.table-block th, .table-block td { vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.table-block-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Table cell editor (editor only). */
+.table-edit-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.table-edit-scroll { overflow: auto; max-height: 46vh; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.table-edit-grid { border-collapse: collapse; }
+.table-edit-grid th, .table-edit-grid td { padding: var(--sp-1); vertical-align: top; }
+.table-edit-grid thead th { font-weight: 600; text-align: left; }
+.table-edit-grid thead .input { display: block; width: 72px; margin-top: var(--sp-1); }
+.table-edit-grid td .textarea { width: 180px; min-height: 0; resize: vertical; }
+.table-edit-grid td.current { background: var(--well); }
+.table-edit-head { font-size: var(--fs-micro); color: var(--text-soft); }
+.table-edit-cell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.table-edit-inline { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
+.modal-actions { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }

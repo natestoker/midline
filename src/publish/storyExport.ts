@@ -1,7 +1,7 @@
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
-import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -1637,6 +1637,51 @@ function checklistXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { sh
   return { shapes, count: z - zStart };
 }
 
+// A table: one text box per cell, laid out on the table's grid. Storyline
+// has no table object in this form, so the cells stay editable text but the
+// result is not a table to a screen reader.
+function tableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
+  const p = b.props as unknown as TableProps;
+  let z = zStart;
+  let shapes = '';
+  let top = b.y;
+  const caption = (p.caption ?? '').trim();
+  if (caption && p.showCaption) {
+    const ch = Math.ceil(p.fontSize * 1.6);
+    shapes += boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Table caption', z: z++, x: b.x, y: top, w: b.w, h: ch, totalMs, fill: null, line: null, lineW: 0, text: { value: caption, size: p.fontSize, color: hex6(p.textColor, '1C211D'), bold: true, align: 'left', pad: 0 } });
+    top += ch;
+  }
+  const total = p.cols.reduce((a, w) => a + Math.max(0.1, w), 0) || 1;
+  const widths = p.cols.map((w) => (Math.max(0.1, w) / total) * b.w);
+  const pad = Math.max(2, Math.round(p.cellPad));
+  const need = p.rows.map((row) => Math.max(...p.cols.map((_, c) =>
+    Math.ceil(textHeight(xa(row[c]?.text || ' '), Math.max(8, widths[c] - pad * 2), p.fontSize, DEFAULT_FONT, false) * 1.12) + 12 + pad)));
+  const space = Math.max(1, b.y + b.h - top);
+  const sum = need.reduce((a, h) => a + h, 0);
+  const heights = need.map((h) => (sum < space ? h + (space - sum) / need.length : h));
+  const line = p.borderWidth > 0 ? hex6(p.borderColor, 'C3CCC5') : null;
+  let y = top;
+  p.rows.forEach((row, r) => {
+    const headRow = p.headerRow && r === 0;
+    const band = p.banded && !headRow && (r - (p.headerRow ? 1 : 0)) % 2 === 1;
+    let x = b.x;
+    p.cols.forEach((_, c) => {
+      const cell = row[c] ?? { text: '' };
+      const head = headRow || (p.headerCol && c === 0);
+      const fill = hex6(cell.fill ?? (head ? p.headerFill : band ? p.bandFill : p.fill), 'FFFFFF');
+      const color = hex6(cell.color ?? (head ? p.headerText : p.textColor), '1C211D');
+      shapes += boxShape(ctx, {
+        tag: 'rect', g: guid(), name: `Row ${r + 1}, column ${c + 1}`, z: z++, x, y, w: widths[c], h: heights[r], totalMs,
+        fill, line, lineW: p.borderWidth,
+        text: { value: cell.text, size: p.fontSize, color, bold: !!cell.bold || head, align: cell.align ?? 'left', pad }
+      });
+      x += widths[c];
+    });
+    y += heights[r];
+  });
+  return { shapes, count: z - zStart };
+}
+
 // A labelled graphic: the picture, a numbered marker for each pin, and a
 // layer per pin holding its card.
 async function labeledGraphicXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number): Promise<{ shapes: string; count: number; layers: string; added: number }> {
@@ -1916,6 +1961,12 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'checklist') {
       const c = checklistXml(ctx, b, z, totalMs);
       out += c.shapes; z += c.count;
+      continue;
+    }
+    if (b.type === 'table') {
+      const tb = tableXml(ctx, b, z, totalMs);
+      out += tb.shapes; z += tb.count;
+      warn(ctx, 'tables were saved as one text box per cell; Storyline gets the look and the words, not a table object');
       continue;
     }
     if (b.type === 'marker' && asQuestion) {

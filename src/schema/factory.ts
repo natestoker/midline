@@ -115,7 +115,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   labeledGraphic: { w: 560, h: 380 },
   scenario: { w: 560, h: 360 },
   likert: { w: 640, h: 300 },
-  marker: { w: 40, h: 40 }
+  marker: { w: 40, h: 40 },
+  table: { w: 640, h: 220 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -224,6 +225,20 @@ export function defaultProps(type: BlockType): BlockProps {
           { id: uid('fc'), front: 'Term two', back: 'Definition of term two.' },
           { id: uid('fc'), front: 'Term three', back: 'Definition of term three.' }
         ]
+      };
+    case 'table':
+      return {
+        caption: '',
+        rows: [
+          [{ text: 'Column 1' }, { text: 'Column 2' }, { text: 'Column 3' }],
+          [{ text: '' }, { text: '' }, { text: '' }],
+          [{ text: '' }, { text: '' }, { text: '' }]
+        ],
+        cols: [1, 1, 1],
+        headerRow: true, headerCol: false, banded: true,
+        fontSize: 18, cellPad: 10,
+        textColor: '#1c211d', fill: '#ffffff', headerFill: '#1f3a2c', headerText: '#ffffff',
+        bandFill: '#f1f5f2', borderColor: '#c3ccc5', borderWidth: 1
       };
     case 'marker':
       return {

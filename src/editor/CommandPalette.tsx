@@ -20,7 +20,8 @@ const ALSO: Partial<Record<BlockType, string>> = {
   labeledGraphic: 'labeled graphic markers hotspots', scenario: 'scenario branching conversation', statement: 'statement callout quote',
   image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps',
   likert: 'likert survey rating scale agree',
-  marker: 'marker icon popup label tooltip info'
+  marker: 'marker icon popup label tooltip info',
+  table: 'table grid rows columns cells spreadsheet'
 };
 
 function buildCommands(): Command[] {

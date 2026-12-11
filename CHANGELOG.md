@@ -3754,3 +3754,25 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - Save as Storyline writes a freeform hotspot as a rectangle round its
   outline and says so in the report. Storyline's XML for a freeform
   hotspot isn't known yet.
+
+# 0.2.74-alpha
+
+- **Tables.** Insert > Table adds a table block. "Edit cells" opens a grid
+  to type in, add and delete rows and columns, set column widths, and make
+  one cell bold, aligned or its own color. Cells copied from Excel or
+  Google Sheets paste straight in, and the table grows to hold them (up to
+  40 rows and 12 columns).
+- Header row, header column, banded rows, text size, padding, border and
+  colors are in the table's properties, with a caption that can be shown
+  above the table or kept for screen readers only.
+- The player draws a real table: header cells are marked as column or row
+  headers and the caption names the table, so a screen reader reads it as
+  one. A table taller than its box scrolls and can be reached and scrolled
+  from the keyboard.
+- Cell text and the caption are in find and replace and in translation.
+- Save as Storyline writes one text box per cell, in the table's layout
+  and colors, and says so in the report. It is not a Storyline table
+  object.
+- Insert tab: Table sits under Text. To keep the tab inside 1280 px, Text
+  Entry moved into a Fill Blank menu (Fill in the blank, Text entry
+  field).
