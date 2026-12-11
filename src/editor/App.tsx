@@ -8,6 +8,7 @@ import { Ribbon } from './Ribbon';
 import { SlidesPanel } from './SlidesPanel';
 import { LayersPanel } from './LayersPanel';
 import { TriggersPanel } from './TriggersPanel';
+import { AssistantPanel } from './AssistantPanel';
 import { VariablesPanel } from './VariablesPanel';
 import { InspectPanel, useInspectFollowsSelection } from './InspectPanel';
 import { APP_VERSION, versionLabel } from '../version';
@@ -211,13 +212,13 @@ export function App() {
             <aside className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
               <button className="panel-collapse-btn right" onClick={() => toggleCollapsed('right')} title="Hide this panel">{'›'}</button>
               <div className="rtabs" role="tablist" aria-label="Right panel">
-                {([['inspect', 'Inspect', null], ['triggers', 'Triggers', triggerCount], ['variables', 'Variables', variableCount]] as const).map(([id, label, count]) => (
-                  <button key={id} role="tab" aria-selected={rightTab === id} className={`rtab${rightTab === id ? ' active' : ''}`} onClick={() => setRightTab(id)}>
+                {([['inspect', 'Inspect', null], ['triggers', 'Triggers', triggerCount], ['variables', 'Variables', variableCount], ['assistant', 'AI', null]] as const).map(([id, label, count]) => (
+                  <button key={id} role="tab" aria-selected={rightTab === id} aria-label={id === 'assistant' ? 'AI Assistant' : undefined} title={id === 'assistant' ? 'AI Assistant' : undefined} className={`rtab${rightTab === id ? ' active' : ''}`} onClick={() => setRightTab(id)}>
                     {label}{count !== null && <span className="rtab-count">{count}</span>}
                   </button>
                 ))}
               </div>
-              {rightTab === 'triggers' ? <TriggersPanel /> : rightTab === 'variables' ? <VariablesPanel /> : <InspectPanel />}
+              {rightTab === 'triggers' ? <TriggersPanel /> : rightTab === 'variables' ? <VariablesPanel /> : rightTab === 'assistant' ? <AssistantPanel /> : <InspectPanel />}
             </aside>
           </>
         )}

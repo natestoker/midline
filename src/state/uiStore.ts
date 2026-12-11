@@ -7,7 +7,7 @@ import { create } from 'zustand';
 export type RibbonTab = 'insert' | 'arrange' | 'animate' | 'view';
 // The right panel: the inspector (selected block, or the slide when nothing
 // is selected), or the slide's triggers, or the project's variables.
-export type RightTab = 'inspect' | 'triggers' | 'variables';
+export type RightTab = 'inspect' | 'triggers' | 'variables' | 'assistant';
 // What the Inspect tab shows: the selected object, the slide, or the course.
 export type InspectScope = 'object' | 'slide' | 'course';
 

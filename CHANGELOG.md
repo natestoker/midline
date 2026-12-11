@@ -3636,3 +3636,39 @@ Import questions from Excel.
 - A file that isn't a workbook says so and adds nothing.
 - Quizmaker, Engage, Replay and Peek files still can't be opened. A sample
   Quizmaker .quiz file would show whether it can use the .story importer.
+
+# 0.2.67-alpha
+
+An AI Assistant that edits the course, on the AI service each author chooses.
+
+- The right panel has a new AI tab (also under Ctrl+K, "AI Assistant").
+  Say what you want in your own words, such as "add a welcome slide with a
+  Start button" or "make this button open a layer with more detail", and
+  the assistant makes the change while you watch.
+- It can read the course and add, change and delete slides, layers,
+  objects (text, buttons, shapes, quiz questions and the rest), variables
+  and triggers, and set when an object appears and how it animates in.
+  It can write Execute JavaScript triggers and code blocks when asked.
+- Each step it takes is listed in the chat. Everything it does for one
+  request is a single undo step, with an "Undo these changes" button
+  under the reply. A step that can't be done (a trigger that names an
+  object that isn't on the slide, say) changes nothing and is sent back
+  to the AI to correct.
+- Midline supplies no AI and has no key of its own. Each author picks a
+  service and uses their own account there: Claude (Anthropic), OpenAI,
+  Google Gemini, OpenRouter, or any service that speaks the OpenAI chat
+  format, including a model running on their own computer (Ollama,
+  LM Studio), which needs no key at all. Requests go straight from the
+  browser to that service.
+- The key stays in that browser, for the tab only unless "Remember the
+  key on this computer" is ticked. It is never saved in the project file,
+  a published course or a review copy. Pictures and other embedded files
+  are not sent; the AI sees a placeholder.
+- Not done: the assistant can't make pictures, audio or video, and it
+  doesn't edit question banks, scenes, masters or course settings yet.
+  Replies arrive whole, not word by word.
+- Not tested: a real request to any service, since that needs a real
+  account. The tests answer for the AI. A made-up key was sent to Gemini's
+  real address from the editor, and to Claude's with curl, to check that
+  the refusal comes back and is explained. docs/ai-assistant.md has the
+  details.

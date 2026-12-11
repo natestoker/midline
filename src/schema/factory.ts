@@ -355,6 +355,22 @@ export function scenarioDoneVariableName(blockId: string): string {
   return `sc_${blockId}_done`;
 }
 
+// The variable a new block writes its result to, if its type has one
+// (a quiz block's "answered correctly", a text entry's typed text ...).
+// Triggers can key off it as soon as the block exists.
+export function blockResultVariable(block: Block): Variable | null {
+  const v = (name: string, type: Variable['type'], defaultValue: Variable['defaultValue']): Variable =>
+    ({ id: uid('var'), name, type, defaultValue });
+  switch (block.type) {
+    case 'multipleChoice': return v(mcVariableName(block.id), 'boolean', false);
+    case 'textEntry': return v(textEntryVariableName(block.id), 'string', '');
+    case 'fillBlank': return v(fillBlankVariableName(block.id), 'boolean', false);
+    case 'timer': return v(timerDoneVariableName(block.id), 'boolean', false);
+    case 'dragDrop': return v(dragDropVariableName(block.id), 'boolean', false);
+    default: return null;
+  }
+}
+
 export function createBlock(type: BlockType, x: number, y: number): Block {
   const size = DEFAULT_BLOCK_SIZE[type];
   return { id: uid('blk'), type, x, y, w: size.w, h: size.h, props: defaultProps(type) };
