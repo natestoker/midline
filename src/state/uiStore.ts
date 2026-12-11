@@ -73,6 +73,9 @@ interface UiStore {
   // What the last Storyline import could not convert, shown once after it opens.
   storyImportReport: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null;
   setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null) => void;
+  // A text box that was just added from Insert: its canvas opens it for typing.
+  editNewTextId: string | null;
+  setEditNewTextId: (id: string | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.
@@ -214,6 +217,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setCourseSettings: (s) => set({ courseSettings: s }),
   storyImportReport: null,
   setStoryImportReport: (r) => set({ storyImportReport: r }),
+  editNewTextId: null,
+  setEditNewTextId: (id) => set({ editNewTextId: id }),
   toast: null,
   setToast: (t) => set({ toast: t }),
   timelinePopped: false,

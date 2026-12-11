@@ -53,5 +53,21 @@ check('an object was added', (await project()).slides[0].layers[0].blocks.length
 check('and the ribbon stayed on Insert', (await ed.locator('.ribbon-tab.active').innerText()).trim() === 'Insert');
 check('the new object still offers a Format tab', (await formatTab.count()) === 1);
 
+// A new text box from Insert opens on Format, ready to type in.
+await ed.evaluate(() => window.__forgeStore.getState().select({ blockId: null, blockIds: [] }));
+await ed.locator('.ribbon-tab', { hasText: 'Insert' }).click();
+const beforeText = (await project()).slides[0].layers[0].blocks.length;
+await ed.getByRole('button', { name: 'Text', exact: true }).first().click();
+await ed.waitForTimeout(400);
+check('a text box was added', (await project()).slides[0].layers[0].blocks.length === beforeText + 1);
+check('the ribbon moved to Format for it', (await ed.locator('.ribbon-tab.active').innerText()).trim() === 'Format');
+check('with font and size in reach', (await rb.getByLabel('Font size').count()) === 1);
+check('and the box is open for typing', (await ed.locator('.text-block.editing[contenteditable]').count()) === 1);
+await ed.keyboard.press('Control+A');
+await ed.keyboard.type('Hello there');
+await ed.locator('.stage').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+await ed.waitForTimeout(300);
+check('typing lands in the box', (await project()).slides[0].layers[0].blocks.some((b) => b.type === 'text' && String(b.props.html).includes('Hello there')));
+
 await browser.close();
 finish();

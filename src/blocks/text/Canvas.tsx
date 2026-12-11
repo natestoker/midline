@@ -6,6 +6,7 @@ import { ensureFont, fontStack, substituteFont, weightFromName } from '../../sha
 import { getMathRenderer } from '../../shared/mathHook';
 import { useShrinkFit } from './fit';
 import { useProjectStore } from '../../state/projectStore';
+import { useUiStore } from '../../state/uiStore';
 
 // Inline rich text via contentEditable with a small formatting toolbar.
 // Double-click to edit; a floating toolbar offers bold/italic/underline,
@@ -95,6 +96,11 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
   const props = block.props as TextProps;
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // A box that was just added from Insert opens ready to type in.
+  const newId = useUiStore((s) => s.editNewTextId);
+  useEffect(() => {
+    if (newId === block.id) { useUiStore.getState().setEditNewTextId(null); setEditing(true); }
+  }, [newId, block.id]);
   // The selection inside the editable, saved on every keyboard/mouse move.
   // The format <select> steals focus when opened, collapsing the live
   // selection, so we restore this range before applying formatBlock.
