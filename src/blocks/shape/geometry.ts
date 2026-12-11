@@ -234,6 +234,18 @@ export function calloutPath(kind: ShapeKind, tip: { x: number; y: number }): str
 // geometry. A segment is a straight line unless either end contributes a
 // handle.
 
+// One path for a merged shape: its main outline and every other outline
+// (holes, separate pieces), to be filled by the even-odd rule. Merged
+// outlines are sampled finely, so they keep three decimals.
+export function pathFromRings(nodes: PathNode[], rings: PathNode[][] = []): string {
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const one = (ns: PathNode[]) => {
+    if (ns.some((n) => n.h1 || n.h2)) return pathFromNodes(ns);
+    return `M ${ns.map((n) => `${r3(n.x)},${r3(n.y)}`).join(' L ')} Z`;
+  };
+  return [nodes, ...rings].filter((r) => r.length >= 3).map(one).join(' ');
+}
+
 export function pathFromNodes(nodes: PathNode[], closed = true): string {
   if (nodes.length < 2) return '';
   let d = `M ${r1(nodes[0].x)},${r1(nodes[0].y)}`;

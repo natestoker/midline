@@ -17,6 +17,7 @@ by hand. Update it when a dependency is added or removed.
 | gsap | GSAP Standard "no charge" license | Not an open-source license. See open questions |
 | @breezystack/lamejs | LGPL-3.0 | MP3 encoder. See open questions |
 | @anthropic-ai/sdk | MIT | The AI Assistant's requests to Claude (editor only) |
+| polygon-clipping, splaytree | MIT | Merge shapes: union, intersect and so on (editor only) |
 | kokoro-js | Apache-2.0 | Text to speech |
 | @huggingface/transformers | Apache-2.0 | Pulled in by kokoro-js |
 | onnxruntime-web, onnxruntime-common | MIT | Pulled in by kokoro-js |

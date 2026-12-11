@@ -549,7 +549,7 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // - callouts: <v x y> is the tail tip as a fraction of the size, measured
 //   from the centre. A tip inside the body hides the tail entirely, so the
 //   shape draws as its plain body.
-function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
+function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
   if ((tag === 'roundSameSideCorner' || tag === 'roundSameCorner') && size && size.w > 0 && size.h > 0) {
     // Two corner radii as fractions of the short side: r for the top pair,
@@ -583,12 +583,17 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     let subs: Subpath[] = [];
     try { subs = parsePathData(d.trim()); } catch { return null; }
     if (!subs.length) return null;
-    // Midline draws one outline per shape: keep the largest, scaled by the
-    // bounds of every point so it sits where it did.
+    // Every outline is kept: the largest as the shape's own, the others
+    // (holes, separate parts) beside it, all scaled by the bounds of every
+    // point so they sit where they did.
     const area = (n: PathNode[]) => { const b = boundsOf(n); return (b.maxX - b.minX) * (b.maxY - b.minY); };
-    const main = subs.reduce((a, b) => (area(b.nodes) > area(a.nodes) ? b : a));
-    const nodes = normalizeNodes(main.nodes, boundsOf(subs.flatMap((s) => s.nodes)));
-    return { kind: 'rectangle', nodes, ...(subs.length > 1 ? { note: 'a merged shape with holes or several parts kept only its largest outline' } : {}) };
+    const closed = subs.filter((x) => x.nodes.length >= 3);
+    if (!closed.length) return null;
+    const main = closed.reduce((a, b) => (area(b.nodes) > area(a.nodes) ? b : a));
+    const bounds = boundsOf(closed.flatMap((x) => x.nodes));
+    const nodes = normalizeNodes(main.nodes, bounds);
+    const rings = closed.filter((x) => x !== main).map((x) => normalizeNodes(x.nodes, bounds));
+    return { kind: 'rectangle', nodes, ...(rings.length ? { rings } : {}) };
   }
   if (tag === 'star' && geom) {
     return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
@@ -1211,7 +1216,7 @@ async function importShapes(
             kind, fill: paint.fill && paint.fill !== 'transparent' ? paint.fill : '#ffffff',
             ...(paint.fill === 'transparent' || !paint.fill ? { noFill: true } : {}),
             borderColor: paint.border ?? 'transparent', borderWidth: paint.borderWidth, cornerRadius: radius,
-            ...(geo?.nodes ? { nodes: geo.nodes } : {}), ...(geo?.tail ? { tail: geo.tail } : {})
+            ...(geo?.nodes ? { nodes: geo.nodes } : {}), ...(geo?.rings ? { rings: geo.rings } : {}), ...(geo?.tail ? { tail: geo.tail } : {})
           }
         } as Block);
       }

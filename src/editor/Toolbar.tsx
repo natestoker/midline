@@ -163,6 +163,8 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         <span className="brand-stage" title="Alpha: an early release. Expect rough edges, and keep a copy of your project file.">Alpha</span>
         <input
           className="input title-input"
+          aria-label="Course title"
+          title="Course title"
           value={project.title}
           onChange={(e) => mutate((p) => { p.title = e.target.value; }, false)}
           onBlur={() => useProjectStore.getState().record()}

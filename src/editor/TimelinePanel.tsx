@@ -21,7 +21,7 @@ const SNAP = 0.1;
 
 type GestureMode = 'move' | 'trim' | 'trimStart' | 'animIn' | 'animOut';
 
-export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; onCollapse?: () => void }) {
+export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { maxHeight?: number; onCollapse?: () => void; onPopOut?: () => void; onDock?: () => void }) {
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
   const select = useProjectStore((s) => s.select);
@@ -37,8 +37,8 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
   useEffect(() => {
     if (!barMenu) return;
     const close = () => setBarMenu(null);
-    window.addEventListener('pointerdown', close);
-    return () => window.removeEventListener('pointerdown', close);
+    tlWin().addEventListener('pointerdown', close);
+    return () => tlWin().removeEventListener('pointerdown', close);
   }, [barMenu]);
 
   const toggleGroup = (e: React.PointerEvent | React.MouseEvent, id: string) => {
@@ -57,6 +57,9 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
   const scrubT = useUiStore((s) => s.scrubT);
   const setScrubT = useUiStore((s) => s.setScrubT);
   const trackRef = useRef<HTMLDivElement>(null);
+  // The window this panel is drawn in: the editor, or the timeline's own
+  // window when it is popped out. Drags and prompts must use that one.
+  const tlWin = () => trackRef.current?.ownerDocument.defaultView ?? window;
 
   // The playhead is per-slide-visit state: switching slides clears it.
   useEffect(() => { setScrubT(null); }, [slide.id, setScrubT]);
@@ -292,11 +295,11 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
     };
     const onUp = () => {
       gesture.current = null;
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      tlWin().removeEventListener('pointermove', onMove);
+      tlWin().removeEventListener('pointerup', onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    tlWin().addEventListener('pointermove', onMove);
+    tlWin().addEventListener('pointerup', onUp);
   };
 
   // Ruler labels: pick a step wide enough that labels never touch, and drop
@@ -355,16 +358,16 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
     const onMove = (ev: PointerEvent) => scrubFromEvent(ev);
     const onUp = () => {
       scrubAudioRef.current?.pauseAll();
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      tlWin().removeEventListener('pointermove', onMove);
+      tlWin().removeEventListener('pointerup', onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    tlWin().addEventListener('pointermove', onMove);
+    tlWin().addEventListener('pointerup', onUp);
   };
 
   const addCue = () => {
     const at = scrubT !== null ? scrubT : 0;
-    const name = window.prompt('Cue name', `Cue ${cues.length + 1}`);
+    const name = tlWin().prompt('Cue name', `Cue ${cues.length + 1}`);
     if (name === null) return;
     mutate((p) => {
       const s = p.slides.find((sl) => sl.id === slide.id);
@@ -402,11 +405,11 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
     const onUp = () => {
       // Keep cues sorted after a move.
       mutate((p) => { const tl = p.slides.find((sl) => sl.id === slide.id)?.timeline; if (tl?.cues) tl.cues.sort((a, b) => a.time - b.time); }, false);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      tlWin().removeEventListener('pointermove', onMove);
+      tlWin().removeEventListener('pointerup', onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    tlWin().addEventListener('pointermove', onMove);
+    tlWin().addEventListener('pointerup', onUp);
   };
 
   // Shift/Cmd/Ctrl-click a row to add it to (or remove it from) the timeline
@@ -473,11 +476,11 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
       apply(target);
     };
     const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
+      tlWin().removeEventListener('pointermove', onMove);
+      tlWin().removeEventListener('pointerup', onUp);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    tlWin().addEventListener('pointermove', onMove);
+    tlWin().addEventListener('pointerup', onUp);
   };
 
   // Render the left-hand column track info recursively
@@ -497,7 +500,7 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
             startRowDrag(e, b, parent, idx, layerBlocks.length);
           }}
         >
-          <span className="tl-grip" title="Drag the row up or down to restack (selected rows move together)" aria-label="Drag to restack">
+          <span className="tl-grip" title="Drag the row up or down to restack (selected rows move together)" aria-hidden="true">
             <Lucide name="grip-vertical" size={14} />
           </span>
           {b.type === 'group' ? (
@@ -633,6 +636,8 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
           </label>
         )}
         {onCollapse && <button className="btn btn-ghost btn-icon" onClick={onCollapse} title="Hide the timeline">{'\u2013'}</button>}
+        {onPopOut && <button className="btn btn-ghost btn-icon tl-popout" onClick={onPopOut} title="Open the timeline in its own window" aria-label="Open the timeline in its own window"><Lucide name="app-window" size={14} /></button>}
+        {onDock && <button className="btn tl-dock" onClick={onDock} title="Put the timeline back in the editor window"><Lucide name="panels-top-left" size={14} /> Bring back</button>}
         <button
           className={`btn btn-icon tl-play ${playing ? 'on' : ''}`}
           title={playing ? 'Pause the preview' : 'Play the timeline: previews animations and audio on the canvas (from the playhead, or the start)'}
@@ -669,7 +674,7 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
         </label>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 10, color: 'var(--muted)' }}>Zoom</span>
-          <input type="range" min="1" max="5" step="0.1" value={timelineZoom} onChange={(e) => setTimelineZoom(parseFloat(e.target.value))} style={{ width: 60 }} />
+          <input type="range" aria-label="Timeline zoom" min="1" max="5" step="0.1" value={timelineZoom} onChange={(e) => setTimelineZoom(parseFloat(e.target.value))} style={{ width: 60 }} />
         </div>
         <label className="tl-snap">
           <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />
@@ -761,7 +766,7 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
                   style={{ left: pct(Math.min(c.time, duration)) }}
                   title={`${c.name} @ ${c.time.toFixed(1)}s — drag to move, double-click to rename, right-click to delete`}
                   onPointerDown={(e) => { setScrubT(c.time); startCueDrag(e, c.id); }}
-                  onDoubleClick={(e) => { e.stopPropagation(); const n = window.prompt('Cue name', c.name); if (n !== null) renameCue(c.id, n || c.name); }}
+                  onDoubleClick={(e) => { e.stopPropagation(); const n = tlWin().prompt('Cue name', c.name); if (n !== null) renameCue(c.id, n || c.name); }}
                   onContextMenu={(e) => { e.preventDefault(); if (confirm(`Delete cue "${c.name}"?`)) removeCue(c.id); }}
                 >
                   ◇ {c.name}

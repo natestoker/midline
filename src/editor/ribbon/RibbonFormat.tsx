@@ -1,5 +1,7 @@
 import { RibbonEmpty } from './RibbonEmpty';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MERGE_OPS } from '../mergeShapes';
+import { mergeSelected, mergeTargets } from '../mergeAction';
 import { selectedIds, useProjectStore, useSelectedBlock, walkBlocks } from '../../state/projectStore';
 import { Field, NumberInput, Row, TextInput, SelectInput, ColorInput, RangeInput } from '../fields';
 import { BLOCKS } from '../../blocks/registry';
@@ -121,6 +123,7 @@ function MultiRibbonFormat({ ids }: { ids: string[] }) {
           <AlignControls />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 8 }}>
             <GroupControls />
+            <MergeControls />
           </div>
         </div>
         <span className="ribbon-group-title">Align & Group</span>
@@ -210,6 +213,46 @@ function ClipboardControls() {
       <button className="btn" onClick={copyBlocks}>Copy</button>
       <button className="btn" onClick={cutBlocks}>Cut</button>
       <button className="btn" onClick={pasteBlocks}>Paste here</button>
+    </div>
+  );
+}
+
+// Merge shapes: a short menu, as in PowerPoint's Shape Format tab.
+function MergeControls() {
+  // Re-read on every selection or course change, so the button's state is right.
+  useProjectStore((s) => s.selection);
+  useProjectStore((s) => s.project);
+  const setToast = useUiStore((s) => s.setToast);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const open = !!at;
+  const setOpen = (v: boolean) => { if (!v) setAt(null); };
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const target = mergeTargets();
+  const why = 'error' in target ? target.error : '';
+  return (
+    <div className="menu-anchor" ref={ref}>
+      <button className="btn merge-btn" aria-haspopup="menu" aria-expanded={open} disabled={!!why} title={why || 'Join the selected shapes into one, or cut them with each other'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt((cur) => (cur ? null : { left: r.left, top: r.bottom + 4 })); }}>
+        Merge shapes {'\u25BE'}
+      </button>
+      {open && (
+        <div className="menu merge-menu" role="menu" style={{ position: 'fixed', left: at!.left, top: at!.top }}>
+          {MERGE_OPS.map((m) => (
+            <button key={m.op} className="menu-item" role="menuitem" title={m.hint} onClick={() => {
+              setOpen(false);
+              const problem = mergeSelected(m.op);
+              if (problem) setToast({ message: problem });
+            }}>{m.label}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
