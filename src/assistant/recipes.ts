@@ -2,6 +2,7 @@ import type { Block, Layer, Project, Slide, Trigger } from '../schema/types';
 import { blockResultVariable, createBlock, createLayer, createSlide, uid } from '../schema/factory';
 import { keepMastersLast, realSlides } from '../engine/masters';
 import { pinScenes, pruneScenes } from '../engine/scenes';
+import { describeTrigger } from '../engine/describeTrigger';
 import type { ToolDef, ToolOutcome } from './tools';
 
 // One-step tools for the things authors ask for most. Each does in a single
@@ -61,6 +62,14 @@ function slidesFor(project: Project, ref: unknown): Slide[] {
   return String(ref ?? '').trim().toLowerCase() === 'all' ? realSlides(project) : [findSlide(project, ref)];
 }
 
+// The words in a block's props: string values only, not prop names, colors,
+// addresses or embedded files.
+function textValues(v: unknown): string[] {
+  if (typeof v === 'string') return /^(#|data:|https?:|rgba?\()/i.test(v) ? [] : [v];
+  if (Array.isArray(v)) return v.flatMap(textValues);
+  if (v && typeof v === 'object') return Object.entries(v).filter(([k]) => !/id$|Id$|^id/.test(k)).flatMap(([, x]) => textValues(x));
+  return [];
+}
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // Text the model sends: plain words, or simple HTML it wrote itself.
@@ -114,6 +123,11 @@ function contentBottom(slide: Slide): number {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export const RECIPE_TOOLS: ToolDef[] = [
+  {
+    name: 'find', readOnly: true,
+    description: 'Look something up across the whole course: where a variable, object, layer or slide is used (triggers, conditions, text that shows it), or which slides mention some words. Use it for "where is X used?", "what uses X?", "which slide talks about X?". Example: {query: "hotspot3"}.',
+    input_schema: { type: 'object', properties: { query: str('A variable, object, layer or slide name or id, or words to look for.') }, required: ['query'] }
+  },
   {
     name: 'add_border',
     description: 'One step: draw a border (a frame) around a slide, or around every slide with slide "all". Example: {slide: "1", color: "#22c55e", width: 8}.',
@@ -197,6 +211,72 @@ function goAction(project: Project, to: string): Trigger['actions'][number] {
 }
 
 export const RECIPE_RUN: Record<string, Run> = {
+  find: (project, input) => {
+    const q = textIn(input, 'query', '"Score"') ?? '';
+    const ql = q.trim().toLowerCase();
+    const real = realSlides(project);
+    const where = (s: Slide) => `slide ${real.indexOf(s) + 1} "${s.name}"`;
+    const out: string[] = [];
+    // Things with that name or id.
+    const named: { kind: string; id: string; name: string }[] = [];
+    for (const v of project.variables) if (v.id === q || v.name.toLowerCase() === ql) named.push({ kind: 'variable', id: v.id, name: v.name });
+    for (const s of project.slides) {
+      if (s.id === q || s.name.toLowerCase() === ql) named.push({ kind: 'slide', id: s.id, name: s.name });
+      for (const l of s.layers) {
+        if (l.id === q || l.name.toLowerCase() === ql) named.push({ kind: `layer on ${where(s)}`, id: l.id, name: l.name });
+        const walk = (bs: Block[]) => bs.forEach((b) => {
+          if (b.id === q || (b.name ?? '').toLowerCase() === ql) named.push({ kind: `${b.type} object on ${where(s)}`, id: b.id, name: b.name || b.type });
+          if (b.type === 'group') walk((b.props as { blocks: Block[] }).blocks);
+        });
+        walk(l.blocks);
+      }
+    }
+    const wordRe = (w: string) => new RegExp(`(^|[^A-Za-z0-9_])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z0-9_])`, 'i');
+    for (const n of named) {
+      out.push(`${n.name} is a ${n.kind} (id ${n.id}).`);
+      const uses: string[] = [];
+      for (const s of project.slides) {
+        for (const t of s.triggers) {
+          const j = JSON.stringify(t);
+          if (j.includes(`"${n.id}"`) || (n.kind === 'variable' && t.actions.some((a) => a.type === 'executeJs' && wordRe(n.name).test(String((a as { code?: string }).code ?? ''))))) {
+            uses.push(`a trigger on ${where(s)}: ${describeTrigger(t, s, project)}`);
+          }
+        }
+        if (n.kind === 'variable') {
+          for (const l of s.layers) {
+            const walk = (bs: Block[]) => bs.forEach((b) => {
+              const j = JSON.stringify(b.props ?? {});
+              if (j.includes(`%${n.name}%`) || j.includes(`"${n.id}"`)) uses.push(`${b.name || b.type} on ${where(s)}${l === s.layers[0] ? '' : ` (layer "${l.name}")`} shows or uses it`);
+              if (b.type === 'group') walk((b.props as { blocks: Block[] }).blocks);
+            });
+            walk(l.blocks);
+          }
+        }
+      }
+      out.push(uses.length ? `Used by:\n- ${uses.join('\n- ')}` : 'Nothing in the course uses it.');
+    }
+    // Words on slides.
+    if (!named.length || ql.length > 2) {
+      const hits: string[] = [];
+      for (const s of real) {
+        const texts: string[] = [];
+        for (const l of s.layers) {
+          const walk = (bs: Block[]) => bs.forEach((b) => {
+            const words = plain(textValues(b.props).join(' '));
+            if (words.toLowerCase().includes(ql) && b.type !== 'group') texts.push(b.name || b.type);
+            if (b.type === 'group') walk((b.props as { blocks: Block[] }).blocks);
+          });
+          walk(l.blocks);
+        }
+        if ((s.notes ?? '').toLowerCase().includes(ql)) texts.push('the notes');
+        if (texts.length) hits.push(`${where(s)}: ${texts.slice(0, 6).join(', ')}`);
+      }
+      if (hits.length) out.push(`The words "${q}" appear on:\n- ${hits.join('\n- ')}`);
+    }
+    if (!out.length) out.push(`Nothing in the course is named "${q}" or mentions it. get_course lists the variables, slides and layers.`);
+    return { result: out.join('\n'), note: `Looked up "${q}"` };
+  },
+
   add_border: (project, input) => {
     const slides = slidesFor(project, input.slide);
     const color = colorIn(input, 'color') ?? project.theme?.accent ?? '#3ddc97';
