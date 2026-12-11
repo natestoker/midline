@@ -4039,3 +4039,9 @@ A **Format tab** appears when you select one object, like PowerPoint's and Story
 - The tab opens by itself when you click an object that was already on the slide, so the options for it are in front of you. It doesn't jump when you add an object from Insert (so you can keep inserting), or when you're on Animate. With two or more objects selected the tab goes away and Arrange has the align and group commands.
 - The format painter and copy and paste style are on the Format tab too.
 - New icons for bold and text alignment.
+
+# 0.2.96-alpha
+
+AI assistant: stops ending its replies with questions nobody asked for.
+
+- Testing with Qwen3 8B, a successful title was followed by "Would you like to adjust the color, size or position?", and answering "yes" got the same question again. The instructions now say to report what changed and stop, to act on a "yes" to something it offered, and to ask only when it truly can't go on.
