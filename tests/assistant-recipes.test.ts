@@ -131,6 +131,17 @@ eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/
   runTool(p, 'set_background', { slide: 'all', color: '#0b1220' });
   eq('every slide gets the color', realSlides(p).every((s) => s.background?.type === 'color' && (s.background as { color: string }).color === '#0b1220'), true);
 }
+{
+  // A locked full-slide shape hides the background: it is recolored too.
+  const p = fresh();
+  const s1 = realSlides(p)[0];
+  runTool(p, 'add_block', { slide: '1', type: 'shape', x: 0, y: 0, w: s1.width, h: s1.height, props: { kind: 'rectangle', fill: '#ffffff' } });
+  const cover = s1.layers[0].blocks[s1.layers[0].blocks.length - 1];
+  cover.locked = true;
+  const r = runTool(p, 'set_background', { slide: 'all', color: '#0b1220' });
+  eq('a covering locked shape takes the color', (cover.props as { fill: string }).fill, '#0b1220');
+  yes('the result says so', r.result.includes('was hiding the background'));
+}
 
 // ---- the forgiving front door --------------------------------------------------
 {
