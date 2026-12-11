@@ -65,12 +65,17 @@ function loadA11yPrefs(): A11yPrefs {
   } catch { return base; }
 }
 
-export function Player({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, onOpenTrigger }: {
+function tellVideo(msg: { done?: boolean; slide?: number; of?: number; name?: string }) {
+  try { window.parent?.postMessage({ source: 'midline-video', ...msg }, '*'); } catch { /* no page around it */ }
+}
+
+export function Player({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, video: videoMode, onOpenTrigger }: {
   project: Project;
   adapter?: TrackingAdapter;
   startSlideId?: string;
   debug?: boolean; // Preview only: show the live variable/state inspector and the Why? panel.
   review?: boolean; // the review copy: a comments panel beside the slide
+  video?: boolean; // Publish to video: no player frame; tells the page around it where it is
   onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
 }) {
   // Slide masters are folded into the slides that use them before anything
@@ -162,7 +167,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const stageAreaRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const sizeCapRef = useRef(2);
-  sizeCapRef.current = project.player?.size === 'optimal' ? 1 : 2;
+  sizeCapRef.current = videoMode ? 8 : project.player?.size === 'optimal' ? 1 : 2;
   // A phone held upright: narrow and taller than wide. Measured on the player
   // itself, not the window, so the editor's phone preview behaves the same.
   const [narrow, setNarrow] = useState(false);
@@ -175,7 +180,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     const el = stageAreaRef.current;
     if (!el) return;
     const measure = () => {
-      const pad = window.innerWidth < 640 ? 8 : 32;
+      // A video is the slide and nothing else: no margin around it.
+      const pad = videoMode ? 0 : window.innerWidth < 640 ? 8 : 32;
       const s = Math.min(
         (el.clientWidth - pad) / slide.width,
         (el.clientHeight - pad) / slide.height
@@ -184,7 +190,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       setScale(Math.max(0.1, Math.min(s, sizeCapRef.current)));
       const box = containerRef.current;
       if (box) {
-        setNarrow(box.clientWidth < 600 && box.clientHeight > box.clientWidth);
+        setNarrow(!videoMode && box.clientWidth < 600 && box.clientHeight > box.clientWidth);
         setRail(box.clientHeight < 480 && box.clientWidth > box.clientHeight && box.clientWidth < 1000);
       }
     };
@@ -617,6 +623,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         if (slide.timeline?.autoAdvance) {
           const next = runtime.neighborSlideId(slide.id, 1);
           if (next) runtime.enterSlide(next);
+          else if (videoMode) tellVideo({ done: true });
         }
       }
     });
@@ -702,6 +709,15 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTlLayerId, slide.id]);
+
+  // Publish to video: the page recording this course hears which slide is
+  // showing, and when the last one has finished.
+  useEffect(() => {
+    if (!videoMode) return;
+    const list = project.slides.filter((s) => !s.master && !s.lightbox);
+    tellVideo({ slide: list.findIndex((s) => s.id === slide.id) + 1, of: list.length, name: slide.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slide.id, videoMode]);
 
   // Morph: before the new slide is painted, objects that were also on the
   // slide just left start from where they were, and the rest fade in. Web
@@ -895,7 +911,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     (settings.font ? ' has-player-font' : '') +
     (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
     (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '') +
-    (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '');
+    (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '') +
+    (videoMode ? ' player-video' : '');
 
   // Live state inspector (Preview only). Reads straight from the runtime on
   // every render - useSyncExternalStore above re-renders us on any state
