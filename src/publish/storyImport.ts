@@ -11,6 +11,7 @@ import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { readAnimationScript, restoreAnimations } from './storyAnimJs';
 import { gradedBlockIds, quizRefName } from '../engine/scoring';
 
 // SHA-256 as lowercase hex, for media hashed by newer Storyline builds.
@@ -1997,6 +1998,28 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
         }
       }
     }
+  }
+  // Animations Midline's export wrote as JavaScript (stacked effects and ones
+  // Storyline lacks) come back as the animations, not as a script.
+  for (const p of pending) {
+    const find = (blocks: Block[], id: string): Block | undefined => {
+      for (const b of blocks) {
+        if (b.id === id) return b;
+        const kids = (b.props as { blocks?: Block[] }).blocks;
+        const hit = b.type === 'group' && kids ? find(kids, id) : undefined;
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    p.slide.triggers = p.slide.triggers.filter((t) => {
+      if (t.event !== 'onBlockEnters' || !t.sourceBlockId || t.actions.length !== 1 || t.conditions.length) return true;
+      const a = t.actions[0];
+      const read = a.type === 'executeJs' ? readAnimationScript(a.code) : null;
+      const block = read && p.slide.layers.map((l) => find(l.blocks, t.sourceBlockId!)).find(Boolean);
+      if (!read || !block) return true;
+      block.timing = restoreAnimations(block.timing ?? { start: 0 }, read);
+      return false;
+    });
   }
   // A Submit button whose question now checks itself has nothing left to do.
   const dead = new Set([...ctx.deadShapes].flatMap((g) => ctx.blocksByG.get(g) ?? []));

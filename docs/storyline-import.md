@@ -212,10 +212,16 @@ Written:
 - Resources (the player's Resources tab): packed files and web links.
 - Start time and duration, and the entrance and exit effects (`<entr>` and
   `<exit>` in `animEffect`): fade, fly, float, wipe, grow, zoom, spin, bounce
-  and swivel. Other Midline effects are saved as a fade, and only the first
-  of several stacked effects is kept; the report lists both. Fly and wipe
-  name the side the object comes from or goes to. Exits are not yet
-  confirmed in Storyline.
+  and swivel. Fly and wipe name the side the object comes from or goes to.
+  Stacked effects, and effects Storyline has no match for (blur, drop,
+  flip and the like), are saved as an Execute JavaScript trigger on the
+  object ("when the object enters") that plays the whole entrance or exit
+  with Storyline's `object()` API (build 3.98 or later). These play only in
+  published output, not in Storyline's preview, and Midline reads the
+  script back into the original effects on import. A wipe inside a stack
+  plays as a fade. The object id in the script is a guess (the object's
+  part id without its leading R) and has not been checked in a published
+  course. Exits are not yet confirmed in Storyline.
 - Your variables.
 - Triggers: click, slide loads, timeline ends, animation finishes, block
   enters, layer shown, hover, key press (arrows, letters, digits), custom Next; with jump to slide, next/previous slide,

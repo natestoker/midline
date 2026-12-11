@@ -32,8 +32,7 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 const file = await download.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').textContent();
-check('the report says which effect became a fade', report.includes('the "blur" effect has no Storyline match'), report.slice(0, 300));
-check('and that a second exit was dropped', report.includes('kept only the first of each'));
+check('the report says the blur and the stacked exit became JavaScript triggers', report.includes('saved as JavaScript triggers') && !report.includes('no Storyline match') && !report.includes('kept only the first'), report.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(file));
@@ -46,13 +45,14 @@ const animOf = (name) => {
 eq('a fade out is written as <exit>', animOf('FadeOut'), '<animEffect><exit><fade dur="PT0.5S" lvl="none" easingDir="none" easingType="lin" dir="none" /></exit></animEffect>');
 check('fly out keeps its side', animOf('FlyOutDown').includes('<exit><fly') && animOf('FlyOutDown').includes('dir="b"') && animOf('FlyOutLeft').includes('<exit><fly dur="PT0.5S" lvl="none" easingDir="out" easingType="cubic" dir="l" />'));
 check('an entrance and an exit sit side by side', /<animEffect><entr><fly [^>]*\/><\/entr><exit><fly [^>]*\/><\/exit><\/animEffect>/.test(animOf('FlyOutLeft')));
+check('the blur and the stack leave no native exit behind (the script plays them)', !animOf('BlurOut').includes('<exit>') && !animOf('Stacked').includes('<exit>'), [animOf('BlurOut'), animOf('Stacked')]);
 check('wipe, float, zoom, spin and grow are written as themselves', animOf('WipeOut').includes('<exit><wipe') && animOf('FloatOut').includes('<float') && animOf('FloatOut').includes('dir="desc"') && animOf('ZoomOut').includes('<exit><zoom') && animOf('SpinOut').includes('<exit><spin') && animOf('GrowOut').includes('<exit><growShrink dur="PT1.25S"'));
 
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Exits.story', mimeType: 'application/octet-stream', buffer: readFileSync(file) });
 await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
-const back = await ed.evaluate(() => Object.fromEntries(window.__forgeStore.getState().project.slides[0].layers[0].blocks.map((b) => [b.name, [b.timing?.animIn?.type ?? null, b.timing?.animOut?.type ?? null, b.timing?.animOut?.direction ?? null, b.timing?.animOut?.duration ?? null]])));
-eq('every exit comes back with its type, side and length', back, {
+const back = await ed.evaluate(() => Object.fromEntries(window.__forgeStore.getState().project.slides[0].layers[0].blocks.map((b) => [b.name, [b.timing?.animIn?.type ?? null, b.timing?.animOut?.type ?? null, b.timing?.animOut?.direction ?? null, b.timing?.animOut?.duration ?? null, ...(b.timing?.animOutStack ? [b.timing.animOutStack.map((a) => a.type)] : [])]])));
+eq('every exit comes back with its type, side and length (blur and the stack through the script)', back, {
   FadeOut: [null, 'fade', null, 0.5],
   FlyOutDown: [null, 'slide', 'up', 0.5],
   FlyOutLeft: ['slide', 'slide', 'right', 0.5],
@@ -61,8 +61,8 @@ eq('every exit comes back with its type, side and length', back, {
   ZoomOut: [null, 'zoom', null, 0.5],
   SpinOut: ['fade', 'spin', null, 0.5],
   GrowOut: [null, 'grow', null, 1.25],
-  BlurOut: [null, 'fade', null, 0.5],
-  Stacked: [null, 'fade', null, 0.5]
+  BlurOut: [null, 'blur', null, 0.5],
+  Stacked: [null, 'fade', null, 0.5, ['zoom']]
 });
 eq('and the objects still leave at 3 seconds', await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.map((b) => b.timing?.end)), Array(10).fill(3));
 

@@ -17,6 +17,7 @@ import { mailtoHref } from '../engine/mailto';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
 import { hasVideoEdits } from '../blocks/video/edit';
+import { splitAnimations, animationScript, storylineObjectId } from './storyAnimJs';
 
 // Save a project as an Articulate Storyline 360 file.
 //
@@ -810,14 +811,19 @@ const halignAttr = (a: string | undefined) => (a === 'center' ? 'c' : a === 'rig
 
 async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
   const g = ctx.blockG.get(b.id)!;
-  const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const emph = ctx.emphG.get(b.id);
   const emphXml = emph ? `<emphAnims><teeterEmphasisAnimation g="${emph}" verG="${guid()}" dur="PT0.75S" amt="medium" eas="out" /></emphAnims>` : '';
-  const entr = animXml(b.timing);
-  if (b.timing?.animInStack?.length || b.timing?.animOutStack?.length) warn(ctx, 'objects with more than one entrance or exit effect kept only the first of each (Storyline has one of each)');
-  for (const a of [b.timing?.animIn, b.timing?.animOut]) {
-    if (a && !['none', 'fade', 'slide', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'rise', 'wipe', 'wipeUp', 'grow', 'zoom', 'spin', 'bounceIn', 'swivel'].includes(a.type)) warn(ctx, `the "${a.type}" effect has no Storyline match and was saved as a fade`);
+  // Storyline has one entrance and one exit from a fixed list. Stacked
+  // effects and ones it lacks are played by a JavaScript trigger instead.
+  const split = splitAnimations(b.timing);
+  const entr = animXml(split.native);
+  const script = animationScript(storylineObjectId(partId(g)), b.timing, split);
+  if (script) {
+    trigs += trigXml(g, { event: 'OnStart', action: 'executeJavaScript', js: script.js });
+    warn(ctx, 'stacked entrance or exit effects, and effects Storyline has no match for, were saved as JavaScript triggers that play them when the course is published (Storyline 360 build 3.98 or later; they do not play in Storyline\'s preview)');
+    if (script.usesWipe) warn(ctx, 'a wipe inside a stack of effects plays as a fade (the JavaScript API cannot clip an object)');
   }
+  const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const anim = !emphXml ? entr : entr === '<animEffect />' ? `<animEffect>${emphXml}</animEffect>` : entr.replace('</animEffect>', `${emphXml}</animEffect>`);
   const p = b.props as unknown as Record<string, unknown>;
 
