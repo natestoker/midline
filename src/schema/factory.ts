@@ -138,7 +138,7 @@ export function textEntryVariableName(blockId: string): string {
 export function defaultProps(type: BlockType): BlockProps {
   switch (type) {
     case 'text':
-      return { html: 'Double-click a text block on the canvas, or edit here.', fontSize: 24, align: 'left' };
+      return { html: 'Type your text here', fontSize: 24, align: 'left' };
     case 'image':
       return { src: '', fit: 'contain', alt: '' };
     case 'statement':

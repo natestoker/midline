@@ -28,14 +28,24 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
   const activeTab: RibbonTab = storedTab === 'format' && !hasObject ? 'arrange' : storedTab;
   // Clicking an object that was already on the slide opens its Format tab.
   // Not when the selection came from adding an object (the author is still
-  // on Insert), and not from Animate, where they are working on that object.
+  // on Insert; a new text box is the exception, it opens for typing), and
+  // not from Animate, where they are working on that object.
   const seen = useRef({ id: null as string | null, count: blockCount });
   useEffect(() => {
     const prev = seen.current;
     seen.current = { id: selectedId, count: blockCount };
-    if (selectedId && selectedId !== prev.id && blockCount <= prev.count) {
-      const cur = useUiStore.getState().ribbonTab;
+    if (!selectedId || selectedId === prev.id) return;
+    const cur = useUiStore.getState().ribbonTab;
+    if (blockCount <= prev.count) {
       if (cur === 'insert' || cur === 'arrange' || cur === 'view') setTab('format');
+      return;
+    }
+    // A text box that was just added: show its font and size, and let the
+    // author type straight away.
+    const added = useProjectStore.getState().project.slides.flatMap((sl) => sl.layers.flatMap((l) => l.blocks)).find((b) => b.id === selectedId);
+    if (added?.type === 'text' && cur === 'insert') {
+      setTab('format');
+      useUiStore.getState().setEditNewTextId(selectedId);
     }
   }, [selectedId, blockCount, setTab]);
   const collapsed = useUiStore((s) => s.ribbonCollapsed);

@@ -4082,3 +4082,10 @@ AI assistant: stops ending its replies with questions nobody asked for.
   renderer, so a course full of models does not run out of WebGL contexts.
 - Save as Storyline leaves an outlined box where a model was, with a warning,
   for now.
+
+# 0.2.98-alpha
+
+Adding a text box is quicker to use.
+
+- Insert > Text now moves the ribbon to the Format tab, so the font, size, bold, alignment and color are in front of you, and the new box opens ready to type in with its text selected. Before, you stayed on Insert and the box just sat there with a sentence about double-clicking in it.
+- A new text box starts with "Type your text here" instead of an instruction about double-clicking.
