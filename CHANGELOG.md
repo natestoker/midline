@@ -3915,3 +3915,17 @@ Morph transition. A new slide transition, Morph, in the course default and per-s
 - Reduce motion turns it off like every other transition.
 
 Not in this version: colors, text size and the slide background do not blend, and objects that are only on the old slide disappear at once instead of fading out. Slide transitions are not written to .story files (none of them are yet).
+
+# 0.2.85-alpha
+
+Screen recording. Insert > Video is now a menu with Video and Record the screen (also in command search).
+
+- The browser asks which screen, window or tab to share. Options: record your voice with the microphone, and record the sound of the tab or screen where the browser offers it. Both sounds are mixed into the one recording.
+- While recording, the dialog shows the time and the size so far. Stop from the dialog or with the browser's own Stop sharing button. A take stops by itself after 10 minutes.
+- The take is previewed before anything is added. Add to this slide puts it on the slide as an ordinary video, sized to its shape. Add and trim goes straight into Edit video. Record again throws the take away.
+- A recording made by the browser has no length in its file, so players can't show a total time or jump around in it. Midline writes the length in (WebM), so the take can be scrubbed and trimmed right away.
+- Browsers that can't record the screen (phones, tablets) get a plain message instead of a button that fails.
+
+Not in this version: Storyline's step-by-step slides (view, try and test modes built from the clicks in a recording). The recording is one video. Recordings are WebM in Chrome, Edge and Firefox, and Save as Storyline only carries MP4 video, so it leaves a recording as an outlined box and says so.
+
+Not tested: a real shared screen (the suite uses a moving canvas in place of the browser's share picker; the microphone was Chromium's fake device), tab or system sound, Firefox and Safari, and takes longer than a few seconds.
