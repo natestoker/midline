@@ -568,6 +568,65 @@ function GlossarySection() {
   );
 }
 
+// ------------------------------------------------------------------ pronunciation
+function PronunciationSection() {
+  const list = useProjectStore((s) => s.project.pronunciations) ?? [];
+  const mutate = useProjectStore((s) => s.mutate);
+  const [hearing, setHearing] = useState<string | null>(null);
+  const [heard, setHeard] = useState<{ id: string; url: string } | null>(null);
+  const [error, setError] = useState('');
+  const add = () => mutate((p) => { p.pronunciations = [...(p.pronunciations ?? []), { id: uid('pron'), word: '', sayAs: '' }]; });
+  const update = (id: string, patch: Partial<{ word: string; sayAs: string }>) =>
+    mutate((p) => { const x = p.pronunciations?.find((y) => y.id === id); if (x) Object.assign(x, patch); }, false);
+  const hear = async (id: string, sayAs: string) => {
+    setHearing(id); setError('');
+    try {
+      const { previewVoice, lastUsedVoice, lastUsedSpeed } = await import('./audioBake');
+      setHeard({ id, url: await previewVoice(lastUsedVoice(), undefined, lastUsedSpeed(), sayAs) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load the voice.');
+    } finally { setHearing(null); }
+  };
+  if (!list.length) {
+    return (
+      <Empty
+        icon="audio-lines" title="No pronunciations yet"
+        body="When the text-to-speech voice says a word wrong, spell it the way it sounds. Every narration you generate after that uses the new spelling. Captions and slide text keep the real word."
+        example={<><b>Example</b><div className="cs-ghost"><i>SCORM</i><span>skorm</span></div><div className="cs-ghost"><i>Nguyen</i><span>win</span></div><div className="cs-ghost"><i>LMS</i><span>L M S</span></div></>}
+      >
+        <button type="button" className="btn btn-accent" onClick={add}><Lucide name="plus" size={14} /> Add a word</button>
+      </Empty>
+    );
+  }
+  return (
+    <>
+      <div className="cs-toolbar">
+        <span className="cs-label">Used when you generate narration. Regenerate a slide's audio to hear a change.</span>
+        <span className="cs-toolbar-actions">
+          <button type="button" className="btn" onClick={add}><Lucide name="plus" size={14} /> Add a word</button>
+        </span>
+      </div>
+      {error && <p className="cs-note" role="alert">{error}</p>}
+      <div className="cs-list">
+        {list.map((x, i) => (
+          <div key={x.id} className="cs-item">
+            <div className="cs-item-fields cs-pron-fields">
+              <label className="cs-field"><span>Word or phrase</span><TextInput ariaLabel={`Word ${i + 1}`} value={x.word} onChange={(v) => update(x.id, { word: v })} /></label>
+              <label className="cs-field"><span>Say it as</span><TextInput ariaLabel={`Word ${i + 1} sounds like`} value={x.sayAs} onChange={(v) => update(x.id, { sayAs: v })} /></label>
+              {heard?.id === x.id && <audio src={heard.url} controls autoPlay aria-label={`How ${x.word} sounds`} />}
+            </div>
+            <button type="button" className="cs-icon-btn" aria-label={`Hear ${x.word || 'this word'}`} title="Hear it" disabled={!x.sayAs.trim() || hearing !== null}
+              onClick={() => hear(x.id, x.sayAs)}><Lucide name="volume-2" size={15} /></button>
+            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${x.word || 'this word'}`} title="Remove"
+              onClick={() => mutate((p) => { if (p.pronunciations) { p.pronunciations = p.pronunciations.filter((y) => y.id !== x.id); if (!p.pronunciations.length) delete p.pronunciations; } })}><Lucide name="trash-2" size={15} /></button>
+          </div>
+        ))}
+      </div>
+      <p className="cs-note">Whole words only, upper or lower case. Spell it with ordinary letters, or with spaces between letters to have it spelled out (L M S).</p>
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ banks
 function BanksSection() {
   const project = useProjectStore((s) => s.project);
@@ -600,6 +659,7 @@ const SECTIONS: { id: CourseSettingsSection; label: string; icon: string }[] = [
   { id: 'player', label: 'Player', icon: 'app-window' },
   { id: 'resources', label: 'Resources', icon: 'file-text' },
   { id: 'glossary', label: 'Glossary', icon: 'book-open' },
+  { id: 'pronunciation', label: 'Pronunciation', icon: 'audio-lines' },
   { id: 'banks', label: 'Question banks', icon: 'shuffle' },
   { id: 'quizzes', label: 'Quizzes', icon: 'timer' }
 ];
@@ -619,7 +679,7 @@ export function CourseSettingsDialog() {
   }, [section, setSection]);
   if (!section) return null;
   const counts: Partial<Record<CourseSettingsSection, number>> = {
-    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, banks: project.banks?.length ?? 0, quizzes: project.quizzes?.length ?? 0
+    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, pronunciation: project.pronunciations?.length ?? 0, banks: project.banks?.length ?? 0, quizzes: project.quizzes?.length ?? 0
   };
   return (
     <div className="cs-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setSection(null); }}>
@@ -645,6 +705,7 @@ export function CourseSettingsDialog() {
             {section === 'player' && <PlayerSection />}
             {section === 'resources' && <ResourcesSection />}
             {section === 'glossary' && <GlossarySection />}
+            {section === 'pronunciation' && <PronunciationSection />}
             {section === 'banks' && <BanksSection />}
             {section === 'quizzes' && <div className="cs-banks"><QuizzesEditor /></div>}
           </div>

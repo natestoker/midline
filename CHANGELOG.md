@@ -3522,3 +3522,22 @@ Essay and how many survey questions.
   survey fill-in questions (before, they became a plain text field), and
   an Essay survey question (`essayIntr`, the expected tag) becomes an essay.
   Not yet checked against a file Storyline saved.
+
+# 0.2.61-alpha
+
+Text-to-speech pronunciation.
+
+- New Course settings > Pronunciation: list words the voice says wrong and
+  spell each the way it sounds ("SCORM" as "skorm", "LMS" as "L M S").
+  Every narration generated after that reads the respelling. Captions and
+  slide text keep the real word. "Hear it" plays one respelling in the
+  voice you last used.
+- Whole words and phrases only, any case; the longest match wins, so
+  "SQL Server" and "SQL" can each have their own. Words that start or end
+  with a symbol (C#, .NET) work too.
+- The narration and audio panels say how many pronunciations apply, with a
+  link to the list. Also in Ctrl+K.
+- Kokoro has no phoneme or SSML input in the browser build, so this is a
+  respelling list rather than Storyline's IPA pronunciation editor.
+- Not tested with the real voice model (it can't be downloaded where the
+  tests run); a stand-in voice checks what text it is given.
