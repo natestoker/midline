@@ -1,7 +1,8 @@
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
-import type { TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import { cursorDataUrl } from '../blocks/cursor/glyph';
+import type { CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -1908,7 +1909,20 @@ function flatBlocks(blocks: Block[]): Block[] {
   // Groups are written as their children, moved to slide coordinates.
   return blocks.flatMap((b) => b.type === 'group'
     ? flatBlocks(((b.props as { blocks?: Block[] }).blocks ?? []).map((c) => ({ ...c, x: b.x + c.x, y: b.y + c.y, timing: c.timing ?? b.timing, ...(c.motion ?? b.motion ? { motion: c.motion ?? b.motion } : {}) })))
-    : [b]);
+    : b.type === 'cursor' ? [cursorAsPicture(b)] : [b]);
+}
+
+// A mouse pointer is written as a picture of the pointer on a straight
+// motion path from where it starts to where it ends. Storyline's own mouse
+// cursor object is not written: its XML is not known.
+function cursorAsPicture(b: Block): Block {
+  const p = b.props as unknown as CursorProps;
+  return {
+    ...b, type: 'image', name: b.name || 'Mouse pointer',
+    x: b.x + p.fromX, y: b.y + p.fromY,
+    props: { src: cursorDataUrl(p, 128), alt: b.accLabel ?? '' },
+    motion: { preset: 'line', vector: { x: -p.fromX, y: -p.fromY }, duration: Math.max(0.1, p.duration), start: b.timing?.start ?? 0, ease: 'power1.inOut' }
+  } as unknown as Block;
 }
 
 function noteXml(notes: string | undefined): string {
@@ -1920,6 +1934,8 @@ function noteXml(notes: string | undefined): string {
 async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
   let out = '';
   const blocks = flatBlocks(layer.blocks).filter((b) => !(b.type === 'audio'));
+  const hasCursor = (list: Block[]): boolean => list.some((b) => b.type === 'cursor' || (b.type === 'group' && hasCursor((b.props as { blocks?: Block[] }).blocks ?? [])));
+  if (hasCursor(layer.blocks)) warn(ctx, 'mouse pointers were saved as a picture on a straight motion path; the curve, the click ring and the click sound are left out');
   // Storyline's scrolling panel XML is not known yet, so a scrolling panel is
   // written as its items at full length, past the bottom of the box.
   for (const b of layer.blocks) {

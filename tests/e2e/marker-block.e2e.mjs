@@ -67,7 +67,8 @@ await pl.context().close();
 // ---- the editor: Insert > Marker ---------------------------------------------------
 const ed = await editorPage(browser);
 await ed.getByRole('button', { name: 'Insert', exact: true }).click().catch(() => {});
-await ed.locator('button', { hasText: /^Marker$/ }).first().click();
+await ed.locator('button', { hasText: /^Marker/ }).first().click();
+await ed.locator('.menu-item, [role="menuitem"]', { hasText: /^Marker$/ }).first().click();
 await ed.waitForTimeout(200);
 const added = await ed.evaluate(() => { const s = window.__forgeStore.getState(); return s.project.slides.flatMap((sl) => sl.layers.flatMap((l) => l.blocks)).filter((b) => b.type === 'marker').map((b) => [b.w, b.h, b.props.icon]); });
 eq('Insert > Marker adds a 40 px marker', added, [[40, 40, 'plus']]);
