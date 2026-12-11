@@ -313,9 +313,10 @@ function effectXml(a: AnimSpec): string {
     case 'wipe': case 'wipeUp': return `<wipe ${common} dir="none" wd="${side(a.direction, a.type === 'wipeUp' ? 'b' : 'l')}" />`;
     case 'grow': return `<growShrink ${common} dir="none" />`;
     case 'zoom': return `<zoom ${common} vp="shp" />`;
-    case 'spin': return `<spin ${common} amt="full" sd="clock" />`;
+    // Storyline calls the slide invalid unless these carry dir="none" too.
+    case 'spin': return `<spin ${common} dir="none" amt="full" sd="clock" />`;
     case 'bounceIn': return `<bounce ${common} />`;
-    case 'swivel': return `<swivel ${common} />`;
+    case 'swivel': return `<swivel ${common} dir="none" />`;
     default: return `<fade ${common} dir="none" />`;
   }
 }
@@ -864,13 +865,15 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const entr = animXml(split.native);
   const script = animationScript(storylineObjectId(partId(g)), b.timing, split);
   if (script) {
-    trigs += trigXml(g, { name: `Animate ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'executeJavaScript', js: script.js });
+    const fx = (l: { type: string }[]) => [...new Set(l.map((a) => a.type))].join(' + ');
+    const label = [split.scriptIn.length ? `${fx(split.scriptIn)} in` : '', split.scriptOut.length ? `${fx(split.scriptOut)} out` : ''].filter(Boolean).join(', ');
+    trigs += trigXml(g, { name: `Animate ${b.name?.trim() || 'object'}: ${label} (starts ${n(b.timing?.start ?? 0)}s)`, event: 'OnStart', action: 'executeJavaScript', js: script.js });
     keep(ctx, 'stacked entrance and exit effects, and effects Storyline has no built-in match for');
     if (script.usesWipe) warn(ctx, 'a wipe inside a stack of effects plays as a fade (the JavaScript API cannot clip an object)');
   }
   const motion = scriptedMotion(b);
   if (motion) {
-    trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0))) });
+    trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'} along its ${motion.preset ?? 'curved'} path (starts ${n(motion.start)}s)`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0)), b.timing?.start ?? 0) });
     keep(ctx, 'curved, arc, circle and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';

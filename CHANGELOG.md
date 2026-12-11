@@ -4139,3 +4139,11 @@ Save as Storyline: every trigger has a name, motion plays from the object, the s
 - Every trigger written to a .story file now has a readable name, such as "Go to the next slide when Next button is clicked." Scripted animations are named "Animate" plus the object, and motion is named "Move" plus the object.
 - A "play this motion path" trigger is now kept on the object that moves, as Storyline does it (your own trigger in a re-saved file showed this). Before, it sat on the slide, and the object showed and vanished without moving.
 - The player's seekbar is on in saved Storyline files (it was off in the shell even though each slide allowed it). A read-only or after-complete course setting is written too.
+
+# 0.2.106-alpha
+
+Save as Storyline: animations follow the seekbar, spin and swivel open, scripts are named by effect.
+
+- Scripted animations and motion paths now read the seekbar, so dragging it, going back and replaying all land every object on the right frame. Before, they ran once from the moment the trigger fired and a seek broke them. On a layer (which has its own timeline) they still run from when the layer appears.
+- Spin and swivel entrances and exits are written with dir="none", like Grow. Storyline called a slide with either one invalid without it.
+- Script triggers are named for what they do and when, such as "Animate Picture: blur + spin in (starts 7.5s)" and "Move Start along its curve path (starts 1.5s)".
