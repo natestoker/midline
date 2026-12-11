@@ -3,6 +3,7 @@ import type { ImageProps, ShapeKind } from '../../schema/types';
 import { Field, ImagePicker, SelectInput, TextInput } from '../../editor/fields';
 import { SHAPE_LABELS } from '../shape/geometry';
 import { useUiStore } from '../../state/uiStore';
+import { altTextTool } from './altTool';
 
 export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as ImageProps;
@@ -67,6 +68,7 @@ export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProp
           onChange={(v) => onUpdateProps((p: ImageProps) => { p.alt = v; })}
         />
       </Field>
+      {altTextTool.Component && <altTextTool.Component blockId={block.id} src={props.src} onAlt={(alt) => onUpdateProps((p: ImageProps) => { p.alt = alt; })} />}
     </>
   );
 }

@@ -118,6 +118,7 @@ export function isAbort(e: unknown): boolean {
 }
 
 export function explainError(e: unknown, provider: ProviderId): string {
+  if (e instanceof Error && e.name === 'AskError') return e.message;
   return explainClaudeError(e)
     ?? explainServiceError(e, providerOf(provider).name)
     ?? `Something went wrong: ${e instanceof Error ? e.message : String(e)}`;

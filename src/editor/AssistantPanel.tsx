@@ -7,6 +7,7 @@ import { listModels } from '../assistant/openai';
 import { useAssistantStore, type ChatItem } from '../state/assistantStore';
 import { useProjectStore } from '../state/projectStore';
 import { Lucide } from './lucide';
+import { useUiStore } from '../state/uiStore';
 
 // The AI Assistant: a chat in the right panel that edits the open course
 // through the AI service the author chooses, with their own key.
@@ -55,6 +56,11 @@ function Chat({ onSettings }: { onSettings: () => void }) {
         <span className="as-title">Assistant</span>
         <button className="btn btn-ghost btn-icon" onClick={newChat} disabled={items.length === 0} title="Start a new chat" aria-label="Start a new chat"><Lucide name="plus" size={14} /></button>
         <button className="btn btn-ghost btn-icon" onClick={onSettings} title="Assistant settings" aria-label="Assistant settings"><Lucide name="settings" size={14} /></button>
+      </div>
+      <div className="as-tools" role="group" aria-label="AI tools">
+        <button type="button" className="as-tool" onClick={() => useUiStore.getState().setTool('aiAlt')} title="Write a description for every picture that has none">Alt text</button>
+        <button type="button" className="as-tool" onClick={() => useUiStore.getState().setTool('aiQuiz')} title="Write quiz questions from the course's own text">Quiz questions</button>
+        <button type="button" className="as-tool" onClick={() => useUiStore.getState().setTool('translate')} title="Translate the course text into another language">Translate</button>
       </div>
       <div className="as-log" ref={logRef} role="log" aria-label="Conversation with the assistant" aria-live="polite" tabIndex={0}>
         {items.length === 0 ? (

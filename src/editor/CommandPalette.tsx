@@ -67,7 +67,9 @@ function buildCommands(): Command[] {
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
-  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF' });
+  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
+  add('Course', 'Write alt text with AI', () => ui.setTool('aiAlt'), { hint: 'A description for every picture that has none, for you to check', words: 'alt text image description accessibility screen reader ai generate' });
+  add('Course', 'Write questions with AI', () => ui.setTool('aiQuiz'), { hint: 'Questions from the course\'s own text, for you to check', words: 'quiz question generate ai assessment knowledge check' });
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
   add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
   add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });

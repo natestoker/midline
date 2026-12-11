@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 import type { Dialect, ModelReply } from './run';
+import { AskError, type AskRequest } from './askTypes';
 
 // Claude, through Anthropic's own SDK.
 
@@ -89,6 +90,40 @@ export function claudeDialect(apiKey: string, model: string): Dialect<ClaudeMsg>
       content: results.map((r) => ({ type: 'tool_result' as const, tool_use_id: r.id, content: r.content, ...(r.isError ? { is_error: true } : {}) }))
     }]
   };
+}
+
+// One question with no tools: alt text, quiz questions, a translation.
+export async function claudeAsk(apiKey: string, model: string, req: AskRequest, signal: AbortSignal): Promise<string> {
+  const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = [
+    ...(req.images ?? []).map((im) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: im.mediaType, data: im.data } })),
+    { type: 'text' as const, text: req.text }
+  ];
+  const messages: ClaudeMsg[] = [{ role: 'user', content }];
+  let reply: ClaudeReply;
+  if (hasStandIn()) {
+    reply = await window.__midlineAssistant!({ model, system: req.system, tools: [], messages: structuredClone(messages) });
+  } else {
+    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+    const create = (fallbacks: boolean) => client.beta.messages.create({
+      model,
+      max_tokens: 16000,
+      system: req.system,
+      messages,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: req.effort ?? 'medium' },
+      ...(fallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {})
+    }, { signal });
+    try {
+      reply = await create(true);
+    } catch (e) {
+      // The API may turn the fallback option down; ask again without it.
+      if (!(e instanceof Anthropic.BadRequestError)) throw e;
+      reply = await create(false);
+    }
+  }
+  if (reply.stop_reason === 'refusal') throw new AskError('refused', 'The AI declined this request.');
+  if (reply.stop_reason === 'max_tokens' || reply.stop_reason === 'model_context_window_exceeded') throw new AskError('cut', 'The answer was cut short before it finished. Try asking for less at once.');
+  return reply.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
 }
 
 export function isClaudeAbort(e: unknown): boolean {
