@@ -4,6 +4,7 @@ import type { SlideTransition } from '../schema/types';
 export const TRANSITION_OPTIONS: { value: SlideTransition; label: string }[] = [
   { value: 'none', label: 'None' },
   { value: 'fade', label: 'Fade' },
+  { value: 'morph', label: 'Morph (matching objects move)' },
   { value: 'blur', label: 'Dissolve (blur)' },
   { value: 'slide', label: 'Slide (subtle)' },
   { value: 'slideLeft', label: 'Slide from right' },

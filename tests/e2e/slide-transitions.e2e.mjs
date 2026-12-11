@@ -11,7 +11,7 @@ await ed.getByRole('button', { name: 'Course', exact: true }).click();
 await ed.locator('.cs-nav button', { hasText: 'Theme' }).click().catch(() => {});
 await ed.waitForTimeout(300);
 const options = await ed.getByLabel('Default slide transition').locator('option').evaluateAll((els) => els.map((o) => o.value));
-eq('25 choices with None', options.length, 25);
+eq('26 choices with None', options.length, 26);
 check('every new transition is in the list', NEW.every((k) => options.includes(k)), options.join(','));
 await ed.context().close();
 
