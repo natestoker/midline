@@ -3825,3 +3825,11 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - Add feedback layers on a question uses the first feedback master when the course has one. The Correct and Incorrect layers then hold only their text, placed where the marker sits.
 - A slide can't take a feedback master as its slide master. Deleting a feedback master takes it off the layers that used it. The master's settings list the slides that use it.
 - Storyline: feedback masters are not written as Storyline feedback masters. Each layer is saved with its own copy, and the report says so.
+
+# 0.2.78-alpha
+
+- AI alt text. "Alt text" on the AI Assistant tab (or "Write alt text with AI" in command search) lists every picture that has none, sends each one to the AI service you set up with the words on its slide, and shows the descriptions for you to check and change. Apply writes them to the course as one undo step. A picture the AI calls decoration is left empty and hidden from screen readers. A single picture has a Write with AI button under its Alt text field.
+- AI quiz questions. "Quiz questions" on the AI Assistant tab writes multiple choice, multiple response, true or false and fill in the blank questions from the whole course, the open slide, or text you paste in. You see every question with its answer key and pick the ones to add; each becomes a question slide at the end of the course. A question whose answer key does not match its choices is left out, and the dialog says so.
+- AI translation. File > Translate has a new part, "Or translate it with AI": type a language and the course text is translated in place, as one undo step. A translation that comes back with its formatting tags or a %variable% changed is not used; the result says how many were left for you to do by hand.
+- All three use the AI service and key you chose for the assistant. Midline still supplies none. Each dialog says what is sent and where.
+- Published courses do not carry any of the AI code.

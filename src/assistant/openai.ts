@@ -1,6 +1,7 @@
 import { SYSTEM_PROMPT } from './prompt';
 import { TOOLS } from './tools';
 import type { Dialect, ModelReply } from './run';
+import { AskError, type AskRequest } from './askTypes';
 
 // Any service that speaks the OpenAI chat format: OpenAI itself, Google
 // Gemini, OpenRouter, and local models served by Ollama or LM Studio. Plain
@@ -73,6 +74,25 @@ export function chatDialect(baseUrl: string, apiKey: string, model: string): Dia
     // One message per result here.
     results: (results) => results.map((r) => ({ role: 'tool' as const, tool_call_id: r.id, content: r.isError ? `Error: ${r.content}` : r.content }))
   };
+}
+
+// One question with no tools. Pictures go as data URLs, the way the chat
+// format carries them.
+export async function chatAsk(baseUrl: string, apiKey: string, model: string, req: AskRequest, signal: AbortSignal): Promise<string> {
+  const user = req.images?.length
+    ? [{ type: 'text', text: req.text }, ...req.images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))]
+    : req.text;
+  const res = await fetch(join(baseUrl, 'chat/completions'), {
+    method: 'POST',
+    headers: headers(apiKey),
+    signal,
+    body: JSON.stringify({ model, messages: [{ role: 'system', content: req.system }, { role: 'user', content: user }] })
+  });
+  if (!res.ok) throw await failure(res);
+  const reply = readChatReply(await res.json());
+  if (reply.end === 'refused') throw new AskError('refused', 'The AI declined this request.');
+  if (reply.end === 'cut') throw new AskError('cut', 'The answer was cut short before it finished. Try asking for less at once.');
+  return reply.texts.join('\n');
 }
 
 // The models the service offers, for the model field's suggestions.

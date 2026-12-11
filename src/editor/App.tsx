@@ -25,6 +25,13 @@ import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TranslateDialog } from './TranslateDialog';
+import { AiAltDialog, AiQuizDialog } from './AiDialogs';
+import { AltWithAi } from './AltWithAi';
+import { altTextTool } from '../blocks/image/altTool';
+
+// The player shares the block files and must not carry the AI code, so the
+// editor hands the image block its "Write with AI" button here.
+altTextTool.Component = AltWithAi;
 import { SpellingDialog } from './SpellingDialog';
 import { CourseReport } from './CourseReport';
 import { CommentsDialog } from './CommentsDialog';
@@ -235,6 +242,8 @@ export function App() {
       <ReplaceFontsDialog />
       <ShortcutsDialog />
       <TranslateDialog />
+      <AiAltDialog />
+      <AiQuizDialog />
       <SpellingDialog />
       <CourseReport />
       <CommentsDialog />

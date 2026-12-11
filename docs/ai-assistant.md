@@ -56,6 +56,32 @@ uses, so one that names a missing object, layer, slide or variable is
 refused. The first change of a turn records one undo step; later changes
 in the same turn add none.
 
+## AI tools that are not a chat
+
+Three jobs use the same service and key as the chat, each with one request
+and no tools. They are on the row of buttons at the top of the AI Assistant
+tab and in command search (Ctrl+K: "Write alt text with AI", "Write questions with AI", "Translate this course").
+
+- **Alt text.** Lists every picture with no alt text. Each picture goes to
+  the service (scaled to 1024 px at most, as a JPEG) with the words on its
+  slide, and the description comes back into a box you can change. Nothing
+  in the course changes until you choose Apply. A picture the AI calls
+  decoration is left empty and hidden from screen readers. One picture can
+  also be done from its own settings: Write with AI, under Alt text. The
+  model must be one that can read pictures.
+- **Quiz questions.** Reads the whole course, the open slide, or text you
+  paste in, and writes multiple choice, multiple response, true or false and
+  fill in the blank questions. You see each question and its answer key and
+  untick the ones you do not want; the rest become question slides at the
+  end of the course. A question whose answer key does not match its choices
+  is dropped, and the dialog says so.
+- **Translate.** In File > Translate. Type a language; the course text goes
+  out in batches and comes back in place, as one undo step. A translation
+  that comes back with its formatting tags or a %variable% changed is not
+  used, and the result says how many were left. Have a speaker of the
+  language read it before learners do. Player button labels are set in
+  Course settings and are not touched.
+
 ## Code
 
 | File | What |
@@ -66,6 +92,10 @@ in the same turn add none.
 | `src/assistant/claude.ts` | Claude's message format and SDK calls |
 | `src/assistant/openai.ts` | The OpenAI chat format, with plain `fetch` |
 | `src/assistant/client.ts` | The list of services, saved settings and keys |
+| `src/assistant/ask.ts`, `askTypes.ts` | One request with no tools (`askOnce`), and reading JSON out of a reply |
+| `src/assistant/jobs.ts` | Alt text, quiz questions and translation: the prompts and the checks on what comes back |
+| `src/state/aiJobs.ts` | Runs a job with the saved service; scales a picture for sending |
+| `src/editor/AiDialogs.tsx`, `AltWithAi.tsx` | The alt text and quiz dialogs; the button on a picture |
 | `src/state/assistantStore.ts` | The chat, and applying tools to the project store |
 | `src/editor/AssistantPanel.tsx` | The panel |
 
@@ -86,3 +116,11 @@ Claude's and Gemini's real addresses to check the request leaves the
 browser in the right shape and the refusal is explained; Claude's reply
 could not be read in the test browser because of the test machine's
 network proxy, so that path was checked with curl instead.
+
+The alt text, quiz and translation jobs were run only against the
+stand-in. No real model has described a picture, written a question or
+translated a course here, so the prompts in `jobs.ts` are untried.
+
+The block files are shared with the player, which must not carry the AI
+code. The image block gets its Write with AI button through
+`src/blocks/image/altTool.ts`, which the editor fills in at startup.
