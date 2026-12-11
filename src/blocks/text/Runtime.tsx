@@ -3,10 +3,12 @@ import type { RuntimeRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
 import { textStyle, textContentStyle } from './Canvas';
 import { buildUnits, applyTextAnim, type TextUnit } from './textAnim';
+import { useShrinkFit } from './fit';
 
 export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   const props = block.props as TextProps;
   const ref = useRef<HTMLDivElement>(null);
+  const outerRef = useRef<HTMLDivElement>(null);
   const unitsRef = useRef<TextUnit[] | null>(null);
   const anim = props.textAnim ?? 'none';
   const animated = anim !== 'none';
@@ -40,10 +42,12 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
     applyTextAnim(ref.current, anim, p, unitsRef.current);
   }, [t, anim, animated, block.timing?.start]);
 
+  useShrinkFit(outerRef, ref, props.autofit === 'shrink', [html, props.fontSize, props.fontFamily, props.columns, props.direction, props.lineHeight, block.w, block.h]);
+
   // ref points at the inner content element (normal block flow), so animated
   // word/letter spans flow inline; the outer .text-block handles valign.
   return (
-    <div className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)}>
+    <div ref={outerRef} className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)}>
       <div ref={ref} className="text-content" style={textContentStyle(props)} />
     </div>
   );

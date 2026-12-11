@@ -3559,3 +3559,25 @@ Learner text size and spacing in the player.
   1.4.12 text spacing test.
 - Both are remembered with the other choices in the menu, and both labels
   come in all seven player languages.
+
+# 0.2.63-alpha
+
+Text box options from Storyline: autofit, columns, text direction and
+right-to-left.
+
+- Autofit: "Shrink text on overflow" makes the words smaller until they fit
+  the box, in the editor and the player. "Resize box to fit text" makes the
+  box taller in the editor as you type. The default is still a fixed box.
+- Columns: 1 to 4, with the spacing between them.
+- Text direction: Horizontal, Rotate all text 90 or 270 degrees, or
+  Stacked. The box stays where it is; only the text turns.
+- Right-to-left text for Arabic and Hebrew.
+- All are under the text box's options in the inspector.
+- Save as Storyline writes right-to-left (rtl), Rotate 90 and 270 (textDir)
+  and Resize box (autoFit="resize"). Storyline's attributes for shrink,
+  stacked text and columns aren't known yet, so those are listed in the
+  report and saved as a fixed box, horizontal text and one column.
+- Open Storyline reads right-to-left text. Sideways text still comes in as
+  a turned box, as before.
+- A learner who picks a bigger text size in the player gets a scrolling box
+  instead of shrunk text.

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
 import { ensureFont, fontStack, substituteFont, weightFromName } from '../../shared/fonts';
 import { getMathRenderer } from '../../shared/mathHook';
+import { useShrinkFit } from './fit';
+import { useProjectStore } from '../../state/projectStore';
 
 // Inline rich text via contentEditable with a small formatting toolbar.
 // Double-click to edit; a floating toolbar offers bold/italic/underline,
@@ -33,7 +35,15 @@ export function textStyle(props: TextProps): CSSProperties {
     // than the box: without it, flex centering/end-alignment pushes the first
     // line up out of view (top "pushed down", bottom "pushed up") once the
     // box is too short. safe falls back to flex-start in that overflow case.
-    justifyContent: valign === 'top' ? 'flex-start' : valign === 'bottom' ? 'safe flex-end' : 'safe center'
+    justifyContent: valign === 'top' ? 'flex-start' : valign === 'bottom' ? 'safe flex-end' : 'safe center',
+    // Sideways and stacked text: the box keeps its place and size; the
+    // lines run top to bottom. Rotate 270 is the 90 one turned over.
+    ...(props.direction ? {
+      writingMode: 'vertical-rl' as const,
+      ...(props.direction === 'stacked' ? { textOrientation: 'upright' as const } : {}),
+      ...(props.direction === 'rot270' ? { transform: 'rotate(180deg)' } : {})
+    } : {}),
+    ...(props.rtl ? { direction: 'rtl' as const } : {})
   };
 }
 
@@ -46,7 +56,8 @@ export function textContentStyle(props: TextProps): CSSProperties {
     fontWeight: props.fontWeight ?? (props.bold ? 700 : (props.fontFamily ? weightFromName(props.fontFamily) ?? undefined : undefined)),
     fontFamily: props.fontFamily ? fontStack(props.fontFamily) : undefined,
     textAlign: props.align,
-    width: '100%',
+    ...(props.direction ? { height: '100%' } : { width: '100%' }),
+    ...(props.columns && props.columns > 1 ? { columnCount: props.columns, columnGap: props.columnGap ?? 24 } : {}),
     lineHeight: props.lineHeight ?? 1.35,
     letterSpacing: props.letterSpacing ? `${props.letterSpacing}px` : undefined,
     paddingTop: props.inset?.top || undefined,
@@ -88,6 +99,24 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
   // The format <select> steals focus when opened, collapsing the live
   // selection, so we restore this range before applying formatBlock.
   const savedRange = useRef<Range | null>(null);
+  // Autofit: shrink the words to the box, or grow the box to the words.
+  const viewOuter = useRef<HTMLDivElement>(null);
+  const viewInner = useRef<HTMLDivElement>(null);
+  const fitDeps = [editing, props.html, props.fontSize, props.fontFamily, props.columns, props.direction, props.lineHeight, props.inset, block.w, block.h];
+  useShrinkFit(viewOuter, viewInner, props.autofit === 'shrink' && !editing, fitDeps);
+  useLayoutEffect(() => {
+    if (props.autofit !== 'grow' || editing || props.direction) return;
+    const o = viewOuter.current, i = viewInner.current;
+    if (!o || !i) return;
+    const run = () => {
+      const pad = parseFloat(getComputedStyle(o).paddingTop) + parseFloat(getComputedStyle(o).paddingBottom);
+      const need = Math.ceil(i.getBoundingClientRect().height / (o.getBoundingClientRect().height / o.offsetHeight || 1) + pad);
+      if (need > 0 && Math.abs(need - block.h) > 1) useProjectStore.getState().updateBlock(block.id, (b) => { b.h = need; }, false);
+    };
+    run();
+    document.fonts?.ready.then(run).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, fitDeps);
   // Equation popover: LaTeX in, MathML out (editor only, see mathHook).
   const mathRender = getMathRenderer();
   const [math, setMath] = useState<{ latex: string; display: boolean; target: HTMLElement | null } | null>(null);
@@ -258,12 +287,13 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
 
   return (
     <div
+      ref={viewOuter}
       className="text-block"
       data-theme-font={props.fontFamily ? undefined : ''}
       style={textStyle(props)}
       onDoubleClick={() => setEditing(true)}
     >
-      <div className="text-content" style={textContentStyle(props)} dangerouslySetInnerHTML={{ __html: props.html }} />
+      <div ref={viewInner} className="text-content" style={textContentStyle(props)} dangerouslySetInnerHTML={{ __html: props.html }} />
     </div>
   );
 }
