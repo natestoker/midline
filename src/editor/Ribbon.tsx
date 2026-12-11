@@ -6,17 +6,38 @@ import { RibbonInsert } from './ribbon/RibbonInsert';
 import { RibbonFormat } from './ribbon/RibbonFormat';
 import { RibbonAnimations } from './ribbon/RibbonAnimations';
 import { RibbonView } from './ribbon/RibbonView';
+import { RibbonObject } from './ribbon/RibbonObject';
+import { selectedIds, useProjectStore } from '../state/projectStore';
 
-const TABS: { id: RibbonTab; label: string }[] = [
+const TABS: { id: RibbonTab; label: string; contextual?: boolean }[] = [
   { id: 'insert', label: 'Insert' },
   { id: 'arrange', label: 'Arrange' },
   { id: 'animate', label: 'Animate' },
-  { id: 'view', label: 'View' }
+  { id: 'view', label: 'View' },
+  // Shows only while one object is selected.
+  { id: 'format', label: 'Format', contextual: true }
 ];
 
 export function Ribbon({ saveState }: { saveState: SaveState }) {
-  const activeTab = useUiStore((s) => s.ribbonTab);
+  const storedTab = useUiStore((s) => s.ribbonTab);
   const setTab = useUiStore((s) => s.setRibbonTab);
+  // The Format tab belongs to a single selected object.
+  const selectedId = useProjectStore((s) => { const ids = selectedIds(s.selection); return ids.length === 1 ? ids[0] : null; });
+  const blockCount = useProjectStore((s) => s.project.slides.reduce((n, sl) => n + sl.layers.reduce((m, l) => m + l.blocks.length, 0), 0));
+  const hasObject = selectedId !== null;
+  const activeTab: RibbonTab = storedTab === 'format' && !hasObject ? 'arrange' : storedTab;
+  // Clicking an object that was already on the slide opens its Format tab.
+  // Not when the selection came from adding an object (the author is still
+  // on Insert), and not from Animate, where they are working on that object.
+  const seen = useRef({ id: null as string | null, count: blockCount });
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = { id: selectedId, count: blockCount };
+    if (selectedId && selectedId !== prev.id && blockCount <= prev.count) {
+      const cur = useUiStore.getState().ribbonTab;
+      if (cur === 'insert' || cur === 'arrange' || cur === 'view') setTab('format');
+    }
+  }, [selectedId, blockCount, setTab]);
   const collapsed = useUiStore((s) => s.ribbonCollapsed);
   const toggleCollapsed = useUiStore((s) => s.toggleRibbonCollapsed);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -56,10 +77,10 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
 
       {/* Tab headers; clicking a tab while collapsed re-expands the shelf */}
       <div className="ribbon-tabs">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => !tab.contextual || hasObject).map((tab) => (
           <button
             key={tab.id}
-            className={`ribbon-tab ${activeTab === tab.id ? 'active' : ''}`}
+            className={`ribbon-tab ${tab.contextual ? 'contextual ' : ''}${activeTab === tab.id ? 'active' : ''}`}
             onClick={() => {
               setTab(tab.id);
               if (collapsed) toggleCollapsed();
@@ -88,6 +109,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
             {activeTab === 'arrange' && <RibbonFormat />}
             {activeTab === 'animate' && <RibbonAnimations />}
             {activeTab === 'view' && <RibbonView />}
+            {activeTab === 'format' && <RibbonObject />}
           </div>
           {overflow && (
             <button className="ribbon-more" aria-expanded={moreOpen} title="Show the commands that don't fit" onClick={() => setMoreOpen((v) => !v)}>
