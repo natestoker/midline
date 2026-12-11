@@ -33,6 +33,10 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
     if (props.survey) {
       setResult(true);
       const n = parseNumber(value);
+      if (props.essay && !props.numeric) {
+        runtime.reportSurvey(block.id, value.trim(), { kind: 'long-fill-in', description: props.question, learner: value.trim() });
+        return;
+      }
       runtime.reportSurvey(block.id, value.trim(), props.numeric && Number.isFinite(n)
         ? { kind: 'numeric', description: props.question, learner: String(n), min: null, max: null }
         : { kind: 'fill-in', description: props.question, learner: value.trim(), correct: [] });
@@ -129,6 +133,24 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
           </span>
         ))}
       </p>
+      {props.essay && props.survey && !props.numeric ? (
+        <div className="fb-essay">
+          <textarea
+            className="fb-input fb-essay-input"
+            aria-label="Your answer"
+            value={value}
+            rows={5}
+            maxLength={4000}
+            placeholder="Type your answer"
+            disabled={locked}
+            onChange={(e) => { setValue(e.target.value); if (result !== null) setResult(null); }}
+          />
+          <div className="fb-row">
+            <span className="fb-essay-count" aria-hidden="true">{value.length} / 4000</span>
+            <button className="fb-check" onClick={check} disabled={!value.trim() || result === true}>Submit</button>
+          </div>
+        </div>
+      ) : (
       <div className="fb-row">
         <input
           className="fb-input"
@@ -142,6 +164,7 @@ export function FillBlankRuntime({ block, runtime }: RuntimeRendererProps) {
         />
         {(result !== true || props.survey) && !locked && <button className="fb-check" onClick={check} disabled={!value.trim() || (props.survey && result === true)}>{props.survey ? 'Submit' : 'Check'}</button>}
       </div>
+      )}
       {result !== null && props.survey && <p className="fb-feedback survey" role="status">{props.feedbackCorrect || 'Thanks, your answer was recorded.'}</p>}
       {result !== null && !props.survey && (
         <p className={`fb-feedback ${result ? 'correct' : 'incorrect'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={result ? props.feedbackCorrect : props.feedbackIncorrect}>

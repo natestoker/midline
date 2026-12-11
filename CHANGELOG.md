@@ -3505,3 +3505,20 @@ Captions from speech.
   list works and hasn't been checked on a file Storyline saved. Saving
   writes a blended quiz as one quiz over all its questions (the same score)
   and says so in the report.
+
+# 0.2.60-alpha
+
+Essay and how many survey questions.
+
+- Insert > Survey has Essay and How many. An essay is a fill-in survey
+  question with a large box (up to 4,000 characters, with a count); Enter
+  starts a new line. Any fill-in survey can be turned into an essay with
+  the new "Essay" box in its properties. How many is a number survey
+  question that accepts any number.
+- SCORM 2004, xAPI and cmi5 get an essay as a neutral `long-fill-in`
+  interaction with the whole answer. SCORM 1.2 has no such type, so it gets
+  `fill-in`, cut to 255 characters.
+- Opening a .story: Short Answer and How Many survey questions now become
+  survey fill-in questions (before, they became a plain text field), and
+  an Essay survey question (`essayIntr`, the expected tag) becomes an essay.
+  Not yet checked against a file Storyline saved.

@@ -65,8 +65,11 @@ export function FillBlankProperties({ block, onUpdateProps }: PropertiesRenderer
           )}
         </>
       )}
-      <CheckboxInput label="Survey question (not scored)" checked={props.survey ?? false} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.survey = v || undefined; })} />
-      {props.survey && <p className="hint">Any answer is accepted and recorded, not scored (short answer, or how many with a number).</p>}
+      <CheckboxInput label="Survey question (not scored)" checked={props.survey ?? false} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.survey = v || undefined; if (!v) delete p.essay; })} />
+      {props.survey && !props.numeric && !props.wordBank && (
+        <CheckboxInput label="Essay (a large box for a long answer)" checked={props.essay ?? false} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.essay = v || undefined; })} />
+      )}
+      {props.survey && <p className="hint">Any answer is accepted and recorded, not scored (short answer, essay, or how many with a number).</p>}
       {!props.survey && <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.maxAttempts = v; })} />}
       <Field label="Font size">
         <NumberInput value={props.fontSize} min={10} max={72} onChange={(v) => onUpdateProps((p: FillBlankProps) => { p.fontSize = v; })} />

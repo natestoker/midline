@@ -15,7 +15,12 @@ export function FillBlankCanvas({ block }: CanvasRendererProps) {
           </span>
         ))}
       </p>
-      {props.wordBank && !props.numeric ? (
+      {props.survey && props.essay && !props.numeric ? (
+        <div className="fb-essay">
+          <textarea className="fb-input fb-essay-input" disabled placeholder="Type your answer" rows={5} />
+          <div className="fb-row"><span className="fb-essay-count">0 / 4000</span><button className="fb-check" disabled>Submit</button></div>
+        </div>
+      ) : props.wordBank && !props.numeric ? (
         <div className="fb-bank">{bankWords(props).map((w) => <span key={w} className="fb-bank-word">{w}</span>)}</div>
       ) : (
         <div className="fb-row">

@@ -1,4 +1,4 @@
-import { makeDial, makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
+import { makeDial, makeEssay, makeHowMany, makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -263,6 +263,8 @@ export function RibbonInsert() {
             <MBtn icon="scenario" label="Scenario" onClick={() => addBlock('scenario')} />
             <MenuBtn icon="survey" label="Survey" items={[
               { label: 'Survey question', onClick: () => addBlock('multipleChoice', makeSurvey) },
+              { label: 'Essay', onClick: () => addBlock('fillBlank', makeEssay) },
+              { label: 'How many', onClick: () => addBlock('fillBlank', makeHowMany) },
               { label: 'Likert scale', onClick: () => addBlock('likert') }
             ]} />
           </div>

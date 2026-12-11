@@ -11,7 +11,7 @@ import type { InteractionDetail } from './adapter';
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyz';
 export const idOf = (i: number): string => ID_CHARS[i];
 
-export type WireKind = 'choice' | 'fill-in' | 'matching' | 'sequencing' | 'numeric' | 'likert' | 'other';
+export type WireKind = 'choice' | 'fill-in' | 'long-fill-in' | 'matching' | 'sequencing' | 'numeric' | 'likert' | 'other';
 
 export interface WireInteraction {
   kind: WireKind;
@@ -81,6 +81,10 @@ export function toWire(d: InteractionDetail, syntax: 'scorm12' | 'delimited'): W
       }
       return { kind: 'numeric', response: d.learner, correct };
     }
+    case 'long-fill-in':
+      // SCORM 1.2 has no long-fill-in; its fill-in holds 255 characters,
+      // which the adapter clips to.
+      return { kind: syntax === 'scorm12' ? 'fill-in' : 'long-fill-in', response: d.learner, correct: [] };
     case 'likert':
       return { kind: 'likert', response: d.learner >= 0 ? idOf(d.learner) : '', correct: [] };
     default:

@@ -307,6 +307,9 @@ export interface FillBlankProps {
   // A survey question (short answer, or how many with numeric): any answer
   // is accepted and recorded, not scored.
   survey?: boolean;
+  // With survey: an essay, a large box for a long answer (Storyline's Essay
+  // survey question). Sent to the LMS as long-fill-in.
+  essay?: boolean;
 }
 
 export type NumericOp = 'eq' | 'ne' | 'between' | 'gt' | 'gte' | 'lt' | 'lte';
