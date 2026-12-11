@@ -12,7 +12,7 @@ import { Section } from './Section';
 import { FocusOrderSection } from './FocusOrderSection';
 import { QuestionSection } from './QuestionSection';
 import { CaptionsSection } from './CaptionsSection';
-import { masterSlides, masterUseCount, realSlides } from '../engine/masters';
+import { isFeedbackMaster, masterUseCount, masterUsers, realSlides, slideMasters } from '../engine/masters';
 
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
@@ -28,7 +28,7 @@ export function SlideProperties() {
   const mutate = useProjectStore((s) => s.mutate);
   const allSlides = useProjectStore((s) => s.project.slides);
   const project = useProjectStore((s) => s.project);
-  const masters = masterSlides(project);
+  const masters = slideMasters(project);
   const [audioOpen, setAudioOpen] = useState(false);
 
   if (!slide) return null;
@@ -72,7 +72,12 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.name = v; })}
               />
             </Field>
-            {slide.master ? (
+            {isFeedbackMaster(slide) ? (
+              <p className="hint" data-master-note>
+                This is a feedback master: the shared look of feedback layers. A layer that uses it shows these objects under its own. The text box named "Feedback text" only marks where each layer's words go and is not shown. "Hide layer: Base layer" on a button here closes whichever layer is showing it.
+                {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No layer uses it yet: pick it in a layer\'s options, or add feedback layers to a question.'; })()}
+              </p>
+            ) : slide.master ? (
               <p className="hint" data-master-note>
                 This is a slide master. Its objects, background and triggers show on every slide that uses it, under the slide's own objects.
                 {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No slide uses it yet: open a slide and pick it under Master.'; })()}
@@ -80,7 +85,7 @@ export function SlideProperties() {
             ) : null}
             {slide.master && masterUseCount(project, slide.id) > 0 && (
               <div className="master-users" aria-label="Slides that use this master" role="group">
-                {realSlides(project).map((x, i) => x.masterId === slide.id && (
+                {realSlides(project).map((x, i) => masterUsers(project, slide.id).includes(x) && (
                   <button key={x.id} type="button" className="btn btn-ghost" title="Go to this slide"
                     onClick={() => useProjectStore.getState().select({ slideId: x.id, layerId: x.layers[0].id, blockId: null, blockIds: [] })}>
                     {i + 1}. {x.name}

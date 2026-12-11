@@ -138,6 +138,8 @@ Midline's own slide masters are not written as Storyline masters yet: each
 slide is saved with its own copy of its master's objects, and the report
 says so. Opening a .story likewise copies master and layout artwork onto
 each slide.
+Feedback masters are handled the same way: each feedback layer is saved
+with its own copy of the master's panel and button.
 
 **Status.** Checked by opening test files in Storyline 360 (3.130): slides,
 text, shapes, notes, variables, layers, and click, hover, key-press and

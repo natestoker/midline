@@ -5,7 +5,7 @@ import {
   outerTagOf, reassignBlockIds, setOuterTag, uid
 } from '../schema/factory';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
-import { keepMastersLast, masterSlides, realSlides } from '../engine/masters';
+import { FEEDBACK_SLOT_NAME, feedbackMasters, keepMastersLast, realSlides, slideMasters } from '../engine/masters';
 
 // History design note (open question #1 from the brief):
 // snapshot history behind a single record() gate. Every user-visible mutation
@@ -90,6 +90,7 @@ interface ProjectStore {
   deleteTextStyle: (styleId: string) => void;
   addSlide: () => void;
   addMaster: () => void;
+  addFeedbackMaster: () => void;
   duplicateSlide: (slideId: string) => void;
   saveSlideAsTemplate: (slideId: string, name: string) => void;
   addSlideFromTemplate: (templateId: string) => void;
@@ -288,8 +289,35 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   // A blank slide master (see engine/masters.ts). Slides pick it in the
   // Slide inspector.
   addMaster: () => {
-    const slide = createSlide(`Master ${masterSlides(get().project).length + 1}`);
+    const slide = createSlide(`Master ${slideMasters(get().project).length + 1}`);
     slide.master = true;
+    get().mutate((p) => { p.slides.push(slide); });
+    get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+  },
+
+  // A feedback master: the shared look of feedback layers. It starts with a
+  // panel, a marker for where each layer's words go, and a Close button
+  // that hides whichever layer is showing it.
+  addFeedbackMaster: () => {
+    const project = get().project;
+    const like = realSlides(project)[0];
+    const slide = createSlide(`Feedback master ${feedbackMasters(project).length + 1}`);
+    slide.master = true;
+    slide.masterKind = 'feedback';
+    if (like) { slide.width = like.width; slide.height = like.height; }
+    const w = Math.min(560, slide.width - 80), h = 240;
+    const x = Math.round((slide.width - w) / 2), y = Math.round((slide.height - h) / 2);
+    const panel = createBlock('shape', x, y);
+    Object.assign(panel, { w, h, name: 'Feedback panel', aria: 'exclude' });
+    panel.props = { kind: 'rectangle', fill: '#ffffff', borderColor: '#1f3a2c', borderWidth: 2, cornerRadius: 12 } as Block['props'];
+    const slot = createBlock('text', x + 28, y + 28);
+    Object.assign(slot, { w: w - 56, h: 110, name: FEEDBACK_SLOT_NAME });
+    slot.props = { ...(slot.props as TextProps), html: '<p><strong>Feedback</strong></p><p>Each layer\'s own text goes here.</p>', fontSize: 22, align: 'left' } as Block['props'];
+    const btn = createBlock('button', x + 28, y + h - 76);
+    Object.assign(btn, { w: 180, h: 48, name: 'Close' });
+    btn.props = { ...(btn.props as object), label: 'Close', variant: 'solid', fontSize: 18 } as Block['props'];
+    slide.layers[0].blocks = [panel, slot, btn];
+    slide.triggers = [{ id: uid('trg'), event: 'onClick', sourceBlockId: btn.id, conditions: [], actions: [{ type: 'hideLayer', layerId: slide.layers[0].id }] }];
     get().mutate((p) => { p.slides.push(slide); });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
   },
@@ -359,7 +387,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       pinScenes(p);
       p.slides = p.slides.filter((s) => s.id !== slideId);
       // Slides that used a deleted master go back to having none.
-      if (target.master) for (const s of p.slides) if (s.masterId === slideId) delete s.masterId;
+      if (target.master) for (const s of p.slides) {
+        if (s.masterId === slideId) delete s.masterId;
+        for (const l of s.layers) if (l.masterId === slideId) delete l.masterId;
+      }
       pruneScenes(p);
     });
     if (selection.slideId === slideId) {

@@ -4,7 +4,7 @@ import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
 import { Lucide } from './lucide';
-import { masterSlides, realSlides } from '../engine/masters';
+import { isFeedbackMaster, masterSlides, masterUsers, realSlides } from '../engine/masters';
 import { addScene, adoptNeighbourScene, pinScenes, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
 
 // Thumbnail: a scaled-down render of the real slide (see SlidePreview).
@@ -26,6 +26,7 @@ export function SlidesPanel() {
   const select = useProjectStore((s) => s.select);
   const addSlide = useProjectStore((s) => s.addSlide);
   const addMaster = useProjectStore((s) => s.addMaster);
+  const addFeedbackMaster = useProjectStore((s) => s.addFeedbackMaster);
   const deleteSlide = useProjectStore((s) => s.deleteSlide);
   const duplicateSlide = useProjectStore((s) => s.duplicateSlide);
   const saveSlideAsTemplate = useProjectStore((s) => s.saveSlideAsTemplate);
@@ -114,7 +115,7 @@ export function SlidesPanel() {
                 if (!slide.master) startSlideDrag(e, slide.id, i);
               }}
             >
-              <SlideThumb slide={slide} index={i} label={slide.master ? 'M' : undefined} />
+              <SlideThumb slide={slide} index={i} label={isFeedbackMaster(slide) ? 'F' : slide.master ? 'M' : undefined} />
               <div className="slide-caption-row">
                 {renamingId === slide.id ? (
                   <input
@@ -140,10 +141,10 @@ export function SlidesPanel() {
                 })()}
                 {slide.master && (() => {
                   // Which slides use it, like Storyline's "find where a layout is used".
-                  const users = real.filter((x) => x.masterId === slide.id);
+                  const users = masterUsers(project, slide.id);
                   const n = users.length;
                   const where = users.map((x) => `${real.indexOf(x) + 1}. ${x.name}`).join(', ');
-                  return <span className="template-usage" title={n ? `Used by ${where}` : 'No slide uses this master yet. Pick it under Slide, Master.'}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
+                  return <span className="template-usage" title={n ? `Used by ${where}` : (isFeedbackMaster(slide) ? 'No layer uses this feedback master yet. Pick it in a layer\'s options.' : 'No slide uses this master yet. Pick it under Slide, Master.')}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
                 })()}
                 {active && (
                   <div className="slide-actions" onClick={(e) => e.stopPropagation()}>
@@ -220,6 +221,7 @@ export function SlidesPanel() {
             <span className="masters-name">Masters</span>
             {masters.length > 0 && <span className="masters-count">{masters.length}</span>}
             <button className="btn btn-ghost btn-icon" title="New master: objects on it show on every slide that uses it" aria-label="New master" onClick={addMaster}><Lucide name="plus" size={13} /></button>
+            <button className="btn btn-ghost btn-icon" title="New feedback master: the shared look of Correct, Incorrect and other feedback layers" aria-label="New feedback master" onClick={addFeedbackMaster}><Lucide name="message-square" size={13} /></button>
           </div>
           {masters.map(item)}
         </div>

@@ -2247,7 +2247,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
-  if (input !== authored && authored.slides.some((x) => !x.master && x.masterId)) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
+  if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
     ctx.slideG.set(s.id, guid());
     if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());

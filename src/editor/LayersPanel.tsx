@@ -3,6 +3,7 @@ import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
 import type { Layer } from '../schema/types';
+import { feedbackMasters } from '../engine/masters';
 
 // Storyline's layer properties, as small switches beside "default" and "modal".
 const LAYER_OPTIONS: { key: 'hideOthers' | 'hideBase' | 'blockBase'; label: string; title: string }[] = [
@@ -20,6 +21,8 @@ export function LayersPanel() {
   const duplicateLayer = useProjectStore((s) => s.duplicateLayer);
   const moveLayer = useProjectStore((s) => s.moveLayer);
   const mutate = useProjectStore((s) => s.mutate);
+  const project = useProjectStore((s) => s.project);
+  const fbMasters = feedbackMasters(project);
   const hiddenLayerIds = useUiStore((s) => s.hiddenLayerIds);
   const toggleLayerHidden = useUiStore((s) => s.toggleLayerHidden);
   const layersCollapsed = useUiStore((s) => s.layersCollapsed);
@@ -285,6 +288,20 @@ export function LayersPanel() {
                         <span>{o.label}</span>
                       </label>
                     ))}
+                  {fbMasters.length > 0 && (
+                    <label className="layer-master" title="Show a feedback master's objects under this layer's own">
+                      <span>feedback master</span>
+                      <select
+                        className="input"
+                        aria-label={`Feedback master for ${layer.name}`}
+                        value={fbMasters.some((m) => m.id === layer.masterId) ? layer.masterId : ''}
+                        onChange={(e) => setLayerProp(layer.id, (l) => { if (e.target.value) l.masterId = e.target.value; else delete l.masterId; })}
+                      >
+                        <option value="">None</option>
+                        {fbMasters.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {layer.timeline && (
                     <>
                       <label className="checkbox tiny" title="When the layer is shown again, pick its timeline up where it stopped instead of starting over">

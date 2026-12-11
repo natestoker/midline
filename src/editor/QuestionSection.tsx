@@ -8,6 +8,7 @@ import { createBlock, createLayer, uid } from '../schema/factory';
 import { QUESTION_KINDS, keyLabel, isAnswerKey, questionOf, questionProblems } from '../engine/slideQuestion';
 import { CheckboxInput, Field, SelectInput, TextArea } from './fields';
 import { Section } from './Section';
+import { feedbackMasters, feedbackSlot } from '../engine/masters';
 
 const ATTEMPT_OPTIONS = [
   { value: '', label: 'Course setting' }, { value: '0', label: 'Unlimited' },
@@ -34,6 +35,22 @@ function feedbackLayer(slide: Slide, name: string, text: string, ok: boolean): {
   layer.blocks.push(panel, msg, btn);
   const trigger = { id: uid('trg'), event: 'onClick' as const, sourceBlockId: btn.id, conditions: [], actions: [ok ? { type: 'nextSlide' as const } : { type: 'hideLayer' as const, layerId: layer.id }] };
   return { layer, trigger };
+}
+
+// With a feedback master the layer only carries its own words, placed where
+// the master's "Feedback text" marker sits. The panel and the button come
+// from the master.
+function masteredFeedbackLayer(master: Slide, name: string, text: string): Layer {
+  const layer = createLayer(name);
+  layer.modal = true;
+  layer.masterId = master.id;
+  const slot = feedbackSlot(master);
+  const msg = createBlock('text', slot?.x ?? 80, slot?.y ?? 80);
+  Object.assign(msg, { w: slot?.w ?? 400, h: slot?.h ?? 110, name: `${name} text` });
+  const like = (slot?.props ?? {}) as Record<string, unknown>;
+  msg.props = { ...like, html: `<p><strong>${name}</strong></p><p>${text}</p>` } as Block['props'];
+  layer.blocks.push(msg);
+  return layer;
 }
 
 const SNAP_OPTIONS = [
@@ -129,6 +146,12 @@ export function QuestionSection({ slide }: { slide: Slide }) {
     const s = p.slides.find((x) => x.id === slide.id);
     if (!s?.question) return;
     const has = (id?: string) => Boolean(id && s.layers.some((l) => l.id === id));
+    const fm = feedbackMasters(p)[0];
+    if (fm) {
+      if (!has(s.question.correctLayerId)) { const l = masteredFeedbackLayer(fm, 'Correct', 'That is right.'); s.layers.push(l); s.question.correctLayerId = l.id; }
+      if (!has(s.question.incorrectLayerId)) { const l = masteredFeedbackLayer(fm, 'Incorrect', 'That is not right.'); s.layers.push(l); s.question.incorrectLayerId = l.id; }
+      return;
+    }
     if (!has(s.question.correctLayerId)) {
       const f = feedbackLayer(s, 'Correct', 'That is right.', true);
       s.layers.push(f.layer); s.triggers.push(f.trigger); s.question.correctLayerId = f.layer.id;

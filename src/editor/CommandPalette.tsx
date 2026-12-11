@@ -41,6 +41,7 @@ function buildCommands(): Command[] {
   add('Insert', 'Insert dial', () => { ui.setRibbonTab('insert'); ps.addBlock('slider', makeDial); }, { words: 'dial knob rotate turn slider' });
   add('Slides', 'Add a slide', () => ps.addSlide());
   add('Slides', 'Add a slide master', () => ps.addMaster(), { words: 'master layout background logo every slide template' });
+  add('Slides', 'Add a feedback master', () => ps.addFeedbackMaster(), { words: 'feedback master correct incorrect try again layer look shared' });
   add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
   ps.project.slides.forEach((s, i) =>
     add('Go to slide', s.master ? `Master: ${s.name || 'Untitled'}` : `Slide ${i + 1}: ${s.name || 'Untitled'}`, () => ps.select({ slideId: s.id, layerId: s.layers[0].id, blockId: null, blockIds: [] })));

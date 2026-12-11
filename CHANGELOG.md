@@ -3816,3 +3816,12 @@ An AI Assistant that edits the course, on the AI service each author chooses.
   for them isn't known.
 - The mouse pointer now follows the player's own Reduce motion switch as
   well as the system setting.
+
+# 0.2.77-alpha
+
+- Feedback masters. A feedback master holds the shared look of feedback layers: a panel, a Close button and a marker text box named "Feedback text" that shows where each layer's own words go. Make one with the new button beside New master in the slides panel, or "Add a feedback master" in command search.
+- Any layer other than the base layer can use one: pick it under "feedback master" in the Layers panel. The master's objects are drawn under the layer's own, on the stage, in thumbnails and in the player. Change the master and every layer that uses it changes.
+- A Close button on the master that hides the master's base layer closes whichever feedback layer is showing it.
+- Add feedback layers on a question uses the first feedback master when the course has one. The Correct and Incorrect layers then hold only their text, placed where the marker sits.
+- A slide can't take a feedback master as its slide master. Deleting a feedback master takes it off the layers that used it. The master's settings list the slides that use it.
+- Storyline: feedback masters are not written as Storyline feedback masters. Each layer is saved with its own copy, and the report says so.
