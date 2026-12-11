@@ -5140,6 +5140,16 @@ label.cs-line { cursor: default; }
 .tr-ai-row { display: flex; gap: var(--sp-2); align-items: center; }
 .tr-ai-row label { font-size: var(--fs-sm); color: var(--text); white-space: nowrap; }
 .tr-ai-row .input { flex: 1; min-width: 0; }
+.tl-sync { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
+.sync-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text-soft); }
+.sync-table th, .sync-table td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+.sync-table thead th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.sync-table tbody th { color: var(--text); font-weight: 600; }
+.sync-table tr.same td, .sync-table tr.same th { color: var(--muted); }
+.sync-heard { font-style: italic; }
+.sync-missed { font-size: var(--fs-sm); color: var(--text-soft); }
+.sync-missed summary { cursor: pointer; }
+.sync-missed ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
 .alt-ai { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .alt-ai-note { font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.4; }
 .as-idea { text-align: left; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel-2); color: var(--text); font: 400 var(--fs-md)/1.4 var(--content); cursor: pointer; }

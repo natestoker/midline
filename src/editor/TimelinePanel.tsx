@@ -647,6 +647,13 @@ export function TimelinePanel({ maxHeight, onCollapse }: { maxHeight?: number; o
         >
           <Lucide name="flag" size={14} />
         </button>
+        <button
+          className="btn btn-ghost tl-sync"
+          title="Sync to narration: start each object when the narration says its words (needs captions on the slide)"
+          onClick={() => useUiStore.getState().setTool('syncNarration')}
+        >
+          <Lucide name="audio-lines" size={14} /> Sync
+        </button>
         <label className="timeline-length" title="How many seconds this slide's timeline runs">
           Length (s)
           <input
