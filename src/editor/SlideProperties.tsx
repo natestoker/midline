@@ -9,6 +9,7 @@ import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { Section } from './Section';
+import { useUiStore } from '../state/uiStore';
 import { FocusOrderSection } from './FocusOrderSection';
 import { QuestionSection } from './QuestionSection';
 import { CaptionsSection } from './CaptionsSection';
@@ -305,6 +306,7 @@ export function SlideProperties() {
               <span className="text-xs">Narration</span>
             </button>
             {slide.timeline?.narrationSrc && <span className="hint" style={{ fontSize: 10 }}>Narration set</span>}
+            {slide.timeline?.narrationSrc && <button type="button" className="btn" title="Change the narration's volume, cut rumble and quiet the background" onClick={() => useUiStore.getState().setTool('audioEditNarration')}>Edit audio</button>}
           </div>
         </div>
       </Section>}

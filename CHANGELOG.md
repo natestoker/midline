@@ -3840,3 +3840,15 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - You see the plan before anything moves: each object, where it starts now, where it will start, and the caption line it matched. Untick any to leave alone. Objects the narration never names, objects with no words and locked objects are listed apart and not touched.
 - Words said in the first second and a half keep the object at the start. An object with no entrance animation gets a short fade (a switch turns that off). The move is one undo step.
 - A slide with no captions says so and points to Captions in the Slide inspector.
+
+# 0.2.80-alpha
+
+Audio editor: volume and cleanup.
+
+- New Edit audio dialog for an audio block (Properties > Edit audio) and for a slide's narration (Slide inspector, beside "Narration set", or Ctrl+K "Edit this slide's narration audio").
+- Volume from 0 to 400 percent, with "Loudest without distortion", which raises the clip until its peak sits just under full level.
+- Cleanup: trim silence at the start and end (narration trims the end only, so timing does not shift), cut low rumble, and quiet the background between words.
+- Fade in and fade out, a waveform that shows the result, and Listen before saving.
+- Save writes a new MP3 into the project as one undo step. Trimming the start of an audio block moves its start on the timeline by the same amount, so it still plays in sync.
+- The sound work is in `src/editor/audioEdit.ts`; the dialog is `src/editor/AudioEditDialog.tsx`. Editor only: the player bundle does not grow.
+- Not tested: real voice recordings judged by ear, stereo music (the editor mixes to mono), and long files.

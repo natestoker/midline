@@ -2,6 +2,7 @@ import type { PropertiesRendererProps } from '../blockApi';
 import type { AudioProps } from '../../schema/types';
 import { CheckboxInput, Field, ImagePicker, TextInput } from '../../editor/fields';
 import { VoiceRecorder } from '../../editor/VoiceRecorder';
+import { useUiStore } from '../../state/uiStore';
 
 export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as AudioProps;
@@ -15,6 +16,7 @@ export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProp
         <ImagePicker accept="audio/*" src={props.src} onChange={(v) => onUpdateProps((p: AudioProps) => { p.src = v; })} />
       </Field>
       <VoiceRecorder onRecorded={(dataUrl) => onUpdateProps((p: AudioProps) => { p.src = dataUrl; })} />
+      <button type="button" className="btn" disabled={!props.src} title="Change the volume, trim silence, cut rumble and quiet the background" onClick={() => useUiStore.getState().setTool('audioEdit')}>Edit audio</button>
       <CheckboxInput
         label="Hidden in player (narration track)"
         checked={props.hideInPlayer ?? false}
