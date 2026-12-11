@@ -5315,3 +5315,15 @@ label.cs-line { cursor: default; }
 .char-opt span, .char-opt svg { display: block; width: 100%; height: 100%; }
 .char-opt:hover, .char-opt:focus-visible { border-color: var(--accent); }
 .char-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* Animate tab: three rows of compact tiles (icon beside its name) so the
+   gallery and its title fit the 96px shelf without clipping. */
+.ribbon-body .anim-gallery { grid-template-rows: repeat(3, auto); gap: 2px 4px; }
+.ribbon-body .anim-tile { flex-direction: row; justify-content: flex-start; gap: 5px; min-width: 0; padding: 2px 6px; }
+.ribbon-body .anim-tile-icon, .ribbon-body .anim-tile-icon .fxicon { width: 14px; height: 14px; }
+.ribbon-body .anim-tile-label { width: auto; text-align: left; }
+/* Phone column: a text box keeps its desktop width inside, which pushed the
+   words off the side. Let everything inside a block follow the column. */
+.player-stage.reflow .player-block * { max-width: 100%; }
+.player-stage.reflow .player-block > div, .player-stage.reflow .player-block > div > div { width: auto !important; min-width: 0 !important; }
+.player-stage.reflow .player-block :is(p, h1, h2, h3, h4, li, span) { overflow-wrap: anywhere; }

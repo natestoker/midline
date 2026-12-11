@@ -29,7 +29,16 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
     // Natural width of the groups vs the room there is (ignoring the More
     // button's own reserve, so the answer doesn't flip-flop).
     const measure = () => {
-      const need = Array.from(el.children).reduce((w, c) => w + (c as HTMLElement).offsetWidth, 0) + 24;
+      // Measure the groups themselves: a tab may wrap them in a flex-1 row
+      // that is always as wide as the shelf, which made every wide window
+      // look full (More showed with half the shelf empty).
+      const groups = Array.from(el.querySelectorAll<HTMLElement>('.ribbon-group'))
+        .filter((g) => !g.parentElement?.closest('.ribbon-group'));
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      const pad = parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight);
+      const need = groups.length
+        ? groups.reduce((w, g) => w + g.offsetWidth, 0) + gap * (groups.length - 1) + pad + 8
+        : Array.from(el.children).reduce((w, c) => w + (c as HTMLElement).offsetWidth, 0) + 24;
       setOverflow(need > (el.parentElement?.clientWidth ?? el.clientWidth));
     };
     measure();
