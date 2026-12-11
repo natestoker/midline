@@ -5,7 +5,7 @@ import { join } from 'node:path';
 // border-radius in a chrome rule fails here. Course content (quiz blocks, the
 // player) is exempt, and so is :root, where the tokens are defined.
 const css = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const CONTENT = /\.(player|lg-|seq-|mc-|dd-|sc-|statement|code-|match-|rs-|text-block|pw-|slider-|image-|hotspot|fb-|vd-|fc-|cl-|tabs-block|tab-btn|acc-|timer|audio-|te-|attempts|lightbox|btn-block|cc-|caption|cs-pv)/;
+const CONTENT = /\.(player|lg-|seq-|mc-|dd-|sc-|statement|code-|match-|rs-|text-block|pw-|slider-|image-|hotspot|fb-|vd-|fc-|cl-|tabs-block|tab-btn|acc-|timer|audio-|te-|attempts|lightbox|btn-block|cc-|caption|cs-pv|m3d-)/;
 const bad: string[] = [];
 const re = /([^{}]+)\{([^{}]*)\}/g;
 let m: RegExpExecArray | null;

@@ -1805,7 +1805,7 @@ select.input { appearance: auto; }
 /* Interactive runtimes built from plain elements (drag & drop items and
    zones) get no pointer events from the native-control rule above - the
    whole interaction surface needs them. */
-.player-block :is(.dd-block, .tabs-block, .fc-block, .seq-block, .cl-block, .slider-block, .dial-block, .lg-block, .sc-block) { pointer-events: auto; }
+.player-block :is(.dd-block, .tabs-block, .fc-block, .seq-block, .cl-block, .slider-block, .dial-block, .lg-block, .sc-block, .m3d-block) { pointer-events: auto; }
 .player-block { position: absolute; }
 .player-block.clickable { cursor: pointer; }
 
@@ -3465,6 +3465,104 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .mk-label p { margin: 4px 0 0; line-height: 1.45; white-space: pre-wrap; }
 /* An open label sits above every other object on the slide. */
 .player-block:has(.mk-block.open) { z-index: 60; }
+/* ---------- 3D model ---------- */
+.m3d-block {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.m3d-block.live { overflow: visible; }
+.m3d-poster { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
+.m3d-loading, .m3d-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #5b6672;
+  font-size: 13px;
+  text-align: center;
+  padding: 12px;
+  pointer-events: none;
+}
+.m3d-stage { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; cursor: grab; }
+.m3d-stage:active { cursor: grabbing; }
+.m3d-stage:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.7); outline-offset: 2px; }
+.m3d-hotspots { position: absolute; inset: 0; pointer-events: none; }
+.m3d-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3ddc97;
+  color: #052a1b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 2;
+  transition: opacity 0.2s;
+}
+.m3d-pin.behind { opacity: 0.45; }
+.m3d-pin.live:hover { background: #5cf0b4; }
+.m3d-pin.seen:not(.open) { background: #ffffff; color: #1fa871; border-color: #3ddc97; }
+.m3d-pin.open { outline: 3px solid rgba(var(--accent-rgb), 0.4); }
+.m3d-pin:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+.m3d-popup {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: min(300px, calc(100% - 24px));
+  background: #ffffff;
+  border: 1px solid #c9d2ca;
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+  padding: 12px 14px;
+  z-index: 20;
+  color: #1c211d;
+  pointer-events: auto;
+}
+.m3d-popup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.m3d-popup-head b { font-size: 14px; }
+.m3d-popup-close { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer; color: #5b6672; padding: 0 2px; }
+.m3d-popup p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #4a574e; }
+.m3d-tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; pointer-events: auto; }
+.m3d-tool {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c211d;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.m3d-tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.m3d-tool:hover { background: #ffffff; }
+.m3d-tool:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.7); outline-offset: 1px; }
+.model-prop-preview {
+  position: relative;
+  height: 220px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--well);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.model-prop-preview.placing { cursor: crosshair; outline: 2px solid var(--accent); }
+.model-prop-preview.placing canvas { cursor: crosshair; }
+.model-prop-status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-soft); font-size: var(--fs-sm); }
+.model-prop-actions { flex-wrap: wrap; gap: 6px; }
 
 /* ---------- scenario ---------- */
 .sc-block {

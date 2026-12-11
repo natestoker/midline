@@ -91,6 +91,9 @@ import { ScenarioRuntime } from './scenario/Runtime';
 import { LikertCanvas } from './likert/Canvas';
 import { LikertProperties } from './likert/Properties';
 import { LikertRuntime } from './likert/Runtime';
+import { Model3dCanvas } from './model3d/Canvas';
+import { Model3dProperties } from './model3d/Properties';
+import { Model3dRuntime } from './model3d/Runtime';
 
 export const BLOCKS: Record<BlockType, BlockDefinition> = {
   text: {
@@ -151,7 +154,8 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   table: { type: 'table', label: 'Table', glyph: 'TB', Canvas: TableCanvas, Properties: TableProperties, Runtime: TableRuntime },
   marker: { type: 'marker', label: 'Marker', glyph: 'MK', Canvas: MarkerCanvas, Properties: MarkerProperties, Runtime: MarkerRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
-  scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime }
+  scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime },
+  model3d: { type: 'model3d', label: '3D model', glyph: '3D', Canvas: Model3dCanvas, Properties: Model3dProperties, Runtime: Model3dRuntime }
 };
 
 export const BLOCK_TYPES = Object.keys(BLOCKS) as BlockType[];

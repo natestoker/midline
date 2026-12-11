@@ -24,6 +24,17 @@ const project: any = {
 const t = (event: string, actions: any[], extra: any = {}) => ({ id: 't', event, conditions: [], actions, ...extra }) as any;
 const d = (tr: any) => describeTrigger(tr, slide, project);
 
+// 3D model actions name the model and, for a camera move, the saved view.
+const modelSlide: any = { ...slide, layers: [{ id: 'l0', name: 'Base layer', blocks: [
+  { id: 'm1', type: 'model3d', name: 'Pump', props: { views: [{ id: 'vw1', name: 'Inlet side', yaw: 90, pitch: 0, zoom: 1 }] } }] }] };
+const dm = (tr: any) => describeTrigger(tr, modelSlide, project);
+eq('3D model: camera to a saved view',
+  dm(t('onSlideLoad', [{ type: 'model3d', blockId: 'm1', op: 'goToView', viewId: 'vw1' }])),
+  'Move the camera on Pump to the view Inlet side when the slide loads.');
+eq('3D model: turn left reads as left',
+  dm(t('onSlideLoad', [{ type: 'model3d', blockId: 'm1', op: 'rotate', degrees: -45 }])),
+  'Turn Pump 45 degrees to the left when the slide loads.');
+
 eq('click, show layer, number condition',
   d(t('onClick', [{ type: 'showLayer', layerId: 'l1' }], { sourceBlockId: 'b1', conditions: [{ variableId: 'v1', operator: 'gte', value: 80 }] })),
   'Show layer Feedback when Submit is clicked, if Score is at least 80.');

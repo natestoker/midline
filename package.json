@@ -2,11 +2,11 @@
   "name": "midline",
   "private": true,
   "license": "MPL-2.0",
-  "version": "0.2.96-alpha",
+  "version": "0.2.97-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && cross-env FORGE_ENTRY=player vite build && vite build",
+    "build": "tsc -b && cross-env FORGE_ENTRY=engine vite build && cross-env FORGE_ENTRY=player vite build && vite build",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs",
     "test:e2e": "npm run build && node scripts/run-e2e.mjs"
@@ -21,12 +21,14 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "temml": "^0.14.1",
+    "three": "^0.187.0",
     "zustand": "^4.5.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.2",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.5.2",
     "axe-core": "4.10.2",

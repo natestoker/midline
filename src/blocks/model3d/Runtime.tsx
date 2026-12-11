@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import type { RuntimeRendererProps } from '../blockApi';
+import type { Model3dProps } from '../../schema/types';
+import { model3dDoneVariableName } from '../../schema/factory';
+import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
+import { liveModels, lookOf, prefersReducedMotion } from './shared';
+
+// A live, turnable model. Keyboard: arrows turn, + and - zoom, Home goes back
+// to the start view. Hotspots are real buttons laid over the canvas, so they
+// are in the tab order and read by screen readers. Opening every hotspot once
+// sets m3d_{blockId}_done.
+export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
+  const props = block.props as Model3dProps;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<EngineViewer | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [moving, setMoving] = useState(false);
+  const [hasClips, setHasClips] = useState(false);
+  const reduced = prefersReducedMotion();
+
+  useEffect(() => {
+    if (!props.src) return;
+    let live = true;
+    let viewer: EngineViewer | null = null;
+    setStatus('loading');
+    const syncMoving = () => { if (viewer) setMoving(viewer.animating || viewer.autoRotating); };
+
+    // Resolves with the viewer once the model has loaded, or null.
+    const ready: Promise<EngineViewer | null> = ensureEngine().then(async (engine) => {
+      const host = hostRef.current;
+      if (!live || !host) return null;
+      if (!engine || !webglAvailable()) { setStatus('unsupported'); return null; }
+      const v = engine.createViewer(host, lookOf(props), {
+        startView: props.startView,
+        allowOrbit: props.allowOrbit,
+        allowZoom: props.allowZoom,
+        hotspotLayer: layerRef.current ?? undefined
+      });
+      viewer = v;
+      viewerRef.current = v;
+      v.setHotspots(props.hotspots);
+      try {
+        const { clips } = await v.load();
+        if (live) setHasClips(clips.length > 0);
+      } catch {
+        if (live) setStatus('error');
+        return null;
+      }
+      if (!live) return null;
+      setStatus('ready');
+      // Reduced motion: nothing starts moving on its own.
+      if (props.autoRotate && !reduced) v.setAutoRotate(true, props.autoRotateSpeed ?? 20);
+      if (props.animationAutoplay && !reduced) v.playAnimation(props.animation, props.animationLoop);
+      syncMoving();
+      return v;
+    });
+
+    // Registered at once so a slide-load trigger finds it; each action waits
+    // for the model to finish loading.
+    const later = (fn: (v: EngineViewer) => void) => { ready.then((v) => { if (v && live) { fn(v); syncMoving(); } }); };
+    liveModels.set(block.id, {
+      goToView: (id) => later((v) => v.goToView(props.views.find((x) => x.id === id) ?? props.startView, !reduced)),
+      rotate: (deg) => later((v) => v.rotateModel(deg, !reduced)),
+      play: (clip) => later((v) => v.playAnimation(clip || props.animation, props.animationLoop)),
+      pause: () => later((v) => v.pauseAnimation()),
+      autoRotate: (on) => later((v) => v.setAutoRotate(on, props.autoRotateSpeed ?? 20)),
+      reset: () => later((v) => { v.resetModel(); v.goToView(props.startView, !reduced); })
+    });
+    return () => {
+      live = false;
+      liveModels.delete(block.id);
+      viewer?.dispose();
+      viewerRef.current = null;
+    };
+    // The viewer is rebuilt only when the model or its look changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [block.id, props.src, props.format, props.color, props.lighting, props.exposure, props.background]);
+
+  useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
+
+  const open = (id: string) => {
+    setOpenId((cur) => (cur === id ? null : id));
+    setSeen((s) => {
+      if (s[id]) return s;
+      const next = { ...s, [id]: true };
+      if (props.hotspots.every((h) => next[h.id])) runtime.setVariableByName(model3dDoneVariableName(block.id), true);
+      return next;
+    });
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    const v = viewerRef.current;
+    if (!v || e.target !== e.currentTarget) return;
+    const step = e.shiftKey ? 45 : 15;
+    let handled = true;
+    switch (e.key) {
+      case 'ArrowLeft': v.nudge(-step, 0); break;
+      case 'ArrowRight': v.nudge(step, 0); break;
+      case 'ArrowUp': v.nudge(0, step); break;
+      case 'ArrowDown': v.nudge(0, -step); break;
+      case '+': case '=': v.nudge(0, 0, 0.85); break;
+      case '-': case '_': v.nudge(0, 0, 1 / 0.85); break;
+      case 'Home': v.resetModel(); v.goToView(props.startView, !reduced); break;
+      default: handled = false;
+    }
+    if (handled) { e.preventDefault(); e.stopPropagation(); }
+  };
+
+  const toggleMotion = () => {
+    const v = viewerRef.current;
+    if (!v) return;
+    if (v.animating || v.autoRotating) {
+      v.pauseAnimation();
+      v.setAutoRotate(false);
+    } else {
+      if (props.autoRotate) v.setAutoRotate(true, props.autoRotateSpeed ?? 20);
+      v.playAnimation(props.animation, props.animationLoop);
+    }
+    setMoving(v.animating || v.autoRotating);
+  };
+
+  if (!props.src) return null;
+  const current = props.hotspots.find((h) => h.id === openId);
+  const keys = [props.allowOrbit && 'arrow keys turn it', props.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
+  const hasMotion = props.autoRotate || hasClips;
+
+  return (
+    <div className="m3d-block live" style={{ background: props.background || undefined }} onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={hostRef}
+        className="m3d-stage"
+        tabIndex={0}
+        role="application"
+        aria-roledescription="3D model"
+        aria-label={`${props.alt || '3D model'}. ${keys.charAt(0).toUpperCase() + keys.slice(1)}.`}
+        onKeyDown={onKey}
+      />
+      <div ref={layerRef} className="m3d-hotspots">
+        {status === 'ready' && props.hotspots.map((h, i) => (
+          <button
+            key={h.id}
+            data-hotspot-id={h.id}
+            className={`m3d-pin live ${openId === h.id ? 'open' : ''} ${seen[h.id] ? 'seen' : ''}`}
+            onClick={() => open(h.id)}
+            aria-expanded={openId === h.id}
+            aria-label={`Hotspot ${i + 1}: ${h.title}`}
+          >{i + 1}</button>
+        ))}
+      </div>
+      {current && (
+        <div className="m3d-popup" role="dialog" aria-label={current.title}>
+          <div className="m3d-popup-head">
+            <b>{current.title}</b>
+            <button className="m3d-popup-close" onClick={() => setOpenId(null)} aria-label="Close">×</button>
+          </div>
+          <p>{current.body}</p>
+        </div>
+      )}
+      {status === 'ready' && props.showControls && (
+        <div className="m3d-tools">
+          <button type="button" className="m3d-tool" onClick={() => { viewerRef.current?.resetModel(); viewerRef.current?.goToView(props.startView, !reduced); }} aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" /></svg></button>
+          {hasMotion && (
+            <button type="button" className="m3d-tool" onClick={toggleMotion} aria-label={moving ? 'Pause motion' : 'Play motion'} title={moving ? 'Pause motion' : 'Play motion'}><svg viewBox="0 0 24 24" aria-hidden="true">{moving ? <path d="M8 5v14M16 5v14" /> : <path d="M7 5l12 7-12 7z" />}</svg></button>
+          )}
+        </div>
+      )}
+      {status === 'loading' && <div className="m3d-status">Loading 3D model...</div>}
+      {status === 'error' && <div className="m3d-status">This 3D model could not be loaded.</div>}
+      {status === 'unsupported' && <div className="m3d-status">{props.alt || '3D model'} (3D view is not available in this browser.)</div>}
+    </div>
+  );
+}
