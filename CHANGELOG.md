@@ -4013,3 +4013,10 @@ AI assistant: built to work with a small model running on your own computer, suc
 - docs/ai-assistant.md explains that Ollama gives a model only 4,000 tokens of context on most graphics cards, half of what the assistant's instructions and tools take, and how to raise it.
 
 Not tested with a real model here (the sandbox has none). A list of 25 everyday requests to try is in the project files under ai-assistant/small-model-tests.md.
+
+# 0.2.93-alpha
+
+AI assistant: a guard against unasked deletes.
+
+- The assistant can only delete a slide, layer, object, variable or trigger when your message asks for something to be deleted or removed. Testing with Qwen3 8B, "add a variable called Score" added the variable and then deleted it straight away. Now a delete like that is refused, and the model is told to finish the request and stop.
+- When something is deleted, the model is told exactly what (for example "Deleted the variable Score."), not just "Deleted.". The vague word was being mistaken for a request.
