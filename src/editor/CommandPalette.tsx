@@ -69,6 +69,7 @@ function buildCommands(): Command[] {
   add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });
   add('Edit', 'Paste style', () => pasteStyle(), { keys: 'Ctrl+Shift+V', words: 'format painter look' });
   add('Course', 'Course report', () => ui.setTool('report'), { hint: 'Everything to fix or check before publishing', words: 'issues checks accessibility test autopilot qa' });
+  add('Course', 'Review comments', () => ui.setTool('comments'), { hint: 'Send a review copy, bring comments in, reply and resolve', words: 'review 360 reviewer feedback comment notes sme' });
   add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
   ([['theme', 'Course theme and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['pronunciation', 'Pronunciation: how the voice says a word'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])

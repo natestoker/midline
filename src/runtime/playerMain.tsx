@@ -9,7 +9,7 @@ import '../styles.css';
 
 declare global {
   interface Window {
-    FORGE_PUBLISH?: { target: PublishTarget };
+    FORGE_PUBLISH?: { target: PublishTarget; review?: boolean };
   }
 }
 
@@ -79,7 +79,7 @@ function StandalonePlayer() {
     );
   }
 
-  return <Player project={project} adapter={adapter} />;
+  return <Player project={project} adapter={window.FORGE_PUBLISH?.review ? undefined : adapter} review={!!window.FORGE_PUBLISH?.review} />;
 }
 
 createRoot(document.getElementById('root')!).render(

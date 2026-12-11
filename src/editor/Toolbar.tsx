@@ -66,6 +66,7 @@ function ToolbarMenu({ label, title, accent, align = 'left', menuClass, children
 }
 
 export function Toolbar({ saveState }: { saveState: SaveState }) {
+  const openComments = useProjectStore((st) => (st.project.comments ?? []).filter((c) => !c.resolved).length);
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const setProject = useProjectStore((s) => s.setProject);
@@ -170,6 +171,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         <IssuesPill />
         <button type="button" className="report-btn" onClick={() => useUiStore.getState().setTool('report')} title="Everything to fix or check before you publish, by issue or by slide">
           <Lucide name="list-checks" size={13} />Report
+        </button>
+        <button type="button" className="comments-btn" onClick={() => useUiStore.getState().setTool('comments')} title="Review comments: send a review copy, bring reviewers' comments in, reply and resolve" aria-label={`Comments${openComments ? `, ${openComments} open` : ''}`}>
+          <Lucide name="message-square" size={13} />Comments{openComments ? <span className="report-count">{openComments}</span> : null}
         </button>
       </div>
 

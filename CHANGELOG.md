@@ -3599,3 +3599,26 @@ Nine more player languages and a right-to-left player.
 - Printed results use the same direction.
 - The new translations were written without a native speaker's review.
   Have one check the wording before a course goes out.
+
+# 0.2.65-alpha
+
+Review comments, like Review 360, with no server.
+
+- A Comments button in the top bar (and "Review comments" in Ctrl+K) opens
+  the comments list, grouped by slide, with Open, Resolved and All.
+- "Save a review copy" saves one HTML file. Reviewers open it in any
+  browser and get a comments panel beside the slide. They can read the
+  open comments, reply, add a comment for the whole slide, or pin one to a
+  spot by clicking the slide. "Download my comments" gives them a small
+  file to send back. Their comments stay in that browser until then, so a
+  reload loses nothing.
+- "Bring in reviewer comments" reads one or more of those files. Comments
+  and replies join by id, so bringing in the same file twice adds nothing,
+  and a file made for another course is skipped.
+- Each comment shows who wrote it, when, and the object under its pin.
+  You can reply, resolve or reopen, delete, or go to the slide and select
+  that object. "Copy as text" copies every comment, slide by slide.
+- The review copy doesn't report to an LMS or save the learner's progress.
+- Not done yet: reviewers can't see each other's comments until the author
+  brings them in and saves a new review copy, since there is no shared
+  server. Comments are not written to .story files.

@@ -1273,6 +1273,22 @@ export interface Scene {
   name: string;
 }
 
+// One review comment and its replies. x and y are slide pixels when the
+// comment is pinned to a spot; blockId is the object under the pin.
+export interface ReviewReply { id: string; author: string; text: string; at: string }
+export interface ReviewComment {
+  id: string;
+  slideId: string;
+  blockId?: string;
+  x?: number;
+  y?: number;
+  author: string;
+  text: string;
+  at: string; // ISO time
+  resolved?: boolean;
+  replies?: ReviewReply[];
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -1308,6 +1324,9 @@ export interface Project {
   // Course-level glossary terms, shown in the player's Glossary panel.
   // How the text-to-speech voice should say words it gets wrong.
   pronunciations?: Pronunciation[];
+  // Review comments (like Review 360): left by reviewers in a review copy
+  // of the course, or by the author, pinned to a slide and a spot on it.
+  comments?: ReviewComment[];
   glossary?: GlossaryTerm[];
   // Reusable text styles (like paragraph/heading styles): capture a text
   // block's look once and apply it to others. Travels in the project file.

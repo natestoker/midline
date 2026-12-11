@@ -26,6 +26,7 @@ import { ShortcutsDialog } from './ShortcutsDialog';
 import { TranslateDialog } from './TranslateDialog';
 import { SpellingDialog } from './SpellingDialog';
 import { CourseReport } from './CourseReport';
+import { CommentsDialog } from './CommentsDialog';
 import { CommandPalette } from './CommandPalette';
 import { Toast } from './Toast';
 import { Lucide } from './lucide';
@@ -235,6 +236,7 @@ export function App() {
       <TranslateDialog />
       <SpellingDialog />
       <CourseReport />
+      <CommentsDialog />
       <CommandPalette />
       <StoryImportReport />
       <Toast />

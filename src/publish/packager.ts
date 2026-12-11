@@ -22,7 +22,7 @@ export function publishAvailable(): boolean {
 // Embed the project JSON and the publish flag into the player HTML. The
 // JSON goes into an inert script tag; '<' is escaped so learner content
 // containing "</script>" can never break out of the tag.
-export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise'): string {
+export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise', opts: { review?: boolean } = {}): string {
   const json = JSON.stringify(project).replace(/</g, '\\u003c');
   // Preload any Google fonts the project uses so published text renders in
   // the chosen face without a flash (the app also lazy-loads them, but the
@@ -42,12 +42,22 @@ export function buildPublishedHtml(project: Project, target: PublishTarget | 'ri
   const inject =
     fontLink +
     embeddedStyle +
-    `<script>window.FORGE_PUBLISH = { target: ${JSON.stringify(target)} };</script>\n` +
+    `<script>window.FORGE_PUBLISH = { target: ${JSON.stringify(target)}${opts.review ? ', review: true' : ''} };</script>\n` +
     `<script id="forge-project" type="application/json">${json}</script>\n`;
   // Insert right after <head> opens so the flag exists before the app boots.
   const marker = /<head>/i;
   if (marker.test(playerHtml)) return playerHtml.replace(marker, (m) => `${m}\n${inject}`);
   return inject + playerHtml;
+}
+
+// The review copy: one HTML file with the comments panel, no LMS. The
+// course's open comments travel with it so reviewers see the thread.
+export function buildReviewHtml(project: Project): Blob {
+  return new Blob([buildPublishedHtml(project, 'web', { review: true })], { type: 'text/html' });
+}
+
+export function reviewFilename(project: Project): string {
+  return `${slugFile(project.title)}-review.html`;
 }
 
 function slugFile(title: string): string {
