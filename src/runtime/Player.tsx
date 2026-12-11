@@ -42,9 +42,12 @@ import type { TrackingAdapter } from '../tracking/adapter';
 
 
 // Learner accessibility choices, remembered per browser.
-interface A11yPrefs { keyShortcuts: boolean; reduceMotion: boolean; bigCaptions: boolean }
+// textSize scales the words in text and question blocks (1 = as authored);
+// textSpacing applies WCAG 1.4.12's spacing (Storyline's Accessible Text).
+interface A11yPrefs { keyShortcuts: boolean; reduceMotion: boolean; bigCaptions: boolean; textSize: number; textSpacing: boolean }
+export const TEXT_SIZES = [1, 1.25, 1.5, 2];
 const A11Y_KEY = 'midline.a11y';
-const A11Y_DEFAULTS: A11yPrefs = { keyShortcuts: true, reduceMotion: false, bigCaptions: false };
+const A11Y_DEFAULTS: A11yPrefs = { keyShortcuts: true, reduceMotion: false, bigCaptions: false, textSize: 1, textSpacing: false };
 function systemReducedMotion(): boolean {
   try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
@@ -52,7 +55,9 @@ function loadA11yPrefs(): A11yPrefs {
   const base = { ...A11Y_DEFAULTS, reduceMotion: systemReducedMotion() };
   try {
     const saved = JSON.parse(localStorage.getItem(A11Y_KEY) ?? 'null');
-    return saved && typeof saved === 'object' ? { ...base, ...saved } : base;
+    const out = saved && typeof saved === 'object' ? { ...base, ...saved } : base;
+    if (!TEXT_SIZES.includes(out.textSize)) out.textSize = 1;
+    return out;
   } catch { return base; }
 }
 
@@ -825,7 +830,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     `player chrome-${settings.chrome ?? 'dark'} btn-shape-${settings.buttonShape ?? 'rounded'} btn-fill-${settings.buttonStyle ?? 'solid'}` +
     ` btnfx-hover-${settings.buttonHover ?? 'none'} btnfx-emph-${emphasisActive ? (settings.buttonEmphasis ?? 'none') : 'none'}` +
     (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
-    (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '');
+    (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '') +
+    (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '');
 
   // Live state inspector (Preview only). Reads straight from the runtime on
   // every render - useSyncExternalStore above re-renders us on any state
@@ -872,7 +878,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} style={{ ['--player-accent' as string]: playerAccent, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
           labels={L}
@@ -1367,6 +1373,12 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                         <label><input type="checkbox" checked={a11y.keyShortcuts} onChange={(e) => setA11y({ keyShortcuts: e.target.checked })} /> {L.keyShortcuts}</label>
                         <label><input type="checkbox" checked={a11y.reduceMotion} onChange={(e) => setA11y({ reduceMotion: e.target.checked })} /> {L.reduceMotion}</label>
                         <label><input type="checkbox" checked={a11y.bigCaptions} onChange={(e) => setA11y({ bigCaptions: e.target.checked })} /> {L.largerCaptions}</label>
+                        <label className="player-a11y-select">{L.textSize}
+                          <select value={a11y.textSize} onChange={(e) => setA11y({ textSize: Number(e.target.value) })}>
+                            {TEXT_SIZES.map((n) => <option key={n} value={n}>{Math.round(n * 100)}%</option>)}
+                          </select>
+                        </label>
+                        <label><input type="checkbox" checked={a11y.textSpacing} onChange={(e) => setA11y({ textSpacing: e.target.checked })} /> {L.textSpacing}</label>
                       </div>
                     )}
                   </div>

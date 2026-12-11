@@ -45,7 +45,7 @@ const project = await demoProject((p) => {
   eq('the Accessibility button is there', await menuBtn.count(), 1);
   await menuBtn.click();
   const panel = page.locator('#player-a11y-panel');
-  eq('it opens a panel of three choices', await panel.locator('input[type="checkbox"]').count(), 3);
+  eq('it opens a panel of four checkboxes and a text size choice', [await panel.locator('input[type="checkbox"]').count(), await panel.locator('select').count()], [4, 1]);
   eq('the panel has no axe violations', await axeViolations(page, '.player-a11y'), []);
   await page.locator('main.player-main').focus();
   await page.keyboard.press('k'); await page.waitForTimeout(200);
@@ -61,7 +61,7 @@ const project = await demoProject((p) => {
   eq('Reduce motion stops a looping emphasis', await page.locator('[data-block-id="deco"] .block-fx').evaluate((el) => getComputedStyle(el).transform), 'none');
   const cls = await page.locator('.player').first().getAttribute('class');
   check('reduce motion and larger captions reach the player', /reduce-motion/.test(cls) && /big-captions/.test(cls), cls);
-  eq('the choices are remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('midline.a11y'))), { keyShortcuts: false, reduceMotion: true, bigCaptions: true });
+  eq('the choices are remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('midline.a11y'))), { keyShortcuts: false, reduceMotion: true, bigCaptions: true, textSize: 1, textSpacing: false });
   const ring = await page.evaluate(() => {
     const b = document.querySelector('.player-block[tabindex]') ?? document.querySelector('.player-block');
     b.setAttribute('tabindex', '0'); b.focus({ focusVisible: true });
