@@ -3156,7 +3156,8 @@ select.input { appearance: auto; }
 .chrome-light .player-hud, .chrome-light .player-time { color: #4a574e; }
 .chrome-light .player-extra-btn, .chrome-light .player-speed { color: #2a3442; }
 .chrome-light .player-speed { border-color: #b8c1ba; background: #fff; }
-.chrome-light .player-hud-title { color: var(--player-accent); }
+/* Darkened so a pale accent still reads on the light bar. */
+.chrome-light .player-hud-title, .chrome-light .player-menu-head, .chrome-light .player-menu-item.active .player-menu-label { color: color-mix(in srgb, var(--player-accent) 40%, #000); }
 .chrome-minimal .player-chrome-bar { background: rgba(11,14,19,0.72); border-top: none; }
 
 /* button shapes/styles for player nav */
@@ -3928,7 +3929,20 @@ select.input { appearance: auto; }
 .player-resume p { margin: 0 0 16px; color: #c4cdc6; }
 .player-resume-actions { display: flex; gap: 8px; justify-content: center; }
 
-/* Course menu extras: logo and search. */
+/* Course menu extras: presenter, logo and search. */
+.player-presenter { margin: 0 4px 12px; padding: 8px; border: 1px solid #3b463f; border-radius: 8px; color: #e6ecf3; }
+.player-presenter-head { display: flex; align-items: center; gap: 10px; }
+summary.player-presenter-head { cursor: pointer; }
+.player-presenter-photo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
+.player-presenter-who { display: flex; flex-direction: column; min-width: 0; }
+.player-presenter-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.player-presenter-title { font-size: 12px; color: #c4cdc6; overflow-wrap: anywhere; }
+.player-presenter-more { margin-top: 8px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.player-presenter-more p { margin: 0 0 8px; }
+.player-presenter-more a { color: var(--player-accent); text-decoration: underline; }
+.chrome-light .player-presenter { border-color: #c3ccc5; color: #2a3442; }
+.chrome-light .player-presenter-title { color: #3d4a5c; }
+.chrome-light .player-presenter-more a { color: #1d4ed8; }
 .player-menu-logo { display: block; max-width: 100%; max-height: 64px; object-fit: contain; margin: 2px 6px 10px; align-self: flex-start; }
 .player-menu-search { padding: 0 4px 10px; }
 .player-menu-search-input {

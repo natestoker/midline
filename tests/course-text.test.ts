@@ -98,5 +98,15 @@ eq('ids are unique', new Set(du.map((u) => u.id)).size, du.length);
 const copy = structuredClone(demo);
 eq('writing every unit back unchanged changes nothing', (du.forEach((u) => setText(copy, u.id, u.text)), JSON.stringify(copy) === JSON.stringify(demo)), true);
 
+
+// The presenter card in the player menu is course text too.
+{
+  const q = structuredClone(p);
+  q.player = { ...q.player!, presenter: { name: 'Dana', title: 'Lead', bio: 'Hello', email: 'd@example.com' } };
+  const got = collectText(q).filter((u) => u.id.startsWith('presenter|')).map((u) => [u.id, u.text]);
+  eq('presenter name, job title and bio are listed, not the email', got, [['presenter||name', 'Dana'], ['presenter||title', 'Lead'], ['presenter||bio', 'Hello']]);
+  eq('and can be written back', [setText(q, 'presenter||bio', 'Bonjour'), q.player!.presenter!.bio], [true, 'Bonjour']);
+}
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

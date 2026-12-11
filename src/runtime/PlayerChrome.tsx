@@ -1,5 +1,5 @@
 import { fmt, playerLabels } from './playerLabels';
-import type { NavOverride, Project, PlayerSettings } from '../schema/types';
+import type { NavOverride, Presenter, Project, PlayerSettings } from '../schema/types';
 import type { Runtime } from '../engine/runtime';
 import { useMemo, useState } from 'react';
 import { slideMatches, slideSearchIndex } from './menuSearch';
@@ -12,6 +12,33 @@ import { questionWantsSubmit } from '../engine/slideQuestion';
 // - PlayerNavButtons: Back / Next / Submit, which live in the bottom bar
 //   (settings.navPosition picks the left or right end of it).
 // Applies to Preview and published players only - the editor is untouched.
+
+// The presenter under the logo. With a bio or an email address the card
+// opens to show them; the name is the control, so it needs no label of its
+// own in any language.
+function PresenterCard({ presenter }: { presenter: Presenter }) {
+  const who = (
+    <>
+      {presenter.photo && <img className="player-presenter-photo" src={presenter.photo} alt="" />}
+      <span className="player-presenter-who">
+        <span className="player-presenter-name">{presenter.name}</span>
+        {presenter.title?.trim() && <span className="player-presenter-title">{presenter.title}</span>}
+      </span>
+    </>
+  );
+  const bio = presenter.bio?.trim();
+  const email = presenter.email?.trim();
+  if (!bio && !email) return <div className="player-presenter"><div className="player-presenter-head">{who}</div></div>;
+  return (
+    <details className="player-presenter">
+      <summary className="player-presenter-head">{who}</summary>
+      <div className="player-presenter-more">
+        {bio && bio.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
+        {email && <a href={`mailto:${email}`}>{email}</a>}
+      </div>
+    </details>
+  );
+}
 
 export function PlayerSideNav({ runtime, project, slideIndex, settings, onNavigate }: {
   runtime: Runtime;
@@ -32,6 +59,7 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
   return (
     <div className="player-sidenav-inner">
       {settings.logo && <img className="player-menu-logo" src={settings.logo} alt="" />}
+      {settings.presenter?.name.trim() && <PresenterCard presenter={settings.presenter} />}
       <div className="player-menu-head">
         <span>{L.contents}</span>
       </div>

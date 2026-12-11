@@ -3695,3 +3695,17 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - A web font picked here is added to the course's font list, so a
   published course loads it the same way it loads slide fonts (from Google
   Fonts, which needs a connection). System fonts need nothing.
+
+# 0.2.70-alpha
+
+- **Presenter card.** Course settings > Player has Presenter name, job
+  title, bio, email and photo. Once there is a name, the course menu shows
+  a card under the logo with the photo, name and title.
+- With a bio or an email address the card opens on a click, or on Enter or
+  Space from the keyboard, to show them. The email is a mail link.
+- The name, job title and bio are in Find and replace and in the
+  translation files. Emptying every field removes the card.
+- The card sits in the course menu, so it shows only when the menu does.
+- Fixed on the light player: the course title in the bottom bar, the menu
+  heading and the current slide's name in the menu used the accent color
+  as it was, which a pale accent made hard to read. They are darkened now.

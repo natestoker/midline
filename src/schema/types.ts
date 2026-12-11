@@ -1072,6 +1072,14 @@ export interface PlayerButton {
   label: string;
 }
 
+export interface Presenter {
+  name: string;
+  title?: string;
+  bio?: string;
+  email?: string;
+  photo?: string; // image data URL or address
+}
+
 export interface PlayerSettings {
   // How a timed quiz shows its clock: time left (default), time used, time
   // used out of the limit, or not at all. Storyline's Timer format.
@@ -1150,6 +1158,9 @@ export interface PlayerSettings {
   tabs?: PlayerTab[];
   // A logo (image data URL or address) at the top of the course menu.
   logo?: string;
+  // The presenter, shown in the course menu under the logo: a photo, a
+  // name, a job title, and a bio and email address the learner can open.
+  presenter?: Presenter;
   // What happens when a learner comes back to a course with saved progress.
   // 'always' (default) picks up where they left off, 'prompt' asks first,
   // 'never' starts over.
