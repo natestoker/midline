@@ -1040,7 +1040,9 @@ export const SELF_TARGET = 'self';
 export type SlideTransition =
   | 'none' | 'fade' | 'slide' | 'slideLeft' | 'slideRight' | 'slideUp'
   | 'zoom' | 'zoomOut' | 'flip' | 'pageFlip'
-  | 'slideDown' | 'wipeLeft' | 'wipeRight' | 'wipeUp' | 'circle' | 'blur';
+  | 'slideDown' | 'wipeLeft' | 'wipeRight' | 'wipeUp' | 'circle' | 'blur'
+  | 'wipeDown' | 'box' | 'diamond' | 'splitHorizontal' | 'splitVertical'
+  | 'clock' | 'blinds' | 'cover' | 'newsflash';
 
 export interface GuideLine {
   id: string;

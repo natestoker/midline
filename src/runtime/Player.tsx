@@ -713,6 +713,29 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     else if (kind === 'wipeLeft') gsap.fromTo(el, { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
     else if (kind === 'wipeRight') gsap.fromTo(el, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
     else if (kind === 'wipeUp') gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'wipeDown') gsap.fromTo(el, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'splitHorizontal') gsap.fromTo(el, { clipPath: 'inset(0% 50% 0% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'splitVertical') gsap.fromTo(el, { clipPath: 'inset(50% 0% 50% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'box') gsap.fromTo(el, { clipPath: 'inset(50% 50% 50% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'diamond') gsap.fromTo(el, { clipPath: 'polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)' }, { clipPath: 'polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%)', duration: 0.6, ease: 'power2.inOut', clearProps: 'clipPath' });
+    // Clock and blinds reveal through a mask whose gradient stop moves.
+    else if (kind === 'clock' || kind === 'blinds') {
+      const state = { p: 0 };
+      const paint = () => {
+        const mask = kind === 'clock'
+          ? `conic-gradient(#000 ${state.p * 360}deg, transparent ${state.p * 360}deg)`
+          : `repeating-linear-gradient(to bottom, #000 0, #000 ${state.p * 12.5}%, transparent ${state.p * 12.5}%, transparent 12.5%)`;
+        el.style.maskImage = mask;
+        el.style.setProperty('-webkit-mask-image', mask);
+      };
+      const clear = () => { el.style.maskImage = ''; el.style.removeProperty('-webkit-mask-image'); };
+      paint();
+      const tween = gsap.to(state, { p: 1, duration: kind === 'clock' ? 0.7 : 0.55, ease: 'power1.inOut', onUpdate: paint, onComplete: clear });
+      return () => { tween.kill(); clear(); };
+    }
+    // Cover: the new slide slides all the way in over the old one.
+    else if (kind === 'cover') gsap.fromTo(el, { xPercent: 100 }, { xPercent: 0, duration: 0.5, ease: 'power3.out', clearProps: 'transform' });
+    else if (kind === 'newsflash') gsap.fromTo(el, { scale: 0.05, rotation: -360, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out', transformOrigin: 'center', clearProps: 'transform' });
     else if (kind === 'circle') gsap.fromTo(el, { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)', duration: 0.6, ease: 'power2.inOut', clearProps: 'clipPath' });
     else if (kind === 'zoom') gsap.fromTo(el, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, ease: 'power2.out', transformOrigin: 'center' });
     else if (kind === 'zoomOut') gsap.fromTo(el, { scale: 1.06, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, ease: 'power2.out', transformOrigin: 'center' });
