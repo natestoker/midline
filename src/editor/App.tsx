@@ -34,6 +34,7 @@ import { VideoEditDialog } from './VideoEditDialog';
 import { ScreenRecordDialog } from './ScreenRecordDialog';
 import { PublishVideoDialog } from './PublishVideoDialog';
 import { MediaLibraryDialog } from './MediaLibraryDialog';
+import { CharacterDialog } from './CharacterDialog';
 import { altTextTool } from '../blocks/image/altTool';
 
 // The player shares the block files and must not carry the AI code, so the
@@ -278,6 +279,7 @@ export function App() {
       <ScreenRecordDialog />
       <PublishVideoDialog />
       <MediaLibraryDialog />
+      <CharacterDialog />
       <SpellingDialog />
       <CourseReport />
       <CommentsDialog />

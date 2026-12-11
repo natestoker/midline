@@ -1,0 +1,183 @@
+// Character builder (Insert > Image > Character, or Edit character on a
+// picture made here). Mix and match a body, face, hair, facial hair and
+// glasses from a character generator (Open Peeps built in), pick the line
+// and fill colors, then place it as a picture. The picture remembers its
+// parts in ImageProps.character so it can be changed later.
+import { useEffect, useMemo, useState } from 'react';
+import { Modal } from './Modal';
+import { useUiStore } from '../state/uiStore';
+import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
+import type { Block, ImageProps } from '../schema/types';
+import {
+  characterGenerators, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
+  type CharacterChoice, type CharacterGenerator
+} from './characters/generators';
+import { placeSize } from './mediaLibrary';
+
+export function CharacterDialog() {
+  const tool = useUiStore((s) => s.tool);
+  if (tool !== 'character' && tool !== 'characterEdit') return null;
+  return <Inner editing={tool === 'characterEdit'} />;
+}
+
+// The selected picture, when it is a character.
+function useEditedBlock(editing: boolean): Block | null {
+  const slide = useCurrentSlide();
+  const blockId = useProjectStore((s) => s.selection.blockId);
+  if (!editing) return null;
+  const b = slide.layers.flatMap((l) => walkBlocks(l.blocks)).find((x) => x.id === blockId && x.type === 'image');
+  return b && (b.props as ImageProps).character ? b : null;
+}
+
+// Character pictures are sized by height: about two thirds of the slide for
+// a full body, half for head and shoulders.
+export function characterSize(viewBox: string, slideW: number, slideH: number): { w: number; h: number } {
+  const [, , vw, vh] = viewBox.split(/\s+/).map(Number);
+  const h = Math.round(slideH * (vh / vw > 1.4 ? 0.7 : 0.5));
+  const w = Math.round((h * vw) / vh);
+  return placeSize(w, h, slideW, slideH);
+}
+
+function Inner({ editing }: { editing: boolean }) {
+  const close = () => useUiStore.getState().setTool(null);
+  const slide = useCurrentSlide();
+  const edited = useEditedBlock(editing);
+  const start = edited ? (edited.props as ImageProps).character! : null;
+  const [genId, setGenId] = useState(start?.generator ?? 'openPeeps');
+  const [gen, setGen] = useState<CharacterGenerator | null>(null);
+  const [choice, setChoice] = useState<CharacterChoice | null>(start ? { parts: { ...start.parts }, colors: { ...start.colors }, flip: start.flip } : null);
+  const [slotId, setSlotId] = useState('pose');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    loadCharacterGenerator(genId).then((g) => {
+      if (!live) return;
+      if (!g) { setFailed(true); return; }
+      setGen(g);
+      setSlotId(g.slots[0].id);
+      setChoice((c) => (c && start?.generator === g.id ? c : g.defaults()));
+    }).catch(() => live && setFailed(true));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [genId]);
+
+  const markup = useMemo(() => (gen && choice ? gen.render(choice) : ''), [gen, choice]);
+  const view = useMemo(() => (markup ? fitViewBox(markup, '0 0 850 1200') : '0 0 850 1200'), [markup]);
+
+  if (failed) {
+    return <Modal title="Character" onClose={close} width="520px"><p className="media-note">The character parts could not be loaded.</p></Modal>;
+  }
+  if (!gen || !choice) {
+    return <Modal title="Character" onClose={close} width="520px"><p className="media-note">Loading characters...</p></Modal>;
+  }
+
+  const slot = gen.slots.find((s) => s.id === slotId) ?? gen.slots[0];
+  const set = (fn: (c: CharacterChoice) => void) => setChoice((c) => { const n = { parts: { ...c!.parts }, colors: { ...c!.colors }, flip: c!.flip }; fn(n); return n; });
+  const step = (dir: 1 | -1) => {
+    const i = slot.options.findIndex((o) => o.id === choice.parts[slot.id]);
+    const next = slot.options[(i + dir + slot.options.length) % slot.options.length];
+    set((c) => { c.parts[slot.id] = next.id; });
+  };
+  const current = slot.options.find((o) => o.id === choice.parts[slot.id]);
+
+  const place = () => {
+    const svg = svgDocument(markup, view, choice.flip);
+    const src = svgDataUrl(svg);
+    const record = { generator: gen.id, parts: { ...choice.parts }, colors: { ...choice.colors }, ...(choice.flip ? { flip: true } : {}) };
+    const store = useProjectStore.getState();
+    if (edited) {
+      const [, , vw, vh] = view.split(/\s+/).map(Number);
+      store.updateBlock(edited.id, (b) => {
+        const p = b.props as ImageProps;
+        p.src = src;
+        p.character = record;
+        // Keep the height and follow the new outline's width.
+        if (vw && vh) b.w = Math.round((b.h * vw) / vh);
+      });
+    } else {
+      const size = characterSize(view, slide.width, slide.height);
+      store.addBlock('image', (b) => {
+        b.name = 'Character';
+        b.w = size.w;
+        b.h = size.h;
+        const p = b.props as ImageProps;
+        p.src = src;
+        p.fit = 'contain';
+        p.alt = '';
+        p.credit = gen.credit;
+        p.character = record;
+      }, { x: slide.width / 2, y: slide.height / 2 });
+    }
+    close();
+  };
+
+  let lastGroup: string | undefined;
+  const gens = characterGenerators();
+  return (
+    <Modal title={edited ? 'Edit character' : 'Character'} onClose={close} width="900px">
+      <div className="char-dlg">
+        <div className="char-side">
+          <div className="char-preview" aria-label="Preview" role="img"
+            dangerouslySetInnerHTML={{ __html: svgDocument(markup, view, choice.flip) }} />
+          <div className="char-row">
+            <button type="button" className="btn" onClick={() => setChoice(gen.random())}>Random</button>
+            <label className="char-check"><input type="checkbox" checked={!!choice.flip} onChange={(e) => set((c) => { c.flip = e.target.checked || undefined; })} /> Mirror</label>
+          </div>
+          {gen.colors.map((col) => (
+            <fieldset key={col.id} className="char-colors">
+              <legend>{col.label}</legend>
+              {col.swatches.map((sw) => (
+                <button key={sw} type="button" className={`char-swatch${choice.colors[col.id] === sw ? ' on' : ''}`} style={{ background: sw }}
+                  aria-label={`${col.label} ${sw}`} aria-pressed={choice.colors[col.id] === sw}
+                  onClick={() => set((c) => { c.colors[col.id] = sw; })} />
+              ))}
+              <input type="color" aria-label={`${col.label}, any color`} value={choice.colors[col.id] ?? '#000000'}
+                onChange={(e) => set((c) => { c.colors[col.id] = e.target.value; })} />
+            </fieldset>
+          ))}
+          <p className="media-note">{gen.credit}. Free to use, no credit needed.</p>
+        </div>
+        <div className="char-main">
+          {gens.length > 1 && (
+            <label className="char-gen">Characters from
+              <select value={genId} onChange={(e) => { setGen(null); setChoice(null); setGenId(e.target.value); }}>
+                {gens.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="tabs" role="tablist" aria-label="Character parts">
+            {gen.slots.map((s) => (
+              <button key={s.id} type="button" role="tab" id={`char-tab-${s.id}`} aria-selected={s.id === slot.id} aria-controls="char-panel"
+                className={`tab${s.id === slot.id ? ' active' : ''}`} onClick={() => setSlotId(s.id)}>{s.label}</button>
+            ))}
+          </div>
+          <div className="char-row">
+            <button type="button" className="btn" aria-label={`Previous ${slot.label.toLowerCase()}`} onClick={() => step(-1)}>&lsaquo;</button>
+            <span className="char-current">{current?.label ?? ''}</span>
+            <button type="button" className="btn" aria-label={`Next ${slot.label.toLowerCase()}`} onClick={() => step(1)}>&rsaquo;</button>
+          </div>
+          <div id="char-panel" role="tabpanel" aria-labelledby={`char-tab-${slot.id}`} className="char-grid">
+            {slot.options.map((o) => {
+              const head = o.group && o.group !== lastGroup ? <h3 key={`g-${o.group}`} className="char-group">{o.group}</h3> : null;
+              lastGroup = o.group;
+              const trial = { ...choice, parts: { ...choice.parts, [slot.id]: o.id } };
+              for (const hide of slot.thumbHide ?? []) trial.parts[hide] = '';
+              const tv = slot.thumbView ? slot.thumbView(trial, o.id) : view;
+              const on = choice.parts[slot.id] === o.id;
+              return [head,
+                <button key={o.id} type="button" className={`char-opt${on ? ' on' : ''}`} aria-pressed={on} title={o.label} aria-label={o.label}
+                  onClick={() => set((c) => { c.parts[slot.id] = o.id; })}>
+                  <span dangerouslySetInnerHTML={{ __html: svgDocument(gen.render(trial), tv) }} />
+                </button>];
+            })}
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={close}>Cancel</button>
+            <button type="button" className="btn btn-accent" onClick={place}>{edited ? 'Save changes' : 'Add to this slide'}</button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

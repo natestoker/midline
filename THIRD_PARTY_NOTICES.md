@@ -27,6 +27,13 @@ Their own dependencies are MIT, BSD-3-Clause, Apache-2.0, ISC, BlueOak-1.0.0,
 Zlib or CC0. `sharp` and `sharp-libvips` (Apache-2.0 and LGPL-3.0-or-later)
 are installed by the tree for Node use and are not part of the browser build.
 
+## Artwork stored in this repo
+
+| Work | License | Notes |
+| --- | --- | --- |
+| Open Peeps by Pablo Stanley (openpeeps.com) | CC0 1.0 | Character parts in `src/editor/characters/openPeepsParts.json` (editor only) |
+| react-peeps by Emre Cakir | MIT | The part data was read out of this package by `scripts/build-open-peeps.mjs`; none of its code is used |
+
 ## Loaded at run time, not stored in this repo
 
 | Item | License | Notes |
