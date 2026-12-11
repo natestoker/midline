@@ -1,4 +1,4 @@
-import { quizPassingScore, reportedQuiz } from '../engine/scoring';
+import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import type { PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
@@ -2317,7 +2317,11 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     const pass = Math.max(0, Math.min(100, Math.round(main ? quizPassingScore(project, main) : project.completion?.passingScore ?? 80)));
     const limit = Math.max(0, Math.round(main?.timeLimit ?? 0));
     const iso = limit ? `PT${Math.floor(limit / 3600) ? `${Math.floor(limit / 3600)}H` : ''}${Math.floor((limit % 3600) / 60) ? `${Math.floor((limit % 3600) / 60)}M` : ''}${limit % 60 ? `${limit % 60}S` : ''}` : 'PT1H';
-    const mine = main ? new Set(main.slideIds.map((id) => ctx.slideG.get(id))) : null;
+    const mine = main ? new Set(quizSlideIds(project, main).map((id) => ctx.slideG.get(id))) : null;
+    // A blended quiz goes in as one quiz over the questions of every quiz it
+    // adds up: the same score. Storyline's own blended result slide (one
+    // that lists other result slides) needs those result slides saved too.
+    if (main && isBlended(main)) warn(ctx, `the blended quiz "${main.name}" was saved as one quiz over all its questions; in Storyline you can set its result slide to track the other result slides instead`);
     const path = partId(q.g).slice(1);
     const qv = (g: string, name: string, prop: string) => `<var g="${g}" verG="${guid()}" name="Quiz1.${name}" dataType="num" val="0" type="prop" propPath="_player.${path}.$${prop}" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
     quizVars = qv(q.scorePct, 'ScorePercent', 'PercentScore') + qv(q.score, 'ScorePoints', 'Score') + qv(q.pass, 'PassPoints', 'PassScore') + qv(q.passPct, 'PassPercent', 'PassPercent');

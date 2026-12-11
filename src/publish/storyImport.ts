@@ -2036,6 +2036,20 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       ...(result ? { resultSlideId: result } : {})
     };
   });
+  // A result slide that tracks other result slides (blended results): its
+  // list names those result slides (or their quizzes) instead of questions.
+  // Inferred from how the list works; not yet seen in a file Storyline saved.
+  for (const quiz of quizzes) {
+    const el = quizzesIn.find((q) => q.id === quiz.id)!.el;
+    const raw = kids(kid(el, 'questionIdLst'), 'item').map((x) => (x.textContent ?? '').trim());
+    const listed = raw.map((g) => ctx.slideByG.get(g));
+    const gOf = (o: Quiz) => quizzesIn.find((q) => q.id === o.id)!.el.getAttribute('g') ?? '';
+    const parts = quizzes.filter((o) => o !== quiz && ((o.resultSlideId && listed.includes(o.resultSlideId)) || raw.includes(gOf(o))));
+    if (!parts.length) continue;
+    quiz.blend = parts.map((o) => o.id);
+    quiz.slideIds = [];
+    delete quiz.timeLimit;
+  }
   const lmsSlide = ctx.slideByG.get(Array.from(story.getElementsByTagName('quizMgr'))[0]?.getAttribute('lmsResultSlideG') ?? '');
   const lmsQuiz = quizzes.length === 1 ? quizzes[0] : quizzes.find((q) => lmsSlide && q.resultSlideId === lmsSlide);
 

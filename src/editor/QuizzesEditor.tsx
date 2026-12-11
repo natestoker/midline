@@ -3,7 +3,15 @@ import { uid } from '../schema/factory';
 import { useProjectStore } from '../state/projectStore';
 import { CheckboxInput, Field, NumberInput, SelectInput, TextInput } from './fields';
 import { Lucide } from './lucide';
-import { gradedBlockIds, quizRefName } from '../engine/scoring';
+import { gradedBlockIds, quizRefName, quizSlideIds } from '../engine/scoring';
+
+// True when quiz `from` adds up the quiz `target`, directly or through
+// another blended quiz.
+function reaches(quizzes: Quiz[], from: Quiz, target: string, seen = new Set<string>()): boolean {
+  if (seen.has(from.id)) return false;
+  seen.add(from.id);
+  return (from.blend ?? []).some((id) => id === target || reaches(quizzes, quizzes.find((q) => q.id === id) ?? { id, name: '', slideIds: [] }, target, seen));
+}
 
 // Quizzes: named sets of question slides, each with its own score, pass
 // mark and (optionally) time limit, the way Storyline's result slides track
@@ -19,7 +27,7 @@ export function QuizzesEditor() {
   const edit = (id: string, fn: (q: Quiz) => void, history = true) =>
     mutate((p) => { const q = p.quizzes?.find((x) => x.id === id); if (q) fn(q); }, history);
   const add = () => mutate((p) => {
-    const taken = new Set((p.quizzes ?? []).flatMap((q) => q.slideIds));
+    const taken = new Set((p.quizzes ?? []).filter((q) => !q.blend).flatMap((q) => q.slideIds));
     const n = (p.quizzes?.length ?? 0) + 1;
     // The first quiz starts with every question slide; later ones start empty.
     const slideIds = n === 1 ? p.slides.filter((s) => hasQuestion.has(s.id) && !taken.has(s.id)).map((s) => s.id) : [];
@@ -48,8 +56,12 @@ export function QuizzesEditor() {
       )}
       {quizzes.map((quiz) => {
         const members = new Set(quiz.slideIds);
-        const count = gradedBlockIds(project, new Set(quiz.slideIds.filter((id) => slides.some((s) => s.id === id)))).length;
-        const timed = (quiz.timeLimit ?? 0) > 0;
+        const blended = quiz.blend !== undefined;
+        const count = gradedBlockIds(project, new Set(quizSlideIds(project, quiz).filter((id) => slides.some((s) => s.id === id)))).length;
+        const timed = !blended && (quiz.timeLimit ?? 0) > 0;
+        // Quizzes this one can add up: not itself, and not one that already
+        // counts this one (directly or through another), so no loop forms.
+        const canBlend = quizzes.filter((o) => o.id !== quiz.id && !reaches(quizzes, o, quiz.id));
         const ownPass = typeof quiz.passingScore === 'number';
         return (
           <div key={quiz.id} className="variable-card bank-card quiz-card">
@@ -65,11 +77,49 @@ export function QuizzesEditor() {
               ><Lucide name="trash-2" size={14} /></button>
             </div>
             <p className="hint">{count} question{count === 1 ? '' : 's'}. In text: %{quizRefName(quiz)}.ScorePercent%, %{quizRefName(quiz)}.PassPercent%.</p>
+            <Field label="Scores">
+              <SelectInput
+                ariaLabel={`${quiz.name} scores`}
+                value={blended ? 'blend' : 'slides'}
+                options={[{ value: 'slides', label: 'Its own question slides' }, { value: 'blend', label: 'Other quizzes added together (blended)' }]}
+                onChange={(v) => edit(quiz.id, (q) => {
+                  if (v === 'blend') { q.blend = []; q.slideIds = []; delete q.timeLimit; }
+                  else delete q.blend;
+                })}
+              />
+            </Field>
             <CheckboxInput label="Its own pass mark" checked={ownPass} onChange={(v) => edit(quiz.id, (q) => { if (v) q.passingScore = coursePass; else delete q.passingScore; })} />
             {ownPass
               ? <Field label="Pass mark (%)"><NumberInput ariaLabel={`${quiz.name} pass mark`} value={quiz.passingScore!} min={0} max={100} onChange={(v) => edit(quiz.id, (q) => { q.passingScore = Math.max(0, Math.min(100, Math.round(v))); }, false)} /></Field>
               : <p className="hint">Uses the course pass mark ({coursePass}%).</p>}
-            <CheckboxInput label="Timed" checked={timed} onChange={(v) => edit(quiz.id, (q) => { if (v) q.timeLimit = 600; else delete q.timeLimit; })} />
+            {blended && (
+              <>
+                <div className="question-head">Quizzes it adds up</div>
+                {canBlend.length === 0 && <p className="empty-note">Add another quiz first.</p>}
+                <div className="check-list bank-slides">
+                  {canBlend.map((o) => (
+                    <label key={o.id} className="check-item">
+                      <input
+                        type="checkbox"
+                        checked={(quiz.blend ?? []).includes(o.id)}
+                        onChange={(e) => edit(quiz.id, (q) => {
+                          const set = new Set(q.blend ?? []);
+                          if (e.target.checked) set.add(o.id); else set.delete(o.id);
+                          q.blend = quizzes.filter((x) => set.has(x.id)).map((x) => x.id);
+                        })}
+                      />
+                      {o.name}
+                    </label>
+                  ))}
+                </div>
+                <p className="hint">
+                  The score is the points earned over the points possible across every quiz ticked here, the way
+                  Storyline's result slide that tracks other result slides works. Submitting or retrying it does the
+                  same to each of them.
+                </p>
+              </>
+            )}
+            {!blended && <CheckboxInput label="Timed" checked={timed} onChange={(v) => edit(quiz.id, (q) => { if (v) q.timeLimit = 600; else delete q.timeLimit; })} />}
             {timed && (
               <>
                 <Field label="Time allowed (minutes)">
@@ -90,10 +140,10 @@ export function QuizzesEditor() {
                 </p>
               </>
             )}
-            <div className="question-head">Slides</div>
-            <div className="check-list bank-slides">
+            {!blended && <div className="question-head">Slides</div>}
+            {!blended && <div className="check-list bank-slides">
               {slides.map((s, i) => {
-                const owner = quizzes.find((o) => o.id !== quiz.id && o.slideIds.includes(s.id));
+                const owner = quizzes.find((o) => o.id !== quiz.id && !o.blend && o.slideIds.includes(s.id));
                 return (
                   <label key={s.id} className="check-item" title={owner ? `Already in ${owner.name}` : undefined}>
                     <input
@@ -110,7 +160,7 @@ export function QuizzesEditor() {
                   </label>
                 );
               })}
-            </div>
+            </div>}
           </div>
         );
       })}
