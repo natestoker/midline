@@ -3833,3 +3833,10 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - AI translation. File > Translate has a new part, "Or translate it with AI": type a language and the course text is translated in place, as one undo step. A translation that comes back with its formatting tags or a %variable% changed is not used; the result says how many were left for you to do by hand.
 - All three use the AI service and key you chose for the assistant. Midline still supplies none. Each dialog says what is sent and where.
 - Published courses do not carry any of the AI code.
+
+# 0.2.79-alpha
+
+- Sync to narration. The Sync button on the timeline (or "Sync to narration" in command search) starts each object on the slide just before the narration first says its words. It works from the slide's captions, so it needs no AI service: text is matched by its own words, pictures by their alt text, groups by the text inside them.
+- You see the plan before anything moves: each object, where it starts now, where it will start, and the caption line it matched. Untick any to leave alone. Objects the narration never names, objects with no words and locked objects are listed apart and not touched.
+- Words said in the first second and a half keep the object at the start. An object with no entrance animation gets a short fade (a switch turns that off). The move is one undo step.
+- A slide with no captions says so and points to Captions in the Slide inspector.

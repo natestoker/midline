@@ -68,6 +68,7 @@ function buildCommands(): Command[] {
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
   add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
+  add('Slides', 'Sync to narration', () => ui.setTool('syncNarration'), { hint: 'Start each object when the narration says its words', words: 'sync animations timing narration captions audio voice over align timeline' });
   add('Course', 'Write alt text with AI', () => ui.setTool('aiAlt'), { hint: 'A description for every picture that has none, for you to check', words: 'alt text image description accessibility screen reader ai generate' });
   add('Course', 'Write questions with AI', () => ui.setTool('aiQuiz'), { hint: 'Questions from the course\'s own text, for you to check', words: 'quiz question generate ai assessment knowledge check' });
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
