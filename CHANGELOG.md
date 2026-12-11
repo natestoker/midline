@@ -3852,3 +3852,18 @@ Audio editor: volume and cleanup.
 - Save writes a new MP3 into the project as one undo step. Trimming the start of an audio block moves its start on the timeline by the same amount, so it still plays in sync.
 - The sound work is in `src/editor/audioEdit.ts`; the dialog is `src/editor/AudioEditDialog.tsx`. Editor only: the player bundle does not grow.
 - Not tested: real voice recordings judged by ear, stereo music (the editor mixes to mono), and long files.
+
+# 0.2.81-alpha
+
+Free media library.
+
+- Insert > Image > Free media library (also in a picture's properties and Ctrl+K) opens a dialog with three tabs.
+- Search pictures: searches Openverse for openly licensed pictures. "No credit needed" shows CC0 and public domain only; "Also ones that need a credit" adds CC BY and CC BY-SA. Non-commercial and no-changes licenses are never shown.
+- Picking a result copies the picture into the project, fitted to the slide, with its credit filled in. Pictures over 1920 px are scaled down. If the picture's site won't let a page read it, Openverse's smaller copy comes in and the dialog says so.
+- Only the search words go to Openverse, from the author's browser. No key or account is needed.
+- Other free sites: Unsplash, Pexels, Pixabay, Wikimedia Commons, unDraw, Open Peeps, Open Doodles, Lucide, Tabler Icons, Material Symbols, Mixkit and Freesound, each with what it has and a short note on its terms.
+- Credits: every credit written on a picture in the course, with Copy credits and "Add them to this slide as text".
+- Pictures have a new Credit field (`ImageProps.credit`). It is for the author and is not shown to the learner.
+- The Image button on the Insert tab is now a menu (Image, Free media library).
+- Code: `src/editor/mediaLibrary.ts` and `src/editor/MediaLibraryDialog.tsx`. Editor only.
+- Not tested: the live Openverse service (the build sandbox cannot reach it, so the suite answers in its place), and how many picture sites allow the full-size copy.

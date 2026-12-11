@@ -29,6 +29,7 @@ import { AiAltDialog, AiQuizDialog } from './AiDialogs';
 import { AltWithAi } from './AltWithAi';
 import { SyncNarrationDialog } from './SyncNarrationDialog';
 import { AudioEditDialog } from './AudioEditDialog';
+import { MediaLibraryDialog } from './MediaLibraryDialog';
 import { altTextTool } from '../blocks/image/altTool';
 
 // The player shares the block files and must not carry the AI code, so the
@@ -248,6 +249,7 @@ export function App() {
       <AiQuizDialog />
       <SyncNarrationDialog />
       <AudioEditDialog />
+      <MediaLibraryDialog />
       <SpellingDialog />
       <CourseReport />
       <CommentsDialog />
