@@ -117,7 +117,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   likert: { w: 640, h: 300 },
   marker: { w: 40, h: 40 },
   table: { w: 640, h: 220 },
-  cursor: { w: 32, h: 32 }
+  cursor: { w: 32, h: 32 },
+  zoomRegion: { w: 640, h: 360 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -227,6 +228,8 @@ export function defaultProps(type: BlockType): BlockProps {
           { id: uid('fc'), front: 'Term three', back: 'Definition of term three.' }
         ]
       };
+    case 'zoomRegion':
+      return { transition: 1 };
     case 'cursor':
       return {
         style: 'arrow', color: '#ffffff', outline: '#111111',

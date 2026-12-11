@@ -78,6 +78,7 @@ import { MarkerRuntime } from './marker/Runtime';
 import { CursorCanvas } from './cursor/Canvas';
 import { CursorProperties } from './cursor/Properties';
 import { CursorRuntime } from './cursor/Runtime';
+import { ZoomRegionCanvas, ZoomRegionProperties, ZoomRegionRuntime } from './zoomRegion/ZoomRegion';
 import { TableCanvas } from './table/Canvas';
 import { TableProperties } from './table/Properties';
 import { TableRuntime } from './table/Runtime';
@@ -146,6 +147,7 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   likert: { type: 'likert', label: 'Likert scale', glyph: 'LK', Canvas: LikertCanvas, Properties: LikertProperties, Runtime: LikertRuntime },
   varDisplay: { type: 'varDisplay', label: 'Score / value', glyph: '%', Canvas: VarDisplayCanvas, Properties: VarDisplayProperties, Runtime: VarDisplayRuntime },
   cursor: { type: 'cursor', label: 'Mouse pointer', glyph: 'MP', Canvas: CursorCanvas, Properties: CursorProperties, Runtime: CursorRuntime },
+  zoomRegion: { type: 'zoomRegion', label: 'Zoom region', glyph: 'ZR', Canvas: ZoomRegionCanvas, Properties: ZoomRegionProperties, Runtime: ZoomRegionRuntime },
   table: { type: 'table', label: 'Table', glyph: 'TB', Canvas: TableCanvas, Properties: TableProperties, Runtime: TableRuntime },
   marker: { type: 'marker', label: 'Marker', glyph: 'MK', Canvas: MarkerCanvas, Properties: MarkerProperties, Runtime: MarkerRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },

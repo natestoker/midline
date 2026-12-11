@@ -165,6 +165,18 @@ export function runChecks(authored: Project, target: string): Check[] {
   const tracked = target === 'scorm12' || target === 'scorm2004' || target === 'xapi' || target === 'cmi5' || target === 'aicc';
   const mode = project.completion?.mode ?? 'allSlides';
 
+  // Zoom regions that can never zoom.
+  project.slides.forEach((slide, i) => {
+    const onBase = (slide.layers[0]?.blocks ?? []).filter((b) => b.type === 'zoomRegion');
+    const elsewhere = slide.layers.slice(1).flatMap((l) => l.blocks).filter((b) => b.type === 'zoomRegion');
+    if (onBase.length && !slide.timeline) {
+      out.push({ sev: 'warn', title: `Slide ${n(i)}: the zoom region never plays`, detail: 'A zoom region follows the slide timeline, and this slide has none. Give the slide a timeline length, or delete the zoom region.', fix: { label: 'Go to slide', slideId: slide.id, blockId: onBase[0].id } });
+    }
+    if (elsewhere.length) {
+      out.push({ sev: 'warn', title: `Slide ${n(i)}: a zoom region is on a layer`, detail: 'Zoom regions only work on the base layer. Move it there, or delete it.', fix: { label: 'Go to slide', slideId: slide.id, blockId: elsewhere[0].id } });
+    }
+  });
+
   // 1. Triggers that point at things that no longer exist.
   const issues: TriggerIssue[] = projectTriggerIssues(project);
   const byTrigger = new Map<string, TriggerIssue[]>();

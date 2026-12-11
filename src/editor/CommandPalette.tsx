@@ -22,6 +22,7 @@ const ALSO: Partial<Record<BlockType, string>> = {
   likert: 'likert survey rating scale agree',
   marker: 'marker icon popup label tooltip info',
   cursor: 'mouse cursor pointer click software demo screen',
+  zoomRegion: 'zoom region magnify pan camera close up',
   table: 'table grid rows columns cells spreadsheet'
 };
 

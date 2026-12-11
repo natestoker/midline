@@ -5176,3 +5176,9 @@ label.cs-line { cursor: default; }
 .cur-ghost { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0.45; pointer-events: none; }
 .cur-start { position: absolute; left: 0; top: 0; width: 18px; height: 18px; padding: 0; border: 2px solid var(--accent); border-radius: var(--r-pill); background: var(--panel-2); cursor: grab; pointer-events: auto; touch-action: none; }
 .cur-start:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Zoom region: a frame on the canvas only. */
+.zoom-region { width: 100%; height: 100%; border: 2px dashed var(--accent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.zoom-region-tag { position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px 8px; border-radius: var(--r-pill); background: var(--panel-2); color: var(--text); font-size: var(--fs-sm); white-space: nowrap; }
+.player-camera { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform-origin: 0 0; pointer-events: none; }
+.player-camera.reflow { display: contents; }

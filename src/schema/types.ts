@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor' | 'zoomRegion';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -280,6 +280,12 @@ export interface CursorProps {
   click: 'none' | 'single' | 'double';
   clickColor: string;
   clickSound: boolean;
+}
+
+// A zoom region: while it is on the timeline the player zooms in to the
+// box. It draws nothing itself. Only regions on the base layer count.
+export interface ZoomRegionProps {
+  transition: number;    // seconds to zoom in, and to zoom back out
 }
 
 // A table: rows of cells with an optional header row and header column.
@@ -561,7 +567,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps | ZoomRegionProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -

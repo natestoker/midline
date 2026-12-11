@@ -50,6 +50,7 @@ const ICON_NAMES: Record<string, string> = {
   marker: 'circle-dot',
   table: 'table',
   cursor: 'mouse-pointer',
+  zoomRegion: 'zoom-in',
   survey: 'message-square',
   results: 'chart-column',
   varDisplay: 'hash',
@@ -156,7 +157,13 @@ export function RibbonInsert() {
             <MBtn icon="table" label="Table" onClick={() => addBlock('table')} />
             <MenuBtn icon="marker" label="Marker" items={[
               { label: 'Marker', onClick: () => addBlock('marker') },
-              { label: 'Mouse pointer', onClick: () => addBlock('cursor') }
+              { label: 'Mouse pointer', onClick: () => addBlock('cursor') },
+              { label: 'Zoom region', onClick: () => addBlock('zoomRegion', (b) => {
+                // Half the slide, in the slide's own shape.
+                const st = useProjectStore.getState();
+                const s = st.project.slides.find((x) => x.id === st.selection.slideId);
+                if (s) { b.w = Math.round(s.width / 2); b.h = Math.round(s.height / 2); b.x = Math.round(s.width / 4); b.y = Math.round(s.height / 4); }
+              }) }
             ]} />
           </div>
         </div>

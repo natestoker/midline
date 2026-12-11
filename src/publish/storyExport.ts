@@ -1979,6 +1979,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += c.shapes; z += c.count;
       continue;
     }
+    if (b.type === 'zoomRegion') {
+      warn(ctx, 'zoom regions were left out: Storyline\'s XML for them is not known yet');
+      continue;
+    }
     if (b.type === 'table') {
       const tb = tableXml(ctx, b, z, totalMs);
       out += tb.shapes; z += tb.count;

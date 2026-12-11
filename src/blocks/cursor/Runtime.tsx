@@ -3,10 +3,7 @@ import type { RuntimeRendererProps } from '../blockApi';
 import type { CursorProps } from '../../schema/types';
 import { CLICK_TIME, CURSOR_GLYPHS, CursorGlyph, DOUBLE_GAP, cursorOffset } from './glyph';
 import { playCursorClick } from './clickSound';
-
-const reducedMotion = () => {
-  try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
-};
+import { useReducedMotion } from '../emphasis';
 
 // A pointer that travels to the block's position and clicks. Where it is
 // depends only on the timeline time, so scrubbing the seekbar moves it back.
@@ -28,7 +25,8 @@ export function CursorRuntime({ block, t }: RuntimeRendererProps) {
     return () => cancelAnimationFrame(raf);
   }, [t === undefined, p.duration]);
 
-  const still = reducedMotion();
+  // The learner's reduce motion choice in the player, or the system's.
+  const still = useReducedMotion();
   const now = t ?? own;
   const start = t === undefined ? 0 : block.timing?.start ?? 0;
   const dur = Math.max(0.1, p.duration);
