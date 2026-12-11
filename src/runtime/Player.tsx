@@ -33,6 +33,7 @@ import { ensureFont, ensureEmbeddedFonts, themeFontVars } from '../shared/fonts'
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
 import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
+import { ReviewPanel, ReviewPins, useReview } from './ReviewPanel';
 
 // Standalone runtime module (per brief): takes Project JSON plus a variable
 // store, renders current slide/layer/block state, wires triggers, re-renders
@@ -61,16 +62,18 @@ function loadA11yPrefs(): A11yPrefs {
   } catch { return base; }
 }
 
-export function Player({ project: authored, adapter, startSlideId: startAt, debug, onOpenTrigger }: {
+export function Player({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, onOpenTrigger }: {
   project: Project;
   adapter?: TrackingAdapter;
   startSlideId?: string;
   debug?: boolean; // Preview only: show the live variable/state inspector and the Why? panel.
+  review?: boolean; // the review copy: a comments panel beside the slide
   onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
 }) {
   // Slide masters are folded into the slides that use them before anything
   // plays, so a published file carries each master's artwork once.
   const project = useMemo(() => resolveMasters(authored), [authored]);
+  const review = useReview(authored, !!reviewOn);
   // Preview opened on a master starts on the first slide that uses it.
   const startSlideId = authored.slides.find((s) => s.id === startAt)?.master
     ? authored.slides.find((s) => !s.master && s.masterId === startAt)?.id
@@ -1049,14 +1052,19 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             } : undefined}
           >
         <div
-          className={`player-stage${reflow ? ' reflow' : ''}`}
+          className={`player-stage${reflow ? ' reflow' : ''}${reviewOn && review.pinning ? ' review-pinning' : ''}`}
           // A right-to-left player keeps each slide as it was laid out;
           // right-to-left text is set per text box.
           dir={isRtlPlayer(settings) ? 'ltr' : undefined}
           ref={stageAnimRef}
-          onPointerDownCapture={debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
+          onPointerDownCapture={reviewOn && review.pinning ? (e) => e.stopPropagation() : debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') runtime.mouseLeftSlide(); }}
-          onClickCapture={hotspotOpen ? (e) => {
+          onClickCapture={reviewOn && review.pinning ? (e) => {
+            // Review copy: the next click on the slide places the pin.
+            const r = e.currentTarget.getBoundingClientRect();
+            e.stopPropagation(); e.preventDefault();
+            review.pinAt(slide, (e.clientX - r.left) / scale, (e.clientY - r.top) / scale);
+          } : hotspotOpen ? (e) => {
             // A hotspot question takes a pointer click anywhere on the slide.
             // Keyboard clicks (detail 0) go on to the focused area as usual.
             if (e.detail === 0) return;
@@ -1072,7 +1080,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             ...themeFonts
           }}
         >
-        {hotspotMark && !reflow && (
+        {reviewOn && !reflow && <ReviewPins review={review} slideId={slide.id} />}
+                {hotspotMark && !reflow && (
           <div className="player-hotspot-mark" aria-hidden="true" style={{ left: hotspotMark.x, top: hotspotMark.y }} />
         )}
         {reviewInfo && (
@@ -1424,6 +1433,11 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             )}
           </div>
         </main>
+        {reviewOn && (
+          <aside className="player-dock review-dock" aria-label="Review">
+            <ReviewPanel review={review} slide={slide} slideNumber={slideIndex + 1} />
+          </aside>
+        )}
         {debug && debugPanel && (
           // Preview panels dock beside the slide, which shrinks to fit,
           // instead of covering it.
