@@ -3991,3 +3991,12 @@ Save as Storyline: fewer things left out.
 - AI assistant: when a local model can't be reached, the message now names Ollama's OLLAMA_ORIGINS setting and the browser's local network access prompt.
 
 Not tested in Storyline yet: the rectangle callout, the freeform shapes with cut-outs, and the motion scripts. Test files are in the project files under storyline-ladder/round6.
+
+# 0.2.91-alpha
+
+AI assistant: tried for the first time with a real model (Qwen3 8B in Ollama). Asked to add a border around a slide, it said the tools couldn't do it.
+
+- The assistant's instructions now explain shape blocks (fill, outline only, border color and width, corners) and say that a border or frame around a slide is a no-fill rectangle the size of the slide. The add block tool carries that border as a worked example.
+- It is also told to check whether a block can make a visual change before saying the change is impossible.
+
+Small local models follow examples much better than general descriptions, so more worked examples may follow as other requests trip them up.
