@@ -3541,3 +3541,21 @@ Text-to-speech pronunciation.
   respelling list rather than Storyline's IPA pronunciation editor.
 - Not tested with the real voice model (it can't be downloaded where the
   tests run); a stand-in voice checks what text it is given.
+
+# 0.2.62-alpha
+
+Learner text size and spacing in the player.
+
+- The Accessibility menu in the player (Course settings > Player >
+  Accessibility) has two new choices: Text size (100%, 125%, 150%, 200%)
+  and "More space in text".
+- Text size makes the words bigger inside their box, and the box scrolls,
+  so the slide layout never moves. It applies to text boxes and to the
+  quiz, survey, tabs, flashcard, checklist, scenario, results and labeled
+  graphic blocks. Drag and drop, matching and sequence items keep their
+  size, since zoom would throw off where they drop.
+- More space in text sets line height 1.5, letter spacing 0.12em, word
+  spacing 0.16em and space after paragraphs of 2em, which is the WCAG
+  1.4.12 text spacing test.
+- Both are remembered with the other choices in the menu, and both labels
+  come in all seven player languages.
