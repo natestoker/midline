@@ -22,6 +22,7 @@ import { TimelineClock, playbackPrefs } from './TimelineClock';
 import { TimedMedia } from './TimedMedia';
 import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
+import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
 import { isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
 import { blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
@@ -782,6 +783,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
 
   const phone = narrow ? phoneLayoutFor(slide) : null;
   const reflow = phone?.mode === 'reflow' && !runtime.getLightbox();
+  // Zoom regions on the base layer move the camera along the slide timeline.
+  const camera = !reflow && hasTimeline ? cameraAt(slide, t, duration, { instant: reduceMotionNow }) : NO_ZOOM;
   // A hotspot question takes clicks anywhere on the slide (not in the phone
   // reflow, where keyboard and tap picks of its areas still work).
   const hotspotOpen = !reflow && runtime.hotspotOpen();
@@ -1119,6 +1122,11 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             ))}
           </div>
         )}
+        <div
+          className={`player-camera${reflow ? ' reflow' : ''}`}
+          style={camera.scale !== 1 ? { transform: `scale(${camera.scale.toFixed(4)}) translate(${(-camera.x).toFixed(2)}px, ${(-camera.y).toFixed(2)}px)`, ...slideBackgroundStyle(slide.background) } : undefined}
+          data-zoom={camera.scale !== 1 ? camera.scale.toFixed(3) : undefined}
+        >
         {slide.layers.map((layer, layerIndex) => {
           const layerVisible = runtime.isLayerVisible(layer.id);
           // Topmost visible modal layer: everything under it is dimmed and inert.
@@ -1159,6 +1167,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
               {layerIndex === modalIndex && dims && <div className="player-modal-backdrop" />}
               {(reflow ? reflowOrder(layer.blocks).filter((b) => !isDecorative(b, slide) && !(settings.next.show && isPlainNextButton(b, slide, runtime.neighborSlideId(slide.id, 1)))) : focusSorted(layer.blocks, slide.focusOrder)).map((block) => {
                 if (!runtime.isBlockVisible(block.id)) return null;
+                // A zoom region only moves the camera; it draws nothing.
+                if (block.type === 'zoomRegion') return null;
                 // A custom focus order moves blocks in the page; their place
                 // in the stack stays with z-index.
                 const stackAt = slide.focusOrder?.length && !reflow ? layer.blocks.indexOf(block) + 1 : undefined;
@@ -1310,6 +1320,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             </div>
           ) : null;
         })}
+        </div>
       </div>
       {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} />}
       {phone?.mode === 'fit' && !fitHintOff && (

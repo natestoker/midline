@@ -3796,3 +3796,23 @@ An AI Assistant that edits the course, on the AI service each author chooses.
   path and says so in the report. Storyline's own mouse cursor object is
   not written (its XML isn't known).
 - Insert tab: Marker is now a small menu (Marker, Mouse pointer).
+
+# 0.2.76-alpha
+
+- **Zoom regions.** Insert > Marker > Zoom region draws a dashed frame on
+  the slide. While the frame is on the timeline the player zooms in to it,
+  then back out when it ends. Its bar on the timeline sets when, and Zoom
+  speed sets how long the move takes.
+- A region that starts as another ends pans straight across without
+  zooming out. The view keeps the slide's shape and stays on the slide,
+  up to 8 times.
+- The zoom follows the timeline, so the seekbar moves it both ways, and
+  buttons and other objects still work while zoomed. Learners never see
+  the frame.
+- With reduced motion the view cuts to the region instead of moving.
+- The issues list warns about a zoom region on a slide with no timeline,
+  or on a layer, where it can't play.
+- Save as Storyline leaves zoom regions out and says so. Storyline's XML
+  for them isn't known.
+- The mouse pointer now follows the player's own Reduce motion switch as
+  well as the system setting.
