@@ -2,7 +2,7 @@ import type { CanvasRendererProps } from '../blockApi';
 import type { LineEnd, ShadowSpec, ShapeProps } from '../../schema/types';
 import {
   SHAPE_POINTS, SHAPE_PATHS, CALLOUT_BODY, DEFAULT_TAIL,
-  calloutPath, pathFromNodes, smoothPathFromPoints
+  calloutPath, pathFromNodes, pathFromRings, smoothPathFromPoints
 } from './geometry';
 import { shadowOffset } from '../../shared/shadow';
 
@@ -93,6 +93,8 @@ export function ShapeSvg({ props, w = 100, h = 100, innerShadow }: {
     // Custom vector path from the pen tool (nodes with Bezier handles) wins;
     // then the legacy pen polygon; then the preset geometry.
     if (props.nodes && props.nodes.length >= 3) {
+      // A merged shape carries more outlines (holes, separate pieces).
+      if (props.rings?.length) return <path d={pathFromRings(props.nodes, props.rings)} fillRule="evenodd" {...common} />;
       return <path d={pathFromNodes(props.nodes)} {...common} />;
     }
     if (props.points) {

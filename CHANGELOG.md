@@ -3867,3 +3867,24 @@ Free media library.
 - The Image button on the Insert tab is now a menu (Image, Free media library).
 - Code: `src/editor/mediaLibrary.ts` and `src/editor/MediaLibraryDialog.tsx`. Editor only.
 - Not tested: the live Openverse service (the build sandbox cannot reach it, so the suite answers in its place), and how many picture sites allow the full-size copy.
+
+# 0.2.82-alpha
+
+Timeline in its own window, and Merge shapes.
+
+**Timeline in its own window**
+- The timeline header has a new button, "Open the timeline in its own window" (also Ctrl+K: "second monitor"). The timeline moves to a separate browser window you can put on another screen.
+- It is the same timeline, not a copy: dragging bars, trimming, cues, the playhead, locking and row order all edit the course in the main window as you go.
+- Shortcuts pressed in that window (Delete, undo, redo, nudge) are passed to the editor. The theme and accent follow the editor.
+- "Bring back" in the window, "Bring it back" in the editor, or closing the window docks it again. Reloading the editor closes it. If the browser blocks the window, a message says so.
+- Code: `src/editor/PopOut.tsx` (any panel can use it later). Only the timeline pops out for now.
+- The timeline's zoom slider now has a name for screen readers, and the course title box in the toolbar has one too.
+
+**Merge shapes**
+- Arrange > Merge shapes, with two or more shapes selected: Union, Combine, Fragment, Intersect and Subtract, as in PowerPoint and Storyline. Also in Ctrl+K.
+- The shape at the back is the base: the result keeps its id, name, color, border, states and triggers, and Subtract cuts the others out of it.
+- Works on every preset shape, rounded rectangles, callouts, pen shapes and rotated shapes. Lines, locked shapes, grouped shapes and other objects are refused with a reason.
+- A result can have holes and separate pieces (`ShapeProps.rings`, drawn with the even-odd rule in the editor and the player). One undo step.
+- Curves are turned into short straight segments (kept within 0.05 px), so a merged outline is no longer editable as curves in the pen tool. The pen tool edits the main outline only.
+- .story: a merged shape with holes is saved as one Storyline merged shape with a figure per outline, and Storyline merged shapes now open with all their outlines, not just the largest. Not yet opened in Storyline.
+- Uses the polygon-clipping library (MIT), in the editor only.

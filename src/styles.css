@@ -5261,3 +5261,10 @@ label.cs-line { cursor: default; }
 .media-credit-table th { color: var(--text-soft); font-weight: 600; }
 .media-credit-table td:last-child { overflow-wrap: anywhere; }
 .media-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* The timeline in its own window */
+.timeline-away { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--border-soft); background: var(--panel); font-size: var(--fs-sm); color: var(--text-soft); }
+.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(--panel); color: var(--text); }
+.popout-root { height: 100vh; display: flex; flex-direction: column; min-height: 0; }
+.popout-root .timeline-panel { flex: 1 1 auto; max-height: none; height: auto; min-height: 0; border-top: none; }
+.tl-dock { display: inline-flex; align-items: center; gap: var(--sp-1); }

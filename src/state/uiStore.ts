@@ -53,6 +53,9 @@ interface UiStore {
   panelSizes: { left: number; right: number; timeline: number };
   setPanelSize: (key: 'left' | 'right' | 'timeline', px: number) => void;
   collapsed: { left: boolean; right: boolean; timeline: boolean };
+  // The timeline is shown in a browser window of its own (not saved).
+  timelinePopped: boolean;
+  setTimelinePopped: (on: boolean) => void;
   toggleCollapsed: (key: 'left' | 'right' | 'timeline') => void;
   // Office-style ribbon collapse: the tab row stays, the shelf hides.
   ribbonCollapsed: boolean;
@@ -213,6 +216,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setStoryImportReport: (r) => set({ storyImportReport: r }),
   toast: null,
   setToast: (t) => set({ toast: t }),
+  timelinePopped: false,
+  setTimelinePopped: (on) => set({ timelinePopped: on }),
   zoomMode: 'fit',
   manualScale: 1,
   canvasScale: 1,

@@ -163,6 +163,10 @@ export interface ShapeProps {
   // Editable vector path from the pen tool (anchors + Bezier handles).
   // When set, the shape renders this path instead of its preset kind.
   nodes?: PathNode[];
+  // More outlines of the same shape, from Merge shapes: holes and separate
+  // pieces. Drawn together with `nodes` by the even-odd rule, so an outline
+  // inside another is a hole. Only read when `nodes` is set.
+  rings?: PathNode[][];
   // Legacy pen polygon ("x,y x,y ...", 0..100 space) from before the vector
   // engine; renders as straight segments (or a Catmull-Rom curve when
   // smooth). Superseded by nodes; migrated the first time it's re-edited.

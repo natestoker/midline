@@ -200,7 +200,10 @@ Written:
 - Pictures (all saved as PNG), with alt text and rotation.
 - Rectangles, rounded rectangles, ovals, triangles, lines, stars, down
   arrows and rounded callouts. Pen shapes and every other preset are saved
-  as their outline (a merged-shape path). Buttons become rounded rectangles
+  as their outline (a merged-shape path). A shape made with Merge shapes
+  that has holes or separate pieces is written with one figure per outline,
+  and Storyline's own merged shapes are read the same way (not yet opened
+  in Storyline). Buttons become rounded rectangles
   with a label, keeping their corner radius, font and letter spacing.
 - Drop shadows, see-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.

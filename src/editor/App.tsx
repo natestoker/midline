@@ -19,6 +19,7 @@ import { Welcome, WELCOME_SEEN_KEY } from './Welcome';
 import { EditorCanvas } from './EditorCanvas';
 import { TimelinePanel } from './TimelinePanel';
 import { Splitter } from './Splitter';
+import { PopOut } from './PopOut';
 import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
@@ -52,6 +53,13 @@ export function App() {
   const panelSizes = useUiStore((s) => s.panelSizes);
   const collapsed = useUiStore((s) => s.collapsed);
   const toggleCollapsed = useUiStore((s) => s.toggleCollapsed);
+  const timelinePopped = useUiStore((s) => s.timelinePopped);
+  const setTimelinePopped = useUiStore((s) => s.setTimelinePopped);
+  const setToast = useUiStore((s) => s.setToast);
+  // A dialog opened from the popped-out timeline shows in this window:
+  // ask the browser to bring it forward (it may decline).
+  const openTool = useUiStore((s) => s.tool);
+  useEffect(() => { if (timelinePopped && openTool) window.focus(); }, [timelinePopped, openTool]);
   const rightTab = useUiStore((s) => s.rightTab);
   const setRightTab = useUiStore((s) => s.setRightTab);
   const triggerCount = useProjectStore((s) => s.project.slides.find((sl) => sl.id === s.selection.slideId)?.triggers.length ?? 0);
@@ -203,13 +211,27 @@ export function App() {
         )}
         <main className="center flex-1 bg-surface flex flex-col relative overflow-hidden technical-grid">
           <EditorCanvas />
-          {!collapsed.timeline && <Splitter target="timeline" />}
-          {collapsed.timeline ? (
+          {!collapsed.timeline && !timelinePopped && <Splitter target="timeline" />}
+          {timelinePopped ? (
+            <>
+              <div className="timeline-away">
+                <span>The timeline is in its own window.</span>
+                <button type="button" className="btn" onClick={() => setTimelinePopped(false)}>Bring it back</button>
+              </div>
+              <PopOut
+                name="midline-timeline" title="Timeline - Midline" width={1100} height={380}
+                onClose={() => setTimelinePopped(false)}
+                onBlocked={() => setToast({ message: 'The browser blocked the new window. Allow pop-ups for this page and try again.' })}
+              >
+                <TimelinePanel onDock={() => setTimelinePopped(false)} />
+              </PopOut>
+            </>
+          ) : collapsed.timeline ? (
             <button className="panel-rail bottom" onClick={() => toggleCollapsed('timeline')} title="Show timeline">
               <span className="rail-label">Timeline</span>
             </button>
           ) : (
-            <TimelinePanel maxHeight={panelSizes.timeline} onCollapse={() => toggleCollapsed('timeline')} />
+            <TimelinePanel maxHeight={panelSizes.timeline} onCollapse={() => toggleCollapsed('timeline')} onPopOut={() => setTimelinePopped(true)} />
           )}
         </main>
         {collapsed.right ? (

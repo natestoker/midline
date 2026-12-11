@@ -1,6 +1,8 @@
 import { armPainter, copySelectedStyle, pasteStyle } from './formatPainter';
 import { makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MERGE_OPS } from './mergeShapes';
+import { mergeSelected } from './mergeAction';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
@@ -69,6 +71,8 @@ function buildCommands(): Command[] {
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
   add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
   add('Slides', 'Edit this slide\'s narration audio', () => ui.setTool('audioEditNarration'), { hint: 'Volume, rumble, background noise, fades', words: 'audio editor volume louder quieter normalize noise silence trim cleanup narration' });
+  add('View', ui.timelinePopped ? 'Bring the timeline back into the editor' : 'Open the timeline in its own window', () => ui.setTimelinePopped(!ui.timelinePopped), { hint: 'For a second monitor', words: 'undock dock pop out popout detach float separate window second monitor screen timeline' });
+  MERGE_OPS.forEach((m) => add('Arrange', `Merge shapes: ${m.label.toLowerCase()}`, () => { const problem = mergeSelected(m.op); if (problem) ui.setToast({ message: problem }); }, { hint: m.hint, words: 'merge shapes boolean union combine fragment intersect subtract join cut weld punch' }));
   add('Insert', 'Free media library', () => ui.setTool('mediaLibrary'), { hint: 'Search free pictures, and other free sites', words: 'content library stock photo picture image icon illustration character video music openverse unsplash pexels credits attribution' });
   add('Slides', 'Sync to narration', () => ui.setTool('syncNarration'), { hint: 'Start each object when the narration says its words', words: 'sync animations timing narration captions audio voice over align timeline' });
   add('Course', 'Write alt text with AI', () => ui.setTool('aiAlt'), { hint: 'A description for every picture that has none, for you to check', words: 'alt text image description accessibility screen reader ai generate' });
