@@ -4109,3 +4109,9 @@ The assistant setup now has a Free options panel.
 The assistant's background color now shows on slides with a full-slide shape on top.
 
 - "Make the background of every slide dark navy" changed the slide background, but slides with a locked full-slide shape (often a white or colored backdrop) still looked the same. Set background now recolors a covering shape too, locked or not, and tells the assistant when a full-slide picture covers the background, which it can't recolor, so it can say which slides stayed as they were.
+
+# 0.2.102-alpha
+
+The Slide inspector has a Speaker notes box.
+
+- Speaker notes used to be reachable only inside the Narration dialog. The Slide inspector now has its own Speaker notes section, above Audio, that edits the same text. Learners see it on the Notes tab when that is on, the Word storyboard exports it, and Bake narration reads it aloud.
