@@ -125,6 +125,23 @@ await ed.getByText('You are welcome.').waitFor();
 const second = requests[requests.length - 1].body.messages;
 eq('the next message is sent with the conversation so far', [second.filter((m) => m.role === 'user').length, second[second.length - 1].content.startsWith('Thanks')], [2, true]);
 
+// A small local model: one-step tool, slide by number, near-miss field names,
+// a number sent as text, and a misspelt tool name it then corrects.
+answers = [
+  tools(call('s1', 'add-boarder', { slide_id: '1', border_color: '#ff0000', thickness: '10' })),
+  tools(call('s2', 'Add_Border', { slide_id: '1', border_color: '#ff0000', thickness: '10' })),
+  words('I put a red border around slide 1.')
+];
+await box.fill('add a border around slide 1');
+await ed.getByRole('button', { name: 'Send' }).click();
+await ed.getByText('I put a red border around slide 1.').waitFor();
+const bordered = (await project()).slides[0].layers[0].blocks.find((b) => b.name === 'Border');
+eq('a sloppy small-model call still draws the border', [bordered?.props.borderColor, bordered?.props.borderWidth, bordered?.props.noFill], ['#ff0000', 10, true]);
+const smallMsgs = requests[requests.length - 1].body.messages;
+check('a misspelt tool name gets the nearest names back', smallMsgs.some((m) => m.role === 'tool' && m.tool_call_id === 's1' && m.content.includes('Did you mean add_border')));
+check('the border shows on the canvas', await ed.locator(`[data-block-id="${bordered?.id}"]`).count() === 1);
+if (process.env.SHOT2) await ed.screenshot({ path: process.env.SHOT2 });
+
 // The service turns the key down.
 status = 401;
 await box.fill('Add another slide');
