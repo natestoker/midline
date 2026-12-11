@@ -256,8 +256,8 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" onClick={() => { close(); pptxRef.current?.click(); }}>
                 <Icon.pptx /> Import PPTX
               </button>
-              <button className="menu-item" title="Add question slides from a spreadsheet saved as CSV" onClick={() => { close(); questionsRef.current?.click(); }}>
-                <Lucide name="file-text" size={15} /> Import questions (CSV)
+              <button className="menu-item" title="Add question slides from an Excel workbook or a CSV file" onClick={() => { close(); questionsRef.current?.click(); }}>
+                <Lucide name="file-text" size={15} /> Import questions (Excel or CSV)
               </button>
               <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
                 <Lucide name="upload" size={15} /> Open Storyline (.story)
@@ -310,15 +310,22 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         <input
           ref={questionsRef}
           type="file"
-          accept=".csv,.tsv,.txt,text/csv"
+          accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           aria-label="Questions file"
           style={{ display: 'none' }}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
             if (!file) return;
-            const { parseQuestions, questionSlides } = await import('../publish/questionImport');
-            const { questions, warnings } = parseQuestions(await file.text());
+            const { parseQuestions, parseQuestionRows, questionSlides, xlsxRows } = await import('../publish/questionImport');
+            let parsed: { questions: import('../publish/questionImport').ImportedQuestion[]; warnings: string[] };
+            try {
+              parsed = /\.xlsx$/i.test(file.name) ? parseQuestionRows(await xlsxRows(await file.arrayBuffer())) : parseQuestions(await file.text());
+            } catch (err) {
+              alert(`${file.name} could not be read: ${err instanceof Error ? err.message : 'not a workbook'}`);
+              return;
+            }
+            const { questions, warnings } = parsed;
             if (questions.length) {
               const ps = useProjectStore.getState();
               const first = ps.project.slides[0];

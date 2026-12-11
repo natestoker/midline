@@ -3622,3 +3622,17 @@ Review comments, like Review 360, with no server.
 - Not done yet: reviewers can't see each other's comments until the author
   brings them in and saves a new review copy, since there is no shared
   server. Comments are not written to .story files.
+
+# 0.2.66-alpha
+
+Import questions from Excel.
+
+- File > Import questions now takes an Excel workbook (.xlsx) as well as
+  CSV. It reads the first sheet, with the same columns as the CSV import.
+- "Answer 1", "Answer 2"... columns work like "Choice 1"... columns. With
+  no Answer column, choices that start with * are the right answers, the
+  way Storyline's question template marks them. Several starred answers
+  make a pick-many question.
+- A file that isn't a workbook says so and adds nothing.
+- Quizmaker, Engage, Replay and Peek files still can't be opened. A sample
+  Quizmaker .quiz file would show whether it can use the .story importer.

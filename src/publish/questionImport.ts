@@ -1,13 +1,15 @@
 import type { Block, FillBlankProps, MultipleChoiceProps, NumericRule, Slide, Variable } from '../schema/types';
 import { createBlock, createSlide, fillBlankVariableName, mcVariableName, uid } from '../schema/factory';
 
-// Questions from a spreadsheet (Storyline's Import Questions). Save the sheet
-// as CSV, or paste it as tab-separated text. One question per row, with a
+// Questions from a spreadsheet (Storyline's Import Questions): an Excel
+// workbook (.xlsx, first sheet), CSV, or tab-separated text. One question per row, with a
 // header row naming the columns (any order, any case):
 //   Type      MC (one answer), MR (several), TF (true/false),
 //             FIB (typed text), NUM (typed number)
 //   Question  the question text
-//   Choices   the choices, separated by |  (or columns "Choice 1", "Choice 2"...)
+//   Choices   the choices, separated by |  (or columns "Choice 1", "Answer 1"...)
+//             A choice starting with * is a right answer when there is no
+//             Answer column (Storyline's template marks them that way).
 //   Answer    MC: the right choice's text or number. MR: several, split by |.
 //             TF: True or False. FIB: accepted answers, split by |.
 //             NUM: 5, or a range written 10..20
@@ -61,7 +63,11 @@ const KINDS: Record<string, ImportedQuestion['kind']> = {
 const split = (s: string) => s.split('|').map((x) => x.trim()).filter(Boolean);
 
 export function parseQuestions(text: string): { questions: ImportedQuestion[]; warnings: string[] } {
-  const rows = parseRows(text);
+  return parseQuestionRows(parseRows(text));
+}
+
+export function parseQuestionRows(rows: string[][]): { questions: ImportedQuestion[]; warnings: string[] } {
+  rows = rows.filter((r) => r.some((c) => (c ?? '').trim() !== ''));
   const warnings: string[] = [];
   if (rows.length < 2) return { questions: [], warnings: ['The file needs a header row and at least one question.'] };
   const head = rows[0].map((h) => h.trim().toLowerCase());
@@ -70,7 +76,7 @@ export function parseQuestions(text: string): { questions: ImportedQuestion[]; w
   const cQ = col('question', 'question text', 'prompt');
   const cA = col('answer', 'answers', 'correct', 'correct answer');
   const cChoices = col('choices', 'options');
-  const choiceCols = head.map((h, i) => (/^(choice|option)\s*\d+$/.test(h) ? i : -1)).filter((i) => i >= 0);
+  const choiceCols = head.map((h, i) => (/^(choice|option|answer)\s*\d+$/.test(h) ? i : -1)).filter((i) => i >= 0);
   const cFc = col('correct feedback', 'feedback correct', 'feedback (correct)');
   const cFi = col('incorrect feedback', 'feedback incorrect', 'feedback (incorrect)');
   if (cType < 0 || cQ < 0) return { questions: [], warnings: ['The header row needs at least "Type" and "Question" columns.'] };
@@ -89,7 +95,16 @@ export function parseQuestions(text: string): { questions: ImportedQuestion[]; w
     const answer = get(cA);
     if (kind === 'mc' || kind === 'mr') {
       q.choices = cChoices >= 0 ? split(get(cChoices)) : choiceCols.map(get).filter(Boolean);
+      // Storyline's template: the right choices start with *.
+      const starred = q.choices.filter((c) => c.startsWith('*')).map((c) => c.slice(1).trim());
+      q.choices = q.choices.map((c) => (c.startsWith('*') ? c.slice(1).trim() : c));
       if (q.choices.length < 2) { warnings.push(`Row ${line}: needs at least two choices, skipped.`); return; }
+      if (!answer && starred.length) {
+        q.answers = starred;
+        if (kind === 'mc' && q.answers.length > 1) { warnings.push(`Row ${line}: a one-answer question marked ${q.answers.length} answers; it was made a multiple-response question.`); q.kind = 'mr'; }
+        questions.push(q);
+        return;
+      }
       // An answer may be the choice's text or its number (1 = first choice).
       const picks = split(answer).map((a) => (/^\d+$/.test(a) && Number(a) >= 1 && Number(a) <= q.choices.length && !q.choices.includes(a) ? q.choices[Number(a) - 1] : a));
       const unknown = picks.filter((a) => !q.choices.some((c) => c.toLowerCase() === a.toLowerCase()));
@@ -154,4 +169,43 @@ export function questionSlides(questions: ImportedQuestion[], size: { width: num
     slides.push(slide);
   });
   return { slides, variables };
+}
+
+// The first sheet of an Excel workbook as rows of text. Reads shared and
+// inline strings, numbers and booleans; formulas give their saved value.
+export async function xlsxRows(data: ArrayBuffer): Promise<string[][]> {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(data);
+  const read = async (name: string) => (await zip.file(name)?.async('string')) ?? '';
+  const xml = (t: string) => new DOMParser().parseFromString(t, 'application/xml');
+  const wb = xml(await read('xl/workbook.xml'));
+  const first = wb.getElementsByTagName('sheet')[0];
+  if (!first) throw new Error('The workbook has no sheets.');
+  const rid = first.getAttribute('r:id') ?? first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const rels = xml(await read('xl/_rels/workbook.xml.rels'));
+  let target = Array.from(rels.getElementsByTagName('Relationship')).find((r) => r.getAttribute('Id') === rid)?.getAttribute('Target') ?? 'worksheets/sheet1.xml';
+  target = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+  const shared = Array.from(xml(await read('xl/sharedStrings.xml')).getElementsByTagName('si')).map((si) =>
+    Array.from(si.getElementsByTagName('t')).filter((t) => t.parentElement?.tagName !== 'rPh').map((t) => t.textContent ?? '').join(''));
+  const sheet = xml(await read(target));
+  const colOf = (ref: string) => { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
+  const rows: string[][] = [];
+  for (const row of Array.from(sheet.getElementsByTagName('row'))) {
+    const r = Number(row.getAttribute('r')) - 1 || rows.length;
+    const out: string[] = [];
+    let next = 0;
+    for (const c of Array.from(row.getElementsByTagName('c'))) {
+      const ref = c.getAttribute('r');
+      const i = ref ? colOf(ref) : next;
+      next = i + 1;
+      const type = c.getAttribute('t');
+      const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
+      out[i] = type === 's' ? shared[Number(v)] ?? ''
+        : type === 'inlineStr' ? Array.from(c.getElementsByTagName('t')).map((t) => t.textContent ?? '').join('')
+        : type === 'b' ? (v === '1' ? 'TRUE' : 'FALSE')
+        : v;
+    }
+    rows[r] = Array.from(out, (x) => x ?? '');
+  }
+  return Array.from(rows, (x) => x ?? []);
 }
