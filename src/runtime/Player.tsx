@@ -1,11 +1,12 @@
 import { focusSorted } from '../shared/focusOrder';
 import { gainOf, trimOf } from '../blocks/video/edit';
 import { resolveMasters } from '../engine/masters';
+import { MORPH_EASE, MORPH_SECONDS, moveFrames, planMorph } from '../engine/morph';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { Project } from '../schema/types';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { Project, Slide } from '../schema/types';
 import { swipeDirection } from './swipe';
 import { Runtime } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
@@ -702,10 +703,39 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTlLayerId, slide.id]);
 
+  // Morph: before the new slide is painted, objects that were also on the
+  // slide just left start from where they were, and the rest fade in. Web
+  // Animations sit on top of the block's own styles and leave nothing
+  // behind, so timeline effects and states are untouched.
+  const morphFromRef = useRef<Slide | null>(null);
+  useLayoutEffect(() => {
+    const from = morphFromRef.current;
+    morphFromRef.current = slide;
+    const stage = stageAnimRef.current;
+    if (!stage || effectiveTransition !== 'morph') return;
+    const phoneColumn = stage.classList.contains('reflow');
+    const plan = planMorph(from, slide);
+    const timing: KeyframeAnimationOptions = { duration: MORPH_SECONDS * 1000, easing: MORPH_EASE };
+    const find = (id: string) => stage.querySelector<HTMLElement>(`.player-block[data-block-id="${CSS.escape(id)}"]`);
+    const running: Animation[] = [];
+    for (const m of plan.moves) {
+      const el = find(m.id);
+      if (!el?.animate) continue;
+      // The phone column has no places to move between: everything fades.
+      running.push(phoneColumn ? el.animate([{ opacity: 0 }, {}], { ...timing, id: 'morph-in' }) : el.animate(moveFrames(m), { ...timing, id: 'morph-move' }));
+    }
+    for (const id of plan.fresh) {
+      const el = find(id);
+      if (el?.animate) running.push(el.animate([{ opacity: 0 }, {}], { ...timing, id: 'morph-in' }));
+    }
+    return () => { running.forEach((a) => a.cancel()); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slide.id, effectiveTransition]);
+
   useEffect(() => {
     const el = stageAnimRef.current;
     const kind = effectiveTransition;
-    if (!el || kind === 'none') return;
+    if (!el || kind === 'none' || kind === 'morph') return;
     if (kind === 'fade') gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, ease: 'power2.out' });
     else if (kind === 'slide') gsap.fromTo(el, { xPercent: 4, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.45, ease: 'power3.out' });
     else if (kind === 'slideLeft') gsap.fromTo(el, { xPercent: 8, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' });

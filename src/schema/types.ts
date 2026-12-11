@@ -1122,7 +1122,9 @@ export type SlideTransition =
   | 'zoom' | 'zoomOut' | 'flip' | 'pageFlip'
   | 'slideDown' | 'wipeLeft' | 'wipeRight' | 'wipeUp' | 'circle' | 'blur'
   | 'wipeDown' | 'box' | 'diamond' | 'splitHorizontal' | 'splitVertical'
-  | 'clock' | 'blinds' | 'cover' | 'newsflash';
+  | 'clock' | 'blinds' | 'cover' | 'newsflash'
+  // Objects on both slides glide to their new place and size.
+  | 'morph';
 
 export interface GuideLine {
   id: string;

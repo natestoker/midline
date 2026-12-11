@@ -8,6 +8,7 @@ import { BakeNarration } from './BakeNarration';
 import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
+import { planMorph } from '../engine/morph';
 import { Section } from './Section';
 import { useUiStore } from '../state/uiStore';
 import { FocusOrderSection } from './FocusOrderSection';
@@ -117,6 +118,7 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.transition = v === '' ? undefined : (v as Slide['transition']); })}
               />
             </Field>}
+            {!slide.master && !slide.lightbox && <MorphHint slide={slide} />}
             {!slide.lightbox && !slide.master && (
               <Field label="When revisiting">
                 <SelectInput
@@ -329,5 +331,23 @@ export function SlideProperties() {
         </Modal>
       )}
     </div>
+  );
+}
+
+// Says what Morph will do coming into this slide from the one before it.
+function MorphHint({ slide }: { slide: Slide }) {
+  const courseDefault = useProjectStore((s) => s.project.slideTransition);
+  const before = useProjectStore((s) => { const list = s.project.slides.filter((x) => !x.master && !x.lightbox); const i = list.findIndex((x) => x.id === slide.id); return i > 0 ? list[i - 1] : null; });
+  if ((slide.transition ?? courseDefault) !== 'morph') return null;
+  const plan = planMorph(before, slide);
+  const n = plan.moves.length, kept = plan.same.length;
+  const from = before?.name ? `"${before.name}"` : 'the slide before';
+  return (
+    <p className="hint morph-hint" role="status">
+      {!before ? 'Morph needs a slide before this one. As the first slide, everything fades in.'
+        : n ? `Coming from ${from}, ${n} ${n === 1 ? 'object moves' : 'objects move'} to ${n === 1 ? 'its' : 'their'} new place${kept ? `, ${kept} ${kept === 1 ? 'stays' : 'stay'} put` : ''} and the rest fade in.`
+          : `Nothing here matches ${from} yet, so everything fades in.`}
+      {' '}Objects match when they are the same kind with the same name, or are unchanged copies. In the course it compares with whichever slide the learner came from.
+    </p>
   );
 }

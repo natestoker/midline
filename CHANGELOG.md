@@ -3902,3 +3902,16 @@ Video editing. A video on a slide can now be trimmed, cropped and adjusted witho
 - Save as Storyline writes the whole video and reports that the edits need to be set again with Edit Video in Storyline.
 
 Not tested: real camera footage (the suite uses a 4 second generated clip), MP4 files in Chrome or Safari, and how exact the trim end is on long files (browsers report the time a few times a second, so it can run up to about a quarter second over).
+
+# 0.2.84-alpha
+
+Morph transition. A new slide transition, Morph, in the course default and per-slide transition lists.
+
+- Objects that are on both the slide being left and the slide being shown glide from their old place, size and rotation to the new ones. Objects only on the new slide fade in. Objects that did not change stay put.
+- Two objects are the same object when they are the same kind and have the same name, or are unnamed, unchanged copies (what you get when you duplicate a slide and move things). To morph an object whose content changes too, give both the same name.
+- It compares with whichever slide the learner came from, so it also plays going back and after a jump.
+- Objects that arrive later on the timeline, or have their own entrance animation, are left to the timeline. Groups move without stretching. On the phone column layout everything fades instead.
+- The slide panel says what Morph will do for the selected slide: how many objects move, stay or fade in.
+- Reduce motion turns it off like every other transition.
+
+Not in this version: colors, text size and the slide background do not blend, and objects that are only on the old slide disappear at once instead of fading out. Slide transitions are not written to .story files (none of them are yet).
