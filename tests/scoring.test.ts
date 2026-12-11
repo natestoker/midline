@@ -75,6 +75,7 @@ eq('1.2 mastery absent by default', scorm12Manifest('t').includes('masteryscore'
 eq('2004 min measure', scorm2004Manifest('t', 75).includes('<imsss:minNormalizedMeasure>0.75</imsss:minNormalizedMeasure>'), true);
 eq('2004 absent by default', scorm2004Manifest('t').includes('imsss:sequencing'), false);
 eq('2004 4th edition by default', scorm2004Manifest('t').includes('<schemaversion>2004 4th Edition</schemaversion>'), true);
+eq('2004 2nd edition calls itself CAM 1.3', scorm2004Manifest('t', undefined, 2).includes('<schemaversion>CAM 1.3</schemaversion>'), true);
 eq('2004 3rd edition when asked', scorm2004Manifest('t', undefined, 3).includes('<schemaversion>2004 3rd Edition</schemaversion>'), true);
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

@@ -49,7 +49,15 @@ export function scorm12Manifest(title: string, masteryScore?: number): string {
 `;
 }
 
-export function scorm2004Manifest(title: string, passingScore?: number, edition: 3 | 4 = 4): string {
+// What each SCORM 2004 edition calls itself in the manifest. 2nd edition
+// was published as "CAM 1.3", before ADL started naming editions.
+const SCHEMA_VERSION_2004: Record<2 | 3 | 4, string> = {
+  2: 'CAM 1.3',
+  3: '2004 3rd Edition',
+  4: '2004 4th Edition'
+};
+
+export function scorm2004Manifest(title: string, passingScore?: number, edition: 2 | 3 | 4 = 4): string {
   const id = slug(title);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="${id}-manifest" version="1"
@@ -66,7 +74,7 @@ export function scorm2004Manifest(title: string, passingScore?: number, edition:
                       http://www.imsglobal.org/xsd/imsss imsss_v1p0.xsd">
   <metadata>
     <schema>ADL SCORM</schema>
-    <schemaversion>2004 ${edition === 3 ? '3rd' : '4th'} Edition</schemaversion>
+    <schemaversion>${SCHEMA_VERSION_2004[edition]}</schemaversion>
   </metadata>
   <organizations default="${id}-org">
     <organization identifier="${id}-org">
