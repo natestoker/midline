@@ -27,7 +27,7 @@ const json = (p: Project, name: string, input: unknown) => JSON.parse(runTool(p,
 // ---- the tool list -----------------------------------------------------------
 eq('every tool has a description and an object schema', TOOLS.filter((t) => !t.description || t.input_schema.type !== 'object').map((t) => t.name), []);
 eq('tool names are unique', new Set(TOOLS.map((t) => t.name)).size, TOOLS.length);
-eq('the three look-up tools are read-only', TOOLS.filter((t) => t.readOnly).map((t) => t.name), ['get_course', 'get_slide', 'get_block_defaults']);
+eq('the three look-up tools are read-only', TOOLS.filter((t) => t.readOnly).map((t) => t.name), ['get_course', 'find', 'get_slide', 'get_block_defaults']);
 eq('a changing tool is not read-only', isReadOnly('add_block'), false);
 yes('the prompt lists every event and action', Object.keys(EVENT_HELP).concat(Object.keys(ACTION_HELP)).every((k) => SYSTEM_PROMPT.includes(`- ${k}`)));
 throws('an unknown tool is refused', () => runTool(createProject(), 'format_disk', {}), 'no tool named');

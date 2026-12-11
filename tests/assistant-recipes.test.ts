@@ -22,8 +22,8 @@ const blocksOf = (p: Project, i: number): Block[] => realSlides(p)[i].layers.fla
 
 // ---- the list ----------------------------------------------------------------
 const names = TOOLS.map((t) => t.name);
-eq('recipes come right after get_course', names.slice(0, 8), ['get_course', 'add_border', 'add_text', 'restyle_text', 'add_button', 'add_reveal', 'add_quiz_question', 'set_background']);
-eq('every recipe description has an example', TOOLS.slice(1, 8).filter((t) => !/Example: \{/.test(t.description)).map((t) => t.name), []);
+eq('recipes come right after get_course', names.slice(0, 9), ['get_course', 'find', 'add_border', 'add_text', 'restyle_text', 'add_button', 'add_reveal', 'add_quiz_question', 'set_background']);
+eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/Example: \{/.test(t.description)).map((t) => t.name), []);
 
 // ---- slides by number, name or id ------------------------------------------------
 {
@@ -152,6 +152,27 @@ eq('every recipe description has an example', TOOLS.slice(1, 8).filter((t) => !/
   const upd = runTool(p, 'update_block', { id: blocksOf(p, 0)[0].id, x: '100' });
   yes('update_block takes id and x as text', upd.result);
   eq('x was set from text', blocksOf(p, 0)[0].x, 100);
+}
+
+// ---- find ----------------------------------------------------------------------
+{
+  const p = fresh();
+  runTool(p, 'add_variable', { name: 'hotspot3', type: 'boolean', default_value: false });
+  const v = p.variables.find((x) => x.name === 'hotspot3')!;
+  runTool(p, 'add_button', { slide: '2', label: 'Check', goes_to: 'next' });
+  const s2 = realSlides(p)[1];
+  const btn = s2.triggers[s2.triggers.length - 1];
+  btn.actions.unshift({ type: 'setVariable', variableId: v.id, value: true } as never);
+  runTool(p, 'add_text', { slide: '3', text: 'You found %hotspot3% hotspots' });
+  const r = runTool(p, 'find', { query: 'hotspot3' }).result;
+  yes('find names it as a variable', r.includes('hotspot3 is a variable'));
+  yes('find lists the trigger that sets it, with its slide', r.includes('a trigger on slide 2'));
+  yes('find lists text that shows it', /on slide 3 .*shows or uses it/.test(r));
+  eq('find is read-only', TOOLS.find((t) => t.name === 'find')?.readOnly, true);
+  const none = runTool(p, 'add_variable', { name: 'Lonely', type: 'number' });
+  yes('an unused variable says so', none && runTool(p, 'find', { query: 'lonely' }).result.includes('Nothing in the course uses it'));
+  yes('words on slides are found', runTool(p, 'find', { query: 'You found' }).result.includes('slide 3'));
+  yes('nothing found says so', runTool(p, 'find', { query: 'zzqx' }).result.startsWith('Nothing in the course'));
 }
 
 if (fails) { console.log(`\n${fails} failed`); process.exit(1); }

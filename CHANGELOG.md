@@ -4020,3 +4020,12 @@ AI assistant: a guard against unasked deletes.
 
 - The assistant can only delete a slide, layer, object, variable or trigger when your message asks for something to be deleted or removed. Testing with Qwen3 8B, "add a variable called Score" added the variable and then deleted it straight away. Now a delete like that is refused, and the model is told to finish the request and stop.
 - When something is deleted, the model is told exactly what (for example "Deleted the variable Score."), not just "Deleted.". The vague word was being mistaken for a request.
+
+# 0.2.94-alpha
+
+AI assistant: it can look things up now.
+
+- A new **find** tool answers "where is the hotspot3 variable used?", "what uses this button?" and "which slide talks about passwords?". For a variable, object, layer or slide it lists every trigger that sets, checks or points at it (each as a plain sentence with its slide number) and every bit of text that shows the variable. For words, it lists the slides and objects they appear on, and the notes. It only reads; nothing changes.
+- The assistant's instructions carry a worked example for it.
+
+Found when Qwen3 8B said it had no way to answer "where is hotspot3 used?".
