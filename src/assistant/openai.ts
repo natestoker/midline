@@ -1,0 +1,99 @@
+import { SYSTEM_PROMPT } from './prompt';
+import { TOOLS } from './tools';
+import type { Dialect, ModelReply } from './run';
+
+// Any service that speaks the OpenAI chat format: OpenAI itself, Google
+// Gemini, OpenRouter, and local models served by Ollama or LM Studio. Plain
+// fetch, so nothing more is bundled into the editor for it.
+
+export interface ChatMsg {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string | null;
+  tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+  // Services add fields of their own (a model's reasoning, say); they are
+  // kept and sent back untouched.
+  [extra: string]: unknown;
+}
+
+export class ServiceError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+const tools = TOOLS.map(({ name, description, input_schema }) => ({ type: 'function', function: { name, description, parameters: input_schema } }));
+
+function join(baseUrl: string, path: string): string {
+  return `${baseUrl.trim().replace(/\/+$/, '')}/${path}`;
+}
+
+function headers(apiKey: string): Record<string, string> {
+  return { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) };
+}
+
+async function failure(res: Response): Promise<ServiceError> {
+  let detail = '';
+  try {
+    const body = await res.json() as { error?: { message?: string } | string } | { error?: { message?: string } }[];
+    const err = Array.isArray(body) ? body[0]?.error : body.error;
+    detail = typeof err === 'string' ? err : err?.message ?? '';
+  } catch { /* no readable body */ }
+  return new ServiceError(res.status, detail);
+}
+
+export function readChatReply(body: unknown): ModelReply<ChatMsg> {
+  const choice = (body as { choices?: { message?: ChatMsg; finish_reason?: string }[] }).choices?.[0];
+  if (!choice?.message) throw new ServiceError(0, 'The service answered, but not with a message.');
+  const message: ChatMsg = { ...choice.message, role: 'assistant' };
+  const calls = (message.tool_calls ?? []).map((c) => {
+    try {
+      return { id: c.id, name: c.function.name, input: c.function.arguments ? JSON.parse(c.function.arguments) as unknown : {} };
+    } catch {
+      return { id: c.id, name: c.function.name, input: {}, error: 'The arguments were not valid JSON. Send them again.' };
+    }
+  });
+  const end = choice.finish_reason === 'content_filter' ? 'refused'
+    : choice.finish_reason === 'length' ? 'cut'
+      : calls.length ? 'tools' : 'done';
+  return { texts: typeof message.content === 'string' && message.content ? [message.content] : [], calls, end, message };
+}
+
+export function chatDialect(baseUrl: string, apiKey: string, model: string): Dialect<ChatMsg> {
+  return {
+    user: (text, context) => ({ role: 'user', content: `${text}\n\n${context}` }),
+    send: async (messages, signal) => {
+      const res = await fetch(join(baseUrl, 'chat/completions'), {
+        method: 'POST',
+        headers: headers(apiKey),
+        signal,
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages], tools })
+      });
+      if (!res.ok) throw await failure(res);
+      return readChatReply(await res.json());
+    },
+    // One message per result here.
+    results: (results) => results.map((r) => ({ role: 'tool' as const, tool_call_id: r.id, content: r.isError ? `Error: ${r.content}` : r.content }))
+  };
+}
+
+// The models the service offers, for the model field's suggestions.
+export async function listModels(baseUrl: string, apiKey: string): Promise<string[]> {
+  const res = await fetch(join(baseUrl, 'models'), { headers: headers(apiKey) });
+  if (!res.ok) throw await failure(res);
+  const body = await res.json() as { data?: { id?: string }[] };
+  return (body.data ?? []).map((m) => String(m.id ?? '').replace(/^models\//, '')).filter(Boolean).sort();
+}
+
+export function explainServiceError(e: unknown, name: string): string | null {
+  if (e instanceof ServiceError) {
+    const said = e.message ? ` It said: ${e.message}` : '';
+    if (e.status === 401 || e.status === 403) return `${name} did not accept that API key. Check the key under Settings and try again.${said}`;
+    if (e.status === 404) return `${name} does not know that model or address. Check both under Settings.${said}`;
+    if (e.status === 429) return `${name} says you have hit a limit or run out of credit. Wait a minute, or check your account there.${said}`;
+    if (e.status >= 500) return `${name} is busy or having trouble right now. Try again in a moment.${said}`;
+    return `${name} turned the request down.${said}`;
+  }
+  // fetch itself failed: no connection, a wrong address, or a server that
+  // does not let a web page call it.
+  if (e instanceof TypeError) return `Could not reach ${name}. Check your connection and the address under Settings. A model running on your own computer must be set to accept requests from the browser.`;
+  return null;
+}

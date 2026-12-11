@@ -80,6 +80,7 @@ function buildCommands(): Command[] {
     .forEach(([tab, label]) => add('Show', label, () => ui.setRibbonTab(tab)));
   ([['inspect', 'Inspector'], ['triggers', 'Triggers for this slide'], ['variables', 'Variables']] as [RightTab, string][])
     .forEach(([tab, label]) => add('Show', label, () => ui.setRightTab(tab)));
+  add('Show', 'AI Assistant', () => { if (ui.collapsed.right) ui.toggleCollapsed('right'); ui.setRightTab('assistant'); }, { hint: 'Ask Claude to change the course for you', words: 'ai claude chat assistant generate write build copilot' });
   add('Show', ui.showGrid ? 'Hide the layout grid' : 'Show the layout grid', () => ui.toggleShowGrid());
   add('Show', ui.snapEnabled ? 'Turn off snap to grid' : 'Turn on snap to grid', () => ui.setSnapEnabled(!ui.snapEnabled));
   add('Show', 'Welcome and quick tour', () => ui.setWelcomeOpen(true));

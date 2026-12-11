@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import type { Block, BlockType, Project, TextProps, TextStyle } from '../schema/types';
 import {
-  cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide, dragDropVariableName, fillBlankVariableName,
-  mcVariableName, outerTagOf, reassignBlockIds, setOuterTag, textEntryVariableName, timerDoneVariableName, uid
+  blockResultVariable, cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide,
+  outerTagOf, reassignBlockIds, setOuterTag, uid
 } from '../schema/factory';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { keepMastersLast, masterSlides, realSlides } from '../engine/masters';
@@ -543,16 +543,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const layer = slide?.layers.find((l) => l.id === selection.layerId) ?? slide?.layers[0];
       if (!layer) return;
       layer.blocks.push(block);
-      // Multiple choice auto-registers its result variable so triggers can
-      // key off it immediately (brief: mc_{blockId}_correct).
-      if (type === 'multipleChoice') {
-        p.variables.push({
-          id: uid('var'),
-          name: mcVariableName(block.id),
-          type: 'boolean',
-          defaultValue: false
-        });
-      }
+      // Quiz blocks, text entry and the timer auto-register their result
+      // variable so triggers can key off it immediately.
+      const resultVar = blockResultVariable(block);
+      if (resultVar) p.variables.push(resultVar);
       // New shapes and buttons take the course theme accent when one is set,
       // instead of the built-in mint.
       const accent = p.theme?.accent;
@@ -562,26 +556,6 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       }
       if (accent && type === 'button') {
         (block.props as { fill?: string }).fill = accent;
-      }
-      // Text entry auto-registers its bound string variable the same way.
-      if (type === 'textEntry') {
-        p.variables.push({
-          id: uid('var'),
-          name: textEntryVariableName(block.id),
-          type: 'string',
-          defaultValue: ''
-        });
-      }
-      // Fill-in-the-blank and the countdown timer each auto-register a
-      // boolean result variable so triggers can key off it immediately.
-      if (type === 'fillBlank') {
-        p.variables.push({ id: uid('var'), name: fillBlankVariableName(block.id), type: 'boolean', defaultValue: false });
-      }
-      if (type === 'timer') {
-        p.variables.push({ id: uid('var'), name: timerDoneVariableName(block.id), type: 'boolean', defaultValue: false });
-      }
-      if (type === 'dragDrop') {
-        p.variables.push({ id: uid('var'), name: dragDropVariableName(block.id), type: 'boolean', defaultValue: false });
       }
       init?.(block);
       // Center on the drop point using the FINAL size (init may have resized
@@ -741,7 +715,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   }
 }));
 
-function reconcileSelection(sel: Selection, p: Project): Selection {
+export function reconcileSelection(sel: Selection, p: Project): Selection {
   const slide = p.slides.find((s) => s.id === sel.slideId) ?? p.slides[0];
   const layer = slide.layers.find((l) => l.id === sel.layerId) ?? slide.layers[0];
   const blockExists = slide.layers.some((l) => walkBlocks(l.blocks).some((b) => b.id === sel.blockId));
