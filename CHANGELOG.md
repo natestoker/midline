@@ -4097,3 +4097,9 @@ AI assistant: jobs that cover every slide now finish in one go.
 - Asked to put something on every slide, Qwen3 8B did a few and then asked "Shall I continue?", and sometimes didn't carry on when told to. Add text, add a button and add a pop-up now take "every slide" (slide "all"), like add border, restyle text and set background already did, so one call does the whole course and reports which slides it skipped and why (a Next button isn't added to the last slide, for example).
 - When a model still stops partway and asks whether to continue, Midline answers "Yes, continue" for you, up to three times, instead of waiting for you to type it.
 - The assistant's instructions say to use "all" and never to stop partway to ask.
+
+# 0.2.100-alpha
+
+The assistant setup now has a Free options panel.
+
+- Three buttons fill in the form for a route that costs nothing: Ollama on this computer (a local model such as qwen3:8b, with the steps and the context length and origins settings it needs), Google's Gemini free tier, and OpenRouter's free models. Each says plainly what to expect: local models need memory, Gemini's free tier has daily limits and may use requests to improve Google's products, and not every free OpenRouter model can use tools. Still bring-your-own: Midline pays for nothing and holds no key.

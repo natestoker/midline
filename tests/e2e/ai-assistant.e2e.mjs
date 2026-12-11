@@ -33,6 +33,14 @@ await ed.getByRole('heading', { name: 'Set up the assistant' }).waitFor();
 check('the setup says Midline supplies no AI of its own', await ed.locator('.as-settings').innerText().then((t) => t.includes('Midline does not supply one')));
 const service = ed.getByLabel('AI service', { exact: true });
 eq('the author picks the service', await service.locator('option').allInnerTexts(), ['Claude (Anthropic)', 'OpenAI', 'Google Gemini', 'OpenRouter (many models, one key)', 'A local model or another service']);
+// Free options fill the form in one tap.
+await ed.getByRole('button', { name: 'Ollama on this computer' }).click();
+eq('Ollama fills in the local address and a model', [await service.inputValue(), await ed.getByLabel('Address').inputValue(), await ed.getByLabel('Model', { exact: true }).inputValue()], ['custom', 'http://localhost:11434/v1', 'qwen3:8b']);
+await ed.getByRole('button', { name: 'Gemini free tier' }).click();
+eq('Gemini free tier picks Gemini', await service.inputValue(), 'gemini');
+await ed.getByRole('button', { name: 'OpenRouter free models' }).click();
+eq('OpenRouter free picks a free model', [await service.inputValue(), await ed.getByLabel('Model', { exact: true }).inputValue()], ['openrouter', 'openrouter/free']);
+await service.selectOption('claude');
 const start = ed.getByRole('button', { name: 'Save and start' });
 check('it cannot start without a key', await start.isDisabled());
 if (process.env.SHOT) await ed.locator('.sidebar-right').screenshot({ path: process.env.SHOT.replace('.png', '-setup.png') });
@@ -55,7 +63,7 @@ await ed.getByLabel('Model', { exact: true }).fill('tiny-model');
 await start.click();
 await ed.locator('.as-root').waitFor();
 eq('nothing is kept that was not asked for', await ed.evaluate(() => [localStorage.getItem('midline.assistant.key.openai'), sessionStorage.getItem('midline.assistant.key.openai'), localStorage.getItem('midline.assistant.key.custom')]), [null, null, null]);
-eq('the choice of service is remembered', await ed.evaluate(() => JSON.parse(localStorage.getItem('midline.assistant.settings'))), { provider: 'custom', models: { openai: 'some-model', custom: 'tiny-model' }, customUrl: 'https://ai.test/v1' });
+eq('the choice of service is remembered', await ed.evaluate(() => { const s = JSON.parse(localStorage.getItem('midline.assistant.settings')); return { provider: s.provider, customUrl: s.customUrl, some: s.models.openai, tiny: s.models.custom }; }), { provider: 'custom', customUrl: 'https://ai.test/v1', some: 'some-model', tiny: 'tiny-model' });
 
 // ---- a turn that edits the course --------------------------------------------
 const before = await project();

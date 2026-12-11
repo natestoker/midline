@@ -5430,3 +5430,6 @@ label.cs-line { cursor: default; }
 .player-stage.reflow .player-block * { max-width: 100%; }
 .player-stage.reflow .player-block > div, .player-stage.reflow .player-block > div > div { width: auto !important; min-width: 0 !important; }
 .player-stage.reflow .player-block :is(p, h1, h2, h3, h4, li, span) { overflow-wrap: anywhere; }
+.as-free { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.as-free > summary { cursor: pointer; font-weight: 600; }
+.as-free .as-settings-row { flex-wrap: wrap; }
