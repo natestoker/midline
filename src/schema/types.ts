@@ -1133,6 +1133,9 @@ export interface PlayerSettings {
   // controls, prompts) plus the author's overrides by key (playerLabels.ts).
   language?: string;
   labels?: Partial<Record<string, string>>;
+  // Lay the player out right to left. Absent = follow the language
+  // (Arabic and Hebrew are right to left).
+  rtl?: boolean;
   accessibilityMenu?: boolean;
   // Closed caption look. Every field optional; absent = white 17px text on
   // a 78% black box at the bottom of the slide.

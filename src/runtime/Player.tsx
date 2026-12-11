@@ -32,7 +32,7 @@ import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts, themeFontVars } from '../shared/fonts';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
-import { fmt, noticeText, playerLabels, type Labels } from './playerLabels';
+import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
 
 // Standalone runtime module (per brief): takes Project JSON plus a variable
 // store, renders current slide/layer/block state, wires triggers, re-renders
@@ -878,7 +878,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} dir={isRtlPlayer(settings) ? 'rtl' : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
           labels={L}
@@ -1050,6 +1050,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           >
         <div
           className={`player-stage${reflow ? ' reflow' : ''}`}
+          // A right-to-left player keeps each slide as it was laid out;
+          // right-to-left text is set per text box.
+          dir={isRtlPlayer(settings) ? 'ltr' : undefined}
           ref={stageAnimRef}
           onPointerDownCapture={debug ? (e) => noteBlockedClick(e.currentTarget, e.clientX, e.clientY) : undefined}
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') runtime.mouseLeftSlide(); }}

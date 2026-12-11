@@ -4,7 +4,7 @@ import type { Project, Quiz } from '../schema/types';
 import type { QuestionResult } from '../engine/runtime';
 import { passingScoreOf, quizPassingScore } from '../engine/scoring';
 import { blockDisplayName } from '../shared/blockName';
-import { fmt, playerLabels } from './playerLabels';
+import { fmt, playerLabels, isRtlPlayer } from './playerLabels';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
@@ -32,11 +32,11 @@ export function resultsPrintHtml(project: Project, score: number | null, results
   const pass = quiz ? quizPassingScore(project, quiz) : passingScoreOf(project);
   const passed = score !== null && score >= pass;
   const rows = results.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(questionLabel(project, q))}</td><td class="${q.result}">${words[q.result]}${q.points ? ` (${esc(fmt(L.pointsOf, q.points))})` : ''}</td></tr>`).join('');
-  return `<!DOCTYPE html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${title}</title><style>
+  return `<!DOCTYPE html><html lang="${esc(lang)}"${isRtlPlayer(project.player) ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><title>${title}</title><style>
 body{font:14px/1.5 system-ui,sans-serif;color:#1c211d;margin:32px}
 h1{font-size:22px;margin:0 0 4px}p{margin:4px 0}
 table{border-collapse:collapse;width:100%;margin-top:16px}
-th,td{border-bottom:1px solid #ccd;padding:6px 8px;text-align:left;vertical-align:top}
+th,td{border-bottom:1px solid #ccd;padding:6px 8px;text-align:start;vertical-align:top}
 .correct{color:#1b7f4b}.incorrect{color:#b42318}.unanswered{color:#5b6660}
 </style></head><body>
 <h1>${title}</h1>
