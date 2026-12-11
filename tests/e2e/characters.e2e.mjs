@@ -78,6 +78,8 @@ await edit.locator('.char-preview svg').waitFor();
 eq('it reopens on the same body', await edit.getByRole('button', { name: 'Wheelchair' }).getAttribute('aria-pressed'), 'true');
 await edit.getByRole('button', { name: 'Walking A' }).click();
 await edit.getByLabel('Mirror').check();
+// Undo merges records made within 400 ms; let the add settle so Save is its own step.
+await ed.waitForTimeout(450);
 await edit.getByRole('button', { name: 'Save changes' }).click();
 list = await blocks();
 eq('still one picture, same block', [list.length, list[0].id], [1, pic.id]);

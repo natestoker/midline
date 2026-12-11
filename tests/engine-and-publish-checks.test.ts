@@ -97,7 +97,7 @@ eq('explicit with no complete action is an error', ch.some(c => c.sev === 'error
 ch = runChecks(mk([slide('s0', [blk('b')], [trig('onClick', [{ type: 'completeCourse' }], { sourceBlockId: 'b' })])], [], { completion: { mode: 'explicit' } }), 'scorm2004');
 eq('explicit with a complete action passes', ch.filter(c => c.sev === 'error').length, 0);
 ch = runChecks(mk([slide('s0', [blk('i', 'image', { alt: '' }), blk('d', 'image', { alt: '' }, { aria: 'exclude' }), blk('ok', 'image', { alt: 'a chart' })])]), 'web');
-eq('only the undecorated, alt-less image is flagged', ch.find(c => /missing alt/.test(c.title))?.title, '1 image missing alt text');
+eq('alt-less pictures are decorative, not flagged', [ch.some(c => /missing alt/.test(c.title)), ch.find(c => /alt text/.test(c.title))?.title], [false, '1 image has alt text, 2 treated as decorative']);
 ch = runChecks(mk([slide('s0', []), slide('s1', []), slide('s2', [])], [], { player: { next: { show: false, label: 'Next' }, back: { show: false, label: 'Back' }, submit: { show: false, label: 'S' }, menu: { show: false } } }), 'web');
 eq('hidden nav strands slides', ch.find(c => /can't be reached/.test(c.title))?.title, "2 slides can't be reached");
 ch = runChecks(mk([slide('s0', []), slide('s1', [])], [], { player: { next: { show: false, label: 'Next' }, back: { show: false, label: 'Back' }, submit: { show: false, label: 'S' }, menu: { show: true, locked: false } } }), 'web');

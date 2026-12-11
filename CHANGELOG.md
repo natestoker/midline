@@ -4121,3 +4121,13 @@ The Slide inspector has a Speaker notes box.
 AI assistant: highlights go behind the text, sized to it.
 
 - "Add a yellow highlight box behind the title" put a box on top of the title that did not fit it. A new add_highlight tool takes the title (or any object by name), sizes a box to it with room around, and slips it in behind it in drawing order. full_width: true makes a bar across the slide. The prompt has worked examples for both.
+
+# 0.2.104-alpha
+
+Save as Storyline: arc animation is now a real Storyline arc path, and assistant buttons stay on the slide.
+
+- An arc motion path used to go out as a JavaScript trigger. A sample from Storyline (an arcPath with a box as long as the chord, a fifth as deep, and a turn) shows its real form, so Midline now writes a native arc path, and a Move trigger plays it like a straight line. Opening a Storyline file reads an arc path back as an arc. An arc of another depth or bowing the other way comes in as a curve through three points, with a note in the report. The depth ratio and bow side are from one sample, so a second sample or a look in Storyline would confirm them.
+- The assistant's add button tool keeps a button inside the slide even when the model gives a position past the edge ("Add a Next button to every slide" left them hanging off).
+- A pulse trigger the assistant made with no effect named read "Emphasize ... (undefined)" and did nothing. It now defaults to a pulse, and an unknown effect is refused with the list to pick from.
+- A picture with no alt text and a shape with no words are decorative: Storyline files now mark them as hidden from screen readers (the player already did), and the Issues list no longer flags pictures with no alt text. It says how many it treated as decorative.
+- Adding a text box from the credits dialog no longer takes Escape away from it (the media library dialog could not be closed).

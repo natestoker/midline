@@ -379,8 +379,10 @@ export const RECIPE_RUN: Record<string, Run> = {
     const b = createBlock('button', 0, 0);
     b.name = `${label} button`;
     Object.assign(b.props, { label }, project.theme?.accent ? { fill: project.theme.accent } : {});
-    b.x = numIn(input, 'x') ?? s.width - b.w - 60;
-    b.y = numIn(input, 'y') ?? s.height - b.h - 48;
+    // A small model often passes its own x and y from a guess at the slide
+    // size, which leaves the button hanging off the slide. Keep it inside.
+    b.x = Math.max(0, Math.min(s.width - b.w, numIn(input, 'x') ?? s.width - b.w - 60));
+    b.y = Math.max(0, Math.min(s.height - b.h, numIn(input, 'y') ?? s.height - b.h - 48));
     s.layers[0].blocks.push(b);
     s.triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: b.id, conditions: [], actions: [action] });
     return { result: JSON.stringify({ block_id: b.id }), note: `Added a "${label}" button to "${s.name}"`, slideId: s.id };

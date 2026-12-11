@@ -474,6 +474,14 @@ function buildTrigger(project: Project, slide: Slide, raw: unknown, id: string):
       const v = project.variables.find((x) => x.id === a.variableId);
       if (v) checkValue(v.type, a.value, `Action ${i + 1}: the value for ${v.name}`);
     }
+    if (a.type === 'pulseBlock') {
+      // The effect is what plays. Without one the trigger reads "(undefined)"
+      // and does nothing, so default it and refuse an unknown name.
+      const kinds = ['pulse', 'bounce', 'shake', 'float'];
+      const em = a.emphasis as unknown;
+      if (em === undefined || em === null || em === '') (a as { emphasis: string }).emphasis = 'pulse';
+      else if (!kinds.includes(String(em))) fail(`Action ${i + 1}: ${String(em)} is not an emphasis. Use one of ${kinds.join(', ')}.`);
+    }
     if (a.type === 'executeJs' && typeof a.code !== 'string') fail(`Action ${i + 1}: executeJs needs code.`);
     if (a.type === 'openUrl' && (typeof a.url !== 'string' || !/^(https?:|mailto:)/i.test(a.url))) fail(`Action ${i + 1}: openUrl needs an http, https or mailto address.`);
   }
