@@ -11,7 +11,7 @@ import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
-import { readAnimationScript, restoreAnimations } from './storyAnimJs';
+import { readAnimationScript, readMotionScript, restoreAnimations } from './storyAnimJs';
 import { gradedBlockIds, quizRefName } from '../engine/scoring';
 
 // SHA-256 as lowercase hex, for media hashed by newer Storyline builds.
@@ -2015,9 +2015,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       if (t.event !== 'onBlockEnters' || !t.sourceBlockId || t.actions.length !== 1 || t.conditions.length) return true;
       const a = t.actions[0];
       const read = a.type === 'executeJs' ? readAnimationScript(a.code) : null;
-      const block = read && p.slide.layers.map((l) => find(l.blocks, t.sourceBlockId!)).find(Boolean);
-      if (!read || !block) return true;
-      block.timing = restoreAnimations(block.timing ?? { start: 0 }, read);
+      const motion = a.type === 'executeJs' && !read ? readMotionScript(a.code) : null;
+      const block = (read || motion) && p.slide.layers.map((l) => find(l.blocks, t.sourceBlockId!)).find(Boolean);
+      if (!block) return true;
+      if (read) block.timing = restoreAnimations(block.timing ?? { start: 0 }, read);
+      if (motion) block.motion = motion;
       return false;
     });
   }

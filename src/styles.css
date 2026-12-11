@@ -4617,6 +4617,10 @@ label.cs-line { cursor: default; }
 .story-report-list h3 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
 .story-report-list ul { margin: 0 0 var(--sp-2); padding-left: 18px; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
 .story-report-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.story-report-kept { border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); }
+.story-report-kept h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.story-report-kept p { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.story-report-kept ul { margin: 0; padding-left: 18px; font-size: var(--fs-sm); color: var(--text); line-height: 1.5; }
 
 /* ---------- quiz blocks: one look for the action buttons ---------- */
 .player-stage :is(.dd-check, .seq-check, .fb-check, .match-submit, .dd-retry, .seq-retry, .match-retry),
