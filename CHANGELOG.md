@@ -4131,3 +4131,11 @@ Save as Storyline: arc animation is now a real Storyline arc path, and assistant
 - A pulse trigger the assistant made with no effect named read "Emphasize ... (undefined)" and did nothing. It now defaults to a pulse, and an unknown effect is refused with the list to pick from.
 - A picture with no alt text and a shape with no words are decorative: Storyline files now mark them as hidden from screen readers (the player already did), and the Issues list no longer flags pictures with no alt text. It says how many it treated as decorative.
 - Adding a text box from the credits dialog no longer takes Escape away from it (the media library dialog could not be closed).
+
+# 0.2.105-alpha
+
+Save as Storyline: every trigger has a name, motion plays from the object, the seekbar is on.
+
+- Every trigger written to a .story file now has a readable name, such as "Go to the next slide when Next button is clicked." Scripted animations are named "Animate" plus the object, and motion is named "Move" plus the object.
+- A "play this motion path" trigger is now kept on the object that moves, as Storyline does it (your own trigger in a re-saved file showed this). Before, it sat on the slide, and the object showed and vanished without moving.
+- The player's seekbar is on in saved Storyline files (it was off in the shell even though each slide allowed it). A read-only or after-complete course setting is written too.
