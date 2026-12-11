@@ -103,6 +103,40 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
   eq('an object the API cannot find is left alone', threw, false);
 }
 
+// Locked to the seekbar: the frame depends only on the seekbar position, so
+// scrubbing forward, back and past the end all land on the right frame.
+{
+  const t: BlockTiming = { start: 2, end: 6, animIn: blur, animInStack: [spin], animOut: zoomOut };
+  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const obj: Record<string, unknown> = { ...base, style: { filter: '' } };
+  let pct = 0;
+  const fill = { getAttribute: () => `width: ${pct}%;` };
+  const bar = { getAttribute: () => '10000' };
+  const slideLayer = {};
+  const el = { closest: () => slideLayer };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: (q: string) => (q.includes('data-model-id') ? el : q.includes('progressBarFill') ? fill : q.includes('progressBar') ? bar : q === '.slide-layer' ? slideLayer : null),
+    contains: () => true
+  };
+  const frames: (() => void)[] = [];
+  new Function('object', 'window', 'requestAnimationFrame', 'setTimeout', 'Date', 'document', sc.js)(
+    (id: string) => (id === 'abc' ? obj : null), { matchMedia: () => ({ matches: false }) }, (f: () => void) => frames.push(f), () => 0, { now: () => 0 }, doc
+  );
+  const at = (seconds: number) => { pct = (seconds / 10) * 100; frames.splice(0).forEach((f) => f()); };
+  at(1.9);
+  near('before it appears the entrance is at its first frame', Number(obj.opacity), 0, 1);
+  at(2.8);
+  near('after the entrance it is at rest', Number(obj.opacity), 100, 1);
+  near('and back in place', Number(obj.rotation), 0, 1);
+  at(2.2);
+  eq('dragging back replays the entrance mid-way', Number(obj.opacity) < 100, true);
+  at(9);
+  near('past the end it stays out', Number(obj.opacity), 0, 1);
+  at(3);
+  near('dragging back from the end brings it back', Number(obj.opacity), 100, 1);
+}
+
 // Read back (import side), also with the note the importer adds on top.
 {
   const t: BlockTiming = { start: 0, animIn: fade, animInStack: [spin], end: 4, animOut: zoomOut };

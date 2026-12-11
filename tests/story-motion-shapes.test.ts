@@ -15,12 +15,13 @@ const curve: MotionPath = { preset: 'curve', vector: { x: 200, y: 0 }, points: [
 const js = motionScript('6abc', curve, 1);
 eq('script starts with the mark', js.startsWith(MOTION_MARK), true);
 eq('script finds the object', js.includes("object('6abc')"), true);
-eq('script waits for the start', js.includes('setTimeout(mpGo, 1000)'), true);
+eq('script waits for the start', js.includes('mpDelay = 1'), true);
+eq('script follows the seekbar', js.includes('progressBarFill'), true);
 eq('script turns the object', js.includes('mpObj.rotation ='), true);
 eq('read back', readMotionScript(js), curve);
 const arc: MotionPath = { preset: 'arc', vector: { x: 0, y: 150 }, start: 0, duration: 1, ease: 'linear' };
 const arcJs = motionScript('7', arc, 0);
-eq('no delay plays at once', arcJs.includes('  mpGo();'), true);
+eq('no delay plays at once', arcJs.includes('mpDelay = 0'), true);
 eq('no turn when not oriented', arcJs.includes('mpObj.rotation ='), false);
 const samples = JSON.parse(/var mpF = (\[.*?\]\]),/.exec(arcJs)![1]) as number[][];
 eq('arc starts at the object', samples[0].slice(0, 2), [0, 0]);

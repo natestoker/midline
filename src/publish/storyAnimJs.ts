@@ -80,14 +80,47 @@ function samples(spec: AnimSpec, entering: boolean): number[][] {
   return out;
 }
 
+// The clock both scripts read. On the base layer it is the seekbar itself
+// (the fill width times the slide length), so dragging the seekbar, going
+// back and replaying all land every object on the right frame: the scripts
+// keep no state, they draw the frame for the time they are given. Without a
+// seekbar (or on a layer, which has its own timeline) it falls back to the
+// wall clock since the trigger ran. <p>Local() returns seconds since this
+// object appeared on its timeline.
+function clockLines(p: string, objectId: string, objStart: number): string[] {
+  return [
+    `  var ${p}Id = '${objectId}', ${p}Start = ${r3(objStart)}, ${p}T0 = Date.now(), ${p}Fill = null, ${p}Doc = null, ${p}Dur = 0, ${p}Tries = 0;`,
+    `  var ${p}Look = function () {`,
+    "    if (typeof document === 'undefined') return;",
+    '    var docs = [document];',
+    "    try { var fr = document.querySelectorAll('iframe'); for (var i = 0; i < fr.length; i++) { try { if (fr[i].contentDocument) docs.push(fr[i].contentDocument); } catch (e) {} } } catch (e) {}",
+    '    for (var j = 0; j < docs.length; j++) {',
+    '      var d = docs[j];',
+    `      var el = d.querySelector('[data-model-id="' + ${p}Id + '"]'), f = d.querySelector('div[data-ref="progressBarFill"]'), pb = d.querySelector('input[type="range"][data-ref="progressBar"]');`,
+    '      if (!el || !f || !pb) continue;',
+    "      var lay = el.closest ? el.closest('.slide-layer') : null, first = d.querySelector('.slide-layer');",
+    `      if (!lay || lay === first) { ${p}Fill = f; ${p}Doc = d; ${p}Dur = parseFloat(pb.getAttribute('max')) / 1000; }`,
+    '      return;',
+    '    }',
+    '  };',
+    `  var ${p}Local = function () {`,
+    `    if (!${p}Fill && ${p}Tries < 300) { ${p}Tries++; ${p}Look(); }`,
+    `    if (${p}Fill) { var m = /width:\\s*([\\d.]+)%/.exec(${p}Fill.getAttribute('style') || ''); if (m) return parseFloat(m[1]) / 100 * ${p}Dur - ${p}Start; }`,
+    `    return (Date.now() - ${p}T0) / 1000;`,
+    '  };',
+    // true while the slide this object is on is still showing
+    `  var ${p}Alive = function () { return !${p}Fill || !${p}Doc || !${p}Doc.contains || ${p}Doc.contains(${p}Fill); };`
+  ];
+}
+
 export interface ScriptResult { js: string; usesWipe: boolean }
 
 // The script for one object, or null when nothing needs scripting.
 export function animationScript(objectId: string, timing: BlockTiming | undefined, split: AnimSplit): ScriptResult | null {
   if (!timing || (!split.scriptIn.length && !split.scriptOut.length)) return null;
   const life = (timing.end ?? 0) - timing.start;
-  const ins = split.scriptIn.map((a) => ({ d: r3(a.duration), w: 0, f: samples(a, true) }));
-  const outs = split.scriptOut.map((a) => ({ d: r3(a.duration), w: r3(Math.max(0, life - a.duration)), f: samples(a, false) }));
+  const ins = split.scriptIn.map((a) => ({ d: r3(a.duration), w: 0, o: 0, f: samples(a, true) }));
+  const outs = split.scriptOut.map((a) => ({ d: r3(a.duration), w: r3(Math.max(0, life - a.duration)), o: 1, f: samples(a, false) }));
   const all = [...ins, ...outs];
   // Only write the properties some effect changes, so the script never
   // fights a native entrance (a native fade owns opacity, for instance).
@@ -95,10 +128,10 @@ export function animationScript(objectId: string, timing: BlockTiming | undefine
   const mark = JSON.stringify({ in: split.scriptIn, out: split.scriptOut });
   const lines = [
     `${ANIM_MARK}${mark}`,
-    '// Plays the animations above. Needs Storyline 360 build 3.98 or later (JavaScript object API).',
+    '// Plays the animations above, locked to the seekbar. Needs Storyline 360 build 3.98 or later (JavaScript object API).',
     `var mlObj = typeof object === 'function' ? object('${objectId}') : null;`,
     'if (mlObj) {',
-    `  var mlFx = ${JSON.stringify(all.map((e) => [e.d, e.w, e.f]))};`,
+    `  var mlFx = ${JSON.stringify(all.map((e) => [e.d, e.w, e.f, e.o]))};`,
     "  var mlCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
     '  var mlBase = { x: mlObj.x, y: mlObj.y, r: mlObj.rotation, sx: mlObj.scaleX, sy: mlObj.scaleY, op: mlObj.opacity };',
     '  var mlNow = [];',
@@ -114,15 +147,25 @@ export function animationScript(objectId: string, timing: BlockTiming | undefine
     used[6] ? '    mlObj.rotation = mlBase.r + v[6];' : '',
     used[9] ? "    if (mlObj.style) mlObj.style.filter = v[9] > 0.05 ? 'blur(' + v[9].toFixed(1) + 'px)' : '';" : '',
     '  };',
-    '  var mlPlay = function (i) {',
-    '    var e = mlFx[i], t0 = Date.now();',
-    '    var tick = function () { var p = mlCalm ? 1 : Math.min(1, (Date.now() - t0) / 1000 / e[0]); mlNow[i] = mlAt(e[2], p); mlApply(); if (p < 1) requestAnimationFrame(tick); };',
-    '    tick();',
+    '  var mlDraw = function (t) {',
+    '    for (var i = 0; i < mlFx.length; i++) {',
+    '      var e = mlFx[i], p;',
+    '      if (mlCalm) p = e[3] ? (t >= e[1] ? 1 : 0) : 1;',
+    '      else p = e[0] > 0 ? Math.max(0, Math.min(1, (t - e[1]) / e[0])) : (t >= e[1] ? 1 : 0);',
+    '      mlNow[i] = mlAt(e[2], p);',
+    '    }',
+    '    mlApply();',
     '  };',
-    '  for (var mlI = 0; mlI < mlFx.length; mlI++) {',
-    '    if (mlFx[mlI][1] > 0) { (function (i) { setTimeout(function () { mlPlay(i); }, mlFx[i][1] * 1000); })(mlI); }',
-    '    else mlPlay(mlI);',
-    '  }',
+    ...clockLines('ml', objectId, timing.start),
+    `  var mlLast = ${r3(Math.max(0, ...all.map((e) => e.w + e.d)))};`,
+    '  var mlTick = function () {',
+    '    var t;',
+    '    try { t = mlLocal(); mlDraw(t); } catch (e) { return; }',
+    '    if (!mlAlive()) return;',
+    '    if (!mlFill && t > mlLast + 0.1) return;',
+    '    requestAnimationFrame(mlTick);',
+    '  };',
+    '  mlTick();',
     '}'
   ].filter(Boolean);
   const usesWipe = [...split.scriptIn, ...split.scriptOut].some((a) => normalizeAnimSpec(a).type === 'wipe');
@@ -177,31 +220,36 @@ function motionSamples(m: MotionPath): number[][] {
 
 // The script for an object's motion path. delay = seconds from when the
 // object appears until the path starts.
-export function motionScript(objectId: string, m: MotionPath, delay: number): string {
+export function motionScript(objectId: string, m: MotionPath, delay: number, objStart = 0): string {
   const f = motionSamples(m);
   const turns = f.some((r) => r[2] !== 0);
   const lines = [
     `${MOTION_MARK}${JSON.stringify(m)}`,
-    '// Moves the object along the path above. Needs Storyline 360 build 3.98 or later (JavaScript object API).',
+    '// Moves the object along the path above, locked to the seekbar. Needs Storyline 360 build 3.98 or later (JavaScript object API).',
     `var mpObj = typeof object === 'function' ? object('${objectId}') : null;`,
     'if (mpObj) {',
-    `  var mpF = ${JSON.stringify(f)}, mpRun = ${r3(motionRunTime(m))}, mpLoop = ${m.loop ? 'true' : 'false'};`,
+    `  var mpF = ${JSON.stringify(f)}, mpRun = ${r3(motionRunTime(m))}, mpLoop = ${m.loop ? 'true' : 'false'}, mpDelay = ${r3(Math.max(0, delay))};`,
     "  var mpCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
     '  var mpBase = { x: mpObj.x, y: mpObj.y, r: mpObj.rotation };',
     '  var mpAt = function (p) { var x = p * (mpF.length - 1), i = Math.floor(x), j = Math.min(i + 1, mpF.length - 1), w = x - i, a = mpF[i], b = mpF[j]; return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w]; };',
-    '  var mpGo = function () {',
-    '    var t0 = Date.now();',
-    '    var tick = function () {',
-    '      var p = mpCalm || mpRun <= 0 ? 1 : (Date.now() - t0) / 1000 / mpRun;',
-    '      if (mpLoop && !mpCalm) p = p - Math.floor(p); else p = Math.min(1, p);',
+    ...clockLines('mp', objectId, objStart),
+    '  var mpTick = function () {',
+    '    var t, p;',
+    '    try {',
+    '      t = mpLocal() - mpDelay;',
+    '      if (mpCalm) p = t >= 0 ? 1 : 0;',
+    '      else if (t <= 0 || mpRun <= 0) p = t >= 0 && mpRun <= 0 ? 1 : 0;',
+    '      else if (mpLoop) { p = t / mpRun; p = p - Math.floor(p); }',
+    '      else p = Math.min(1, t / mpRun);',
     '      var v = mpAt(p);',
     '      mpObj.x = mpBase.x + v[0]; mpObj.y = mpBase.y + v[1];',
     turns ? '      mpObj.rotation = mpBase.r + v[2];' : '',
-    '      if (mpLoop || p < 1) requestAnimationFrame(tick);',
-    '    };',
-    '    tick();',
+    '    } catch (e) { return; }',
+    '    if (!mpAlive()) return;',
+    '    if (!mpFill && !mpLoop && t > mpRun + 0.1) return;',
+    '    requestAnimationFrame(mpTick);',
     '  };',
-    delay > 0 ? `  setTimeout(mpGo, ${Math.round(delay * 1000)});` : '  mpGo();',
+    '  mpTick();',
     '}'
   ].filter(Boolean);
   return lines.join('\n');

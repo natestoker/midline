@@ -48,6 +48,8 @@ check('an entrance and an exit sit side by side', /<animEffect><entr><fly [^>]*\
 check('the blur and the stack leave no native exit behind (the script plays them)', !animOf('BlurOut').includes('<exit>') && !animOf('Stacked').includes('<exit>'), [animOf('BlurOut'), animOf('Stacked')]);
 check('wipe, float, zoom, spin and grow are written as themselves', animOf('WipeOut').includes('<exit><wipe') && animOf('FloatOut').includes('<float') && animOf('FloatOut').includes('dir="desc"') && animOf('ZoomOut').includes('<exit><zoom') && animOf('SpinOut').includes('<exit><spin') && animOf('GrowOut').includes('<exit><growShrink dur="PT1.25S"'));
 
+check('grow, spin and swivel carry dir="none" (Storyline calls the slide invalid without it)', ['growShrink', 'spin', 'swivel'].every((tag) => (xml.match(new RegExp('<' + tag + ' [^>]*>', 'g')) ?? []).every((t) => t.includes('dir="none"'))), (xml.match(/<(growShrink|spin|swivel) [^>]*>/g) ?? []));
+
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Exits.story', mimeType: 'application/octet-stream', buffer: readFileSync(file) });
 await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
