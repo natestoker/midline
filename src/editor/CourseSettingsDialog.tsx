@@ -3,7 +3,7 @@ import { realSlides } from '../engine/masters';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
-import type { PlayerSettings, PlayerTab, Project } from '../schema/types';
+import type { PlayerSettings, PlayerTab, Presenter, Project } from '../schema/types';
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
@@ -252,6 +252,47 @@ function LogoLine({ logo, onChange }: { logo?: string; onChange: (v: string | un
   );
 }
 
+// The presenter card: shown in the course menu once there is a name.
+function PresenterLines({ presenter, onChange }: { presenter?: Presenter; onChange: (v: Presenter | undefined) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const patch = (p: Partial<Presenter>) => {
+    const next: Presenter = { name: '', ...presenter, ...p };
+    (Object.keys(next) as (keyof Presenter)[]).forEach((k) => { if (k !== 'name' && !next[k]) delete next[k]; });
+    // Nothing left: drop the setting instead of keeping an empty card.
+    onChange(next.name || next.title || next.bio || next.email || next.photo ? next : undefined);
+  };
+  const onFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => patch({ photo: String(reader.result) });
+    reader.readAsDataURL(file);
+  };
+  return (
+    <>
+      <Line label="Presenter name" hint="Shows a presenter card in the course menu">
+        <TextInput value={presenter?.name ?? ''} onChange={(v) => patch({ name: v })} />
+      </Line>
+      {presenter && (
+        <>
+          <Line label="Presenter job title"><TextInput value={presenter.title ?? ''} onChange={(v) => patch({ title: v })} /></Line>
+          <Line label="Presenter bio" hint="Learners open the card to read it">
+            <textarea className="input textarea" rows={3} value={presenter.bio ?? ''} onChange={(e) => patch({ bio: e.target.value })} />
+          </Line>
+          <Line label="Presenter email"><TextInput value={presenter.email ?? ''} onChange={(v) => patch({ email: v })} /></Line>
+          <div className="cs-line">
+            <div className="cs-line-text"><b>Presenter photo</b></div>
+            <div className="cs-line-control cs-logo">
+              <input ref={fileRef} type="file" accept="image/*" hidden aria-label="Presenter photo image" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
+              {presenter.photo && <img src={presenter.photo} alt="" className="cs-logo-img" />}
+              <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>{presenter.photo ? 'Replace photo' : 'Add a photo'}</button>
+              {presenter.photo && <button type="button" className="btn btn-ghost" onClick={() => patch({ photo: undefined })}>Remove photo</button>}
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function PlayerSection() {
   const mutate = useProjectStore((s) => s.mutate);
   const project = useProjectStore((s) => s.project);
@@ -364,6 +405,7 @@ function PlayerSection() {
           <Line label="Button position">{select(player.navPosition ?? 'right', [['right', 'Bottom bar, right'], ['left', 'Bottom bar, left']], (v) => set((pl) => { pl.navPosition = v === 'right' ? undefined : 'left'; }))}</Line>
           <Line label="Player size">{select(player.size ?? 'fill', [['fill', 'Fill the window'], ['optimal', 'Never larger than the slide']], (v) => set((pl) => { pl.size = v === 'fill' ? undefined : 'optimal'; }))}</Line>
           <LogoLine logo={player.logo} onChange={(v) => set((pl) => { pl.logo = v; })} />
+          <PresenterLines presenter={player.presenter} onChange={(v) => set((pl) => { pl.presenter = v; })} />
           <Line label="Course title">{select(player.titlePosition ?? 'bottom', [['bottom', 'Bottom bar'], ['top', 'Title bar above the slide'], ['hidden', 'Hidden']], (v) => set((pl) => { pl.titlePosition = v === 'bottom' ? undefined : (v as 'top'); }))}</Line>
           <div className="cs-line">
             <div className="cs-line-text"><b>Accent</b><span>{player.accent ? 'A color just for the player.' : 'Uses the course accent (Theme).'}</span></div>
