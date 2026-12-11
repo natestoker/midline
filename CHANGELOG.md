@@ -3968,3 +3968,14 @@ Characters. Insert > Image > Character (also in command search) builds an illust
 - Save as Storyline writes a character as a PNG picture, like any other picture.
 
 Not in this version: photographic characters, and a single character with several expressions as states (make a second character with a different face for now). The parts add about 1.4 MB to the editor file. Published courses don't change size, because a character is saved as one picture.
+
+# 0.2.89-alpha
+
+Ribbon and phone fixes.
+
+- The Animate tab's effect gallery no longer gets cut off. The tiles are now in three short rows with the icon beside the name.
+- The More button only shows up when a tab really runs out of room. Before, the Animate tab always showed it, even on a wide screen.
+- Phone view (Reflow): text now wraps to the phone's width. Text boxes used to keep their desktop width inside the column, so the words ran off the side of the screen.
+- Phone view (Reflow): a picture that covers the whole slide is now drawn behind the column instead of sitting in it as the first item. Before, the column started with the picture and white text ended up on a white page.
+
+Not changed: the Console overlap and the too-big text in the phone and tablet previews from the Phishing deck. They didn't happen when the same slides were brought in from the saved .story, so they need the project file to track down.
