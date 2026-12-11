@@ -2679,7 +2679,7 @@ select.input { appearance: auto; }
 .player-hamburger {
   position: absolute;
   top: 12px;
-  left: 12px;
+  inset-inline-start: 12px;
   z-index: 40;
   width: 40px;
   height: 40px;
@@ -3087,9 +3087,9 @@ select.input { appearance: auto; }
   overflow: hidden;
   transition: width 0.25s ease;
   background: #131713;
-  border-right: 1px solid transparent;
+  border-inline-end: 1px solid transparent;
 }
-.player-sidenav.open { width: 280px; border-right-color: #3b463f; }
+.player-sidenav.open { width: 280px; border-inline-end-color: #3b463f; }
 .player-sidenav-inner {
   width: 280px;
   height: 100%;

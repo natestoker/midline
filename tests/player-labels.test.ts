@@ -1,4 +1,4 @@
-import { LABELS_EN, LABEL_GROUPS, PLAYER_LANGUAGES, fmt, noticeText, playerLabels } from '../src/runtime/playerLabels';
+import { LABELS_EN, LABEL_GROUPS, PLAYER_LANGUAGES, fmt, isRtlPlayer, noticeText, playerLabels } from '../src/runtime/playerLabels';
 import { resultsPrintHtml } from '../src/runtime/printResults';
 import { createDemoProject } from '../src/schema/factory';
 
@@ -33,5 +33,12 @@ const p: any = createDemoProject();
 p.player = { ...(p.player ?? {}), language: 'es' };
 const html = resultsPrintHtml(p, 40, [{ slideId: p.slides[0].id, blockId: 'nope', result: 'unanswered' } as any], new Date(0));
 eq('printed results are in the course language', [html.includes('<html lang="es">'), html.includes('Sin responder'), html.includes('No aprobado.'), html.includes('<th>Pregunta</th>')], [true, true, true, true]);
+
+eq('there are 16 player languages', PLAYER_LANGUAGES.length, 16);
+eq('Arabic and Hebrew are right to left', [isRtlPlayer({ language: 'ar' }), isRtlPlayer({ language: 'he' }), isRtlPlayer({ language: 'ja' }), isRtlPlayer(undefined)], [true, true, false, false]);
+eq('the author can set the direction either way', [isRtlPlayer({ language: 'ar', rtl: false }), isRtlPlayer({ language: 'en', rtl: true })], [false, true]);
+p.player = { ...p.player, language: 'ar' };
+const ar = resultsPrintHtml(p, 90, [], new Date(0));
+eq('printed results in Arabic read right to left', [ar.includes('<html lang="ar" dir="rtl">'), ar.includes('ناجح.')], [true, true]);
 
 if (fails) { console.log(`${fails} failed`); process.exit(1); }

@@ -13,7 +13,7 @@ import { QuizzesEditor } from './QuizzesEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
-import { LABEL_GROUPS, LABELS_EN, PLAYER_LANGUAGES, languageLabels, type LabelKey } from '../runtime/playerLabels';
+import { LABEL_GROUPS, LABELS_EN, PLAYER_LANGUAGES, isRtlPlayer, languageLabels, type LabelKey } from '../runtime/playerLabels';
 
 // One dialog for everything that belongs to the course as a whole: theme,
 // player, resources, glossary and question banks. Settings apply as they
@@ -400,6 +400,17 @@ function TextLabelsSection({ player, set }: { player: PlayerSettings; set: (fn: 
     <Section label="Text labels">
       <Line label="Player language" hint="The words the player shows and reads out: menu, controls, prompts and the printed results.">
         <SelectInput value={lang} options={PLAYER_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} onChange={setLanguage} />
+      </Line>
+      <Line label="Player direction" hint="Right to left mirrors the player for Arabic and Hebrew. Slides keep their own layout.">
+        <SelectInput
+          value={player.rtl === true ? 'rtl' : player.rtl === false ? 'ltr' : 'auto'}
+          options={[
+            { value: 'auto', label: `Follow the language (${isRtlPlayer({ language: player.language }) ? 'right to left' : 'left to right'})` },
+            { value: 'ltr', label: 'Left to right' },
+            { value: 'rtl', label: 'Right to left' }
+          ]}
+          onChange={(v) => set((pl) => { pl.rtl = v === 'rtl' ? true : v === 'ltr' ? false : undefined; })}
+        />
       </Line>
       <details className="cs-labels">
         <summary>Change the wording{changed ? ` (${changed} changed)` : ''}</summary>

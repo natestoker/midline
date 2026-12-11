@@ -3581,3 +3581,21 @@ right-to-left.
   a turned box, as before.
 - A learner who picks a bigger text size in the player gets a scrolling box
   instead of shrunk text.
+
+# 0.2.64-alpha
+
+Nine more player languages and a right-to-left player.
+
+- The player now comes in 16 languages. New: Arabic, Hebrew, Japanese,
+  Chinese (Simplified), Korean, Polish, Russian, Swedish and Turkish. Every
+  label in Course settings > Player > Text labels has a translation, and
+  the author can still change any of them.
+- Arabic and Hebrew lay the player out right to left: the menu moves to the
+  right, Next sits to the left of Back, and the seekbar runs right to left.
+  Slides keep the layout they were built with; set right-to-left on a text
+  box for the words themselves (0.2.63).
+- "Player direction" in Text labels can follow the language (the default)
+  or be set to left to right or right to left for any language.
+- Printed results use the same direction.
+- The new translations were written without a native speaker's review.
+  Have one check the wording before a course goes out.

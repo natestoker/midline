@@ -3,6 +3,7 @@
 // Text labels). The author's own button labels (Next, Back, Submit) stay
 // in PlayerSettings; picking a language rewrites those too.
 import type { PlayerSettings } from '../schema/types';
+import { AR, HE, JA, KO, PL, RU, SV, TR, ZH } from './playerLabelsMore';
 
 export const LABELS_EN = {
   next: 'Next',
@@ -253,15 +254,32 @@ const NL: Labels = {
   timeLeft: 'Resterende tijd: {time}', timeUsed: 'Gebruikte tijd: {time}', timeUp: 'De tijd is om.', oneMinuteLeft: 'Nog één minuut.'
 };
 
-export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels }[] = [
+// rtl: the player is laid out right to left (Storyline's RTL player).
+export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels; rtl?: boolean }[] = [
   { code: 'en', name: 'English', labels: LABELS_EN },
   { code: 'es', name: 'Español (Spanish)', labels: ES },
   { code: 'fr', name: 'Français (French)', labels: FR },
   { code: 'de', name: 'Deutsch (German)', labels: DE },
   { code: 'pt', name: 'Português (Portuguese)', labels: PT },
   { code: 'it', name: 'Italiano (Italian)', labels: IT },
-  { code: 'nl', name: 'Nederlands (Dutch)', labels: NL }
+  { code: 'nl', name: 'Nederlands (Dutch)', labels: NL },
+  { code: 'pl', name: 'Polski (Polish)', labels: PL },
+  { code: 'sv', name: 'Svenska (Swedish)', labels: SV },
+  { code: 'tr', name: 'Türkçe (Turkish)', labels: TR },
+  { code: 'ru', name: 'Русский (Russian)', labels: RU },
+  { code: 'ar', name: 'العربية (Arabic)', labels: AR, rtl: true },
+  { code: 'he', name: 'עברית (Hebrew)', labels: HE, rtl: true },
+  { code: 'ja', name: '日本語 (Japanese)', labels: JA },
+  { code: 'ko', name: '한국어 (Korean)', labels: KO },
+  { code: 'zh', name: '中文 (Chinese, Simplified)', labels: ZH }
 ];
+
+// Right-to-left player: the language's own setting, or the author's
+// PlayerSettings.rtl on top ('auto' or absent = follow the language).
+export function isRtlPlayer(settings: Pick<PlayerSettings, 'language' | 'rtl'> | undefined): boolean {
+  if (settings?.rtl === true || settings?.rtl === false) return settings.rtl;
+  return Boolean(PLAYER_LANGUAGES.find((l) => l.code === settings?.language)?.rtl);
+}
 
 export function languageLabels(code: string | undefined): Labels {
   return PLAYER_LANGUAGES.find((l) => l.code === code)?.labels ?? LABELS_EN;
