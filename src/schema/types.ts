@@ -1103,6 +1103,9 @@ export interface PlayerSettings {
   chrome?: 'dark' | 'light' | 'minimal';
   buttonShape?: 'rounded' | 'pill' | 'square';
   buttonStyle?: 'solid' | 'outline';
+  // Typeface for the player's own words: buttons, menu, title, panels.
+  // Absent = the player's standard font. Slide content keeps its own fonts.
+  font?: string;
   progressBar?: boolean;  // show a course progress bar in the chrome
   // Show the CC (closed-captions) toggle in the player controls when the
   // current slide has captions. Absent = true (shown whenever captions

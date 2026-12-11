@@ -58,7 +58,8 @@
   --c-accent-text: #0b6b45;
   --audio: #ffb368;
   --danger: #ff6b5e;
-  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --mono-base: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --mono: var(--mono-base);
   /* ---- Design tokens (redesign review, Nov 2026). Chrome rules use these;
      course content (.mc-*, .dd-*, .player* ...) keeps its own sizes. ---- */
   --fs-micro: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 18px; --fs-2xl: 22px;
@@ -72,7 +73,8 @@
   --warning: #f2b84b; --warning-surface: #2b2412; --warning-border: #5e4a1c;
   --error: #ff8a8a;   --error-surface: #2a1719;   --error-border: #5a2a2d;
   --info: #7db7ff;    --info-surface: #14233a;    --info-border: #2a4670;
-  --content: 'Midline UI', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --content-base: 'Midline UI', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --content: var(--content-base);
   /* Added with the light theme (v6.46): literals that used to sit in chrome rules. */
   --border-hover: #3b463f;
   --text-soft: #d9e0da;
@@ -3075,6 +3077,12 @@ select.input { appearance: auto; }
 
 /* ---- player chrome variants + options ---- */
 .player { --player-accent: var(--accent); container-type: inline-size; container-name: player; }
+/* The author's player font: it replaces the interface font for the player's
+   own words, and the slide gets the standard one back so content with no
+   font of its own does not change. */
+.player.has-player-font { --content: var(--player-font); --mono: var(--player-font); font-family: var(--content); }
+.player.has-player-font .player-stage,
+.player.has-player-font .player-layer { --content: var(--content-base); --mono: var(--mono-base); font-family: var(--content); }
 /* Phone rules are container queries on the player, so the editor's phone
    preview and an LMS iframe get them at the same width a real phone does. */
 
