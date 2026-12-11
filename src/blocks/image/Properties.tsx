@@ -68,6 +68,14 @@ export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProp
           onChange={(v) => onUpdateProps((p: ImageProps) => { p.alt = v; })}
         />
       </Field>
+      <Field label="Credit">
+        <TextInput
+          value={props.credit ?? ''}
+          placeholder="Who made it and its license"
+          onChange={(v) => onUpdateProps((p: ImageProps) => { p.credit = v || undefined; })}
+        />
+      </Field>
+      <button type="button" className="btn" title="Search free pictures you can use, and see other free sites" onClick={() => useUiStore.getState().setTool('mediaLibrary')}>Free media library</button>
       {altTextTool.Component && <altTextTool.Component blockId={block.id} src={props.src} onAlt={(alt) => onUpdateProps((p: ImageProps) => { p.alt = alt; })} />}
     </>
   );

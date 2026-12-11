@@ -53,6 +53,9 @@ export interface ImageProps {
   clipKind?: ShapeKind;
   clipNodes?: PathNode[];
   clipPoints?: string;
+  // Who made the picture and its license, for the author's credits list.
+  // Not shown to the learner.
+  credit?: string;
 }
 
 // One anchor of an editable vector path (0..100 space, stretched to the

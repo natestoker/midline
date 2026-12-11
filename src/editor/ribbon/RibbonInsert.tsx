@@ -251,7 +251,10 @@ export function RibbonInsert() {
       <div className="ribbon-group">
         <div className="ribbon-items">
           <div className="rbn-col">
-            <MBtn icon="image" label="Image" onClick={() => addBlock('image')} />
+            <MenuBtn icon="image" label="Image" items={[
+              { label: 'Image', onClick: () => addBlock('image') },
+              { label: 'Free media library', onClick: () => useUiStore.getState().setTool('mediaLibrary') }
+            ]} />
             <MBtn icon="video" label="Video" onClick={() => addBlock('video')} />
             <MBtn icon="audio" label="Audio" onClick={() => addBlock('audio')} />
           </div>
