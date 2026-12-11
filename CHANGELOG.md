@@ -4029,3 +4029,13 @@ AI assistant: it can look things up now.
 - The assistant's instructions carry a worked example for it.
 
 Found when Qwen3 8B said it had no way to answer "where is hotspot3 used?".
+
+# 0.2.95-alpha
+
+A **Format tab** appears when you select one object, like PowerPoint's and Storyline's contextual tabs.
+
+- Click text and the ribbon opens on Format with font, size, bold, alignment, color, line height and vertical alignment. A shape gets fill (with No fill), outline color and weight, and corner rounding. A picture gets fit and alt text. A button gets its label, size, fill, text color and font. Anything else gets a name field.
+- Every object also gets size and position (X, Y, width, height, turn) in the same tab. Everything stays in the inspector too; this puts the common ones where you reach first.
+- The tab opens by itself when you click an object that was already on the slide, so the options for it are in front of you. It doesn't jump when you add an object from Insert (so you can keep inserting), or when you're on Animate. With two or more objects selected the tab goes away and Arrange has the align and group commands.
+- The format painter and copy and paste style are on the Format tab too.
+- New icons for bold and text alignment.

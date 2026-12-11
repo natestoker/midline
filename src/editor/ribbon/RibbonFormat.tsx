@@ -151,7 +151,7 @@ function MultiRibbonFormat({ ids }: { ids: string[] }) {
 }
 
 // Format painter, plus copy and paste of a look (Ctrl+Shift+C / V).
-function StyleGroup({ multi = false }: { multi?: boolean }) {
+export function StyleGroup({ multi = false }: { multi?: boolean }) {
   const armed = useUiStore((s) => !!s.painterSourceId);
   const hasClip = useUiStore((s) => !!s.styleClip);
   return (
