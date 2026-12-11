@@ -48,6 +48,7 @@ const ICON_NAMES: Record<string, string> = {
   checklist: 'list-checks',
   likert: 'chart-column',
   marker: 'circle-dot',
+  table: 'table',
   survey: 'message-square',
   results: 'chart-column',
   varDisplay: 'hash',
@@ -151,7 +152,7 @@ export function RibbonInsert() {
         <div className="ribbon-items">
           <div className="rbn-col">
             <MBtn icon="text" label="Text" onClick={() => addBlock('text')} />
-            <MBtn icon="textEntry" label="Text Entry" onClick={() => addBlock('textEntry')} />
+            <MBtn icon="table" label="Table" onClick={() => addBlock('table')} />
             <MBtn icon="marker" label="Marker" onClick={() => addBlock('marker')} />
           </div>
         </div>
@@ -255,7 +256,10 @@ export function RibbonInsert() {
             <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
             <MBtn icon="trueFalse" label="True/False" onClick={() => addBlock('multipleChoice', makeTrueFalse)} />
             <MBtn icon="matching" label="Match" onClick={() => addBlock('matching')} />
-            <MBtn icon="fillBlank" label="Fill Blank" onClick={() => addBlock('fillBlank')} />
+            <MenuBtn icon="fillBlank" label="Fill Blank" items={[
+              { label: 'Fill in the blank', onClick: () => addBlock('fillBlank') },
+              { label: 'Text entry field', onClick: () => addBlock('textEntry') }
+            ]} />
             <MBtn icon="dragDrop" label="Drag & Drop" onClick={() => addBlock('dragDrop')} />
             <MBtn icon="flashcards" label="Flashcards" onClick={() => addBlock('flashcards')} />
             <MBtn icon="sequence" label="Sequence" onClick={() => addBlock('sequence')} />

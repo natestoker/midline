@@ -269,6 +269,7 @@ Other blocks:
 | Checklist | A row per item that ticks through its Selected state |
 | Scenario | A layer per passage, a button per choice; an ending choice goes to the next slide |
 | Labelled graphic | The picture, a numbered marker per pin, and a layer per pin with its card |
+| Table | One text box per cell, in the table's layout and colors (not a Storyline table object) |
 | Text entry | A Storyline text-entry field writing to a text variable |
 | Video | A Storyline video with a poster frame and captions. MP4 only; other formats stay an outlined box |
 | Slider, timer, code | A web object: a small page in a frame. The slider writes its value, and a countdown its "done" flag, to Storyline variables. These run in the published course, not in Storyline's slide preview |

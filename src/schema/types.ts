@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -265,6 +265,36 @@ export interface GroupProps {
   panelBorder?: string;
 }
 
+// A table: rows of cells with an optional header row and header column.
+// It is a real <table> in the player, so a screen reader reads it as one.
+export interface TableCell {
+  text: string;
+  bold?: boolean;
+  align?: 'left' | 'center' | 'right';
+  fill?: string;  // this cell only; absent = the table's colors
+  color?: string;
+}
+export interface TableProps {
+  // Says what the table is. Read by screen readers; shown above the table
+  // when showCaption is on.
+  caption?: string;
+  showCaption?: boolean;
+  rows: TableCell[][];
+  cols: number[];        // column widths as weights, one per column
+  headerRow: boolean;
+  headerCol: boolean;
+  banded: boolean;       // every other body row tinted
+  fontSize: number;      // slide px
+  cellPad: number;       // slide px
+  textColor: string;
+  fill: string;
+  headerFill: string;
+  headerText: string;
+  bandFill: string;
+  borderColor: string;
+  borderWidth: number;   // 0 = no lines
+}
+
 // A marker, as in Storyline: a small round icon that opens a label (title
 // and text) beside it, on click or on hover. The block's box is the icon;
 // the label floats outside it. Opening it sets mk_{blockId}_done.
@@ -514,7 +544,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -
