@@ -243,7 +243,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_block',
-    description: 'Put a block (an object: text, button, shape, image, a quiz question ...) on a slide. Positions and sizes are slide pixels from the top-left corner. Props you leave out keep their defaults. Returns the block id, and the result variable for types that have one.',
+    description: 'Put a block (an object: text, button, shape, image, a quiz question ...) on a slide. Positions and sizes are slide pixels from the top-left corner. Props you leave out keep their defaults. Returns the block id, and the result variable for types that have one. Example, a green border around a 1280 by 720 slide: type shape, x 0, y 0, w 1280, h 720, props {kind: "rectangle", noFill: true, borderColor: "#22c55e", borderWidth: 8}.',
     input_schema: {
       type: 'object',
       properties: {
