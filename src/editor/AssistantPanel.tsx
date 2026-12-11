@@ -134,6 +134,7 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
   const [forget, setForget] = useState(false);
   const [found, setFound] = useState<string[]>([]);
   const [finding, setFinding] = useState('');
+  const [freeTip, setFreeTip] = useState<'ollama' | 'gemini' | 'openrouter' | ''>('');
   const listId = useId();
 
   const p = providerOf(provider);
@@ -146,6 +147,21 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
     setProvider(id);
     setKeyText(''); setForget(false); setFound([]); setFinding('');
     setRemember(loadKey(id).remembered);
+  };
+
+  // One tap fills the form for a route that costs nothing. The model names
+  // are suggestions; List the models shows what the service really has.
+  const chooseFree = (kind: 'ollama' | 'gemini' | 'openrouter') => {
+    setFreeTip(kind);
+    if (kind === 'ollama') {
+      pick('custom'); setCustomUrl(DEFAULT_CUSTOM_URL);
+      setModels((m) => ({ ...m, custom: m.custom || 'qwen3:8b' }));
+    } else if (kind === 'gemini') {
+      pick('gemini');
+    } else {
+      pick('openrouter');
+      setModels((m) => ({ ...m, openrouter: m.openrouter || 'openrouter/free' }));
+    }
   };
 
   const findModels = async () => {
@@ -172,6 +188,30 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
           Ask for a change in your own words (add slides, write questions, wire up triggers, tidy a layout) and the assistant makes it. It runs on an AI service you choose, with your own account there. Midline does not supply one.
         </p>
       )}
+      <details className="as-free" open={first}>
+        <summary>Free options</summary>
+        <p className="as-note">No money needed. Pick one and the form below fills in.</p>
+        <div className="as-settings-row">
+          <button type="button" className="btn" onClick={() => chooseFree('ollama')}>Ollama on this computer</button>
+          <button type="button" className="btn" onClick={() => chooseFree('gemini')}>Gemini free tier</button>
+          <button type="button" className="btn" onClick={() => chooseFree('openrouter')}>OpenRouter free models</button>
+        </div>
+        {freeTip === 'ollama' && (
+          <p className="as-note" role="status">
+            Free and private, since nothing leaves your computer. Install <a href="https://ollama.com/download" target="_blank" rel="noreferrer noopener">Ollama</a>, then run <code>ollama pull qwen3:8b</code>. Raise its context length to 16k or more, because the assistant sends a lot of instructions. Midline must be allowed to reach it: set <code>OLLAMA_ORIGINS</code> to this site's address and restart Ollama. Leave the key empty. It needs about 16 GB of memory.
+          </p>
+        )}
+        {freeTip === 'gemini' && (
+          <p className="as-note" role="status">
+            Google's free tier needs no card, but it has daily limits and Google may use free-tier requests to improve its products, so keep private course content out. Make a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">Google AI Studio</a>, paste it below, then choose List the models and pick a Flash model.
+          </p>
+        )}
+        {freeTip === 'openrouter' && (
+          <p className="as-note" role="status">
+            OpenRouter has models whose names end in <code>:free</code>. They are slower, capped per day, and not every one can use tools. Make a key at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer noopener">OpenRouter</a>, paste it below, then choose List the models and look for a free one. If a model ignores the assistant's tools, try another.
+          </p>
+        )}
+      </details>
       <div className="as-field">
         <label htmlFor={`${listId}-f1`}>AI service</label>
         <select id={`${listId}-f1`} className="input" value={provider} onChange={(e) => pick(e.target.value as ProviderId)}>
