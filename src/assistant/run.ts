@@ -66,12 +66,19 @@ export function asksToDelete(text: string): boolean {
   return /\b(delete|deletes|deleting|remove|removing|clear|erase|get rid|drop|clean ?up|replace|take (it |them |that |this )?(out|off|away)|strip|trash|cut)\b/i.test(text);
 }
 
+// "Shall I continue with the rest?": the model stopped partway and asked.
+export function asksToContinue(text: string): boolean {
+  return /\?\s*$/.test(text.trim()) && /\b(continue|carry on|keep going|proceed|go on|the rest|remaining|other slides|every slide|all (the )?slides|next slides?)\b/i.test(text);
+}
+
 // A turn that needs more rounds than this has gone wrong somewhere.
 export const MAX_ROUNDS = 40;
 
 export async function runTurn<M>(history: M[], userText: string, context: string, dialect: Dialect<M>, host: TurnHost, signal: AbortSignal): Promise<TurnResult<M>> {
   const messages: M[] = [...history, dialect.user(userText, context)];
 
+  let ranTool = false;
+  let nudges = 0;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const reply = await dialect.send(messages, signal);
     for (const t of reply.texts) if (t.trim()) host.onText(t.trim());
@@ -82,7 +89,16 @@ export async function runTurn<M>(history: M[], userText: string, context: string
     // included); services refuse a conversation that has been trimmed.
     messages.push(reply.message);
     if (reply.end === 'again') continue;
-    if (reply.end !== 'tools' || reply.calls.length === 0) return { status: 'done', messages };
+    if (reply.end !== 'tools' || reply.calls.length === 0) {
+      // A small model that did part of the job and asks to carry on: say yes,
+      // a few times at most, instead of leaving the author to type it.
+      if (reply.end === 'done' && ranTool && nudges < 3 && asksToContinue(reply.texts.join(' '))) {
+        nudges++;
+        messages.push(dialect.user('Yes, continue. Finish every remaining slide or item now, and do not ask again.', context));
+        continue;
+      }
+      return { status: 'done', messages };
+    }
 
     // Every call gets an answer.
     const results: ToolResult[] = [];
@@ -91,6 +107,7 @@ export async function runTurn<M>(history: M[], userText: string, context: string
         if (call.error) throw new Error(call.error);
         if (isDelete(call.name) && !asksToDelete(userText)) throw new Error(`Not done: ${call.name} deletes, and the author's message did not ask for anything to be deleted or removed. Do not delete what you just made; finish the request and stop.`);
         const out = host.runTool(call.name, call.input);
+        ranTool = true;
         host.onStep(out.note, true);
         results.push({ id: call.id, name: call.name, content: out.result, isError: false });
       } catch (e) {

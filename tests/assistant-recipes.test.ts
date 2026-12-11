@@ -175,5 +175,18 @@ eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/
   yes('nothing found says so', runTool(p, 'find', { query: 'zzqx' }).result.startsWith('Nothing in the course'));
 }
 
+// ---- "all" for the tools that add things -------------------------------------------
+{
+  const p = fresh();
+  const n = realSlides(p).length;
+  const out = runTool(p, 'add_button', { slide: 'all', label: 'Continue', goes_to: 'next' });
+  eq('add_button "all" adds one to every slide but the last', realSlides(p).map((s) => s.layers[0].blocks.some((b) => b.name === 'Continue button')), [...Array(n - 1).fill(true), false]);
+  yes('and says every slide is done and what it skipped', out.result.includes('every slide is done') && out.result.includes('Skipped'));
+  runTool(p, 'add_text', { slide: 'all', text: 'Course footer', kind: 'caption' });
+  eq('add_text "all" adds to every slide', realSlides(p).every((s) => s.layers[0].blocks.some((b) => String((b.props as { html?: string }).html ?? '').includes('Course footer'))), true);
+  runTool(p, 'add_reveal', { slide: 'all', button_label: 'More', text: 'More about this.' });
+  eq('add_reveal "all" adds a layer to every slide', realSlides(p).every((s) => s.layers.length >= 2), true);
+}
+
 if (fails) { console.log(`\n${fails} failed`); process.exit(1); }
 console.log('\nall passed');

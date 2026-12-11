@@ -1,6 +1,6 @@
 import { createDemoProject, createProject } from '../src/schema/factory';
 import { ACTION_HELP, EVENT_HELP, isReadOnly, runTool, TOOLS } from '../src/assistant/tools';
-import { asksToDelete, MAX_ROUNDS, runTurn, type Dialect, type TurnHost } from '../src/assistant/run';
+import { asksToContinue, asksToDelete, MAX_ROUNDS, runTurn, type Dialect, type TurnHost } from '../src/assistant/run';
 import { claudeDialect, readClaudeReply, type ClaudeMsg as Msg, type ClaudeReply as Reply } from '../src/assistant/claude';
 import { chatDialect, explainServiceError, readChatReply, ServiceError, type ChatMsg } from '../src/assistant/openai';
 import { baseUrlOf, isReady, modelOf, PROVIDERS, type AssistantSettings } from '../src/assistant/client';
@@ -208,6 +208,21 @@ async function loop() {
   }), dhost, signal());
   eq('an unasked delete is refused and the variable stays', [dv.variables.some((v) => v.name === 'Score'), dsteps[1][1], dsteps[1][0].startsWith('Not done: delete_variable deletes')], [true, false, true]);
   eq('asking to remove lets a delete run', [asksToDelete('remove the Score variable'), asksToDelete('get rid of slide 3'), asksToDelete('add a score')], [true, true, false]);
+
+  // A model that stops partway and asks to carry on is told yes, and finishes.
+  const cv = createProject('Continue');
+  let cn = 0;
+  const askScript = [
+    reply('tool_use', [use('c1', 'add_slide', { name: 'One' })]),
+    reply('end_turn', [say('I added slide One. Would you like me to continue with the remaining slides?')]),
+    reply('tool_use', [use('c2', 'add_slide', { name: 'Two' })]),
+    reply('end_turn', [say('Done, both slides are added.')])
+  ];
+  const cSent: Msg[][] = [];
+  const crun = await runTurn([], 'add slides One and Two', '[ctx]', scripted((m) => { cSent.push(structuredClone(m)); return askScript[cn++]; }), { ...quiet, runTool: (n, i) => runTool(cv, n, i) }, signal());
+  eq('it carries on when the model asks to', [crun.status, cv.slides.map((s) => s.name).filter((n) => n === 'One' || n === 'Two')], ['done', ['One', 'Two']]);
+  eq('the yes is sent as the author', JSON.stringify(cSent[2][cSent[2].length - 1]).includes('Yes, continue'), true);
+  eq('a closing question that is not about continuing is left alone', [asksToContinue('Done. Want another color?'), asksToContinue('Shall I continue with the other slides?'), asksToContinue('I did the rest of the slides.')], [false, true, false]);
 
   // Endings that are not "done" leave the conversation as it was.
   for (const stop of ['refusal', 'max_tokens'] as const) {

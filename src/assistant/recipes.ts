@@ -446,4 +446,33 @@ export const RECIPE_RUN: Record<string, Run> = {
   }
 };
 
+
+// "all" for the tools that add something to a slide: run once per slide, and
+// say which slides were skipped and why. Small models do a few slides and then
+// ask to carry on; one call for the whole course avoids that.
+function forEverySlide(name: string, one: Run): Run {
+  return (project, input) => {
+    if (String(input.slide ?? '').trim().toLowerCase() !== 'all') return one(project, input);
+    const goes = String(input.goes_to ?? '').trim().toLowerCase();
+    const slides = realSlides(project);
+    const done: string[] = [];
+    const skipped: string[] = [];
+    slides.forEach((s, i) => {
+      if (name === 'add_button' && ((goes === 'next' && i === slides.length - 1) || (/^(previous|prev|back)$/.test(goes) && i === 0))) { skipped.push(`"${s.name}" (nothing ${goes === 'next' ? 'after' : 'before'} it)`); return; }
+      try { one(project, { ...input, slide: s.id }); done.push(s.name); } catch (e) { skipped.push(`"${s.name}" (${(e as Error).message.split('.')[0]})`); }
+    });
+    if (!done.length) fail(`Nothing was added. ${skipped.join('; ')}`);
+    const what = name === 'add_text' ? 'text' : name === 'add_button' ? 'a button' : 'a pop-up';
+    return {
+      result: `Added ${what} to ${plural(done.length, 'slide')} (every slide is done).${skipped.length ? ` Skipped: ${skipped.join('; ')}.` : ''}`,
+      note: `Added ${what} to ${plural(done.length, 'slide')}`,
+      slideId: slides[0]?.id
+    };
+  };
+}
+for (const name of ['add_text', 'add_button', 'add_reveal']) RECIPE_RUN[name] = forEverySlide(name, RECIPE_RUN[name]);
+for (const t of RECIPE_TOOLS) {
+  if (['add_text', 'add_button', 'add_reveal'].includes(t.name)) t.description = t.description.replace(/ Example: /, ' Use slide "all" to do every slide in one call. Example: ');
+}
+
 export const isRecipeInput = isObject;
