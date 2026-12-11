@@ -14,7 +14,8 @@
 // The first line holds the effects as JSON so Midline's .story import can
 // turn the trigger back into the animations it came from.
 
-import type { AnimSpec, BlockTiming } from '../schema/types';
+import type { AnimSpec, BlockTiming, MotionPath } from '../schema/types';
+import { motionOffsetAt, motionRunTime } from '../engine/motionPath';
 import { animOffsets, easeFn, normalizeAnimSpec } from '../engine/timeline';
 
 // Effects with a native Storyline form (see effectXml in storyExport.ts).
@@ -150,4 +151,67 @@ export function restoreAnimations(timing: BlockTiming, read: { in: AnimSpec[]; o
   if (ins.length) t.animInStack = [...(t.animInStack ?? []), ...ins];
   if (outs.length) t.animOutStack = [...(t.animOutStack ?? []), ...outs];
   return t;
+}
+
+// ---------------------------------------------------------------------------
+// Motion paths Storyline has no known file form for (arc, circle, curve,
+// freeform). Storyline does have curve and freeform paths, but no sample of
+// their XML has been seen, so the path is played by a script instead, the
+// same way as stacked animations. Straight lines stay native (linePath).
+
+
+export const MOTION_MARK = '// Midline motion: ';
+const MOTION_STEPS = 60;
+
+// Offsets (px from the authored spot) and turn (degrees) along one run.
+function motionSamples(m: MotionPath): number[][] {
+  const run = motionRunTime(m);
+  const ease = easeFn(m.ease);
+  const out: number[][] = [];
+  for (let i = 0; i <= MOTION_STEPS; i++) {
+    const o = motionOffsetAt({ ...m, loop: false, start: 0 }, (run * i) / MOTION_STEPS, ease);
+    out.push([Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(o.angle * 10) / 10]);
+  }
+  return out;
+}
+
+// The script for an object's motion path. delay = seconds from when the
+// object appears until the path starts.
+export function motionScript(objectId: string, m: MotionPath, delay: number): string {
+  const f = motionSamples(m);
+  const turns = f.some((r) => r[2] !== 0);
+  const lines = [
+    `${MOTION_MARK}${JSON.stringify(m)}`,
+    '// Moves the object along the path above. Needs Storyline 360 build 3.98 or later (JavaScript object API).',
+    `var mpObj = typeof object === 'function' ? object('${objectId}') : null;`,
+    'if (mpObj) {',
+    `  var mpF = ${JSON.stringify(f)}, mpRun = ${r3(motionRunTime(m))}, mpLoop = ${m.loop ? 'true' : 'false'};`,
+    "  var mpCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
+    '  var mpBase = { x: mpObj.x, y: mpObj.y, r: mpObj.rotation };',
+    '  var mpAt = function (p) { var x = p * (mpF.length - 1), i = Math.floor(x), j = Math.min(i + 1, mpF.length - 1), w = x - i, a = mpF[i], b = mpF[j]; return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w]; };',
+    '  var mpGo = function () {',
+    '    var t0 = Date.now();',
+    '    var tick = function () {',
+    '      var p = mpCalm || mpRun <= 0 ? 1 : (Date.now() - t0) / 1000 / mpRun;',
+    '      if (mpLoop && !mpCalm) p = p - Math.floor(p); else p = Math.min(1, p);',
+    '      var v = mpAt(p);',
+    '      mpObj.x = mpBase.x + v[0]; mpObj.y = mpBase.y + v[1];',
+    turns ? '      mpObj.rotation = mpBase.r + v[2];' : '',
+    '      if (mpLoop || p < 1) requestAnimationFrame(tick);',
+    '    };',
+    '    tick();',
+    '  };',
+    delay > 0 ? `  setTimeout(mpGo, ${Math.round(delay * 1000)});` : '  mpGo();',
+    '}'
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+export function readMotionScript(js: string): MotionPath | null {
+  const first = js.split(/\r?\n/).slice(0, 3).find((l) => l.startsWith(MOTION_MARK));
+  if (!first) return null;
+  try {
+    const m = JSON.parse(first.slice(MOTION_MARK.length)) as MotionPath;
+    return m && typeof m === 'object' && typeof m.preset === 'string' && m.vector ? m : null;
+  } catch { return null; }
 }

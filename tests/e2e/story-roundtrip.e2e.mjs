@@ -63,6 +63,8 @@ const project = {
         shape('b-arrow', 'Arrow', 760, 20, 60, 90, { kind: 'arrowDown' }),
         shape('b-bubble', 'Bubble', 500, 150, 200, 100, { kind: 'calloutRoundRect', tail: { x: -13, y: 5.6 }, fill: '#FFFFFF' }),
         shape('b-shadow', 'Shadowed', 740, 150, 120, 60, {}, { shadow: { color: '#AA5533', opacity: 0.5, blur: 4, distance: 6, angle: 45 } }),
+        shape('b-rbubble', 'Square bubble', 880, 20, 120, 80, { kind: 'calloutRectangle', tail: { x: 20, y: 120 }, fill: '#FFFFFF' }),
+        shape('b-smile', 'Smiley', 880, 150, 80, 80, { kind: 'smileyFace', fill: '#FFCC00' }),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -93,7 +95,7 @@ const path = await download.path();
 if (process.env.STORY_OUT) copyFileSync(path, process.env.STORY_OUT);
 await ed.waitForSelector('.story-report');
 const report = (await ed.locator('.story-report').innerText()).toLowerCase();
-check('the only things reported are the scoring mark and the scripted animations', /mark the answer right or wrong/.test(report) && /saved as javascript triggers/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes|kept only the first|no storyline match/.test(report), report.slice(0, 900));
+check('the only things reported are the scoring mark and the scripted animations', /mark the answer right or wrong/.test(report) && /kept as javascript triggers/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes|kept only the first|no storyline match/.test(report), report.slice(0, 900));
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));
@@ -156,6 +158,10 @@ check('the arrow is a down arrow with its text document (Storyline refuses it wi
 const bubble = /<roundRectCallout [^>]*name="Bubble"[\s\S]*?<loc l="500" t="150" r="700" b="([\d.]+)" \/>[\s\S]*?<v x="([-\d.]+)" y="([-\d.]+)" \/>/.exec(xml);
 check('the callout has a set alignment and defTextShadow (Storyline refuses it without)', /<roundRectCallout [^>]*name="Bubble"[^>]*horzAlign="[lcr]" vertAlign="[tmb]" textDir="not" defTextShadow="false">/.test(xml), /<roundRectCallout [^>]*name="Bubble"[^>]*>/.exec(xml)?.[0]);
 eq('the callout is its body alone, with the tip from its top left', bubble ? [bubble[1], bubble[2], bubble[3]] : null, ['220', '-0.13', '0.08']);
+check('a rectangle callout is a rectCallout with its tip', /<rectCallout [^>]*name="Square bubble"[^>]*defTextShadow="false">[\s\S]*?<prstGeom><rectCallout vertexSet="true" showV="true"><v x="0\.2" y="1\.714" \/>/.test(xml), /<rectCallout [^>]*name="Square bubble"[^>]*>/.exec(xml)?.[0]);
+const smile = /<mergedShape [^>]*name="Smiley"[\s\S]*?<pathTypes>([^<]+)</.exec(xml);
+eq('a smiley is a freeform with its eyes and mouth as extra outlines', smile ? [...Buffer.from(smile[1], 'base64')].filter((t) => t === 0).length : null, 4);
+check('nothing was saved as a plain rectangle', !report.includes('saved as a rectangle'), report);
 check('the shadow is written', /name="Shadowed"[\s\S]{0,3000}?<shdw sz="100" blur="4" angle="45" dist="6"><preset val="none" mode="offBr" \/><clr><srgbClr val="AA5533" \/><alpha val="50000" \/><\/clr><\/shdw>/.test(xml));
 // Text.
 const words = un(/<textBox [^>]*name="Words"[\s\S]*?<text>([\s\S]*?)<\/text>/.exec(xml)?.[1] ?? '');

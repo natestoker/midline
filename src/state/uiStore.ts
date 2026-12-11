@@ -71,8 +71,8 @@ interface UiStore {
   toggleShowGrid: () => void;
   // First-run welcome / quick tour; reopenable from the toolbar Help button.
   // What the last Storyline import could not convert, shown once after it opens.
-  storyImportReport: { fileName: string; slides: number; warnings: string[]; saved?: boolean } | null;
-  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; saved?: boolean } | null) => void;
+  storyImportReport: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null;
+  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.

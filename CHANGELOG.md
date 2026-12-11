@@ -3979,3 +3979,15 @@ Ribbon and phone fixes.
 - Phone view (Reflow): a picture that covers the whole slide is now drawn behind the column instead of sitting in it as the first item. Before, the column started with the picture and white text ended up on a white page.
 
 Not changed: the Console overlap and the too-big text in the phone and tablet previews from the Phishing deck. They didn't happen when the same slides were brought in from the saved .story, so they need the project file to track down.
+
+# 0.2.90-alpha
+
+Save as Storyline: fewer things left out.
+
+- **Curved motion paths** (curve, freeform, arc and circle) are no longer dropped. Storyline's file form for them isn't known yet, so each one is saved as a JavaScript trigger on its object that moves it along the same path, with the same timing, easing, looping and turning. Opening the file in Midline again brings the path back. A curved path that a trigger starts is still left out and reported.
+- **Rectangle callouts** are saved as Storyline's own rectangle callout, with the tail where you put it.
+- **The smiley face, oval callouts and the other shapes drawn with arcs** (hearts, clouds and so on) are saved as freeform shapes with their real outline. The smiley keeps its eyes and mouth as cut-outs. Before, these came out as plain rectangles.
+- The save report lists animations and motion paths that were kept as JavaScript triggers in a section of their own, saying that nothing was lost and that they play in the published course (Storyline 360 build 3.98 or later), not in Storyline's preview. Before, they were mixed in with the things that needed a look.
+- AI assistant: when a local model can't be reached, the message now names Ollama's OLLAMA_ORIGINS setting and the browser's local network access prompt.
+
+Not tested in Storyline yet: the rectangle callout, the freeform shapes with cut-outs, and the motion scripts. Test files are in the project files under storyline-ladder/round6.
