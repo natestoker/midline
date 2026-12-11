@@ -602,7 +602,10 @@ const RUN: Record<string, Run> = {
     if (!s.master && realSlides(project).length <= 1) fail('The course needs at least one slide.');
     pinScenes(project);
     project.slides = project.slides.filter((x) => x.id !== s.id);
-    if (s.master) for (const x of project.slides) if (x.masterId === s.id) delete x.masterId;
+    if (s.master) for (const x of project.slides) {
+      if (x.masterId === s.id) delete x.masterId;
+      for (const l of x.layers) if (l.masterId === s.id) delete l.masterId;
+    }
     for (const q of project.quizzes ?? []) q.slideIds = q.slideIds.filter((id) => id !== s.id);
     pruneScenes(project);
     return { result: 'Deleted. Triggers on other slides that went to it now point nowhere; fix or delete them.', note: `Deleted the slide "${s.name}"` };

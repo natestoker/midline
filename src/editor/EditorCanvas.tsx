@@ -7,7 +7,7 @@ import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../st
 import { useUiStore } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
-import { masterOf } from '../engine/masters';
+import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters';
 import { PreviewBlock } from './SlidePreview';
 import { CALLOUT_BODY, DEFAULT_TAIL } from '../blocks/shape/geometry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
@@ -276,6 +276,12 @@ export function EditorCanvas() {
   // The slide's master, drawn under the slide's own objects. It is changed
   // on the master itself, so here it can't be selected.
   const master = useProjectStore((s) => masterOf(s.project, s.project.slides.find((x) => x.id === s.selection.slideId)));
+  // The same for the feedback master of the layer being worked on.
+  const layerMaster = useProjectStore((s) => {
+    const sl = s.project.slides.find((x) => x.id === s.selection.slideId);
+    const ly = sl?.layers.find((l) => l.id === s.selection.layerId);
+    return ly && sl && ly !== sl.layers[0] ? feedbackMasterOf(s.project, ly) : undefined;
+  });
   const select = useProjectStore((s) => s.select);
   const record = useProjectStore((s) => s.record);
   const showGrid = useUiStore((s) => s.showGrid);
@@ -937,6 +943,11 @@ export function EditorCanvas() {
           {master && (
             <div className="stage-layer stage-master" data-master-id={master.id} aria-hidden="true">
               {(master.layers[0]?.blocks ?? []).map((b) => <PreviewBlock key={b.id} block={b} />)}
+            </div>
+          )}
+          {layerMaster && !hiddenLayerIds[selection.layerId ?? ''] && (
+            <div className="stage-layer stage-master stage-feedback-master" data-master-id={layerMaster.id} aria-hidden="true">
+              {feedbackBlocksFor(layerMaster).map((b) => <PreviewBlock key={b.id} block={b} />)}
             </div>
           )}
           {showGrid && <div className="stage-grid" aria-hidden="true" />}

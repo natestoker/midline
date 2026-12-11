@@ -468,9 +468,12 @@ export function runChecks(authored: Project, target: string): Check[] {
     // A finding about an object or trigger that comes from a master opens
     // the master, where the author can change it.
     const home = (slideId: string, id: string | undefined): { slideId: string; id: string | undefined } => {
-      if (!id || !id.endsWith(`@${slideId}`)) return { slideId, id };
-      const masterId = authored.slides.find((x) => x.id === slideId)?.masterId;
-      return masterId ? { slideId: masterId, id: id.slice(0, -slideId.length - 1) } : { slideId, id };
+      if (!id || !id.includes('@')) return { slideId, id };
+      const sl = authored.slides.find((x) => x.id === slideId);
+      if (id.endsWith(`@${slideId}`)) return sl?.masterId ? { slideId: sl.masterId, id: id.slice(0, -slideId.length - 1) } : { slideId, id };
+      // A feedback master's copy carries the layer's id instead.
+      const ly = sl?.layers.find((l) => l.masterId && id.endsWith(`@${l.id}`));
+      return ly?.masterId ? { slideId: ly.masterId, id: id.slice(0, -ly.id.length - 1) } : { slideId, id };
     };
     for (const c of out) {
       if (c.fix) {

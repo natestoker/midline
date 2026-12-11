@@ -24,16 +24,60 @@ export function masterSlides(project: Project): Slide[] {
   return project.slides.filter((s) => s.master);
 }
 
+// Feedback masters.
+//
+// A master flagged `masterKind: 'feedback'` is the shared design of feedback
+// layers (Correct, Incorrect, Try again): a panel, a button, a logo. A LAYER
+// points at one with `masterId` and shows the master's base-layer objects
+// under its own. A slide can't use one as its slide master.
+//
+// On a feedback master a text box named "Feedback text" only marks where
+// each layer's own words go. It is never copied onto a layer.
+export const FEEDBACK_SLOT_NAME = 'Feedback text';
+
+export function isFeedbackMaster(slide: Slide | undefined): boolean {
+  return !!slide?.master && slide.masterKind === 'feedback';
+}
+
+export function slideMasters(project: Project): Slide[] {
+  return project.slides.filter((s) => s.master && s.masterKind !== 'feedback');
+}
+
+export function feedbackMasters(project: Project): Slide[] {
+  return project.slides.filter(isFeedbackMaster);
+}
+
+export function feedbackMasterOf(project: Project, layer: Layer | undefined): Slide | undefined {
+  if (!layer?.masterId) return undefined;
+  const m = project.slides.find((s) => s.id === layer.masterId);
+  return isFeedbackMaster(m) ? m : undefined;
+}
+
+const isSlot = (b: Block) => b.type === 'text' && (b.name ?? '').trim().toLowerCase() === FEEDBACK_SLOT_NAME.toLowerCase();
+
+// The master's objects a layer shows (everything but the text marker).
+export function feedbackBlocksFor(master: Slide): Block[] {
+  return (master.layers[0]?.blocks ?? []).filter((b) => !isSlot(b));
+}
+
+// Where a layer's own text goes on this master, when it marks a place.
+export function feedbackSlot(master: Slide): Block | undefined {
+  return (master.layers[0]?.blocks ?? []).find(isSlot);
+}
+
 export function masterOf(project: Project, slide: Slide | undefined): Slide | undefined {
   if (!slide || slide.master || !slide.masterId) return undefined;
   const m = project.slides.find((s) => s.id === slide.masterId);
-  return m?.master ? m : undefined;
+  return m?.master && m.masterKind !== 'feedback' ? m : undefined;
+}
+
+// The slides that use a master: as their slide master, or on a layer.
+export function masterUsers(project: Project, masterId: string): Slide[] {
+  return project.slides.filter((s) => !s.master && (s.masterId === masterId || s.layers.some((l) => l.masterId === masterId)));
 }
 
 export function masterUseCount(project: Project, masterId: string): number {
-  let n = 0;
-  for (const s of project.slides) if (!s.master && s.masterId === masterId) n++;
-  return n;
+  return masterUsers(project, masterId).length;
 }
 
 // Stable partition: real slides first, masters last. Slide numbers are slide
@@ -84,34 +128,84 @@ function remap<T>(value: T, ids: Set<string>, slideId: string): T {
   return value;
 }
 
-const composed = new WeakMap<Slide, { master: Slide; out: Slide }>();
+const composed = new WeakMap<Slide, { deps: Slide[]; out: Slide }>();
+
+// A layer with its feedback master folded in. The master's own base layer
+// becomes this layer, so "hide layer: base layer" on the master closes
+// whichever feedback layer shows it.
+function composeFeedback(master: Slide, layer: Layer): { layer: Layer; triggers: Slide['triggers'] } {
+  const ids = collectIds(master);
+  const baseId = master.layers[0]?.id;
+  const own = (v: unknown): unknown => {
+    if (typeof v === 'string') return v === baseId ? layer.id : ids.has(v) ? masterCopyId(v, layer.id) : v;
+    if (Array.isArray(v)) return v.map(own);
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const k of Object.keys(v as object)) out[k] = own((v as Record<string, unknown>)[k]);
+      return out;
+    }
+    return v;
+  };
+  const blocks = own(feedbackBlocksFor(master)) as Block[];
+  const kept = new Set<string>();
+  const walk = (list: Block[]) => { for (const b of list) { kept.add(b.id); if (b.type === 'group') walk((b.props as { blocks?: Block[] }).blocks ?? []); } };
+  walk(blocks);
+  // Only the master's triggers that belong to objects the layer shows.
+  const triggers = (own(master.triggers) as Slide['triggers'])
+    .filter((t) => t.sourceBlockId && kept.has(t.sourceBlockId))
+    .map((t) => ({ ...t, id: masterCopyId(t.id, layer.id) }));
+  const { masterId: _gone, ...plain } = layer;
+  return { layer: { ...plain, blocks: [...blocks, ...layer.blocks] } as Layer, triggers };
+}
 
 // One slide with its master folded in: master objects under the slide's own
 // on the base layer, the master's other layers after the slide's, the
 // master's triggers after the slide's, and the master's background when the
 // slide has none. Returns the slide itself when it has no master.
 export function composeSlide(project: Project, slide: Slide): Slide {
+  if (slide.master) return slide;
   const master = masterOf(project, slide);
-  if (!master) return slide;
+  const fb = slide.layers.map((l, i) => (i > 0 ? feedbackMasterOf(project, l) : undefined));
+  const deps = [master, ...fb].filter((m): m is Slide => !!m);
+  if (!deps.length) return slide;
   const hit = composed.get(slide);
-  if (hit && hit.master === master) return hit.out;
-  const ids = collectIds(master);
-  const mLayers = remap(master.layers, ids, slide.id) as Layer[];
-  const mTriggers = remap(master.triggers, ids, slide.id).map((t) => ({ ...t, id: masterCopyId(t.id, slide.id) }));
-  const [base, ...rest] = slide.layers;
-  const [mBase, ...mRest] = mLayers;
-  const out: Slide = {
-    ...slide,
-    layers: [
-      { ...base, blocks: [...(mBase?.blocks ?? []), ...base.blocks] },
-      ...rest,
-      ...mRest
-    ],
-    triggers: [...slide.triggers, ...mTriggers],
-    background: slide.background ?? master.background
-  };
+  if (hit && hit.deps.length === deps.length && hit.deps.every((d, i) => d === deps[i])) return hit.out;
+
+  // Feedback masters first, layer by layer.
+  let layers = slide.layers;
+  let triggers = slide.triggers;
+  if (fb.some(Boolean)) {
+    const extra: Slide['triggers'] = [];
+    layers = slide.layers.map((l, i) => {
+      const m = fb[i];
+      if (!m) return l;
+      const c = composeFeedback(m, l);
+      extra.push(...c.triggers);
+      return c.layer;
+    });
+    triggers = [...slide.triggers, ...extra];
+  }
+  let out: Slide = { ...slide, layers, triggers };
+
+  if (master) {
+    const ids = collectIds(master);
+    const mLayers = remap(master.layers, ids, slide.id) as Layer[];
+    const mTriggers = remap(master.triggers, ids, slide.id).map((t) => ({ ...t, id: masterCopyId(t.id, slide.id) }));
+    const [base, ...rest] = layers;
+    const [mBase, ...mRest] = mLayers;
+    out = {
+      ...out,
+      layers: [
+        { ...base, blocks: [...(mBase?.blocks ?? []), ...base.blocks] },
+        ...rest,
+        ...mRest
+      ],
+      triggers: [...triggers, ...mTriggers],
+      background: slide.background ?? master.background
+    };
+  }
   delete out.masterId;
-  composed.set(slide, { master, out });
+  composed.set(slide, { deps, out });
   return out;
 }
 
@@ -126,7 +220,7 @@ const resolved = new WeakMap<Project, Project>();
 // The course as it plays: masters folded into the slides that use them and
 // removed from the slide list. A project without masters comes back as is.
 export function resolveMasters(project: Project): Project {
-  if (!project.slides.some((s) => s.master || s.masterId)) return project;
+  if (!project.slides.some((s) => s.master || s.masterId || s.layers.some((l) => l.masterId))) return project;
   const hit = resolved.get(project);
   if (hit) return hit;
   const out: Project = {
@@ -134,9 +228,11 @@ export function resolveMasters(project: Project): Project {
     slides: project.slides.filter((s) => !s.master).map((s) => {
       const c = composeSlide(project, s);
       if (c !== s) return c;
-      if (!s.masterId) return s;
+      // A pointer at a master that is gone is dropped.
+      const stale = s.layers.some((l) => l.masterId);
+      if (!s.masterId && !stale) return s;
       const { masterId: _gone, ...plain } = s;
-      return plain as Slide;
+      return (stale ? { ...plain, layers: s.layers.map((l) => { if (!l.masterId) return l; const { masterId: _m, ...rest } = l; return rest as Layer; }) } : plain) as Slide;
     })
   };
   // A course that is nothing but masters still needs one slide to stand on.

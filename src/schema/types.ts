@@ -741,6 +741,9 @@ export interface Layer {
   // Authoring lock for the whole layer (see Block.locked).
   locked?: boolean;
   blocks: Block[];
+  // A feedback master (a master slide of kind 'feedback') whose objects show
+  // under this layer's own. Not used on the base layer.
+  masterId?: string;
   // Own timeline (Storyline-style). It starts from 0 the moment the layer is
   // revealed; while the layer is up, the player's seekbar/play controls drive
   // THIS timeline and the layer's blocks schedule against it. narrationSrc
@@ -969,6 +972,9 @@ export interface Slide {
   master?: boolean;
   // The master this slide takes its backdrop objects from.
   masterId?: string;
+  // On a master: 'feedback' makes it a feedback master, the shared design of
+  // feedback layers. Layers use one with Layer.masterId.
+  masterKind?: 'feedback';
   triggers: Trigger[];
   timeline?: SlideTimeline; // absent = static slide, no clock or controls
   notes?: string;           // speaker notes (PPTX import lands here)

@@ -4246,6 +4246,8 @@ summary.player-presenter-head { cursor: pointer; }
 .layer-item .layer-opts { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding-left: 26px; }
 .layer-item.active .layer-opts { display: flex; }
 .layer-opts .checkbox.tiny { white-space: nowrap; }
+.layer-opts .layer-master { display: flex; align-items: center; gap: var(--sp-1); flex: 1 0 100%; font-size: var(--fs-xs); color: var(--text-soft); }
+.layer-opts .layer-master .input { flex: 1; min-width: 0; }
 
 /* Timeline header: nothing wraps; the long hint lives in a tooltip icon. */
 .timeline-length { white-space: nowrap; }
