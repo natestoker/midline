@@ -856,6 +856,7 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   }
 
   if (b.type === 'hotspot') {
+    if ((b.props as { shape?: string }).shape === 'freeform') warn(ctx, 'a freeform hotspot was saved as a rectangle round its outline; redraw it in Storyline with Insert > Hotspot > Freeform');
     // Storyline's rectangular hotspot: an invisible click area. Copied from a
     // real one, including the green tint Storyline shows only while editing.
     const hotBg = `<bG shine="false"><marg l="1" t="1" r="1" b="1" /><solidFill><clr><srgbClr val="2F912F" /><alpha val="46666" /></clr></solidFill><solidLine><clr><srgbClr val="2F912F" /></clr></solidLine><lineStyle w="2" scale="1" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="1"><begin type="none" sz="size5" /><end type="none" sz="size5" /></arrow></lineStyle><gradOvrlyFill type="lin" style="lin" rot="true" angle="90" blendMode="ovrly" alpha="1" scale="1" reverse="false" adjustY="0" overlayFillType="None"><centerPt x="1" y="1" /><fillRect l="0" t="0" r="0" b="0" /><stops /></gradOvrlyFill><shdw sz="100" blur="5" angle="90" dist="5"><preset val="noShdw" mode="noShdw" /><clr><srgbClr val="000000" /><alpha val="42745" /></clr></shdw><reflection type="none" /><glow type="none" spread="0"><clr><srgbClr val="00205B" /></clr></glow><softEdge type="none" spread="0" /><foreClr><srgbClr val="FFFFFF" /></foreClr></bG>`;

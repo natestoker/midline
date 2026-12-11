@@ -3738,3 +3738,19 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - Storyline's Push, Uncover, Checker, Random bars and Glitter are not
   here: they need the old slide on screen at the same time, which the
   player does not keep.
+
+# 0.2.73-alpha
+
+- **Freeform hotspots.** A hotspot's Shape now has Freeform next to
+  Rectangle and Oval. "Draw the click area (pen)" opens the pen tool with
+  the slide shown behind the drawing, so the outline can be traced over a
+  picture. Straight sides, curves, the polygon and star makers and
+  freehand all work, as they do for a custom shape.
+- In the player only the inside of the outline takes a click or a tap.
+  Keyboard use is unchanged: the hotspot is still one stop, and Enter or
+  Space runs its trigger. A hint, when switched on, pulses the outline.
+- A hotspot question on a slide now tests the click against the shape of
+  an oval or freeform hotspot. It used to accept anywhere in the box.
+- Save as Storyline writes a freeform hotspot as a rectangle round its
+  outline and says so in the report. Storyline's XML for a freeform
+  hotspot isn't known yet.

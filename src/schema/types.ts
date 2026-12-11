@@ -138,9 +138,12 @@ export interface HotspotProps {
   // learners can discover it; off by default for true hidden hotspots.
   showHint: boolean;
   tooltip: string;
-  // 'oval' clicks only inside the ellipse that fits the box. Absent = the
-  // whole rectangle.
-  shape?: 'rect' | 'oval';
+  // 'oval' clicks only inside the ellipse that fits the box. 'freeform'
+  // clicks only inside the outline in `nodes`. Absent = the whole rectangle.
+  shape?: 'rect' | 'oval' | 'freeform';
+  // The freeform outline: anchors and Bezier handles in the block's 0..100
+  // space, drawn with the pen tool (the same model as a custom shape).
+  nodes?: PathNode[];
 }
 
 export type ShapeKind =
