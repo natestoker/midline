@@ -441,7 +441,7 @@ interface Ctx {
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
   // Line motion paths by their own g: which object moves, how far, how long.
-  motionPaths: Map<string, { vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
+  motionPaths: Map<string, { preset: 'line' | 'arc' | 'curve'; points?: { x: number; y: number }[]; vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
   currentSlide: Slide | null;          // the slide whose triggers are being read (pass 3)
   note: (slide: string, msg: string) => void;
 }
@@ -1245,12 +1245,34 @@ async function importShapes(
     } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
-    } else if (tag === 'linePath') {
-      // A line motion path draws nothing: its <loc> is the move relative to
-      // the object (r - l, b - t). A Move trigger plays it.
+    } else if (tag === 'linePath' || tag === 'arcPath') {
+      // A motion path draws nothing: a Move trigger plays it. A line's <loc>
+      // is the move (r - l, b - t). An arc's <loc> is a box w long and h deep,
+      // turned by rot about its center; it starts at the box's top-left corner
+      // and ends at the top-right one (so the move is w along the turned axis).
       const l = kid(shape, 'loc');
+      let vector = { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) };
+      let preset: 'line' | 'arc' | 'curve' = 'line';
+      let points: { x: number; y: number }[] | undefined;
+      if (tag === 'arcPath') {
+        const w = num(l, 'r', 0) - num(l, 'l', 0), h = num(l, 'b', 0) - num(l, 't', 0);
+        const rot = num(shape, 'rot', 0) * Math.PI / 180;
+        const c = Math.cos(rot), sn = Math.sin(rot);
+        vector = { x: w * c, y: w * sn };
+        const up = shape.getAttribute('dir') === 'u';
+        // Midline's own arc is a quadratic bow of 0.2 of the chord toward the
+        // box's down side. Anything else keeps its depth as a curve through
+        // three points.
+        if (!up && Math.abs(h - w * 0.2) <= w * 0.03) preset = 'arc';
+        else {
+          const side = up ? -1 : 1;
+          const apex = { x: vector.x / 2 + (-sn) * h * side, y: vector.y / 2 + c * h * side };
+          preset = 'curve'; points = [apex, vector];
+          ctx.note(slideName, `"${name ?? 'an object'}": an arc motion path of a different depth or direction was kept as a curve through three points`);
+        }
+      }
       ctx.motionPaths.set(shape.getAttribute('g') ?? '', {
-        vector: { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) },
+        preset, vector, ...(points ? { points } : {}),
         duration: isoSeconds(shape.getAttribute('aniDur'), 0.5),
         ease: gsapEase(shape.getAttribute('easingType'), shape.getAttribute('easingDir')),
         ...(shape.getAttribute('reverse') === 'true' ? { reverse: true } : {}),
@@ -1477,7 +1499,7 @@ function convertTrigger(
       if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
       // The object waits at its start until this trigger plays the path.
       for (const b of slideBlocksDeep(ctx.currentSlide)) {
-        if (ids.includes(b.id)) b.motion = { preset: 'line', start: 0, trigger: true, ...path };
+        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path };
       }
       actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
       break;

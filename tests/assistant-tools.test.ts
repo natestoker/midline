@@ -294,3 +294,15 @@ loop().then(() => {
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);
 });
+
+// A pulse trigger with no effect named still pulses: the effect defaults, and a bad one is refused.
+{
+  const p = createDemoProject();
+  const sl = p.slides[0];
+  const blk = sl.layers[0].blocks[0];
+  const r = runTool(p, 'add_trigger', { slide_id: sl.id, trigger: { event: 'onSlideLoad', actions: [{ type: 'pulseBlock', blockId: blk.id }] } });
+  const t = sl.triggers[sl.triggers.length - 1];
+  eq('a pulse with no effect named gets pulse', (t.actions[0] as { emphasis: string }).emphasis, 'pulse');
+  yes('and the sentence has no undefined', !r.result.includes('undefined'));
+  try { runTool(p, 'add_trigger', { slide_id: sl.id, trigger: { event: 'onSlideLoad', actions: [{ type: 'pulseBlock', blockId: blk.id, emphasis: 'sparkle' }] } }); yes('an unknown effect is refused', false); } catch (e) { yes('an unknown effect is refused', (e as Error).message.includes('not an emphasis')); }
+}

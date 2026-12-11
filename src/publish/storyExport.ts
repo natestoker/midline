@@ -1,4 +1,5 @@
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
+import { accessibilityFor } from '../runtime/accessibility';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
@@ -266,8 +267,22 @@ function resourceIcon(): string {
 // shape it moves, and its <loc> is the move (r - l across, b - t down). A Move
 // trigger plays it.
 const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quart', power4: 'quint', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' };
+// An arc path (seen in a real file, Dec 2026) is a box w long and h deep that
+// starts at its top-left corner: rot turns the box about its center so that
+// corner stays on the object and the far top corner is where the object ends.
+// The arc bows to the box's "down" side (dir="d"). Midline's arc is a
+// quadratic curve that bows 0.2 of the chord, which is the box depth.
+export function arcBox(vx: number, vy: number): { rot: number; l: number; t: number; r: number; b: number } {
+  const w = Math.hypot(vx, vy) || 1, h = w * 0.2;
+  const rot = Math.atan2(vy, vx);
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const cx = (w / 2) * c - (h / 2) * s, cy = (w / 2) * s + (h / 2) * c;
+  return { rot: rot * 180 / Math.PI, l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
+}
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
+  const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y) : null;
+  const tag = arc ? 'arcPath' : 'linePath';
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
@@ -275,10 +290,10 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
-  return `<linePath g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="Line Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} dir="${Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}">`
+  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${arc ? n(arc.rot) : '-1'}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}">`
     + `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="${start}" dur="${Math.max(250, end - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />`
     + `<bG><lineStyle w="0" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`
-    + `<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" /><animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></linePath>`;
+    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${arc ? `<loc l="${n(arc.l)}" t="${n(arc.t)}" r="${n(arc.r)}" b="${n(arc.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
 }
 
 // ---------- animation ----------
@@ -830,7 +845,15 @@ function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; f
 const valignAttr = (v: string | undefined) => (v === 'center' ? 'm' : v === 'bottom' ? 'b' : 't');
 const halignAttr = (a: string | undefined) => (a === 'center' ? 'c' : a === 'right' ? 'r' : 'l');
 
+// A picture with no alt text and a shape with no words are decorative: the
+// player already hides them from screen readers, so the file says the same.
 async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
+  const xml = await shapeXmlRaw(ctx, b, z, totalMs, trigs);
+  if ((b.type === 'image' || b.type === 'shape') && accessibilityFor(b).hidden) return xml.replace('acc="true"', 'acc="false"');
+  return xml;
+}
+
+async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
   const g = ctx.blockG.get(b.id)!;
   const emph = ctx.emphG.get(b.id);
   const emphXml = emph ? `<emphAnims><teeterEmphasisAnimation g="${emph}" verG="${guid()}" dur="PT0.75S" amt="medium" eas="out" /></emphAnims>` : '';
@@ -2149,8 +2172,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of flatBlocks(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      if (b.motion.preset !== 'line') {
-        // Curves, arcs, circles and freeform paths: played by a script on the
+      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc') {
+        // Curves, circles and freeform paths: played by a script on the
         // object (see scriptedMotion), unless a trigger starts them.
         if (b.motion.trigger) warn(ctx, 'a curved motion path that a trigger starts was left out (only straight paths can be started by a trigger in the saved file)');
         continue;
@@ -2568,6 +2591,6 @@ function exportSceneGroups(project: Project): { name: string | null; slides: Sli
 const MOTION_SCRIPT_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
 function scriptedMotion(b: Block): MotionPath | null {
   const m = b.motion;
-  if (!m || m.preset === 'line' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
+  if (!m || m.preset === 'line' || m.preset === 'arc' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
   return m;
 }

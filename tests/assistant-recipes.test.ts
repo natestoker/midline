@@ -125,6 +125,15 @@ eq('every recipe description has an example', TOOLS.slice(1, 9).filter((t) => !/
   throws('correct out of range says which numbers', () => runTool(p, 'add_quiz_question', { question: 'q', choices: ['a', 'b'], correct: [5] }), '1 to 2');
 }
 
+// ---- add_button stays on the slide -------------------------------------------------
+{
+  const p = fresh();
+  const s1 = realSlides(p)[0];
+  runTool(p, 'add_button', { slide: '1', label: 'Next', goes_to: 'next', x: 1120, y: 660 });
+  const bt = s1.layers[0].blocks.filter((b) => b.type === 'button').pop()!;
+  yes('a button given too far right and down is pulled back inside the slide', bt.x + bt.w <= s1.width && bt.y + bt.h <= s1.height);
+}
+
 // ---- add_highlight -----------------------------------------------------------------
 {
   const p = fresh();

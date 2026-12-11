@@ -43,7 +43,9 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
     // A text box that was just added: show its font and size, and let the
     // author type straight away.
     const added = useProjectStore.getState().project.slides.flatMap((sl) => sl.layers.flatMap((l) => l.blocks)).find((b) => b.id === selectedId);
-    if (added?.type === 'text' && cur === 'insert') {
+    // Not when a dialog added it (the picture credits box, say): that dialog
+    // keeps the keyboard, and Escape must still close it.
+    if (added?.type === 'text' && cur === 'insert' && !useUiStore.getState().tool) {
       setTab('format');
       useUiStore.getState().setEditNewTextId(selectedId);
     }

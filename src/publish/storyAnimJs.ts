@@ -154,10 +154,10 @@ export function restoreAnimations(timing: BlockTiming, read: { in: AnimSpec[]; o
 }
 
 // ---------------------------------------------------------------------------
-// Motion paths Storyline has no known file form for (arc, circle, curve,
+// Motion paths Storyline has no known file form for (circle, curve,
 // freeform). Storyline does have curve and freeform paths, but no sample of
 // their XML has been seen, so the path is played by a script instead, the
-// same way as stacked animations. Straight lines stay native (linePath).
+// same way as stacked animations. Straight lines (linePath) and arcs (arcPath) stay native.
 
 
 export const MOTION_MARK = '// Midline motion: ';

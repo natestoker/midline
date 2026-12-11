@@ -1,3 +1,4 @@
+import { accessibilityFor } from '../runtime/accessibility';
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { resolveMasters } from '../engine/masters';
 import { bankWant } from '../engine/banks';
@@ -236,25 +237,20 @@ export function runChecks(authored: Project, target: string): Check[] {
     if (want > can) out.push({ sev: 'warn', title: 'Slides to view is more than a learner sees', detail: `Completion asks for ${want} slides, but each learner gets ${can} (lightbox slides and undrawn bank slides don't count). The course will complete after ${can}.` });
   }
 
-  // 2. Images a screen reader can't describe.
-  const noAlt: { slide: Slide; block: Block }[] = [];
+  // 2. Images with no alt text. A picture with no words is treated as
+  // decorative: the player hides it from screen readers and Storyline gets
+  // acc="false", so nothing is flagged. Authors add alt text where it matters.
+  let decorative = 0;
+  let described = 0;
   for (const s of project.slides) {
     for (const b of slideBlocks(s)) {
       if (b.type !== 'image') continue;
-      const alt = String((b.props as { alt?: string }).alt ?? '').trim();
-      if (!alt && b.aria !== 'exclude' && !b.accLabel?.trim()) noAlt.push({ slide: s, block: b });
+      if (accessibilityFor(b).hidden) decorative++;
+      else described++;
     }
   }
-  if (noAlt.length) {
-    out.push({
-      sev: 'warn',
-      title: `${noAlt.length} image${noAlt.length === 1 ? '' : 's'} missing alt text`,
-      detail: noAlt.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + (noAlt.length > 3 ? ` and ${noAlt.length - 3} more` : '') + '. Mark purely decorative images as excluded from screen readers.',
-      fix: { label: 'Add alt text', slideId: noAlt[0].slide.id, blockId: noAlt[0].block.id },
-      items: noAlt.map((x) => ({ slideId: x.slide.id, blockId: x.block.id, label: `Slide ${slideNo(x.slide.id)}: ${x.block.name?.trim() || 'Image'}` }))
-    });
-  } else if (project.slides.some((s) => slideBlocks(s).some((b) => b.type === 'image'))) {
-    out.push({ sev: 'pass', title: 'All images have alt text' });
+  if (decorative + described > 0) {
+    out.push({ sev: 'pass', title: decorative ? `${described} image${described === 1 ? ' has' : 's have'} alt text, ${decorative} treated as decorative` : 'All images have alt text' });
   }
 
   // 2a. 3D models with no description. The model is a picture a screen

@@ -75,6 +75,7 @@ await ed.screenshot({ path: '/tmp/motion-editor.png' });
 // ---- Storyline: line path options out and back in ---------------------------------------
 const lineProject = { ...project, slides: [{ ...project.slides[0], layers: [{ ...project.slides[0].layers[0], blocks: [
   box('step', 'Stepper', 500, 100, { motion: { preset: 'line', vector: { x: 50, y: 0 }, start: 0, duration: 0.5, ease: 'none', trigger: true, relativeStart: true, orient: true, reverse: true, autoReverse: true } }),
+  box('arcy', 'Arcy', 100, 300, { motion: { preset: 'arc', vector: { x: 150, y: -130 }, start: 0, duration: 1.5, ease: 'none' } }),
   box('curvy', 'Curvy', 100, 100, { motion: { preset: 'curve', vector: { x: 100, y: 0 }, points: [{ x: 50, y: 40 }, { x: 100, y: 0 }], start: 0, duration: 1, ease: 'none' } }),
   btn
 ] }] }] };
@@ -97,6 +98,16 @@ await ed.locator('.story-report .btn-accent').click();
 await ed.waitForTimeout(400);
 const back = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Stepper')?.motion);
 eq('and they come back in', back && [back.preset, back.reverse, back.autoReverse, back.relativeStart, back.orient], ['line', true, true, true, true]);
+// An arc is a native arcPath: a box as long as the chord and a fifth as deep, turned to the chord.
+const ap = /<arcPath [^>]*>/.exec(xml)?.[0] ?? '';
+const al = /<arcPath [\s\S]*?<loc l="([-\d.]+)" t="([-\d.]+)" r="([-\d.]+)" b="([-\d.]+)" \/>/.exec(xml);
+check('an arc is written as a native arcPath', ap.includes('name="Arc Motion Path"') && ap.includes('dir="d"'), ap);
+const rotDeg = Number(/\srot="([-\d.]+)"/.exec(ap)?.[1]);
+check('its turn is the angle of the chord', Math.abs(rotDeg - Math.atan2(-130, 150) * 180 / Math.PI) < 0.01, String(rotDeg));
+const chord = Math.hypot(150, -130);
+check('its box is the chord long and a fifth as deep', Math.abs((al[3] - al[1]) - chord) < 0.01 && Math.abs((al[4] - al[2]) - chord * 0.2) < 0.01, al?.slice(1).join(','));
+const arcBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Arcy')?.motion);
+check('the arc comes back as an arc to the same end', arcBack && arcBack.preset === 'arc' && Math.abs(arcBack.vector.x - 150) < 0.1 && Math.abs(arcBack.vector.y + 130) < 0.1, JSON.stringify(arcBack));
 check('the curve is a script on its object that names the path', xml.includes('// Midline motion: ') && xml.includes('executeJavaScript'));
 const curvyBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Curvy')?.motion);
 eq('the curve comes back as a curve', curvyBack && [curvyBack.preset, curvyBack.points?.length], ['curve', 2]);

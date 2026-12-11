@@ -163,6 +163,9 @@ const smile = /<mergedShape [^>]*name="Smiley"[\s\S]*?<pathTypes>([^<]+)</.exec(
 eq('a smiley is a freeform with its eyes and mouth as extra outlines', smile ? [...Buffer.from(smile[1], 'base64')].filter((t) => t === 0).length : null, 4);
 check('nothing was saved as a plain rectangle', !report.includes('saved as a rectangle'), report);
 check('the shadow is written', /name="Shadowed"[\s\S]{0,3000}?<shdw sz="100" blur="4" angle="45" dist="6"><preset val="none" mode="offBr" \/><clr><srgbClr val="AA5533" \/><alpha val="50000" \/><\/clr><\/shdw>/.test(xml));
+// A shape with no words is decorative; text keeps its reading entry.
+check('a text-less shape is hidden from screen readers', /<mergedShape [^>]*name="Leaf"[^>]*acc="false"/.test(xml));
+check('a text box stays readable', /<textBox [^>]*name="Words"[^>]*acc="true"/.test(xml));
 // Text.
 const words = un(/<textBox [^>]*name="Words"[\s\S]*?<text>([\s\S]*?)<\/text>/.exec(xml)?.[1] ?? '');
 check('letter spacing is on the runs, in points', /Text="SPACED HEADING[^"]*"><Style [^>]*Spacing="3"/.test(words) && /Text="Plain words under it\.[^"]*"><Style (?![^>]*Spacing=)/.test(words), words.slice(0, 900));

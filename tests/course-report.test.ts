@@ -10,7 +10,7 @@ const check = (name: string, ok: boolean, detail = '') => { if (!ok) fails++; co
 const blk = (id: string, type: string, props: any = {}) => ({ id, type, name: id, props, x: 0, y: 0, w: 10, h: 10 }) as any;
 const slide = (id: string, blocks: any[] = [], extra: any = {}) => ({ id, name: id, width: 1, height: 1, triggers: [], layers: [{ id: 'base_' + id, name: 'base', visibleByDefault: true, blocks }], ...extra });
 const p = { id: 'p', title: 'Safety Basics', variables: [], slides: [
-  slide('intro', [blk('pic1', 'image', { alt: '' }), blk('pic2', 'image', { alt: '' })]),
+  slide('intro', [blk('pic1', 'button', { label: 'Go', textColor: '#cccccc', fill: '#ffffff' }), blk('pic2', 'button', { label: 'Back', textColor: '#cccccc', fill: '#ffffff' })]),
   slide('stuck', [], { nav: { next: 'hide' } }),
   slide('end')
 ] } as any;
@@ -20,7 +20,7 @@ eq('stats', r.stats, { slides: 3, objects: 2, triggers: 0, assets: 0 });
 eq('buckets are in order', [...new Set(r.items.map((i) => i.bucket))], ['fix', 'check', 'ok']);
 const stuck = r.items.find((i) => i.source === 'Test course' && i.title.startsWith('Stuck'));
 eq('Test course findings come in, with their slide', [stuck?.bucket, stuck?.where], ['fix', 'Slide 2, stuck']);
-const alt = r.items.filter((i) => i.group === '2 images missing alt text');
+const alt = r.items.filter((i) => i.group === '2 texts are hard to read against their background');
 eq('a check about several objects becomes one finding each', alt.map((i) => [i.blockId, i.where]), [['pic1', 'Slide 1, intro'], ['pic2', 'Slide 1, intro']]);
 eq('a slide the checks call unreachable is not reported twice', r.items.filter((i) => i.where === 'Slide 3, end' && i.bucket !== 'ok').map((i) => i.source), ['Publish checks']);
 eq('search by slide name', filterReport(r.items, 'stuck').every((i) => /stuck/i.test(i.title + i.where + (i.detail ?? '') + i.group)), true);
