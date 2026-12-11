@@ -31,6 +31,7 @@ import { AltWithAi } from './AltWithAi';
 import { SyncNarrationDialog } from './SyncNarrationDialog';
 import { AudioEditDialog } from './AudioEditDialog';
 import { VideoEditDialog } from './VideoEditDialog';
+import { ScreenRecordDialog } from './ScreenRecordDialog';
 import { MediaLibraryDialog } from './MediaLibraryDialog';
 import { altTextTool } from '../blocks/image/altTool';
 
@@ -273,6 +274,7 @@ export function App() {
       <SyncNarrationDialog />
       <AudioEditDialog />
       <VideoEditDialog />
+      <ScreenRecordDialog />
       <MediaLibraryDialog />
       <SpellingDialog />
       <CourseReport />
