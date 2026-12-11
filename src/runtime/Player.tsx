@@ -1,4 +1,5 @@
 import { focusSorted } from '../shared/focusOrder';
+import { gainOf, trimOf } from '../blocks/video/edit';
 import { resolveMasters } from '../engine/masters';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
@@ -310,7 +311,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         const el = document.querySelector(`[data-block-id="${action.blockId}"] :is(audio, video)`) as HTMLMediaElement | null;
         if (el) {
           if (action.type === 'playAudio') el.play().catch(() => {});
-          else { el.pause(); if (action.type === 'stopMedia') el.currentTime = 0; }
+          else { el.pause(); if (action.type === 'stopMedia') el.currentTime = trimOf(el).start; }
         }
       } else if (action.type === 'setFocus') {
         // Focus the block's own control when it has one (a text field, a
@@ -542,7 +543,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     layerClockRef.current?.applyPrefs();
     const apply = (el: HTMLMediaElement) => {
       if (el.playbackRate !== rate) el.playbackRate = rate;
-      if (el.volume !== volume) el.volume = volume;
+      // A video's own volume (Edit video) scales the learner's setting.
+      const vol = Math.max(0, Math.min(1, volume * gainOf(el)));
+      if (el.volume !== vol) el.volume = vol;
       if (el.muted !== muted && (!el.autoplay || muteChosenRef.current)) el.muted = muted;
     };
     const root = containerRef.current;

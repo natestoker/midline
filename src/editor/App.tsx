@@ -30,6 +30,7 @@ import { AiAltDialog, AiQuizDialog } from './AiDialogs';
 import { AltWithAi } from './AltWithAi';
 import { SyncNarrationDialog } from './SyncNarrationDialog';
 import { AudioEditDialog } from './AudioEditDialog';
+import { VideoEditDialog } from './VideoEditDialog';
 import { MediaLibraryDialog } from './MediaLibraryDialog';
 import { altTextTool } from '../blocks/image/altTool';
 
@@ -271,6 +272,7 @@ export function App() {
       <AiQuizDialog />
       <SyncNarrationDialog />
       <AudioEditDialog />
+      <VideoEditDialog />
       <MediaLibraryDialog />
       <SpellingDialog />
       <CourseReport />

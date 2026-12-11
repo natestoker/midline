@@ -4,6 +4,8 @@ import { CheckboxInput, Field, ImagePicker, TextArea, TextInput } from '../../ed
 import { videoEmbed } from './embed';
 import { cuesToVtt, srtToVtt } from '../../editor/transcribe';
 import { CaptionMaker } from '../../editor/CaptionMaker';
+import { useUiStore } from '../../state/uiStore';
+import { hasVideoEdits } from './edit';
 
 export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as VideoProps;
@@ -32,6 +34,12 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
       {embed
         ? <p className="hint">{embed.kind === 'youtube' ? 'YouTube' : 'Vimeo'} video. It plays in the platform's own player and needs a connection. Captions come from the platform, and play, pause and "finishes playing" triggers don't reach it.</p>
         : <p className="hint">A YouTube or Vimeo link works here too.</p>}
+      {!embed && (
+        <>
+          <button type="button" className="btn" disabled={!props.src} title="Trim the start and end, crop the picture, and set volume, brightness and contrast" onClick={() => useUiStore.getState().setTool('videoEdit')}>Edit video</button>
+          {hasVideoEdits(props) && <p className="hint">This video has edits (trim, crop, volume or look). The file itself is unchanged.</p>}
+        </>
+      )}
       <Field label="Poster image (shown before play)">
         <ImagePicker accept="image/*" src={props.poster ?? ''} onChange={(v) => onUpdateProps((p: VideoProps) => { p.poster = v || undefined; })} />
       </Field>
