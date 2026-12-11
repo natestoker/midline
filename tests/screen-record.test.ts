@@ -11,6 +11,7 @@ const eq = (name: string, got: unknown, want: unknown) => {
 
 eq('VP9 WebM first when the browser has it', pickRecordType(() => true), 'video/webm;codecs=vp9,opus');
 eq('MP4 where WebM is not offered (Safari)', pickRecordType((t) => t === 'video/mp4'), 'video/mp4');
+eq('MP4 first for a file to hand on, where the browser writes it', [pickRecordType(() => true, true), pickRecordType((t) => t.startsWith('video/webm'), true)], ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus']);
 eq('nothing supported, or the check throws', [pickRecordType(() => false), pickRecordType(() => { throw new Error('x'); })], ['', '']);
 eq('sizes', [sizeLabel(10), sizeLabel(300 * 1024), sizeLabel(5.25 * 1024 * 1024)], ['1 KB', '300 KB', '5.3 MB']);
 eq('clock', [clockLabel(0), clockLabel(9.9), clockLabel(75), clockLabel(600)], ['0:00', '0:09', '1:15', '10:00']);

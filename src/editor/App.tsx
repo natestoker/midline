@@ -32,6 +32,7 @@ import { SyncNarrationDialog } from './SyncNarrationDialog';
 import { AudioEditDialog } from './AudioEditDialog';
 import { VideoEditDialog } from './VideoEditDialog';
 import { ScreenRecordDialog } from './ScreenRecordDialog';
+import { PublishVideoDialog } from './PublishVideoDialog';
 import { MediaLibraryDialog } from './MediaLibraryDialog';
 import { altTextTool } from '../blocks/image/altTool';
 
@@ -275,6 +276,7 @@ export function App() {
       <AudioEditDialog />
       <VideoEditDialog />
       <ScreenRecordDialog />
+      <PublishVideoDialog />
       <MediaLibraryDialog />
       <SpellingDialog />
       <CourseReport />

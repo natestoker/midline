@@ -5144,6 +5144,14 @@ label.cs-line { cursor: default; }
 .audio-edit-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--text); }
 .audio-edit-row input[type=range] { flex: 1; min-width: 140px; }
 .audio-edit-row output { min-width: 44px; font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-soft); }
+/* Publish to video: the course with no player frame, edge to edge. */
+.player-video .player-hamburger, .player-video .player-sidenav, .player-video .player-topbar, .player-video .player-titlebar,
+.player-video .player-controls, .player-video .player-extras, .player-video .player-hud, .player-video .player-layer-chip,
+.player-video .player-info-btn, .player-video .player-question-notice, .player-video .player-dock, .player-video .player-chrome-bar { display: none !important; }
+.player-video, .player-video .player-body, .player-video .player-main, .player-video .player-stage-area { background: #000 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; cursor: none; }
+.video-pub-stage { position: fixed; inset: 0; z-index: var(--z-drag); background: #000; display: flex; align-items: center; justify-content: center; cursor: none; }
+.video-pub-frame { flex: none; border: 0; background: #000; }
+.video-pub-notes { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-1); }
 .screen-rec-preview { width: 100%; max-height: 320px; background: #000; border: 1px solid var(--border); border-radius: var(--r-md); }
 .screen-rec-clock { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-family: var(--mono); font-size: var(--fs-xl); color: var(--text); }
 .screen-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); animation: screen-rec-blink 1.2s ease-in-out infinite; }

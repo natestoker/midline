@@ -469,6 +469,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
             <span className="pd-file">{filename}</span>
             <span className={`pd-status ${statusCls}`} role="status">{status}</span>
           </div>
+          <button type="button" className="pd-btn" title="A video file of the course playing from start to finish" onClick={() => { onClose(); useUiStore.getState().setTool('publishVideo'); }}>Publish to video</button>
           <button type="button" className="pd-btn" onClick={onClose}>Cancel</button>
           {canPublish ? (
             <button type="button" className="pd-publish" onClick={publish}>

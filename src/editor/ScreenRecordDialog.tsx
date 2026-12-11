@@ -3,7 +3,7 @@ import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { VideoProps } from '../schema/types';
 import { placeSize } from './mediaLibrary';
-import { BIG_RECORDING, MAX_RECORD_SECONDS, clockLabel, explainRecordError, fixWebmDuration, pickRecordType, sizeLabel } from './screenRecord';
+import { BIG_RECORDING, MAX_RECORD_SECONDS, clockLabel, explainRecordError, pickRecordType, sealRecording, sizeLabel } from './screenRecord';
 import { CheckboxInput } from './fields';
 import { Modal } from './Modal';
 
@@ -118,16 +118,7 @@ function Inner() {
 
   const finish = async (blob: Blob, seconds: number, w: number, h: number) => {
     if (!blob.size) { setError('Nothing was recorded. Try again, and keep sharing for at least a second.'); setPhase('ready'); return; }
-    // The plain type only: a codec list has a comma in it, which would cut
-    // a data: address short.
-    const type = (blob.type || 'video/webm').split(';')[0];
-    let out = new Blob([blob], { type });
-    if (/webm/i.test(type)) {
-      try {
-        const fixed = fixWebmDuration(new Uint8Array(await blob.arrayBuffer()), seconds * 1000);
-        out = new Blob([fixed as unknown as BlobPart], { type });
-      } catch { /* keep the take as recorded */ }
-    }
+    const out = await sealRecording(blob, seconds);
     if (takeUrl.current) URL.revokeObjectURL(takeUrl.current);
     takeUrl.current = URL.createObjectURL(out);
     setTake({ url: takeUrl.current, blob: out, seconds, w, h });

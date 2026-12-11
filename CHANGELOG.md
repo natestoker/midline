@@ -3929,3 +3929,17 @@ Screen recording. Insert > Video is now a menu with Video and Record the screen 
 Not in this version: Storyline's step-by-step slides (view, try and test modes built from the clicks in a recording). The recording is one video. Recordings are WebM in Chrome, Edge and Firefox, and Save as Storyline only carries MP4 video, so it leaves a recording as an outlined box and says so.
 
 Not tested: a real shared screen (the suite uses a moving canvas in place of the browser's share picker; the microphone was Chromium's fake device), tab or system sound, Firefox and Safari, and takes longer than a few seconds.
+
+# 0.2.86-alpha
+
+Publish to video. The course can be saved as a video file that plays from the first slide to the last (command search, or Publish to video in the Publish dialog).
+
+- The course fills the tab with no player frame and plays by itself: every slide runs its timeline (or a number of seconds you choose, 5 by default, when it has none) and moves on. Animations, transitions, narration and videos play. The browser records the tab, so it takes as long as the course does.
+- The dialog says how many slides and about how long before you start, and afterward shows the video with its length, size and kind, and a Download video button. The file is named for the course.
+- Esc stops early and keeps what was recorded. The browser's own Stop sharing button does the same.
+- MP4 where the browser can write one (current Chrome and Edge), WebM otherwise, with the length written in so it can be scrubbed.
+- Where the browser supports cropping a tab recording, the video is cropped to the course so there are no black bars. If the system can't hand over the tab's sound, the picture is recorded and the dialog says the video is silent.
+- Nothing is clicked, so layers, quizzes and branches that wait for a learner stay as they first appear. Lightbox slides are left out.
+- The course itself is not changed.
+
+Not tested: recording a real tab. The test browser can't capture one, so the suite puts a moving canvas in place of the tab's picture. The self-playing course, the recorder, the file and the download are tested for real; the pixels in the file, tab sound and the crop are not. This needs a first run in Chrome on a real course.

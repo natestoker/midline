@@ -22,7 +22,7 @@ export function publishAvailable(): boolean {
 // Embed the project JSON and the publish flag into the player HTML. The
 // JSON goes into an inert script tag; '<' is escaped so learner content
 // containing "</script>" can never break out of the tag.
-export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise', opts: { review?: boolean } = {}): string {
+export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise', opts: { review?: boolean; video?: boolean } = {}): string {
   const json = JSON.stringify(project).replace(/</g, '\\u003c');
   // Preload any Google fonts the project uses so published text renders in
   // the chosen face without a flash (the app also lazy-loads them, but the
@@ -42,7 +42,7 @@ export function buildPublishedHtml(project: Project, target: PublishTarget | 'ri
   const inject =
     fontLink +
     embeddedStyle +
-    `<script>window.FORGE_PUBLISH = { target: ${JSON.stringify(target)}${opts.review ? ', review: true' : ''} };</script>\n` +
+    `<script>window.FORGE_PUBLISH = { target: ${JSON.stringify(target)}${opts.review ? ', review: true' : ''}${opts.video ? ', video: true' : ''} };</script>\n` +
     `<script id="forge-project" type="application/json">${json}</script>\n`;
   // Insert right after <head> opens so the flag exists before the app boots.
   const marker = /<head>/i;

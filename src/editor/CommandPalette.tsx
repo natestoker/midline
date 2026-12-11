@@ -68,6 +68,7 @@ function buildCommands(): Command[] {
   add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
+  add('Course', 'Publish to video', () => ui.setTool('publishVideo'), { hint: 'The course playing start to finish, as a video file', words: 'video mp4 webm movie export record course youtube share' });
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
   add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
   add('Slides', 'Edit this slide\'s narration audio', () => ui.setTool('audioEditNarration'), { hint: 'Volume, rumble, background noise, fades', words: 'audio editor volume louder quieter normalize noise silence trim cleanup narration' });

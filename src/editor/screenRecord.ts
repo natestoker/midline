@@ -9,8 +9,11 @@ export const MAX_RECORD_SECONDS = 600;
 export const BIG_RECORDING = 25 * 1024 * 1024;
 
 const TYPES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
-export function pickRecordType(supported: (type: string) => boolean): string {
-  return TYPES.find((t) => { try { return supported(t); } catch { return false; } }) ?? '';
+// MP4 first when asked for (a video file to hand to other people), where the
+// browser can write one.
+export function pickRecordType(supported: (type: string) => boolean, preferMp4 = false): string {
+  const order = preferMp4 ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', ...TYPES] : TYPES;
+  return order.find((t) => { try { return supported(t); } catch { return false; } }) ?? '';
 }
 
 export function sizeLabel(bytes: number): string {
@@ -116,4 +119,18 @@ export function fixWebmDuration(bytes: Uint8Array, milliseconds: number): Uint8A
     return out;
   }
   return bytes;
+}
+
+// A finished take, ready to keep: the plain file type only (a codec list
+// has a comma in it, which would cut a data: address short), and a WebM
+// with its length written in.
+export async function sealRecording(blob: Blob, seconds: number): Promise<Blob> {
+  const type = (blob.type || 'video/webm').split(';')[0];
+  if (/webm/i.test(type)) {
+    try {
+      const fixed = fixWebmDuration(new Uint8Array(await blob.arrayBuffer()), seconds * 1000);
+      return new Blob([fixed as unknown as BlobPart], { type });
+    } catch { /* keep the take as recorded */ }
+  }
+  return new Blob([blob], { type });
 }

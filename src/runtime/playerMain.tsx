@@ -9,7 +9,7 @@ import '../styles.css';
 
 declare global {
   interface Window {
-    FORGE_PUBLISH?: { target: PublishTarget; review?: boolean };
+    FORGE_PUBLISH?: { target: PublishTarget; review?: boolean; video?: boolean };
   }
 }
 
@@ -79,7 +79,9 @@ function StandalonePlayer() {
     );
   }
 
-  return <Player project={project} adapter={window.FORGE_PUBLISH?.review ? undefined : adapter} review={!!window.FORGE_PUBLISH?.review} />;
+  // The video copy (Publish to video) plays by itself and reports nothing.
+  const video = !!window.FORGE_PUBLISH?.video;
+  return <Player project={project} adapter={window.FORGE_PUBLISH?.review || video ? undefined : adapter} review={!!window.FORGE_PUBLISH?.review} video={video} />;
 }
 
 createRoot(document.getElementById('root')!).render(
