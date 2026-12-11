@@ -4000,3 +4000,16 @@ AI assistant: tried for the first time with a real model (Qwen3 8B in Ollama). A
 - It is also told to check whether a block can make a visual change before saying the change is impossible.
 
 Small local models follow examples much better than general descriptions, so more worked examples may follow as other requests trip them up.
+
+# 0.2.92-alpha
+
+AI assistant: built to work with a small model running on your own computer, such as Qwen3 8B in Ollama.
+
+- **One-step tools for the common asks**: add a border, add a title or paragraph, restyle text (size, color, font, bold, alignment) on one slide or all, add a button that goes somewhere, add a button with a pop-up and a Close button, add a multiple choice question slide, and set the background. Each one does in a single call what took four or five, and copies the course's own fonts, sizes and colors. A small model manages one call far more reliably than a chain.
+- **Worked examples** in the assistant's instructions, one per common request, and in each tool's description.
+- **Slides by number or name** ("slide 1", "Summary") in every tool, not only by id.
+- **Forgiving of near misses**: tool names in another case or with dashes, common other names for a field (slide_id for slide, border_color for color, answers for choices ...), numbers sent as text, a single answer where a list is wanted, and arguments sent as a JSON string all work now.
+- **Errors that show the fix**: when a call is refused, the message lists the tool's fields and a correct example, and a wrong tool name gets the nearest names back.
+- docs/ai-assistant.md explains that Ollama gives a model only 4,000 tokens of context on most graphics cards, half of what the assistant's instructions and tools take, and how to raise it.
+
+Not tested with a real model here (the sandbox has none). A list of 25 everyday requests to try is in the project files under ai-assistant/small-model-tests.md.

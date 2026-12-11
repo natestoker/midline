@@ -44,7 +44,7 @@ eq('get_slide gives the blocks of each layer', first.layers[0].blocks.length, de
 const withTriggers = demo.slides.find((s) => s.triggers.length)!;
 yes('each trigger comes with a sentence', json(demo, 'get_slide', { slide_id: withTriggers.id }).triggers[0].says.length > 5);
 eq('reading changes nothing', JSON.stringify(demo), before);
-throws('a wrong slide id says so', () => runTool(demo, 'get_slide', { slide_id: 'nope' }), 'no slide with the id nope');
+throws('a wrong slide id says so', () => runTool(demo, 'get_slide', { slide_id: 'nope' }), 'no slide "nope"');
 eq('defaults show the props of a type', Object.keys(json(demo, 'get_block_defaults', { type: 'multipleChoice' }).props).includes('correctChoiceIds'), true);
 throws('group is not a type to add', () => runTool(demo, 'get_block_defaults', { type: 'group' }), 'not a block type');
 
