@@ -1175,6 +1175,11 @@ export interface Quiz {
   // the learner goes to resultSlideId. Absent or 0 = not timed.
   timeLimit?: number;
   resultSlideId?: string;
+  // A blended quiz (Storyline's result slide that tracks other result
+  // slides): the quizzes whose questions it scores together, by id. When
+  // set, slideIds is ignored and the score is the points earned over the
+  // points possible across all of them. It cannot be timed.
+  blend?: string[];
 }
 
 export interface CompletionSettings {

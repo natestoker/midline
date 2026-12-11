@@ -3485,3 +3485,23 @@ Captions from speech.
 - A slide master lists the slides that use it, in the Slide inspector
   (click one to go to it) and in the slide list's tooltip, like
   Storyline's "find where a layout is used".
+
+# 0.2.59-alpha
+
+- **Blended results.** A quiz can now add up other quizzes, like Storyline's
+  result slide that tracks other result slides. In Course settings, Quizzes,
+  set a quiz's "Scores" to "Other quizzes added together" and tick the ones
+  it counts. Its score is the points earned over the points possible across
+  all of them (not the average of their percents), with its own pass mark.
+- A results card, a trigger condition, text such as %Overall.ScorePercent%
+  and the LMS can all use a blended quiz. Review and print walk every
+  question in it. Submit and Retry on it submit or start over every quiz it
+  counts. A blended quiz can count another blended quiz; a loop is ignored.
+- A blended quiz is never timed (the quizzes in it can be). A quiz can't
+  count one that already counts it.
+- The publish checks flag a blended quiz that counts a deleted quiz.
+- Storyline files: a result slide whose list names other result slides (or
+  their quizzes) opens as a blended quiz. That XML is a guess from how the
+  list works and hasn't been checked on a file Storyline saved. Saving
+  writes a blended quiz as one quiz over all its questions (the same score)
+  and says so in the report.

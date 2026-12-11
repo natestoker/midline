@@ -3,7 +3,7 @@ import { resolveMasters } from '../engine/masters';
 import { bankWant } from '../engine/banks';
 import { sceneGroups } from '../engine/scenes';
 import type { Block, Project, Slide } from '../schema/types';
-import { GRADED_BLOCK_TYPES, gradedBlockIds, completionNeedsPass, passingScoreOf } from '../engine/scoring';
+import { GRADED_BLOCK_TYPES, blendParts, gradedBlockIds, completionNeedsPass, isBlended, passingScoreOf, quizSlideIds } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
 import { questionProblems } from '../engine/slideQuestion';
@@ -352,9 +352,11 @@ export function runChecks(authored: Project, target: string): Check[] {
   // 4c. Quizzes.
   const quizIds = new Set((project.quizzes ?? []).map((q) => q.id));
   for (const quiz of project.quizzes ?? []) {
-    const live = quiz.slideIds.filter((id) => project.slides.some((s) => s.id === id));
-    if (gradedBlockIds(project, new Set(live)).length === 0) out.push({ sev: 'warn', title: `Quiz "${quiz.name}" has no scored questions`, detail: 'Pick its question slides in Course settings, Quizzes, or delete it.' });
-    if ((quiz.timeLimit ?? 0) > 0 && !(quiz.resultSlideId && project.slides.some((s) => s.id === quiz.resultSlideId))) {
+    const live = quizSlideIds(project, quiz);
+    const blended = isBlended(quiz);
+    if (blended && blendParts(project, quiz).length < quiz.blend!.length) out.push({ sev: 'warn', title: `Blended quiz "${quiz.name}" counts a quiz that was deleted`, detail: 'Its score leaves that quiz out. Check what it adds up in Course settings, Quizzes.' });
+    if (gradedBlockIds(project, new Set(live)).length === 0) out.push({ sev: 'warn', title: `Quiz "${quiz.name}" has no scored questions`, detail: blended ? 'The quizzes it adds up have no questions. Pick them in Course settings, Quizzes, or delete it.' : 'Pick its question slides in Course settings, Quizzes, or delete it.' });
+    if (!blended && (quiz.timeLimit ?? 0) > 0 && !(quiz.resultSlideId && project.slides.some((s) => s.id === quiz.resultSlideId))) {
       out.push({ sev: 'warn', title: `"${quiz.name}" is timed but has nowhere to go when time runs out`, detail: 'The learner stays on a locked question. Choose a slide in Course settings, Quizzes.' });
     }
   }

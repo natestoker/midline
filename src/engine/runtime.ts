@@ -9,7 +9,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
-import { choicePoints, completionNeedsPass, gradedBlockIds, passingScoreOf, quizPassingScore, quizRefName, reportedQuiz, slideQuestionId } from './scoring';
+import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
 
@@ -332,7 +332,16 @@ export class Runtime {
 
   // A quiz's graded questions, on the slides this learner gets.
   private quizQuestionIds(quiz: Quiz): string[] {
-    return (this.quizIdCache[quiz.id] ??= gradedBlockIds(this.project, new Set(quiz.slideIds.filter((id) => this.order.includes(id)))));
+    return (this.quizIdCache[quiz.id] ??= gradedBlockIds(this.project, new Set(quizSlideIds(this.project, quiz).filter((id) => this.order.includes(id)))));
+  }
+
+  // True when the course score counts a quiz's questions: no quiz is
+  // reported, it is the reported quiz, or the reported quiz blends it.
+  private reportedCounts(quiz: Quiz): boolean {
+    const reported = reportedQuiz(this.project);
+    if (!reported || reported.id === quiz.id) return true;
+    const mine = new Set(quizSlideIds(this.project, reported));
+    return quizSlideIds(this.project, quiz).some((id) => mine.has(id));
   }
 
   // One quiz's score. percent is null until one of its questions has an
@@ -344,7 +353,9 @@ export class Runtime {
     const max = ids.reduce((n, id) => n + this.maxPointsFor(id), 0);
     const points = Math.max(0, ids.reduce((n, id) => n + this.earnedFor(id), 0));
     const passMark = quizPassingScore(this.project, quiz);
-    const started = this.quizSubmitted.has(quiz.id) || ids.some((id) => id in this.answers);
+    const parts = blendParts(this.project, quiz);
+    const started = this.quizSubmitted.has(quiz.id) || ids.some((id) => id in this.answers)
+      || (parts.length > 0 && parts.every((q) => this.quizSubmitted.has(q.id)));
     const percent = started && max > 0 ? Math.round((points / max) * 100) : null;
     return { percent, points, max, pass: Math.round((max * passMark) / 100), passed: percent !== null && percent >= passMark };
   }
@@ -373,7 +384,7 @@ export class Runtime {
   }
 
   hasTimedQuiz(): boolean {
-    return (this.project.quizzes ?? []).some((q) => (q.timeLimit ?? 0) > 0);
+    return (this.project.quizzes ?? []).some((q) => (q.timeLimit ?? 0) > 0 && !isBlended(q));
   }
 
   // The quiz that just ran out of time, until the learner moves on.
@@ -396,8 +407,7 @@ export class Runtime {
       this.quizClock[quiz.id] = { ms: limit, since: null, done: true, expired: true };
       this.quizSubmitted.add(quiz.id);
       this.timeUpQuiz = quiz.id;
-      const reported = reportedQuiz(this.project);
-      if (!reported || reported.id === quiz.id) this.recomputeAutoScore();
+      if (this.reportedCounts(quiz)) this.recomputeAutoScore();
       const to = quiz.resultSlideId;
       if (to && to !== this.snapshot.slideId && this.project.slides.some((s) => s.id === to)) {
         this.review = null;
@@ -419,7 +429,7 @@ export class Runtime {
   private quizClocksOnEnter(slideId: string): void {
     for (const quiz of this.project.quizzes ?? []) {
       if (quiz.resultSlideId === slideId) { this.stopQuizClock(quiz.id); continue; }
-      if (!((quiz.timeLimit ?? 0) > 0) || this.review || this.quizClock[quiz.id] || this.quizSubmitted.has(quiz.id)) continue;
+      if (!((quiz.timeLimit ?? 0) > 0) || isBlended(quiz) || this.review || this.quizClock[quiz.id] || this.quizSubmitted.has(quiz.id)) continue;
       if (quiz.slideIds.includes(slideId)) this.quizClock[quiz.id] = { ms: 0, since: Date.now(), done: false, expired: false };
     }
   }
@@ -746,17 +756,19 @@ export class Runtime {
   submitResults(quizId?: string): void {
     const quiz = this.quizById(quizId);
     if (quiz) {
-      // One quiz: it is finished and its clock stops. The course score
-      // follows only when this is the quiz the course reports.
-      this.quizSubmitted.add(quiz.id);
-      this.stopQuizClock(quiz.id);
-      const reported = reportedQuiz(this.project);
-      if (!reported || reported.id === quiz.id) this.recomputeAutoScore();
+      // One quiz: it is finished and its clock stops. A blended quiz
+      // finishes the quizzes it is made of too. The course score follows
+      // only when the course counts these questions.
+      for (const q of [quiz, ...blendParts(this.project, quiz)]) {
+        this.quizSubmitted.add(q.id);
+        this.stopQuizClock(q.id);
+      }
+      if (this.reportedCounts(quiz)) this.recomputeAutoScore();
       this.emit();
       return;
     }
     const reported = reportedQuiz(this.project);
-    if (reported) { this.quizSubmitted.add(reported.id); this.stopQuizClock(reported.id); }
+    if (reported) for (const q of [reported, ...blendParts(this.project, reported)]) { this.quizSubmitted.add(q.id); this.stopQuizClock(q.id); }
     this.recomputeAutoScore();
   }
 
@@ -2002,12 +2014,15 @@ export class Runtime {
       delete this.answers[id]; delete this.earned[id]; delete this.attempts[id];
       delete this.kept[id]; delete this.answerKept[id];
     }
-    for (const slideId of quiz.slideIds) {
+    for (const slideId of quizSlideIds(this.project, quiz)) {
       delete this.questionAnswers[slideId]; delete this.slideDrops[slideId]; delete this.slideMemory[slideId];
     }
-    delete this.quizClock[quiz.id];
-    this.quizSubmitted.delete(quiz.id);
-    if (this.timeUpQuiz === quiz.id) this.timeUpQuiz = null;
+    // Starting a blended quiz over starts the quizzes in it over too.
+    for (const q of [quiz, ...blendParts(this.project, quiz)]) {
+      delete this.quizClock[q.id];
+      this.quizSubmitted.delete(q.id);
+      if (this.timeUpQuiz === q.id) this.timeUpQuiz = null;
+    }
     this.review = null;
     this.hotspotPoint = null;
     this.lastCorrect = false;

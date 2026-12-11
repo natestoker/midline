@@ -46,6 +46,28 @@ export function reportedQuiz(project: Project): Quiz | undefined {
   return id ? project.quizzes?.find((q) => q.id === id) : undefined;
 }
 
+// The slides a quiz scores: its own, or for a blended quiz the slides of
+// every quiz it blends (and theirs, when one of those is blended too). A
+// quiz that blends itself, directly or through another, is counted once.
+export function quizSlideIds(project: Project, quiz: Quiz, seen = new Set<string>()): string[] {
+  if (seen.has(quiz.id)) return [];
+  seen.add(quiz.id);
+  if (!isBlended(quiz)) return quiz.slideIds;
+  const out = new Set<string>();
+  for (const id of quiz.blend!) {
+    const part = project.quizzes?.find((q) => q.id === id);
+    if (part) for (const s of quizSlideIds(project, part, seen)) out.add(s);
+  }
+  return project.slides.filter((s) => out.has(s.id)).map((s) => s.id);
+}
+
+export const isBlended = (quiz: Quiz): boolean => Array.isArray(quiz.blend) && quiz.blend.length > 0;
+
+// The quizzes a blended quiz is made of that still exist.
+export function blendParts(project: Project, quiz: Quiz): Quiz[] {
+  return (quiz.blend ?? []).map((id) => project.quizzes?.find((q) => q.id === id)).filter((q): q is Quiz => !!q && q.id !== quiz.id);
+}
+
 // A quiz's name as text references spell it: "Quiz 1" is %Quiz1.ScorePercent%.
 export const quizRefName = (quiz: Quiz): string => quiz.name.replace(/[^A-Za-z0-9_]/g, '') || 'Quiz';
 

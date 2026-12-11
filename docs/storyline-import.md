@@ -110,6 +110,11 @@ slide), because their text is a fixed size.
 
 Not carried yet: different points per question, attempt limits and shuffling.
 
+A result slide that tracks other result slides (blended results) opens as a
+blended quiz when its question list names those result slides or their
+quizzes. This is inferred, not yet checked on a file Storyline saved. Saving
+writes a blended quiz as one quiz over all its questions.
+
 ## Not converted yet
 
 - Question banks, numeric questions that use a range, and picture-only drag
