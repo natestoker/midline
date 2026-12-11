@@ -17,6 +17,8 @@ export type InteractionDetail =
   | { kind: 'matching'; description: string; sources: string[]; targets: string[];
       learner: [number, number][]; correct: [number, number][] }
   | { kind: 'fill-in'; description: string; learner: string; correct: string[]; caseSensitive?: boolean }
+  // An essay answer: long free text, never scored.
+  | { kind: 'long-fill-in'; description: string; learner: string }
   // min / max: the accepted inclusive range, either end open (null); both
   // null when the rule can't be written as a range (not equal, strict < >).
   | { kind: 'numeric'; description: string; learner: string; min: number | null; max: number | null }

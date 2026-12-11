@@ -1,5 +1,5 @@
 import type {
-  MultipleChoiceProps, SliderProps,
+  FillBlankProps, MultipleChoiceProps, SliderProps,
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
 
@@ -642,6 +642,35 @@ export function makeSurvey(b: Block): void {
   p.feedbackCorrect = 'Thanks, your answer was recorded.';
   p.feedbackIncorrect = '';
   b.name = 'Survey';
+}
+
+// An essay survey question: a large box for a long answer, not scored.
+export function makeEssay(b: Block): void {
+  const p = b.props as FillBlankProps;
+  p.question = 'What will you do differently after this course?';
+  p.correctAnswers = [];
+  p.survey = true;
+  p.essay = true;
+  delete p.numeric;
+  delete p.wordBank;
+  p.feedbackCorrect = 'Thanks, your answer was recorded.';
+  p.feedbackIncorrect = '';
+  b.h = Math.max(b.h, 280);
+  b.name = 'Essay';
+}
+
+// A "how many" survey question: a number, any answer accepted.
+export function makeHowMany(b: Block): void {
+  const p = b.props as FillBlankProps;
+  p.question = 'How many hours a week do you spend on this task?';
+  p.correctAnswers = [];
+  p.survey = true;
+  p.numeric = { op: 'gte', a: 0 };
+  delete p.essay;
+  delete p.wordBank;
+  p.feedbackCorrect = 'Thanks, your answer was recorded.';
+  p.feedbackIncorrect = '';
+  b.name = 'How many';
 }
 
 // A dial: the slider's knob form. Used by Insert > Slider > Dial.

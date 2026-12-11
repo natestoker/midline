@@ -3278,6 +3278,10 @@ select.input { appearance: auto; }
 .fb-blank-slot { display: inline-block; min-width: 70px; border-bottom: 2px solid currentColor; margin: 0 4px; }
 .fb-row { display: flex; gap: 8px; align-items: center; }
 .fb-input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #c5cec7; border-radius: 6px; font-size: 0.9em; }
+.fb-essay { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.fb-essay-input { flex: 1; min-height: 5em; resize: none; font-family: inherit; line-height: 1.4; }
+.fb-essay .fb-row { align-items: center; }
+.fb-essay-count { flex: 1; font-size: 0.8em; color: #4a554c; }
 .fb-check { padding: 8px 16px; border: none; border-radius: 6px; background: var(--accent); color: #111412; font-weight: 700; cursor: pointer; }
 .fb-check:disabled { opacity: 0.5; cursor: default; }
 .fb-feedback { margin: 0; font-size: 0.85em; font-weight: 600; align-self: flex-start; padding: 4px 10px; border: 1px solid transparent; border-radius: 6px; }

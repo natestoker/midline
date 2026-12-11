@@ -901,7 +901,19 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     return make('sequence', unionBox([intr, title]), { question, items: shapes.map((e) => ({ id: uid('s'), text: wordsOf(e) })), ...fb() }, 'Sequence question');
   }
 
-  if (['textEntryIntr', 'freeTextEntryIntr', 'numericIntr', 'shortAnswerIntr', 'howManyIntr'].includes(tag)) {
+  // Survey fill-ins: short answer, how many (a number) and essay. Any answer
+  // is accepted. (essayIntr is the expected tag name; not yet seen in a file.)
+  if (['shortAnswerIntr', 'howManyIntr', 'essayIntr'].includes(tag)) {
+    const entry = byG(intr.getAttribute('textEntryG')) ?? all.find((e) => e.localName === 'intrTextEntryBox' || e.localName === 'textEntry');
+    eat(entry, title);
+    const size = Math.round(Math.max(14, Math.min(28, (entry ? locOf(entry).h : 40) * 0.45)));
+    const box = unionBox([intr, title]);
+    const kind = tag === 'essayIntr' ? { essay: true } : tag === 'howManyIntr' ? { numeric: { op: 'gte' as const, a: 0 } } : {};
+    return make('fillBlank', box, { question, correctAnswers: [], fontSize: size, survey: true, ...kind, ...fb(), feedbackCorrect: 'Thanks, your answer was recorded.' },
+      tag === 'essayIntr' ? 'Essay' : tag === 'howManyIntr' ? 'How many' : 'Short answer');
+  }
+
+  if (['textEntryIntr', 'freeTextEntryIntr', 'numericIntr'].includes(tag)) {
     const entry = byG(intr.getAttribute('textEntryG')) ?? all.find((e) => e.localName === 'intrTextEntryBox' || e.localName === 'textEntry');
     const free = kids(kid(intr, 'choices'), 'intrFreeChoice');
     let answers = free.map(wordsOf).filter(Boolean);
@@ -913,7 +925,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     if (!answers.length) {
       // No right answer on file: a survey field, or a question nobody filled in.
       if (!entry) return null;
-      if (['textEntryIntr', 'freeTextEntryIntr', 'numericIntr'].includes(tag)) ctx.note(slideName, 'a fill-in question has no accepted answers in the Storyline file; it was kept as a plain text field');
+      ctx.note(slideName, 'a fill-in question has no accepted answers in the Storyline file; it was kept as a plain text field');
       eat(entry);
       return { ...make('textEntry', locOf(entry), { placeholder: 'Type your answer', fontSize: size, multiline: entry.getAttribute('multi') === 'true' }, 'Answer'), layers: [] };
     }
