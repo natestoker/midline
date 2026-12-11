@@ -4103,3 +4103,9 @@ AI assistant: jobs that cover every slide now finish in one go.
 The assistant setup now has a Free options panel.
 
 - Three buttons fill in the form for a route that costs nothing: Ollama on this computer (a local model such as qwen3:8b, with the steps and the context length and origins settings it needs), Google's Gemini free tier, and OpenRouter's free models. Each says plainly what to expect: local models need memory, Gemini's free tier has daily limits and may use requests to improve Google's products, and not every free OpenRouter model can use tools. Still bring-your-own: Midline pays for nothing and holds no key.
+
+# 0.2.101-alpha
+
+The assistant's background color now shows on slides with a full-slide shape on top.
+
+- "Make the background of every slide dark navy" changed the slide background, but slides with a locked full-slide shape (often a white or colored backdrop) still looked the same. Set background now recolors a covering shape too, locked or not, and tells the assistant when a full-slide picture covers the background, which it can't recolor, so it can say which slides stayed as they were.

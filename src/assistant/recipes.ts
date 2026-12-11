@@ -441,8 +441,27 @@ export const RECIPE_RUN: Record<string, Run> = {
   set_background: (project, input) => {
     const slides = slidesFor(project, input.slide);
     const color = colorIn(input, 'color') ?? fail('color is required, for example "#0b1220".');
-    for (const s of slides) s.background = { type: 'color', color };
-    return { result: `Set the background of ${plural(slides.length, 'slide')}.`, note: `Set the background of ${slides.length === 1 ? `"${slides[0].name}"` : plural(slides.length, 'slide')}`, slideId: slides[0]?.id };
+    // A full-slide shape or picture on the slide (often locked) hides the
+    // slide background. Recolor a covering shape, so the new color shows;
+    // a covering picture cannot be recolored, so say which slides it hides.
+    const covered = (s: Slide, b: Block) => b.w >= s.width * 0.9 && b.h >= s.height * 0.9;
+    const recolored: string[] = [];
+    const hidden: string[] = [];
+    for (const s of slides) {
+      s.background = { type: 'color', color };
+      for (const l of s.layers.slice(0, 1)) {
+        for (const b of l.blocks) {
+          if (!covered(s, b)) continue;
+          if (b.type === 'shape') { const sp = b.props as { fill: string; noFill?: boolean }; if (!sp.noFill) { sp.fill = color; recolored.push(s.name); } }
+          else if (b.type === 'image') hidden.push(s.name);
+        }
+      }
+    }
+    const extra = [
+      recolored.length ? ` A full-slide shape on ${plural(recolored.length, 'slide')} was hiding the background, so its fill was changed too (even where it was locked).` : '',
+      hidden.length ? ` A full-slide picture covers the background on ${hidden.map((n) => `"${n}"`).join(', ')}, so the new color does not show there. Say so to the author; the picture itself was not changed.` : ''
+    ].join('');
+    return { result: `Set the background of ${plural(slides.length, 'slide')}.${extra}`, note: `Set the background of ${slides.length === 1 ? `"${slides[0].name}"` : plural(slides.length, 'slide')}${recolored.length ? ` and ${plural(recolored.length, 'covering shape')}` : ''}`, slideId: slides[0]?.id };
   }
 };
 
