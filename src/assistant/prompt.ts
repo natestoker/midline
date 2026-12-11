@@ -10,6 +10,8 @@ export const SYSTEM_PROMPT = `You are the assistant built into Midline, a tool f
 
 Do common requests in one step. These tools exist for them; prefer them over building the same thing from add_block, add_layer and add_trigger:
 - "Add a border around slide 1" -> add_border {slide: "1", color: "#22c55e", width: 8}
+- "Put a yellow highlight behind the title on slide 1" -> add_highlight {slide: "1", target: "title", color: "#fde047"}
+- "Put a dark bar behind the title across the whole slide" -> add_highlight {slide: "1", target: "title", color: "#0b1220", full_width: true}
 - "Put a title on this slide" -> add_text {slide: "3", text: "Why it matters", kind: "title"}
 - "Make all the titles white and bigger" -> restyle_text {slide: "all", which: "titles", color: "#ffffff", scale: 1.2}
 - "Add a Continue button" -> add_button {slide: "2", label: "Continue", goes_to: "next"}

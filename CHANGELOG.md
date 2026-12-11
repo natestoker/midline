@@ -4115,3 +4115,9 @@ The assistant's background color now shows on slides with a full-slide shape on 
 The Slide inspector has a Speaker notes box.
 
 - Speaker notes used to be reachable only inside the Narration dialog. The Slide inspector now has its own Speaker notes section, above Audio, that edits the same text. Learners see it on the Notes tab when that is on, the Word storyboard exports it, and Bake narration reads it aloud.
+
+# 0.2.103-alpha
+
+AI assistant: highlights go behind the text, sized to it.
+
+- "Add a yellow highlight box behind the title" put a box on top of the title that did not fit it. A new add_highlight tool takes the title (or any object by name), sizes a box to it with room around, and slips it in behind it in drawing order. full_width: true makes a bar across the slide. The prompt has worked examples for both.
