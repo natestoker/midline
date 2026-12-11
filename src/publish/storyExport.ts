@@ -1,5 +1,6 @@
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
+import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
@@ -863,13 +864,13 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const entr = animXml(split.native);
   const script = animationScript(storylineObjectId(partId(g)), b.timing, split);
   if (script) {
-    trigs += trigXml(g, { event: 'OnStart', action: 'executeJavaScript', js: script.js });
+    trigs += trigXml(g, { name: `Animate ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'executeJavaScript', js: script.js });
     keep(ctx, 'stacked entrance and exit effects, and effects Storyline has no built-in match for');
     if (script.usesWipe) warn(ctx, 'a wipe inside a stack of effects plays as a fade (the JavaScript API cannot clip an object)');
   }
   const motion = scriptedMotion(b);
   if (motion) {
-    trigs += trigXml(g, { event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0))) });
+    trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0))) });
     keep(ctx, 'curved, arc, circle and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
@@ -1094,14 +1095,14 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string }
+interface TrigParts { custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string }
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
   const shape = (t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""').replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${t.name ?? ''}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/><video /><audio /><other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/><video /><audio /><other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1175,7 +1176,7 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
-      return path && ctx.blockG.has(id) ? { action: 'Move', sub: 'next', move: `moveG="${ctx.blockG.get(id)}" motionPathG="${path}" ` } : 'a move along a path that was not saved';
+      return path && ctx.blockG.has(id) ? { action: 'Move', sub: 'next', moveBlock: id, move: `moveG="${ctx.blockG.get(id)}" motionPathG="${path}" ` } : 'a move along a path that was not saved';
     }
     case 'pulseBlock': {
       // Storyline's emphasis effects differ from Midline's; each becomes a
@@ -1306,7 +1307,10 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       const parts = actionParts(ctx, a, t.sourceBlockId);
       if (parts === 'skip') { warn(ctx, 'a "mark the answer right or wrong" action was left out: Storyline scores through its question objects (the trigger\'s other actions were kept)'); continue; }
       if (typeof parts === 'string') { warn(ctx, `a trigger was left out: ${parts} has no confirmed Storyline form`); continue; }
-      const base = { ...parts, cond, enabled: t.enabled } as TrigParts;
+      // Every trigger gets a name an author can read in Storyline's list.
+      const said = describeTrigger(t, slide, ctx.project).replace(/\s+/g, ' ').trim();
+      const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
+      const base = { ...parts, cond, enabled: t.enabled, name: tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
@@ -1348,7 +1352,14 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         }
         case 'onAnimationComplete': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnAnimationComplete' })); break;
         case 'onBlockEnters': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnStart' })); break;
-        case 'onSlideLoad': case 'onTimelineStart': slideTrigs += trigXml(slideG, { ...base, event: 'OnStart' }); break;
+        case 'onSlideLoad': case 'onTimelineStart': {
+          // Storyline keeps "play this object's motion path" on the object that
+          // moves (a slide-level one ran, but the object showed and vanished).
+          const mg = base.action === 'Move' && base.moveBlock ? ctx.blockG.get(base.moveBlock) : undefined;
+          if (mg) push(blockTrigs, base.moveBlock!, trigXml(mg, { ...base, event: 'OnStart' }));
+          else slideTrigs += trigXml(slideG, { ...base, event: 'OnStart' });
+          break;
+        }
         case 'onTimelineEnd': {
           const lg = t.layerId && ctx.layerG.get(t.layerId);
           if (t.layerId) { if (lg) push(layerTrigs, t.layerId, trigXml(lg, { ...base, event: 'OnEnd', cue: '0' })); }
@@ -2167,6 +2178,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   // Motion: a straight path is an object next to its shape. One that runs on
   // the clock (not on a trigger) gets a trigger at its start time.
   let autoMoves = '';
+  const autoBlockMoves = new Map<string, string>();
   const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
   slide.layers.forEach((layer, li) => {
     for (const b of flatBlocks(layer.blocks)) {
@@ -2187,11 +2199,11 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
       const owner = li === 0 ? g : ctx.layerG.get(layer.id)!;
       if (li > 0 || at <= 0) {
         if (li > 0 && at > 0) warn(ctx, 'a timed motion path on a layer starts when the layer shows');
-        const x = trigXml(owner, { event: 'OnStart', action: 'Move', sub: 'next', move });
-        if (li === 0) autoMoves += x; else autoLayerMoves.set(layer.id, (autoLayerMoves.get(layer.id) ?? '') + x);
+        const x = trigXml(owner, { name: `Move ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'Move', sub: 'next', move });
+        if (li === 0) autoBlockMoves.set(b.id, (autoBlockMoves.get(b.id) ?? '') + trigXml(ctx.blockG.get(b.id)!, { name: `Move ${b.name?.trim() || 'object'}`, event: 'OnStart', action: 'Move', sub: 'next', move })); else autoLayerMoves.set(layer.id, (autoLayerMoves.get(layer.id) ?? '') + x);
       } else {
         const mk = markers.find((k) => k.ms === at) ?? marker(at, `Move ${n(at / 1000)} s`);
-        autoMoves += trigXml(owner, { event: 'OnTimelineEvent', action: 'Move', sub: 'next', move, time: mk.ms / 1000, cue: String(mk.id) });
+        autoMoves += trigXml(owner, { name: `Move ${b.name?.trim() || 'object'}`, event: 'OnTimelineEvent', action: 'Move', sub: 'next', move, time: mk.ms / 1000, cue: String(mk.id) });
       }
     }
   });
@@ -2208,6 +2220,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const markersXml = markers.length ? `<markers nextId="${markers.length}">${markers.map((k) => `<marker ${gv()} t="${k.ms}" id="${k.id}" name="${xa(k.name)}" />`).join('')}</markers>` : '<markers nextId="0" />';
   const sorted = sortTriggers(ctx, slide);
   const { layerTrigs, blockTrigs, customNext, customBack } = sorted;
+  autoBlockMoves.forEach((x, id) => blockTrigs.set(id, (blockTrigs.get(id) ?? '') + x));
   const slideTrigs = sorted.slideTrigs + autoMoves;
   autoLayerMoves.forEach((x, id) => layerTrigs.set(id, (layerTrigs.get(id) ?? '') + x));
   ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false;
@@ -2434,11 +2447,21 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
       resItems += `<item guid="${guid()}" url="${xa(r.url)}" originalurl="${xa(r.url)}" title="${title}">${tail}</item>`;
     } else warn(ctx, `the resource "${r.title}" is not a web link or a packed file and was left out`);
   }
+  // The player's own settings: the seekbar is on, as in Midline's player
+  // (read-only or after-complete when the course asks for it).
+  let props = await read('story/playerProps.xml');
+  const seekMode = project.player?.seekbar ?? 'drag';
+  props = props
+    .replace('<option name="seekbar" value="false">', '<option name="seekbar" value="true">')
+    .replace(/<showseekbar>false<\/showseekbar>/g, '<showseekbar>true</showseekbar>')
+    .replace(/<ShowSeekBar>false<\/ShowSeekBar>/g, '<ShowSeekBar>true</ShowSeekBar>');
+  if (seekMode === 'readonly') props = props.replace('<option name="readonly" value="false">', '<option name="readonly" value="true">');
+  if (seekMode === 'afterComplete') props = props.replace('<option name="readonlyOnce" value="false">', '<option name="readonlyOnce" value="true">');
   if (resItems) {
-    const props = await read('story/playerProps.xml');
-    if (props.includes('<items /><BlockGuid>')) put('story/playerProps.xml', BOM + props.replace('<items /><BlockGuid>', `<items>${resItems}</items><BlockGuid>`));
+    if (props.includes('<items /><BlockGuid>')) props = props.replace('<items /><BlockGuid>', `<items>${resItems}</items><BlockGuid>`);
     else { resFiles.length = 0; warn(ctx, 'resources were left out: the Storyline shell has no empty Resources list to fill'); }
   }
+  put('story/playerProps.xml', BOM + props);
   for (const f of resFiles) put(`story/media/${f.file}`, f.bytes);
 
   // story.xml: variables, media list, slide order, menu entries, slide size.
