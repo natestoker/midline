@@ -49,6 +49,7 @@ const ICON_NAMES: Record<string, string> = {
   likert: 'chart-column',
   marker: 'circle-dot',
   table: 'table',
+  cursor: 'mouse-pointer',
   survey: 'message-square',
   results: 'chart-column',
   varDisplay: 'hash',
@@ -153,7 +154,10 @@ export function RibbonInsert() {
           <div className="rbn-col">
             <MBtn icon="text" label="Text" onClick={() => addBlock('text')} />
             <MBtn icon="table" label="Table" onClick={() => addBlock('table')} />
-            <MBtn icon="marker" label="Marker" onClick={() => addBlock('marker')} />
+            <MenuBtn icon="marker" label="Marker" items={[
+              { label: 'Marker', onClick: () => addBlock('marker') },
+              { label: 'Mouse pointer', onClick: () => addBlock('cursor') }
+            ]} />
           </div>
         </div>
         <span className="ribbon-group-title">Text</span>

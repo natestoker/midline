@@ -5165,3 +5165,14 @@ label.cs-line { cursor: default; }
 .table-edit-cell { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 .table-edit-inline { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
 .modal-actions { display: flex; justify-content: flex-end; margin-top: var(--sp-4); }
+
+/* Mouse pointer block. The pointer moves outside its own box, so nothing
+   here clips. */
+.cur-block { position: relative; width: 100%; height: 100%; pointer-events: none; }
+.cur-glyph { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35)); }
+.cur-ring { position: absolute; width: 150%; height: 150%; border: 3px solid; border-radius: 50%; pointer-events: none; }
+.cur-guide { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.cur-guide path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.cur-ghost { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0.45; pointer-events: none; }
+.cur-start { position: absolute; left: 0; top: 0; width: 18px; height: 18px; padding: 0; border: 2px solid var(--accent); border-radius: var(--r-pill); background: var(--panel-2); cursor: grab; pointer-events: auto; touch-action: none; }
+.cur-start:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

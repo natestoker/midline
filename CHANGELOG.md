@@ -3776,3 +3776,23 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - Insert tab: Table sits under Text. To keep the tab inside 1280 px, Text
   Entry moved into a Fill Blank menu (Fill in the blank, Text entry
   field).
+
+# 0.2.75-alpha
+
+- **Mouse pointer.** Insert > Marker > Mouse pointer adds a pointer that
+  travels across the slide and clicks, for showing where to click in
+  software. The object sits where the pointer ends; a round handle on the
+  slide (drag it, or use the arrow keys) sets where it starts, and a
+  dashed line shows the trip.
+- Four pointers (arrow, pointing hand, text cursor, touch dot) in any
+  color, with travel time, a curve, and a click or double click at the end
+  shown as a colored ring, with an optional click sound.
+- The trip follows the slide timeline, so the seekbar moves the pointer
+  both ways and the sound only plays when the course is playing, at the
+  player's volume. On a slide with no timeline it runs once on its own.
+- With reduced motion the pointer is simply shown where it ends. Screen
+  readers skip it unless the object is given an accessible name.
+- Save as Storyline writes a picture of the pointer on a straight motion
+  path and says so in the report. Storyline's own mouse cursor object is
+  not written (its XML isn't known).
+- Insert tab: Marker is now a small menu (Marker, Mouse pointer).

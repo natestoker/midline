@@ -21,6 +21,7 @@ const ALSO: Partial<Record<BlockType, string>> = {
   image: 'picture photo', video: 'movie', audio: 'sound narration', shape: 'rectangle circle', results: 'results score slide', sequence: 'sequence order steps',
   likert: 'likert survey rating scale agree',
   marker: 'marker icon popup label tooltip info',
+  cursor: 'mouse cursor pointer click software demo screen',
   table: 'table grid rows columns cells spreadsheet'
 };
 

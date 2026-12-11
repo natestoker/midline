@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -263,6 +263,23 @@ export interface GroupProps {
   scroll?: boolean;
   panelFill?: string;
   panelBorder?: string;
+}
+
+// A mouse pointer that travels across the slide and clicks, for showing
+// where to click in software. The block sits where the pointer ends.
+export type CursorStyle = 'arrow' | 'hand' | 'ibeam' | 'dot';
+export interface CursorProps {
+  style: CursorStyle;
+  color: string;
+  outline: string;
+  // Where it starts, in slide px from where it ends.
+  fromX: number;
+  fromY: number;
+  duration: number;      // seconds on the way
+  bend: number;          // how far the path bows, percent of its length
+  click: 'none' | 'single' | 'double';
+  clickColor: string;
+  clickSound: boolean;
 }
 
 // A table: rows of cells with an optional header row and header column.
@@ -544,7 +561,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -
