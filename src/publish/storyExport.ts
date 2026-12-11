@@ -2,7 +2,7 @@ import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engi
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -16,6 +16,7 @@ import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_
 import { mailtoHref } from '../engine/mailto';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
+import { hasVideoEdits } from '../blocks/video/edit';
 
 // Save a project as an Articulate Storyline 360 file.
 //
@@ -703,6 +704,7 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     const v = await videoFor(ctx, vp.src, b.name || 'Video', vp.captionsVtt ?? null);
     if (!v) { warn(ctx, 'a video is not MP4 (or could not be read) and was left as an outlined box; insert it again in Storyline'); continue; }
     ctx.blockVideo.set(b.id, v);
+    if (hasVideoEdits(b.props as unknown as VideoProps)) warn(ctx, 'video edits (trim, crop, volume, brightness, contrast) are not saved to Storyline; the whole video was written, so set them again with Edit Video in Storyline');
     end = Math.max(end, Math.round((b.timing?.start ?? 0) * 1000) + v.ms);
   }
   return end;

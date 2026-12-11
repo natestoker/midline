@@ -217,7 +217,18 @@ export interface VideoProps {
   captionsVtt?: string;
   captionsLabel?: string; // track label, e.g. "English"
   captionsLang?: string;  // BCP-47, e.g. "en"
+  // Edits kept beside the file (Edit video): the file itself is not changed.
+  trimStart?: number;   // seconds into the file where playing starts
+  trimEnd?: number;     // seconds into the file where it stops
+  volume?: number;      // 0..1; absent = full
+  brightness?: number;  // percent; absent = 100
+  contrast?: number;    // percent; absent = 100
+  crop?: VideoCrop;
 }
+
+// Fractions of the frame cut from each side (0..1). ar is the file's own
+// width over height, kept so the cropped picture keeps its shape.
+export interface VideoCrop { l: number; t: number; r: number; b: number; ar?: number }
 
 export interface AudioProps {
   src: string;

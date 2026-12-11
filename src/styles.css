@@ -5144,6 +5144,19 @@ label.cs-line { cursor: default; }
 .audio-edit-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--text); }
 .audio-edit-row input[type=range] { flex: 1; min-width: 140px; }
 .audio-edit-row output { min-width: 44px; font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-soft); }
+.video-edit-stage { display: flex; justify-content: center; background: var(--well); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--sp-2); }
+.video-edit-frame { position: relative; height: 240px; max-width: 100%; background: #000; overflow: hidden; }
+.video-edit-frame video { width: 100%; height: 100%; object-fit: fill; display: block; }
+.video-edit-cut { position: absolute; background: rgba(0, 0, 0, 0.68); pointer-events: none; }
+.video-edit-keep { position: absolute; border: 2px solid var(--accent); pointer-events: none; }
+.video-edit-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--text); }
+.video-edit-row > label { min-width: 72px; }
+.video-edit-row input[type=range] { flex: 1; min-width: 140px; }
+.video-edit-row output { min-width: 52px; font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-soft); }
+.video-edit-scrub { position: relative; flex: 1; min-width: 160px; display: flex; align-items: center; padding-bottom: var(--sp-2); }
+.video-edit-scrub input[type=range] { width: 100%; }
+.video-edit-kept { position: absolute; bottom: 0; height: 4px; background: var(--accent); border-radius: var(--r-sm); pointer-events: none; }
+.video-edit-side { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .tl-sync { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
 .sync-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--text-soft); }
 .sync-table th, .sync-table td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); vertical-align: top; }

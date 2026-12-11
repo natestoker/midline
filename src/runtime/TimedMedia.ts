@@ -4,6 +4,8 @@
 // sample-accurate within a drift tolerance instead of fighting the clock
 // every frame.
 
+import { trimOf } from '../blocks/video/edit';
+
 interface Entry {
   el: HTMLMediaElement;
   start: number;
@@ -24,22 +26,24 @@ export class TimedMedia {
 
   sync(t: number, playing: boolean): void {
     for (const { el, start } of this.entries.values()) {
+      // A trimmed video plays from its trim start and stops at its trim end.
+      const trim = trimOf(el);
       const local = t - start;
-      const dur = isFinite(el.duration) ? el.duration : Infinity;
-      const inWindow = local >= 0 && local < dur;
+      const at = local + trim.start;
+      const inWindow = local >= 0 && at < trim.end;
       if (playing && inWindow) {
-        if (Math.abs(el.currentTime - local) > DRIFT) el.currentTime = Math.max(0, local);
+        if (Math.abs(el.currentTime - at) > DRIFT) el.currentTime = Math.max(0, at);
         if (el.paused) el.play().catch(() => { /* gesture policy; controls remain */ });
       } else if (!el.paused) {
         el.pause();
-        if (!inWindow && local < 0) el.currentTime = 0;
+        if (!inWindow && local < 0) el.currentTime = trim.start;
       }
     }
   }
 
   reset(): void {
     for (const { el } of this.entries.values()) {
-      try { el.pause(); el.currentTime = 0; } catch { /* detached */ }
+      try { el.pause(); el.currentTime = trimOf(el).start; } catch { /* detached */ }
     }
     this.entries.clear();
   }

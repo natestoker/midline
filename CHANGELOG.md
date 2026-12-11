@@ -3888,3 +3888,17 @@ Timeline in its own window, and Merge shapes.
 - Curves are turned into short straight segments (kept within 0.05 px), so a merged outline is no longer editable as curves in the pen tool. The pen tool edits the main outline only.
 - .story: a merged shape with holes is saved as one Storyline merged shape with a figure per outline, and Storyline merged shapes now open with all their outlines, not just the largest. Not yet opened in Storyline.
 - Uses the polygon-clipping library (MIT), in the editor only.
+
+# 0.2.83-alpha
+
+Video editing. A video on a slide can now be trimmed, cropped and adjusted without leaving Midline.
+
+- **Edit video** in a video's properties (and in command search) opens an editor with a preview, a position bar, and Play that runs only the part you keep.
+- **Trim**: type a start and end, or move the position bar and choose Start here or End here. The player, the canvas and the slide's timeline all start the video at the trim start and stop it at the trim end. "When media finishes" triggers fire at the trim end, a looping video loops inside its trim, and the learner can't drag the bar back before the start.
+- **Crop**: percent cut from each side, outlined on the preview. Saving fits the height of the video on the slide to the cropped picture, so there are no black bars.
+- **Volume, brightness and contrast** sliders. The video's volume scales the learner's own volume setting.
+- The file itself is never changed. The edits are kept beside it, so Reset or Ctrl+Z brings the whole video back, and captions stay in step after a trim. The whole file still travels with the course.
+- YouTube and Vimeo videos can't be edited (they play in the platform's player), and the editor says so.
+- Save as Storyline writes the whole video and reports that the edits need to be set again with Edit Video in Storyline.
+
+Not tested: real camera footage (the suite uses a 4 second generated clip), MP4 files in Chrome or Safari, and how exact the trim end is on long files (browsers report the time a few times a second, so it can run up to about a quarter second over).
