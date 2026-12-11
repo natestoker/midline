@@ -3726,3 +3726,15 @@ An AI Assistant that edits the course, on the AI service each author chooses.
   in real time; the Compress button on a large video is still there.
 - Animated GIFs and SVGs are left alone. A file the browser can't read is
   published as it is.
+
+# 0.2.72-alpha
+
+- **Nine more slide transitions**, 25 choices in all: Wipe down, Split
+  from the middle (sideways, and up and down), Blinds, Clock, Box, Diamond,
+  Cover and Newsflash. They are in the course default (Course settings >
+  Theme) and in each slide's own setting.
+- Like the others they animate the new slide in and are skipped when the
+  learner asks for reduced motion.
+- Storyline's Push, Uncover, Checker, Random bars and Glitter are not
+  here: they need the old slide on screen at the same time, which the
+  player does not keep.
