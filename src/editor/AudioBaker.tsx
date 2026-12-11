@@ -5,6 +5,8 @@ import {
   BAKE_VOICES, lastUsedVoice, rememberVoice, voiceName, lastUsedSpeed, rememberSpeed, TTS_SPEEDS, type BakeResult
 } from './audioBake';
 import { Field, SelectInput } from './fields';
+import { useProjectStore } from '../state/projectStore';
+import { useUiStore } from '../state/uiStore';
 
 // The single speech-generation UI. Kokoro synthesizes the waveform
 // in-browser (no capture step, no OS voices), the result is always an MP3
@@ -30,6 +32,8 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
   const [previewing, setPreviewing] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [modelReady, setModelReady] = useState(isModelLoaded());
+  const pronunciations = useProjectStore((s) => s.project.pronunciations);
+  const setCourseSettings = useUiStore((s) => s.setCourseSettings);
 
   // Warm the model on demand (shared by preview and bake). Shows progress so
   // the ~86MB one-time download never looks like a freeze.
@@ -78,6 +82,7 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
         text: text.trim(),
         voiceId: voice,
         speed,
+        pronunciations,
         onProgress: (p) => setProgress(Math.round(p))
       });
       setResult(r);
@@ -134,6 +139,10 @@ export function AudioBaker({ text, bakeLabel = 'Bake audio', emptyHint, onBaked,
         {busy ? 'Baking...' : bakeLabel}
       </button>
       {!canBake && emptyHint && <p className="hint">{emptyHint}</p>}
+      <p className="hint">
+        {pronunciations?.length ? `${pronunciations.length} pronunciation${pronunciations.length === 1 ? '' : 's'} applied. ` : 'A word coming out wrong? '}
+        <button type="button" className="link-btn" onClick={() => setCourseSettings('pronunciation')}>{pronunciations?.length ? 'Edit pronunciations' : 'Add a pronunciation'}</button>
+      </p>
       {result && (
         <div className="bake-result">
           <audio src={result.dataUrl} controls style={{ width: '100%' }} />

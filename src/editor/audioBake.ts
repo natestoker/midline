@@ -1,5 +1,7 @@
 import { Mp3Encoder } from '@breezystack/lamejs';
 import type { KokoroTTS as KokoroTTSType } from 'kokoro-js';
+import type { Pronunciation } from '../schema/types';
+import { applyPronunciations } from '../engine/pronounce';
 
 // kokoro-js (and its onnxruntime-web WASM) is large, so it is NOT bundled;
 // it is dynamically imported from a CDN the first time the author bakes.
@@ -115,6 +117,10 @@ let ttsPromise: Promise<KokoroTTSType> | null = null;
 // Lazily load the model once per session; the browser caches weights on
 // disk (Cache Storage) across sessions.
 export function loadTts(onProgress?: (pct: number) => void): Promise<KokoroTTSType> {
+  // Test hook: a stand-in voice, since the model can't be downloaded where
+  // the browser tests run. Same shape as KokoroTTS.generate.
+  const stub = (globalThis as { __midlineTts?: KokoroTTSType }).__midlineTts;
+  if (stub) return Promise.resolve(stub);
   if (!ttsPromise) {
     ttsPromise = loadKokoroModule().then((mod) =>
       mod.KokoroTTS.from_pretrained(MODEL_ID, {
@@ -230,7 +236,7 @@ export interface SentenceTiming { text: string; start: number; end: number; }
 // Synthesize speech to a mono Float32 buffer with Kokoro. Also returns each
 // sentence's start/end in seconds (relative to the untrimmed buffer) so the
 // caller can build caption cues.
-export async function synthesize(text: string, voiceId: string, onProgress?: (pct: number) => void, speed = 1):
+export async function synthesize(text: string, voiceId: string, onProgress?: (pct: number) => void, speed = 1, say: (s: string) => string = (s) => s):
   Promise<{ data: Float32Array; sampleRate: number; sentences: SentenceTiming[] }> {
   const tts = await loadTts(onProgress);
 
@@ -253,7 +259,8 @@ export async function synthesize(text: string, voiceId: string, onProgress?: (pc
     onProgress?.(Math.round((i / sentences.length) * 100));
     await nextPaint();
     const s = sentences[i];
-    const out = await tts.generate(s, { voice: voiceId as never, speed });
+    // The voice reads the respelled sentence; captions keep the real words.
+    const out = await tts.generate(say(s), { voice: voiceId as never, speed });
     if (out.sampling_rate) {
       sampleRate = out.sampling_rate as number;
     }
@@ -304,8 +311,9 @@ export async function bakeSpeech(opts: {
   voiceId: string;
   speed?: number;
   onProgress?: (pct: number) => void;
+  pronunciations?: Pronunciation[];
 }): Promise<BakeResult> {
-  const { data, sampleRate, sentences } = await synthesize(opts.text, opts.voiceId, opts.onProgress, opts.speed ?? 1);
+  const { data, sampleRate, sentences } = await synthesize(opts.text, opts.voiceId, opts.onProgress, opts.speed ?? 1, (s) => applyPronunciations(s, opts.pronunciations));
   const trimmed = trimSilence(data, sampleRate);
   const blob = encodeMp3(trimmed.data, sampleRate);
   const dataUrl = await blobToDataUrl(blob);
@@ -329,8 +337,7 @@ export function downloadBake(result: BakeResult, baseName: string): void {
 // Synthesize a short sample of a voice and return a playable WAV data URL,
 // so the author can hear a voice before baking a whole slide. Uses the same
 // cached model as baking.
-export async function previewVoice(voiceId: string, onProgress?: (pct: number) => void, speed = 1): Promise<string> {
-  const sample = 'This is how the narration will sound in your course.';
+export async function previewVoice(voiceId: string, onProgress?: (pct: number) => void, speed = 1, sample = 'This is how the narration will sound in your course.'): Promise<string> {
   const { data, sampleRate } = await synthesize(sample, voiceId, onProgress, speed);
   const trimmed = trimSilence(data, sampleRate);
   const blob = encodeWav(trimmed.data, sampleRate);

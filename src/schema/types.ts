@@ -1185,6 +1185,9 @@ export interface Quiz {
   blend?: string[];
 }
 
+// A word the voice mispronounces and a respelling it says right.
+export interface Pronunciation { id: string; word: string; sayAs: string }
+
 export interface CompletionSettings {
   // The quiz whose score goes to the LMS and decides pass or fail. Absent
   // (or a deleted quiz) = every question in the course.
@@ -1290,6 +1293,8 @@ export interface Project {
   // Resources panel.
   resources?: ResourceItem[];
   // Course-level glossary terms, shown in the player's Glossary panel.
+  // How the text-to-speech voice should say words it gets wrong.
+  pronunciations?: Pronunciation[];
   glossary?: GlossaryTerm[];
   // Reusable text styles (like paragraph/heading styles): capture a text
   // block's look once and apply it to others. Travels in the project file.
