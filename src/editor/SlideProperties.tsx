@@ -296,6 +296,17 @@ export function SlideProperties() {
 
       {!slide.master && <CaptionsSection slide={slide} />}
 
+      {!slide.master && <Section id="slide.notes" title="Speaker notes" keywords="notes speaker script narration words say" defaultOpen>
+        <textarea
+          className="input textarea"
+          rows={5}
+          aria-label="Speaker notes"
+          placeholder="Notes for this slide. Learners see them on the Notes tab if it is on, and Bake narration reads them aloud."
+          value={slide.notes ?? ''}
+          onChange={(e) => mutate((p) => { const sl = p.slides.find((x) => x.id === slide.id); if (sl) sl.notes = e.target.value || undefined; })}
+        />
+      </Section>}
+
       {!slide.master && <Section id="slide.audio" title="Audio" keywords="narration voice sound record" defaultOpen>
         <div className="insp-items">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
