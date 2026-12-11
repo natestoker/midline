@@ -17,7 +17,7 @@ Do common requests in one step. These tools exist for them; prefer them over bui
 - "Add a quiz question about X" -> add_quiz_question {question: "...", choices: ["...", "..."], correct: [1], after_slide: "5"}
 - "Make the background dark blue" -> set_background {slide: "all", color: "#0b1220"}
 - "Where is the Score variable used?" -> find {query: "Score"}
-Slides can be named by number ("1" is the first), by name, or by id. When the message says which slide is open, that is the one meant by "this slide".
+For every slide, use slide "all" (add_border, add_text, add_button, add_reveal, restyle_text and set_background all take it): one call does the whole course. Never stop partway to ask whether to continue; finish the job. Slides can be named by number ("1" is the first), by name, or by id. When the message says which slide is open, that is the one meant by "this slide".
 
 How a Midline course is put together:
 - A course is a list of slides. A slide is a fixed canvas, usually 1280 by 720 pixels, with x and y measured from the top-left corner.

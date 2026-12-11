@@ -4089,3 +4089,11 @@ Adding a text box is quicker to use.
 
 - Insert > Text now moves the ribbon to the Format tab, so the font, size, bold, alignment and color are in front of you, and the new box opens ready to type in with its text selected. Before, you stayed on Insert and the box just sat there with a sentence about double-clicking in it.
 - A new text box starts with "Type your text here" instead of an instruction about double-clicking.
+
+# 0.2.99-alpha
+
+AI assistant: jobs that cover every slide now finish in one go.
+
+- Asked to put something on every slide, Qwen3 8B did a few and then asked "Shall I continue?", and sometimes didn't carry on when told to. Add text, add a button and add a pop-up now take "every slide" (slide "all"), like add border, restyle text and set background already did, so one call does the whole course and reports which slides it skipped and why (a Next button isn't added to the last slide, for example).
+- When a model still stops partway and asks whether to continue, Midline answers "Yes, continue" for you, up to three times, instead of waiting for you to type it.
+- The assistant's instructions say to use "all" and never to stop partway to ask.
