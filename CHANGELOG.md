@@ -3955,3 +3955,16 @@ Stacked and Midline-only animations now survive Save as Storyline. Before, a sta
 - The report says which objects were saved this way.
 
 Not tested: the scripts inside Storyline. They only run in published output (Storyline 360 build 3.98 or later), not in Storyline's preview, and the id the script uses to find the object is a guess (the object's part id without its leading R). A test file is in the project files for a publish check. A wipe inside a stack plays as a fade, because the API can't clip an object.
+
+# 0.2.88-alpha
+
+Characters. Insert > Image > Character (also in command search) builds an illustrated person from Open Peeps parts: 65 bodies (standing, sitting, head and shoulders, including a wheelchair), 33 faces, 51 hair styles, 17 kinds of facial hair and 10 glasses, with line and fill colors.
+
+- Each part has a grid of thumbnails and Previous / Next buttons, so you can flick through faces while watching the preview. Random makes someone new. Mirror flips the character to face the other way.
+- Add to this slide places the character as an ordinary picture (SVG), sized for the slide and framed to the person, so states, animations and triggers work as they do on any picture.
+- The picture remembers its parts. Select it and click Edit character in the inspector to change the face, body or colors later. The height is kept, and undo brings the old version back in one step.
+- Open Peeps is by Pablo Stanley and is CC0, so no credit is needed. The picture's Credit line names it anyway.
+- Characters come from a generator that's plugged in, so other sets (your own character generators, for example) can sit beside Open Peeps in the same dialog later.
+- Save as Storyline writes a character as a PNG picture, like any other picture.
+
+Not in this version: photographic characters, and a single character with several expressions as states (make a second character with a different face for now). The parts add about 1.4 MB to the editor file. Published courses don't change size, because a character is saved as one picture.

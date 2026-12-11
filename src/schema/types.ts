@@ -56,6 +56,10 @@ export interface ImageProps {
   // Who made the picture and its license, for the author's credits list.
   // Not shown to the learner.
   credit?: string;
+  // Set on a character made in Insert > Image > Character: the generator and
+  // the parts picked, so the Character dialog can reopen it. The picture in
+  // src is what plays; the player never reads this.
+  character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean };
 }
 
 // One anchor of an editable vector path (0..100 space, stretched to the
