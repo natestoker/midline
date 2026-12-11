@@ -53,7 +53,7 @@ export function defaultDirection(type: AnimType): AnimDirection {
 }
 
 const easeCache = new Map<string, (n: number) => number>();
-function easeFn(name: string): (n: number) => number {
+export function easeFn(name: string): (n: number) => number {
   let fn = easeCache.get(name);
   if (!fn) {
     fn = gsap.parseEase(name || 'power2.out') ?? ((n: number) => n);
@@ -76,7 +76,7 @@ const DIR_VEC: Record<AnimDirection, [number, number]> = {
   downRight: [0.7071, 0.7071]
 };
 
-function animOffsets(rawSpec: AnimSpec, p: number, entering: boolean): Partial<BlockVisualState> {
+export function animOffsets(rawSpec: AnimSpec, p: number, entering: boolean): Partial<BlockVisualState> {
   // p is eased progress 0..1 of the animation. Entering animations run
   // from offset -> rest; exit animations run rest -> offset.
   const spec = normalizeAnimSpec(rawSpec);

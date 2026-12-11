@@ -67,6 +67,8 @@ const project = {
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
         shape('b-late', 'Late mover', 160, 260, 80, 40, {}, { timing: { start: 4 }, motion: { preset: 'line', vector: { x: 5, y: -30 }, start: 1.5, duration: 1, ease: 'back.out(1.7)' } }),
+        // Stacked and Storyline-less effects travel as a JavaScript trigger.
+        shape('b-flashy', 'Flashy', 860, 260, 60, 40, {}, { timing: { start: 1, end: 6, animIn: { type: 'fade', duration: 0.5, ease: 'power2.out' }, animInStack: [{ type: 'spin', duration: 0.8, ease: 'power2.out' }], animOut: { type: 'zoomOut', duration: 0.4, ease: 'power2.in' } } }),
         shape('b-card1', 'Card one', 40, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         shape('b-card2', 'Card two', 180, 330, 120, 60, {}, { states: { selected: { fill: '#00AA55' } } }),
         { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] },
@@ -91,7 +93,7 @@ const path = await download.path();
 if (process.env.STORY_OUT) copyFileSync(path, process.env.STORY_OUT);
 await ed.waitForSelector('.story-report');
 const report = (await ed.locator('.story-report').innerText()).toLowerCase();
-check('the only thing reported is the scoring mark', /mark the answer right or wrong/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes/.test(report), report.slice(0, 600));
+check('the only things reported are the scoring mark and the scripted animations', /mark the answer right or wrong/.test(report) && /saved as javascript triggers/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes|kept only the first|no storyline match/.test(report), report.slice(0, 900));
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));
@@ -101,6 +103,17 @@ const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xm
 const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const btnTrigs = () => /<roundRect [^>]*name="Start"[\s\S]*?<\/trigLst>/.exec(xml)?.[0] ?? '';
 const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
+
+// Animations Storyline lacks: a JavaScript trigger on the object's start.
+{
+  const at = xml.indexOf('name="Flashy"');
+  const rest = at < 0 ? '' : xml.slice(at);
+  const fl = rest.slice(0, rest.search(/<animEffect \/>|<\/animEffect>/) + 14);
+  const js = un(/event="OnStart" action="executeJavaScript"[\s\S]*?js="([^"]*)"/.exec(fl)?.[1] ?? '').replace(/&#xA;/g, '\n');
+  check('the flashy shape gets a JavaScript trigger when it starts', js.startsWith('// Midline animation: '), fl.slice(0, 400));
+  check('the script finds the shape by its Storyline id', /object\('[0-9A-Za-z]{8,12}'\)/.test(js), js.slice(0, 300));
+  check('no native entrance runs beside the script', !/<entr>/.test(fl), fl.slice(-300));
+}
 
 // When revisiting and the layer properties.
 check('the slide resumes when revisited', /<sld [^>]*name="Everything"[^>]*resetMode="n"/.test(xml), /<sld [^>]*>/.exec(xml)?.[0]);
@@ -235,6 +248,9 @@ const alpha = await ed.evaluate(async (src) => {
   return [d[3], d[(c.width - 1) * 4 + 3]];
 }, by('Logo')?.props.src);
 eq('the near-white half turns see-through and the red half stays', alpha, [0, 255]);
+const ft = by('Flashy')?.timing;
+eq('the scripted animations come back as animations', [ft?.animIn?.type, ft?.animInStack?.map((a) => a.type), ft?.animOut?.type], ['fade', ['spin'], 'zoomOut']);
+check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId === by('Flashy')?.id));
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
 const slot = (back.resources ?? []).find((r) => r.title === 'Plan.pdf');

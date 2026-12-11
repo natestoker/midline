@@ -3943,3 +3943,15 @@ Publish to video. The course can be saved as a video file that plays from the fi
 - The course itself is not changed.
 
 Not tested: recording a real tab. The test browser can't capture one, so the suite puts a moving canvas in place of the tab's picture. The self-playing course, the recorder, the file and the download are tested for real; the pixels in the file, tab sound and the crop are not. This needs a first run in Chrome on a real course.
+
+# 0.2.87-alpha
+
+Stacked and Midline-only animations now survive Save as Storyline. Before, a stack of entrance or exit effects kept only its first effect, and effects Storyline has no match for (blur, drop, flip and others) became a plain fade.
+
+- Those objects now get an Execute JavaScript trigger that runs when the object enters. It plays the whole entrance, and the exit at the object's end time, with Storyline's JavaScript object API (opacity, position, size, turn and blur), using the same easing Midline uses. No extra library is needed.
+- Objects whose effects Storyline has natively keep their native entrance and exit, as before. A native wipe stays native beside a stack.
+- Learners who ask for reduced motion see the object at rest right away.
+- Opening the file again in Midline reads the script back into the original effects and removes the trigger, so a round trip doesn't pile up triggers.
+- The report says which objects were saved this way.
+
+Not tested: the scripts inside Storyline. They only run in published output (Storyline 360 build 3.98 or later), not in Storyline's preview, and the id the script uses to find the object is a guess (the object's part id without its leading R). A test file is in the project files for a publish check. A wipe inside a stack plays as a fade, because the API can't clip an object.
