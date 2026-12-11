@@ -12,7 +12,7 @@ import { BanksEditor } from './BanksEditor';
 import { QuizzesEditor } from './QuizzesEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
-import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
+import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont, fontStack } from '../shared/fonts';
 import { LABEL_GROUPS, LABELS_EN, PLAYER_LANGUAGES, isRtlPlayer, languageLabels, type LabelKey } from '../runtime/playerLabels';
 
 // One dialog for everything that belongs to the course as a whole: theme,
@@ -174,7 +174,7 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
     // Preview.
     <div
       className={`cs-pv${light ? '' : ' dark-scope'} btnfx-hover-${player.buttonHover ?? 'none'} btnfx-emph-${player.buttonEmphasis ?? 'none'}`}
-      style={{ background: light ? '#eef1ee' : '#0d100e', ['--player-accent' as string]: accent } as React.CSSProperties}
+      style={{ background: light ? '#eef1ee' : '#0d100e', ['--player-accent' as string]: accent, ...(player.font ? { fontFamily: fontStack(player.font) } : {}) } as React.CSSProperties}
       aria-hidden="true"
     >
       {player.titlePosition === 'top' && <div className="cs-pv-title" style={{ color: accent }}>Course title</div>}
@@ -265,6 +265,18 @@ function PlayerSection() {
     Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]);
     pl.captionStyle = Object.keys(next).length ? next : undefined;
   });
+  const setPlayerFont = (family: string) => {
+    if (family) ensureFont(family);
+    mutate((p) => {
+      p.player = p.player ?? defaultPlayerSettings();
+      p.player.font = family || undefined;
+      // Listing it with the course's fonts is what gets it loaded in a
+      // published course.
+      if (family && GOOGLE_FONTS.some((g) => g.family === family) && !(p.fonts ?? []).includes(family)) {
+        p.fonts = [...(p.fonts ?? []), family];
+      }
+    });
+  };
   const select = (value: string, options: [string, string][], onChange: (v: string) => void) => (
     <SelectInput value={value} options={options.map(([v, l]) => ({ value: v, label: l }))} onChange={onChange} />
   );
@@ -338,6 +350,9 @@ function PlayerSection() {
         </Section>
         <Section label="Appearance">
           <Line label="Chrome">{select(player.chrome ?? 'dark', [['dark', 'Dark'], ['light', 'Light'], ['minimal', 'Minimal']], (v) => set((pl) => { pl.chrome = v as 'dark'; }))}</Line>
+          <Line label="Player font" hint="For the buttons, menu and panels. Slides keep their own fonts">
+            <SelectInput ariaLabel="Player font" value={player.font ?? ''} options={THEME_FONT_OPTIONS} onChange={setPlayerFont} />
+          </Line>
           <Line label="Button shape">{select(player.buttonShape ?? 'rounded', [['rounded', 'Rounded'], ['pill', 'Pill'], ['square', 'Square']], (v) => set((pl) => { pl.buttonShape = v as 'rounded'; }))}</Line>
           <Line label="Button style">{select(player.buttonStyle ?? 'solid', [['solid', 'Solid'], ['outline', 'Outline']], (v) => set((pl) => { pl.buttonStyle = v as 'solid'; }))}</Line>
           <Line label="Hover effect">{select(player.buttonHover ?? 'none', [['none', 'None'], ['lift', 'Lift'], ['glow', 'Glow'], ['scale', 'Scale'], ['brightness', 'Brighten']], (v) => set((pl) => { pl.buttonHover = v === 'none' ? undefined : (v as 'lift'); }))}</Line>

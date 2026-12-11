@@ -29,7 +29,7 @@ import type { Emphasis } from '../blocks/emphasis';
 import { gsap } from 'gsap';
 import type { StateStyle } from '../schema/types';
 import { defaultPlayerSettings } from '../schema/factory';
-import { ensureFont, ensureEmbeddedFonts, themeFontVars } from '../shared/fonts';
+import { ensureFont, ensureEmbeddedFonts, fontStack, themeFontVars } from '../shared/fonts';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
 import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
@@ -111,8 +111,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   // embedded from an imported PowerPoint.
   useEffect(() => {
     (project.fonts ?? []).forEach((f) => ensureFont(f));
+    if (project.player?.font) ensureFont(project.player.font);
     ensureEmbeddedFonts(project.embeddedFonts);
-  }, [project.fonts, project.embeddedFonts]);
+  }, [project.fonts, project.embeddedFonts, project.player?.font]);
 
   // Tracking wiring lives here, once, regardless of publish target.
   useEffect(() => {
@@ -832,6 +833,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const chromeClass =
     `player chrome-${settings.chrome ?? 'dark'} btn-shape-${settings.buttonShape ?? 'rounded'} btn-fill-${settings.buttonStyle ?? 'solid'}` +
     ` btnfx-hover-${settings.buttonHover ?? 'none'} btnfx-emph-${emphasisActive ? (settings.buttonEmphasis ?? 'none') : 'none'}` +
+    (settings.font ? ' has-player-font' : '') +
     (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
     (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '') +
     (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '');
@@ -881,7 +883,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} dir={isRtlPlayer(settings) ? 'rtl' : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} dir={isRtlPlayer(settings) ? 'rtl' : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...(settings.font ? { ['--player-font' as string]: fontStack(settings.font) } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
           labels={L}

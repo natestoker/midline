@@ -3683,3 +3683,15 @@ An AI Assistant that edits the course, on the AI service each author chooses.
   keep 64,000, so the publish checks say how much this course would use
   when 2nd is picked. Midline already trims resume data to 4,000.
 - Not tested: a 2nd edition package in a real LMS.
+
+# 0.2.69-alpha
+
+- **Player font.** Course settings > Player > Appearance has a Player font
+  choice. It sets the typeface for the player's own words: the Back, Next
+  and Submit buttons, the menu, the title and the Notes, Resources and
+  Transcript panels. The small preview beside the settings shows it.
+- Slides are left alone. Text with no font of its own keeps the standard
+  font, and the theme's heading and body fonts still apply.
+- A web font picked here is added to the course's font list, so a
+  published course loads it the same way it loads slide fonts (from Google
+  Fonts, which needs a connection). System fonts need nothing.
