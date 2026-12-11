@@ -3709,3 +3709,20 @@ An AI Assistant that edits the course, on the AI service each author chooses.
 - Fixed on the light player: the course title in the bottom bar, the menu
   heading and the current slide's name in the menu used the accent color
   as it was, which a pale accent made hard to read. They are darkened now.
+
+# 0.2.71-alpha
+
+- **Publish quality for the whole course.** Publish has a Media quality
+  choice: As authored (the default), High, Standard or Small. With a level
+  picked, every picture and audio file is compressed in the published copy
+  as it is built. The project keeps its originals, so the level can be
+  changed and the course published again.
+- The levels are the ones the Compress button already uses: pictures at up
+  to 2560, 1920 or 1280 pixels as WebP, audio as 128, 96 or 64 kbps mono
+  MP3. A file used in several places is compressed once, and one that would
+  come out bigger is left as it was.
+- The status line counts the files while it works and then says what was
+  saved. Video is not changed, because a browser can only re-encode video
+  in real time; the Compress button on a large video is still there.
+- Animated GIFs and SVGs are left alone. A file the browser can't read is
+  published as it is.
