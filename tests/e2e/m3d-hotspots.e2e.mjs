@@ -227,5 +227,30 @@ async function modelOnSlide(page) {
   await page.context().close();
 }
 
+// ---- A hotspot the AI assistant placed in mid-air lands on the model.
+{
+  const page = await editorPage(browser);
+  const id = await page.evaluate((s) => window.__forgeStore.getState().addBlock('model3d', (b) => {
+    Object.assign(b.props, { src: s, format: 'glb', alt: 'Cube',
+      hotspots: [
+        { id: 'far', title: 'Floating', body: '', position: [0, 0, 3], snap: true },
+        { id: 'in', title: 'Inside', body: '', position: [0.1, 0, 0], snap: true },
+        { id: 'ok', title: 'Placed by hand', body: '', position: [0, 0, 0.2] }
+      ] });
+  }), src);
+  await page.waitForFunction((bid) => {
+    const st = window.__forgeStore.getState();
+    for (const s of st.project.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === bid) return b.props.hotspots.every((h) => !h.snap);
+    return false;
+  }, id, { timeout: 8000 }).catch(() => {});
+  const hs = await hotspotsOf(page, id);
+  const by = (k) => hs.find((h) => h.id === k);
+  const r = (h) => Math.hypot(...h.position);
+  check('a hotspot floating off the model is moved onto its surface', !by('far').snap && r(by('far')) > 0.4 && r(by('far')) < 1, JSON.stringify(by('far')));
+  check('one buried inside comes out to the surface', !by('in').snap && r(by('in')) > 0.4 && r(by('in')) < 1, JSON.stringify(by('in')));
+  eq('a hotspot the author placed is left alone', by('ok').position, [0, 0, 0.2]);
+  await page.context().close();
+}
+
 await browser.close();
 finish();

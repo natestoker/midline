@@ -290,6 +290,32 @@ async function loop() {
   eq('every service but Claude and custom has an address; all have a name', [PROVIDERS.filter((x) => !x.baseUrl).map((x) => x.id), PROVIDERS.every((x) => x.label && x.name)], [['claude', 'custom'], true]);
 }
 
+// ---- 3D hotspots the assistant places are marked to go onto the surface ----
+{
+  const p = createProject();
+  const sid = p.slides[0].id;
+  const m = json(p, 'add_block', { slide_id: sid, type: 'model3d', x: 100, y: 100, props: { hotspots: [{ id: 'h1', title: 'Valve', body: '', position: [0, 0, 3] }] } }).block_id;
+  const hs = () => (p.slides[0].layers[0].blocks.find((b) => b.id === m)!.props as { hotspots: { id: string; snap?: boolean; position: number[] }[] }).hotspots;
+  eq('a hotspot the assistant adds is marked to snap onto the model', hs()[0].snap, true);
+  // The editor snaps it and clears the mark; a later edit that keeps the
+  // position leaves it alone, and moving it marks it again.
+  hs()[0].position = [0, 0, 0.58]; delete hs()[0].snap;
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Inlet valve', body: '', position: [0, 0, 0.58] }] } });
+  eq('renaming it keeps its place unmarked', [hs()[0].snap, hs()[0].position], [undefined, [0, 0, 0.58]]);
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Inlet valve', body: '', position: [1, 1, 1] }] } });
+  eq('moving it marks it again', hs()[0].snap, true);
+
+  // A view facing a hotspot, and a trigger for that one hotspot.
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Inlet valve', body: '', position: [1, 0, 0] }], views: [{ id: 'v1', name: 'Valve view', facing: 'h1', zoom: 0.5 }] } });
+  const views = (p.slides[0].layers[0].blocks.find((b) => b.id === m)!.props as { views: unknown[] }).views;
+  eq('a view facing a hotspot gets the angles that look at it', views[0], { id: 'v1', name: 'Valve view', zoom: 0.5, yaw: 90, pitch: 0 });
+  throws('facing a hotspot that is not there is refused', () => runTool(p, 'update_block', { block_id: m, props: { views: [{ id: 'v2', name: 'X', facing: 'nope' }] } }), 'facing names no hotspot');
+  const r = json(p, 'add_trigger', { slide_id: sid, trigger: { event: 'onClick', sourceBlockId: m, hotspotId: 'h1', actions: [{ type: 'model3d', blockId: m, op: 'goToView', viewId: 'v1' }] } });
+  eq('a trigger can be for one hotspot', p.slides[0].triggers.find((t) => t.id === r.trigger_id)?.hotspotId, 'h1');
+  yes('and its sentence names the hotspot', String(r.says).includes('hotspot "Inlet valve"'));
+  throws('a hotspot the model does not have is refused, with the ones it has', () => runTool(p, 'add_trigger', { slide_id: sid, trigger: { event: 'onClick', sourceBlockId: m, hotspotId: 'h9', actions: [{ type: 'model3d', blockId: m, op: 'reset' }] } }), 'h1 (Inlet valve)');
+}
+
 loop().then(() => {
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails ? 1 : 0);

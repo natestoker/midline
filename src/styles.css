@@ -3498,29 +3498,50 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .m3d-pin {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 26px;
-  height: 26px;
+  width: var(--pin-size, 26px);
+  height: var(--pin-size, 26px);
   border-radius: 50%;
-  background: #3ddc97;
-  color: #052a1b;
+  background: var(--pin-bg, #3ddc97);
+  color: var(--pin-fg, #052a1b);
   border: 2px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   display: grid;
   place-items: center;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--pin-font, 12px);
   font-weight: 700;
+  line-height: 1;
   padding: 0;
   pointer-events: auto;
   cursor: pointer;
   z-index: 2;
   transition: opacity 0.2s;
 }
+.m3d-pin-text { position: relative; }
 .m3d-pin.behind { opacity: 0.45; }
-.m3d-pin.live:hover { background: #5cf0b4; }
-.m3d-pin.seen:not(.open) { background: #ffffff; color: #1fa871; border-color: #3ddc97; }
+.m3d-pin.live:hover { background: var(--pin-hover, #5cf0b4); }
+.m3d-pin.seen:not(.open) { background: #ffffff; color: var(--pin-seen, #1fa871); border-color: var(--pin-bg, #3ddc97); }
 .m3d-pin.open { outline: 3px solid rgba(var(--accent-rgb), 0.4); }
 .m3d-pin:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+/* Pin look (Model3dPinStyle): shapes, and the name beside a dot. */
+.m3d-pin.shape-square { border-radius: 22%; }
+.m3d-pin.shape-diamond, .m3d-pin.shape-diamond.live:hover, .m3d-pin.shape-diamond.seen:not(.open) { background: transparent; border-color: transparent; box-shadow: none; }
+.m3d-pin.shape-diamond::before {
+  content: ''; position: absolute; inset: 12%; z-index: -1;
+  background: var(--pin-bg, #3ddc97); border: 2px solid #ffffff; border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); transform: rotate(45deg);
+}
+.m3d-pin.shape-diamond.live:hover::before { background: var(--pin-hover, #5cf0b4); }
+.m3d-pin.shape-diamond.seen:not(.open)::before { background: #ffffff; border-color: var(--pin-bg, #3ddc97); }
+.m3d-pin-name {
+  position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+  padding: 3px 8px; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94); color: #1c211d;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  font: 600 12px/1.25 "Segoe UI", system-ui, sans-serif;
+  pointer-events: none;
+}
 .m3d-popup {
   position: absolute;
   left: 12px;
@@ -3535,6 +3556,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   color: #1c211d;
   pointer-events: auto;
 }
+.m3d-popup.beside { bottom: auto; max-width: min(260px, calc(100% - 16px)); }
 .m3d-popup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .m3d-popup-head b { font-size: 14px; }
 .m3d-popup-close { border: none; background: none; font-size: 16px; line-height: 1; cursor: pointer; color: #5b6672; padding: 0 2px; }

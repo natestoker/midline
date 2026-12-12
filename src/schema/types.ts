@@ -545,6 +545,20 @@ export interface Model3dHotspot {
   // false: clicking it runs its triggers only, no title and text popup.
   // Absent = the popup shows.
   popup?: boolean;
+  // Set when the position came from somewhere that cannot see the model (the
+  // AI assistant): the editor moves it onto the surface, then clears this.
+  snap?: boolean;
+}
+// How the hotspot pins look, for the whole model. Absent fields = the
+// defaults: mint, medium, circle, numbered.
+export interface Model3dPinStyle {
+  color?: string;
+  size?: 'small' | 'medium' | 'large';
+  shape?: 'circle' | 'square' | 'diamond';
+  // name = a small dot with the hotspot's name beside it; numberName = the
+  // numbered pin with the name beside it.
+  label?: 'number' | 'name' | 'numberName' | 'plus' | 'dot';
+  popup?: 'beside' | 'corner';                   // where a hotspot's popup opens; absent = beside its pin
 }
 export interface Model3dView { yaw: number; pitch: number; zoom: number }
 export interface Model3dNamedView extends Model3dView { id: string; name: string }
@@ -572,6 +586,7 @@ export interface Model3dProps {
   animationLoop: boolean;
   showControls: boolean;                          // reset view and pause buttons in the player
   hotspots: Model3dHotspot[];
+  pinStyle?: Model3dPinStyle;
 }
 
 // Branching scenario: passages of dialogue/story, each with choice buttons

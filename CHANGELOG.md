@@ -4252,4 +4252,15 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 
 # 0.2.117-alpha
 
+3D hotspots: choose how the pins look; the AI assistant places hotspots on the model and wires them properly.
+
+- A "Hotspot look" section under the hotspots sets the pins for the whole model: colour, size (small, medium, large), shape (circle, square, diamond), and what each pin shows. It can show its number, its name, its number and name, a plus sign, or just a dot. A pin showing its name is a small dot with the name on a label beside it.
+- Learners see the same pins, and so does a 3D model saved to Storyline as a web object. The text on a pin is picked to read against the chosen colour. An opened pin turns white with the colour darkened until it reads.
+- Hotspots the AI assistant adds or moves no longer float in the air. The assistant can't see the model, so its positions are guesses. The editor now moves each one onto the model's surface, along the line from the model's centre, the first time it shows the model. Hotspots you place yourself are never moved.
+- The AI assistant can make a trigger for one hotspot. Before, its "move the camera when this hotspot is clicked" triggers fired when any part of the model was clicked, all at once. A trigger now takes the hotspot's id, and a wrong id is refused with the model's list of hotspots. To fix triggers it made before, ask it to give them their hotspots.
+- The assistant can make a view that looks straight at a hotspot by naming the hotspot instead of guessing angles. The prompt also explains where hotspots and views sit on a 3D model.
+- A hotspot's popup opens beside its pin and follows it as the model turns, instead of in the bottom corner. It opens to the left when there's no room on the right. "Popup opens" in Hotspot look can put it back in the bottom corner. The Storyline web object does the same.
+
+# 0.2.118-alpha
+
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
