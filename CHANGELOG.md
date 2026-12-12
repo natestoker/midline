@@ -4283,3 +4283,10 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 - **Learners:** a new setting, "Learner can open a large view", adds an "Open large view" button to the model. The large window starts where the learner was looking, has the same hotspots, popups, audio and view cube, and runs the same hotspot triggers; a camera move from a trigger happens in the large window while it is open. Closing it (Escape, the close button or a click outside) leaves the small view looking the same way and puts focus back on the button.
 - Save as Storyline leaves the large view button out and says so in its report.
 - The camera timeline browser test no longer fails on slow machines (it blocked the GitHub Pages deploy).
+
+# 0.2.126-alpha
+
+3D models: the edit bar no longer sits under the view cube.
+
+- With a 3D model selected on the slide, its edit bar (Turn, + Add hotspot, Large view, Use as start view, Save view) now floats just below the model instead of along its top edge, where the view cube covered its right end while turning or adding hotspots.
+- On a small model the bar wraps to the model's width (240 px at least) instead of being cut off on the left.

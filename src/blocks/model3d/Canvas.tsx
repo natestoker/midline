@@ -286,7 +286,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   const chrome = { transform: `scale(${1 / zoom})` };
 
   return (
-    <div ref={rootRef} className={`m3d-block ${placing ? 'm3d-placing' : ''}`} style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties}>
+    <div ref={rootRef} className={`m3d-block ${placing ? 'm3d-placing' : ''} ${selected && canPick ? 'm3d-editing' : ''}`} style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties}>
       {poster && !liveReady ? <img src={poster.url} alt="" className="m3d-poster" draggable={false} /> : !poster && <div className="m3d-loading">Loading model...</div>}
       {canLive && (
         <div
@@ -327,7 +327,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
         <span key={id} className={`m3d-pin pending ${pinClass(props.pinStyle)}`} style={{ left: `${at.x}%`, top: `${at.y}%` }}><PinFace look={props.pinStyle} index={props.hotspots.length} title="" /></span>
       ))}
       {selected && canPick && (
-        <div className="m3d-edit-bar" style={chrome} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="m3d-edit-bar" style={{ ...chrome, maxWidth: Math.max(240, block.w * zoom) }} onPointerDown={(e) => e.stopPropagation()}>
           {placing && <span className="m3d-edit-hint">{liveReady ? 'Drag to turn the model, click to add a hotspot' : 'Click the model to add a hotspot'}</span>}
           {turning && <span className="m3d-edit-hint">Drag to turn, scroll to zoom</span>}
           {turning && liveReady && (
