@@ -21,12 +21,29 @@ export interface Provider {
   // A fixed list to choose from, or a name the author types.
   models?: { id: string; label: string }[];
   modelHint?: string;
+  // Used when the author leaves the model name empty, so a fresh key works
+  // straight away. Keep it to a model the service offers new accounts.
+  defaultModel?: string;
+  // Models the service has retired or no longer offers to new accounts. A
+  // saved choice of one moves to defaultModel, and List the models leaves
+  // them out.
+  retiredModels?: string[];
 }
+
+// Google stopped offering gemini-2.5-flash-lite to new users in late 2026
+// ("no longer available to new users"), and routes gemini-2.5-flash to
+// gemini-3.5-flash-lite from 1 December 2026. See
+// https://ai.google.dev/gemini-api/docs/deprecations
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_RETIRED_MODELS = [
+  'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite',
+  'gemini-2.0-flash-001', 'gemini-2.0-flash-lite-001', 'gemini-1.5-flash', 'gemini-1.5-flash-8b', 'gemini-1.5-pro'
+];
 
 export const PROVIDERS: Provider[] = [
   { id: 'claude', label: 'Claude (Anthropic)', name: 'Claude', keysUrl: 'https://platform.claude.com/settings/keys', keyHint: 'sk-ant-...', models: CLAUDE_MODELS },
   { id: 'openai', label: 'OpenAI', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', keysUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-...', modelHint: 'The model name, as OpenAI lists it' },
-  { id: 'gemini', label: 'Google Gemini', name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keysUrl: 'https://aistudio.google.com/apikey', keyHint: 'Your Gemini API key', modelHint: 'The model name, as Google lists it' },
+  { id: 'gemini', label: 'Google Gemini', name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', keysUrl: 'https://aistudio.google.com/apikey', keyHint: 'Your Gemini API key', modelHint: 'The model name, as Google lists it', defaultModel: GEMINI_DEFAULT_MODEL, retiredModels: GEMINI_RETIRED_MODELS },
   { id: 'openrouter', label: 'OpenRouter (many models, one key)', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', keysUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-...', modelHint: 'maker/model, as OpenRouter lists it' },
   { id: 'custom', label: 'A local model or another service', name: 'The AI service', keyHint: 'Leave empty if it needs none', modelHint: 'The model name, as the service lists it' }
 ];
@@ -72,12 +89,46 @@ export function loadSettings(): AssistantSettings {
   const base: AssistantSettings = { provider: 'claude', models: {}, customUrl: DEFAULT_CUSTOM_URL };
   try {
     const kept = JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') as Partial<AssistantSettings>;
-    return {
+    const { models, moved } = migrateModels(typeof kept.models === 'object' && kept.models ? kept.models : {});
+    const settings: AssistantSettings = {
       provider: PROVIDERS.some((p) => p.id === kept.provider) ? kept.provider! : base.provider,
-      models: typeof kept.models === 'object' && kept.models ? kept.models : {},
+      models,
       customUrl: typeof kept.customUrl === 'string' && kept.customUrl ? kept.customUrl : base.customUrl
     };
+    // Keep the move, so the retired name is not sent again.
+    if (moved.length) saveSettings(settings);
+    return settings;
   } catch { return base; }
+}
+
+// A model name as the author or the service wrote it: Google's list says
+// "models/gemini-...".
+const bareModel = (name: string): string => name.trim().replace(/^models\//, '');
+
+export function isRetiredModel(provider: ProviderId, name: string): boolean {
+  const retired = providerOf(provider).retiredModels;
+  return !!retired && retired.includes(bareModel(name).toLowerCase());
+}
+
+// Saved choices of a retired model move to the service's default.
+export function migrateModels(models: Partial<Record<ProviderId, string>>): {
+  models: Partial<Record<ProviderId, string>>;
+  moved: { provider: ProviderId; from: string; to: string }[];
+} {
+  const out: Partial<Record<ProviderId, string>> = { ...models };
+  const moved: { provider: ProviderId; from: string; to: string }[] = [];
+  for (const p of PROVIDERS) {
+    const chosen = out[p.id];
+    if (typeof chosen !== 'string' || !p.defaultModel || !isRetiredModel(p.id, chosen)) continue;
+    out[p.id] = p.defaultModel;
+    moved.push({ provider: p.id, from: chosen, to: p.defaultModel });
+  }
+  return { models: out, moved };
+}
+
+// What List the models shows: the service's list less the retired models.
+export function usableModels(provider: ProviderId, listed: string[]): string[] {
+  return listed.filter((m) => !isRetiredModel(provider, m));
 }
 
 export function saveSettings(settings: AssistantSettings): void {
@@ -90,7 +141,8 @@ export function modelOf(settings: AssistantSettings): string {
   const p = providerOf(settings.provider);
   const chosen = settings.models[p.id]?.trim() ?? '';
   if (p.models) return p.models.some((m) => m.id === chosen) ? chosen : p.models[0].id;
-  return chosen;
+  if (p.defaultModel && (!chosen || isRetiredModel(p.id, chosen))) return p.defaultModel;
+  return bareModel(chosen);
 }
 
 export function baseUrlOf(settings: AssistantSettings): string {

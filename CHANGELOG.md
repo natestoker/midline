@@ -4216,3 +4216,12 @@ Save as Storyline: objects keep their names, and the 3D web object checked in St
 
 - Adding 3D hotspots works from any side of the model. With "+ Add hotspot" on, the model on the slide turns when you drag it, so you can bring the side you want to the front. A click without dragging puts a pin on the model, right under the pointer, on the side you are looking at. A ring shows where the pin will land as you move over the model.
 - Turning the model to place a pin doesn't change the view learners start with. Done puts the slide back to the saved start view.
+
+# 0.2.114-alpha
+
+AI assistant: Google Gemini works with a fresh key again.
+
+- Google no longer offers gemini-2.5-flash-lite to new accounts, and from 1 December 2026 it sends gemini-2.5-flash requests to gemini-3.5-flash-lite. A new key that asked for either got "Gemini does not know that model or address". Gemini now has a default model, gemini-3.5-flash-lite, used when the model field is empty. "Gemini free tier" fills it in.
+- A saved choice of a retired Gemini model (2.5 Flash, 2.5 Flash-Lite, 2.0 and 1.5) moves to gemini-3.5-flash-lite when the editor opens, and the move is saved. Typing one in Settings shows which model will be used instead.
+- List the models leaves out the retired Gemini models, and the "does not know that model" message points to List the models.
+- Requests still go through Gemini's OpenAI-compatible chat endpoint. Google's newer Interactions API is not used.

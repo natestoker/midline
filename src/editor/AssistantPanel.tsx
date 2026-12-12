@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  baseUrlOf, DEFAULT_CUSTOM_URL, explainError, isReady, loadKey, modelOf, providerOf, PROVIDERS,
+  baseUrlOf, DEFAULT_CUSTOM_URL, explainError, isReady, isRetiredModel, loadKey, modelOf, providerOf, PROVIDERS, usableModels,
   type AssistantSettings, type ProviderId
 } from '../assistant/client';
 import { listModels } from '../assistant/openai';
@@ -158,6 +158,7 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
       setModels((m) => ({ ...m, custom: m.custom || 'qwen3:8b' }));
     } else if (kind === 'gemini') {
       pick('gemini');
+      setModels((m) => ({ ...m, gemini: m.gemini && !isRetiredModel('gemini', m.gemini) ? m.gemini : providerOf('gemini').defaultModel }));
     } else {
       pick('openrouter');
       setModels((m) => ({ ...m, openrouter: m.openrouter || 'openrouter/free' }));
@@ -167,7 +168,7 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
   const findModels = async () => {
     setFinding('Looking...');
     try {
-      const list = await listModels(baseUrlOf(draft), key.trim() || kept.key);
+      const list = usableModels(provider, await listModels(baseUrlOf(draft), key.trim() || kept.key));
       setFound(list);
       setFinding(list.length ? `${list.length} models found. Pick one from the list in the box.` : 'The service listed no models.');
     } catch (e) {
@@ -203,7 +204,7 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
         )}
         {freeTip === 'gemini' && (
           <p className="as-note" role="status">
-            Google's free tier needs no card, but it has daily limits and Google may use free-tier requests to improve its products, so keep private course content out. Make a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">Google AI Studio</a>, paste it below, then choose List the models and pick a Flash model.
+            Google's free tier needs no card, but it has daily limits and Google may use free-tier requests to improve its products, so keep private course content out. Make a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer noopener">Google AI Studio</a>, paste it below, and start. It uses {providerOf('gemini').defaultModel}; choose List the models to pick another.
           </p>
         )}
         {freeTip === 'openrouter' && (
@@ -248,9 +249,12 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
             {p.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         ) : (
-          <input id={`${listId}-f4`} className="input" type="text" spellCheck={false} list={listId} value={models[provider] ?? ''} placeholder={p.modelHint} onChange={(e) => setModels({ ...models, [provider]: e.target.value })} />
+          <input id={`${listId}-f4`} className="input" type="text" spellCheck={false} list={listId} value={models[provider] ?? ''} placeholder={p.defaultModel ? `Leave empty for ${p.defaultModel}` : p.modelHint} onChange={(e) => setModels({ ...models, [provider]: e.target.value })} />
         )}
       </div>
+      {!p.models && p.defaultModel && isRetiredModel(provider, models[provider] ?? '') && (
+        <p className="as-note" role="status">{p.name} no longer offers {models[provider]?.trim()} to new accounts. Midline will use {p.defaultModel} instead.</p>
+      )}
       {!p.models && (
         <>
           <datalist id={listId}>{found.map((m) => <option key={m} value={m} />)}</datalist>
