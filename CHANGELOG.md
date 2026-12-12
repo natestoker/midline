@@ -4274,3 +4274,12 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 # 0.2.119-alpha
 
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
+
+# 0.2.120-alpha
+
+3D models: a large view, for authors and learners.
+
+- **Authors:** a selected 3D model's edit bar has a "Large view" button. It opens the model in a big window where you can turn and zoom it (with the view cube), jump to a saved view, use what you see as the start view or save it as a new view, add hotspots by clicking the model, and click a pin to edit that hotspot in the inspector. Delete removes the picked hotspot; Escape leaves add mode, then closes the window. Keys pressed there never move or delete the model on the slide.
+- **Learners:** a new setting, "Learner can open a large view", adds an "Open large view" button to the model. The large window starts where the learner was looking, has the same hotspots, popups, audio and view cube, and runs the same hotspot triggers; a camera move from a trigger happens in the large window while it is open. Closing it (Escape, the close button or a click outside) leaves the small view looking the same way and puts focus back on the button.
+- Save as Storyline leaves the large view button out and says so in its report.
+- The camera timeline browser test no longer fails on slow machines (it blocked the GitHub Pages deploy).

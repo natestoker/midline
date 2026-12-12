@@ -588,6 +588,7 @@ export interface Model3dProps {
   animationLoop: boolean;
   showControls: boolean;                          // reset view and pause buttons in the player
   showNavCube?: boolean;                          // a view cube (and zoom buttons) for learners
+  allowLargeView?: boolean;                       // learners can open the model in a large window
   hotspots: Model3dHotspot[];
   pinStyle?: Model3dPinStyle;
 }

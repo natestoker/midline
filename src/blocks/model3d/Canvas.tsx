@@ -10,6 +10,7 @@ import { cameraAt } from './cameraTrack';
 import { pinClass, pinVars } from './pinLook';
 import { PinFace } from './PinFace';
 import { ViewCube } from './ViewCube';
+import { Model3dLargeEditView } from './LargeEditView';
 
 type Pin = { id: string; x: number; y: number; behind?: boolean };
 
@@ -21,6 +22,7 @@ type Pin = { id: string; x: number; y: number; behind?: boolean };
 // pointer from that view. Outside add mode a pin can be dragged to a new spot
 // on the still, and clicking one opens it in the inspector.
 export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRendererProps) {
+  const [big, setBig] = useState<null | { yaw: number; pitch: number; zoom: number }>(null);
   const props = block.props as Model3dProps;
   const [poster, setPoster] = useState<{ url: string; pins: Pin[] } | null>(null);
   const [error, setError] = useState('');
@@ -211,6 +213,15 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   };
 
   const getLive = useCallback(() => liveRef.current, []);
+  // Large view: starts where the author is looking and frees this model's
+  // own live viewer while it is open.
+  const openBig = () => {
+    const from = liveRef.current?.currentView() ?? shownRef.current;
+    const ui = useUiStore.getState();
+    if (ui.m3dPlacing === block.id) ui.setM3dPlacing(null);
+    if (ui.m3dTurning === block.id) ui.setM3dTurning(null);
+    setBig({ yaw: from.yaw, pitch: from.pitch, zoom: from.zoom });
+  };
   // Turn mode: keep what the author is looking at.
   const useAsStart = () => {
     const v = liveRef.current?.currentView();
@@ -325,6 +336,10 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
               <button type="button" className="m3d-edit-btn" onClick={saveView}>Save view</button>
             </>
           )}
+          {!placing && !turning && (
+            <button type="button" className="m3d-edit-btn" title="Open the model in a large window to turn it, add hotspots and save views"
+              onClick={openBig}>Large view</button>
+          )}
           {!placing && (
             <button type="button" className={`m3d-edit-btn ${turning ? 'on' : ''}`} aria-pressed={turning}
               title="Turn the model here to look round it"
@@ -343,6 +358,16 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
         </div>
       )}
       {note && <div className="m3d-edit-note" style={chrome} role="status">{note}</div>}
+      {big && (
+        <Model3dLargeEditView
+          blockId={block.id}
+          name={block.name || props.alt || '3D model'}
+          props={props}
+          startView={big}
+          onUpdateProps={onUpdateProps}
+          onClose={() => setBig(null)}
+        />
+      )}
     </div>
   );
 }
