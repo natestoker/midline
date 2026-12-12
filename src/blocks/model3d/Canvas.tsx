@@ -7,6 +7,8 @@ import { useUiStore } from '../../state/uiStore';
 import { lookOf } from './shared';
 import { deleteHotspot } from './edit';
 import { cameraAt } from './cameraTrack';
+import { pinClass, pinVars } from './pinLook';
+import { PinFace } from './PinFace';
 
 type Pin = { id: string; x: number; y: number; behind?: boolean };
 
@@ -65,6 +67,29 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   }, [canLive, props.src, props.format, props.color]);
 
   useEffect(() => { liveRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
+
+  // Hotspots placed without seeing the model (by the AI assistant) are moved
+  // onto its surface here, once, then saved without the mark.
+  const snapKey = props.hotspots.filter((h) => h.snap).map((h) => h.id + JSON.stringify(h.position)).join('|');
+  useEffect(() => {
+    const engine = getEngine();
+    if (!snapKey || !props.src || !engine?.snapToSurface || !webglAvailable()) return;
+    const todo = props.hotspots.filter((h) => h.snap);
+    let live = true;
+    engine.snapToSurface(lookOf(props), todo.map((h) => h.position)).then((pts) => {
+      if (!live) return;
+      onUpdateProps((p: Model3dProps) => {
+        todo.forEach((t, i) => {
+          const h = p.hotspots.find((x) => x.id === t.id);
+          if (!h) return;
+          if (pts[i]) h.position = pts[i]!;
+          delete h.snap;
+        });
+      });
+    }).catch(() => undefined);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapKey, props.src]);
 
   // One still at a time: while one renders, only the newest request waits.
   const drawing = useRef(false);
@@ -232,7 +257,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   const chrome = { transform: `scale(${1 / zoom})` };
 
   return (
-    <div ref={rootRef} className={`m3d-block ${placing ? 'm3d-placing' : ''}`} style={{ background: props.background || undefined }}>
+    <div ref={rootRef} className={`m3d-block ${placing ? 'm3d-placing' : ''}`} style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties}>
       {poster && !liveReady ? <img src={poster.url} alt="" className="m3d-poster" draggable={false} /> : !poster && <div className="m3d-loading">Loading model...</div>}
       {canLive && (
         <div
@@ -248,7 +273,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
       {canLive && (
         <div ref={layerRef} className="m3d-hotspots" aria-hidden="true">
           {liveReady && props.hotspots.map((h, i) => (
-            <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin ${pickedId === h.id ? 'picked' : ''}`} title={h.title}>{i + 1}</span>
+            <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin ${pinClass(props.pinStyle)} ${pickedId === h.id ? 'picked' : ''}`} title={h.title}><PinFace look={props.pinStyle} index={i} title={h.title} /></span>
           ))}
         </div>
       )}
@@ -260,15 +285,15 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
           <span
             key={pin.id}
             data-hotspot-id={pin.id}
-            className={`m3d-pin ${pin.behind && !local[pin.id] ? 'behind' : ''} ${pickedId === pin.id ? 'picked' : ''} ${selected ? 'editable' : ''}`}
+            className={`m3d-pin ${pinClass(props.pinStyle)} ${pin.behind && !local[pin.id] ? 'behind' : ''} ${pickedId === pin.id ? 'picked' : ''} ${selected ? 'editable' : ''}`}
             style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             title={selected ? `${h?.title} - drag to move` : h?.title}
             onPointerDown={(e) => onPinDown(e, pin.id)}
-          >{i + 1}</span>
+          ><PinFace look={props.pinStyle} index={i} title={h?.title ?? ''} /></span>
         );
       })}
       {pending.map(([id, at]) => (
-        <span key={id} className="m3d-pin pending" style={{ left: `${at.x}%`, top: `${at.y}%` }}>{props.hotspots.length + 1}</span>
+        <span key={id} className={`m3d-pin pending ${pinClass(props.pinStyle)}`} style={{ left: `${at.x}%`, top: `${at.y}%` }}><PinFace look={props.pinStyle} index={props.hotspots.length} title="" /></span>
       ))}
       {selected && canPick && (
         <div className="m3d-edit-bar" style={chrome} onPointerDown={(e) => e.stopPropagation()}>

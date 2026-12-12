@@ -4249,3 +4249,14 @@ AI assistant: Google Gemini works with a fresh key again.
 - Save as Storyline writes curve and freeform paths as Storyline's own curve and freeform paths. Before, they played from a script. You can now see and edit them in Storyline, and a trigger can start them. Checked in a course published from Storyline: every point and curve handle lands where Midline puts it, and Turn to follow the path carries over.
 
 Not checked: a turn path that is itself turned at an angle (none of the sample files have one).
+
+# 0.2.117-alpha
+
+3D hotspots: choose how the pins look; the AI assistant places hotspots on the model and wires them properly.
+
+- A "Hotspot look" section under the hotspots sets the pins for the whole model: colour, size (small, medium, large), shape (circle, square, diamond), and what each pin shows. It can show its number, its name, its number and name, a plus sign, or just a dot. A pin showing its name is a small dot with the name on a label beside it.
+- Learners see the same pins, and so does a 3D model saved to Storyline as a web object. The text on a pin is picked to read against the chosen colour. An opened pin turns white with the colour darkened until it reads.
+- Hotspots the AI assistant adds or moves no longer float in the air. The assistant can't see the model, so its positions are guesses. The editor now moves each one onto the model's surface, along the line from the model's centre, the first time it shows the model. Hotspots you place yourself are never moved.
+- The AI assistant can make a trigger for one hotspot. Before, its "move the camera when this hotspot is clicked" triggers fired when any part of the model was clicked, all at once. A trigger now takes the hotspot's id, and a wrong id is refused with the model's list of hotspots. To fix triggers it made before, ask it to give them their hotspots.
+- The assistant can make a view that looks straight at a hotspot by naming the hotspot instead of guessing angles. The prompt also explains where hotspots and views sit on a 3D model.
+- A hotspot's popup opens beside its pin and follows it as the model turns, instead of in the bottom corner. It opens to the left when there's no room on the right. "Popup opens" in Hotspot look can put it back in the bottom corner. The Storyline web object does the same.

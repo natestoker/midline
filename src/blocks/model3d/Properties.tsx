@@ -10,6 +10,8 @@ import { describeAction } from '../../engine/describeTrigger';
 import { MODEL_ACCEPT, embeddedBytes, formatFromName, lookOf } from './shared';
 import { addHotspotAction, addViewButton, deleteHotspot, hotspotTriggers, removeHotspotAction, slideOfBlock } from './edit';
 import { moveEnd, sortedMoves } from './cameraTrack';
+import { DEFAULT_PIN_COLOR, pinClass, pinVars } from './pinLook';
+import { PinFace } from './PinFace';
 
 const LIGHTING = [
   { value: 'studio', label: 'Studio' },
@@ -128,18 +130,20 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
             <p className="hint">When every hotspot has been opened once, sets the boolean <code>{model3dDoneVariableName(block.id)}</code> for triggers.</p>
           )}
 
+          {props.hotspots.length > 0 && <PinLook props={props} set={set} />}
+
           <div className="divider" />
           <h4 className="panel-subtitle">Camera</h4>
           <div
             className={`model-prop-preview ${placing ? 'placing' : ''}`}
-            style={{ background: props.background || undefined }}
+            style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties}
             onClick={onPreviewClick}
             data-testid="m3d-prop-preview"
           >
             <div ref={hostRef} className="model-prop-host" />
             <div ref={pinLayerRef} className="m3d-hotspots" aria-hidden="true">
               {props.hotspots.map((h, i) => (
-                <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin preview ${pickedId === h.id ? 'picked' : ''}`}>{i + 1}</span>
+                <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin preview ${pinClass(props.pinStyle)} ${pickedId === h.id ? 'picked' : ''}`}><PinFace look={props.pinStyle} index={i} title={h.title} /></span>
               ))}
             </div>
             {status === 'loading' && <span className="model-prop-status">Loading...</span>}
@@ -370,5 +374,37 @@ function CameraMoves({ props, set }: { props: Model3dProps; set: (fn: (p: Model3
         {props.views.length > 0 && props.allowOrbit ? ' Between moves the learner can still turn the model.' : ''}
       </p>
     </>
+  );
+}
+
+const PIN_SIZES = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
+const PIN_SHAPES = [{ value: 'circle', label: 'Circle' }, { value: 'square', label: 'Square' }, { value: 'diamond', label: 'Diamond' }];
+const PIN_LABELS = [
+  { value: 'number', label: 'Its number' },
+  { value: 'name', label: 'Its name' },
+  { value: 'numberName', label: 'Its number and name' },
+  { value: 'plus', label: 'A plus sign' },
+  { value: 'dot', label: 'Just a dot' }
+];
+
+// One look for all of this model's pins, in the editor and for learners.
+function PinLook({ props, set }: { props: Model3dProps; set: (fn: (p: Model3dProps) => void) => void }) {
+  const st = props.pinStyle ?? {};
+  const put = <K extends keyof NonNullable<Model3dProps['pinStyle']>>(k: K, v: NonNullable<Model3dProps['pinStyle']>[K] | undefined) =>
+    set((p) => {
+      const next = { ...(p.pinStyle ?? {}), [k]: v };
+      if (v === undefined) delete next[k];
+      p.pinStyle = next;
+      if (!Object.keys(next).length) delete p.pinStyle;
+    });
+  return (
+    <div className="m3d-pin-look">
+      <h4 className="panel-subtitle">Hotspot look</h4>
+      <Field label="Pin colour"><ColorInput value={st.color ?? DEFAULT_PIN_COLOR} onChange={(v) => put('color', v.toLowerCase() === DEFAULT_PIN_COLOR ? undefined : v)} /></Field>
+      <Field label="Size"><SelectInput value={st.size ?? 'medium'} options={PIN_SIZES} ariaLabel="Pin size" onChange={(v) => put('size', v === 'medium' ? undefined : v as 'small' | 'large')} /></Field>
+      <Field label="Shape"><SelectInput value={st.shape ?? 'circle'} options={PIN_SHAPES} ariaLabel="Pin shape" onChange={(v) => put('shape', v === 'circle' ? undefined : v as 'square' | 'diamond')} /></Field>
+      <Field label="Popup opens"><SelectInput value={st.popup ?? 'beside'} options={[{ value: 'beside', label: 'Beside the hotspot' }, { value: 'corner', label: 'In the bottom corner' }]} ariaLabel="Popup opens" onChange={(v) => put('popup', v === 'beside' ? undefined : 'corner')} /></Field>
+      <Field label="The pin shows"><SelectInput value={st.label ?? 'number'} options={PIN_LABELS} ariaLabel="The pin shows" onChange={(v) => put('label', v === 'number' ? undefined : v as 'name' | 'numberName' | 'plus' | 'dot')} /></Field>
+    </div>
   );
 }

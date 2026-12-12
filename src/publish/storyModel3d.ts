@@ -10,6 +10,7 @@
 //   sent twice. Commands: view:<saved view name>, rotate:<degrees>,
 //   play, play:<animation>, pause, spin:on, spin:off, reset.
 
+import { pinClass, pinVars } from '../blocks/model3d/pinLook';
 import type { Action, Model3dProps } from '../schema/types';
 
 export const model3dCmdVariableName = (blockId: string) => `m3d_${blockId}_cmd`;
@@ -49,6 +50,9 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
     animationLoop: p.animationLoop,
     showControls: p.showControls,
     hotspots: p.hotspots,
+    pinClass: pinClass(p.pinStyle),
+    pinLabel: p.pinStyle?.label ?? 'number',
+    popupBeside: p.pinStyle?.popup !== 'corner',
     doneVar,
     cmdVar
   };
@@ -61,12 +65,17 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
 html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;background:${p.background ? esc(p.background) : 'transparent'}}
 #stage{position:absolute;inset:0;cursor:grab}#stage:active{cursor:grabbing}
 #stage:focus-visible{outline:3px solid #2f80ed;outline-offset:-3px}
-#pins{position:absolute;inset:0;pointer-events:none}
-.pin{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#3ddc97;color:#052a1b;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);font:700 12px ui-monospace,monospace;padding:0;pointer-events:auto;cursor:pointer;transition:opacity .2s}
-.pin.behind{opacity:.45}.pin:hover{background:#5cf0b4}.pin.seen:not(.open){background:#fff;color:#1fa871;border-color:#3ddc97}
+#pins{position:absolute;inset:0;pointer-events:none;${Object.entries(pinVars(p.pinStyle)).map(([k, v]) => `${k}:${v}`).join(';')}}
+.pin{position:absolute;transform:translate(-50%,-50%);width:var(--pin-size);height:var(--pin-size);border-radius:50%;background:var(--pin-bg);color:var(--pin-fg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);font:700 var(--pin-font)/1 ui-monospace,monospace;padding:0;pointer-events:auto;cursor:pointer;transition:opacity .2s}
+.pin.behind{opacity:.45}.pin:hover{background:var(--pin-hover)}.pin.seen:not(.open){background:#fff;color:var(--pin-seen);border-color:var(--pin-bg)}
+.pin span{position:relative}.pin.shape-square{border-radius:22%}
+.pin.shape-diamond,.pin.shape-diamond:hover,.pin.shape-diamond.seen:not(.open){background:transparent;border-color:transparent;box-shadow:none}
+.pin.shape-diamond::before{content:'';position:absolute;inset:12%;z-index:-1;background:var(--pin-bg);border:2px solid #fff;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:rotate(45deg)}
+.pin.shape-diamond:hover::before{background:var(--pin-hover)}.pin.shape-diamond.seen:not(.open)::before{background:#fff;border-color:var(--pin-bg)}
+.pin .name{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.94);color:#1c211d;box-shadow:0 1px 4px rgba(0,0,0,.25);font:600 12px/1.25 "Segoe UI",system-ui,sans-serif;pointer-events:none}
 .pin.open{outline:3px solid rgba(47,128,237,.4)}.pin:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}
 #pop{position:absolute;left:12px;bottom:12px;max-width:min(320px,calc(100% - 24px));background:#fff;color:#1c211d;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:12px 14px;font-size:14px;line-height:1.4}
-#pop[hidden]{display:none}#pop .head{display:flex;justify-content:space-between;gap:8px;align-items:start}
+#pop.beside{bottom:auto;max-width:min(260px,calc(100% - 16px))}#pop[hidden]{display:none}#pop .head{display:flex;justify-content:space-between;gap:8px;align-items:start}
 #pop p{margin:6px 0 0;white-space:pre-wrap}#pop button{border:0;background:none;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
 #tools{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
 .tool{width:32px;height:32px;border-radius:8px;border:0;background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.2);display:grid;place-items:center;cursor:pointer;padding:0}
@@ -102,7 +111,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 
   C.hotspots.forEach(function (h, i) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'pin'; b.textContent = String(i + 1);
+    b.type = 'button'; b.className = 'pin ' + C.pinClass;
+    var t = document.createElement('span');
+    t.textContent = (C.pinLabel === 'number' || C.pinLabel === 'numberName') ? String(i + 1) : C.pinLabel === 'plus' ? '+' : '';
+    b.appendChild(t);
+    if (C.pinLabel === 'name' || C.pinLabel === 'numberName') { var nm = document.createElement('span'); nm.className = 'name'; nm.textContent = h.title || ('Hotspot ' + (i + 1)); b.appendChild(nm); }
     b.setAttribute('data-hotspot-id', h.id);
     b.setAttribute('aria-label', 'Hotspot ' + (i + 1) + ': ' + h.title);
     b.setAttribute('aria-expanded', 'false');
@@ -121,8 +134,26 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     var el = pinEl(id); el.classList.add('open', 'seen'); el.setAttribute('aria-expanded', 'true');
     popTitle.textContent = h.title; popBody.textContent = h.body || '';
     pop.setAttribute('aria-label', h.title); pop.hidden = false;
+    if (C.popupBeside) { pop.className = 'beside'; follow(); }
     seen[id] = true;
     if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
+  }
+  // The popup sits beside its pin and follows it as the model turns.
+  var raf = 0;
+  function follow() {
+    cancelAnimationFrame(raf);
+    var el = openId && pinEl(openId);
+    if (!el || pop.hidden) return;
+    if (el.style.display !== 'none') {
+      var half = el.offsetWidth / 2, W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+      var w = pop.offsetWidth, hh = pop.offsetHeight, x = el.offsetLeft, y = el.offsetTop;
+      var left = x + half + 10;
+      if (left + w > W - 8) left = x - half - 10 - w;
+      left = Math.max(8, Math.min(left, W - 8 - w));
+      var top = Math.max(8, Math.min(y - hh / 2, H - 8 - hh));
+      pop.style.left = Math.round(left) + 'px'; pop.style.top = Math.round(top) + 'px';
+    }
+    raf = requestAnimationFrame(follow);
   }
   function closePop() {
     pop.hidden = true;
