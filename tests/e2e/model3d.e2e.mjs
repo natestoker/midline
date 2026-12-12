@@ -197,24 +197,178 @@ async function coverage(page, selector) {
   const hasVar = await page.evaluate((bid) => window.__forgeStore.getState().project.variables.some((v) => v.name === `m3d_${bid}_done`), id);
   check('inserting a model registers its done variable', hasVar);
   const preview = page.locator('[data-testid="m3d-prop-preview"]');
+  const hotspotsOf = () => page.evaluate((bid) => {
+    const st = window.__forgeStore.getState();
+    for (const s of st.project.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === bid) return b.props.hotspots;
+    return null;
+  }, id);
   if (await preview.count()) {
     await page.waitForSelector('[data-testid="m3d-prop-preview"] canvas', { timeout: 8000 });
+    await page.getByRole('button', { name: 'Place hotspots...' }).click();
+    const stage = page.locator('[data-testid="m3d-hs-stage"]');
+    await page.waitForSelector('[data-testid="m3d-hs-stage"] canvas', { timeout: 8000 });
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: '+ Hotspot' }).click();
-    const pb = await preview.boundingBox();
-    await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2);
+    const sb = await stage.boundingBox();
+    check('the hotspot editor opens with a big view of the model', sb.width > 500 && sb.height > 300, JSON.stringify(sb));
+
+    // Hovering the model shows the placing ring: blue pixels appear.
+    const blue = async () => {
+      const shot = await stage.screenshot();
+      return page.evaluate(async (b64) => {
+        const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const d = c.getContext('2d'); d.drawImage(img, 0, 0);
+        const px = d.getImageData(0, 0, c.width, c.height).data;
+        let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 2] > 180 && px[i] < 90 && px[i + 1] > 90 && px[i + 1] < 160) n++;
+        return n;
+      }, shot.toString('base64'));
+    };
+    const before = await blue();
+    await page.mouse.move(sb.x + sb.width / 2 + 10, sb.y + sb.height / 2 + 10);
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+    await page.waitForTimeout(250);
+    const hover = await blue();
+    check('hovering the model shows a ring where the hotspot will go', hover > before + 30, `${before} -> ${hover}`);
+    await page.mouse.move(sb.x + 8, sb.y + 8);
+    await page.waitForTimeout(250);
+    check('the ring goes away off the model', (await blue()) < hover / 2, '');
+
+    // One click on the model adds a hotspot there, no button needed.
+    await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
     await page.waitForTimeout(300);
-    const hs = await page.evaluate((bid) => {
-      const st = window.__forgeStore.getState();
-      for (const s of st.project.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === bid) return b.props.hotspots;
-      return null;
-    }, id);
-    check('clicking the model in Format places a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
+    let hs = await hotspotsOf();
+    check('one click on the model adds a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
+    check('the new hotspot\'s title is ready to type into', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Hotspot 1 title'));
+    await page.keyboard.type('Lid');
+    await page.waitForTimeout(100);
+    hs = await hotspotsOf();
+    check('typing names it', hs[0].title.endsWith('Lid'), hs[0].title);
+
+    // A click on empty space adds nothing and says why.
+    await page.mouse.click(sb.x + 10, sb.y + 10);
+    await page.waitForTimeout(200);
+    check('clicking beside the model adds nothing', (await hotspotsOf()).length === 1);
+    check('and says the click missed', /missed the model/.test(await page.locator('.model-hs-missed').innerText().catch(() => '')));
+
+    // Dragging the stage turns the model and adds nothing.
+    await page.mouse.move(sb.x + sb.width / 2 - 80, sb.y + sb.height / 2 + 60);
+    await page.mouse.down(); await page.mouse.move(sb.x + sb.width / 2 + 60, sb.y + sb.height / 2 + 40, { steps: 8 }); await page.mouse.up();
+    await page.waitForTimeout(300);
+    check('dragging to turn adds no hotspot', (await hotspotsOf()).length === 1);
+
+    // Drag the pin to another spot on the surface.
+    await page.getByRole('button', { name: 'Turn to it' }).click();
+    await page.waitForTimeout(1000);
+    const pin = page.locator('[data-testid="m3d-hs-stage"] .m3d-pin').first();
+    const pb = await pin.boundingBox();
+    const from = (await hotspotsOf())[0].position;
+    await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(pb.x + pb.width / 2 + 40, pb.y + pb.height / 2 + 30, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    hs = await hotspotsOf();
+    const to = hs[0].position;
+    check('dragging a pin moves the hotspot over the surface', hs.length === 1 && Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) > 0.05 && Math.hypot(...to) > 0.3, JSON.stringify({ from, to }));
+    check('Turn to it brings the hotspot to the middle of the view', Math.abs(pb.x + pb.width / 2 - (sb.x + sb.width / 2)) < 60 && Math.abs(pb.y + pb.height / 2 - (sb.y + sb.height / 2)) < 60, JSON.stringify({ pb, sb }));
+    await page.screenshot({ path: join(tmpdir(), 'm3d-hotspot-editor.png') });
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(500);
+    check('the Format preview shows the hotspot pins too', (await page.locator('[data-testid="m3d-prop-preview"] .m3d-pin').count()) === 1);
   } else {
     check('the Format panel shows a live model preview', false, 'no preview element (is the block selected and Format open?)');
   }
   await page.screenshot({ path: join(tmpdir(), 'm3d-editor.png') });
   await page.context().close();
+}
+
+// ---- Save as Storyline: the model goes in a web object that runs on its own.
+{
+  const JSZip = require('jszip');
+  const page = await editorPage(browser);
+  await page.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: /^File/ }).click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+  const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
+  await page.waitForSelector('.story-report');
+  const report = await page.locator('.story-report').innerText();
+  check('the report says the model became a web object', /3D models were saved as web objects/.test(report) && !/not converted|outlined box/.test(report), report);
+  const story = await zip.file('story/story.xml').async('string');
+  const slideFiles = Object.keys(zip.files).filter((n) => /^story\/slides\/slide\d*\.xml$/.test(n));
+  const slides = (await Promise.all(slideFiles.map((n) => zip.file(n).async('string')))).join('');
+  check('the slide holds a web object, not a box', /<web g=/.test(slides) && !slides.includes('not converted'));
+  const bins = Object.keys(zip.files).filter((n) => n.endsWith('.bin'));
+  check('one web object zip', bins.length === 1, bins.join());
+  const inner = await JSZip.loadAsync(await zip.file(bins[0]).async('uint8array'));
+  const names = Object.keys(inner.files).sort();
+  eq('the zip holds the page, the model and the 3D engine', names, ['index.html', 'model.glb', 'three-engine.js']);
+  const cmdVar = `m3d_${modelId}_cmd`;
+  check('the done and command variables exist in the file', new RegExp(`name="m3d_${modelId}_done" dataType="bool"`).test(story) && new RegExp(`name="${cmdVar}" dataType="text"`).test(story));
+  const cmdG = new RegExp(`<var g="([^"]+)"[^>]*name="${cmdVar}"`).exec(story)?.[1];
+  check('the Show top button\'s trigger sets the command to view:Top', !!cmdG && new RegExp(`varG="${cmdG}" op="ass" varVal1="view:Top"`).test(slides));
+  const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
+  let thumbs = [];
+  for (const n of Object.keys(zip.files).filter((f) => /story\/slides\/_rels\/.*\.rels$/.test(f))) {
+    const m = new RegExp(`Target="/(story/media/[^"]+)" Id="${relId}"`).exec(await zip.file(n).async('string'));
+    if (m) thumbs = [m[1]];
+  }
+  const thumb64 = thumbs.length ? await zip.file(thumbs[0]).async('base64') : '';
+
+  const red = await page.evaluate(async (b64) => {
+    if (!b64) return 0;
+    const img = new Image(); img.src = 'data:image/jpeg;base64,' + b64; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const d = c.getContext('2d'); d.drawImage(img, 0, 0);
+    const px = d.getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] - px[i + 2] > 60) n++;
+    return n / (px.length / 4);
+  }, thumb64);
+  check('the web object thumbnail is a picture of the model', red > 0.05, String(red));
+  await page.context().close();
+
+  // Run the page as Storyline would: in a frame, with a player in the parent.
+  const dir = mkdtempSync(join(tmpdir(), 'm3d-web-'));
+  const { writeFileSync } = await import('node:fs');
+  for (const n of names) writeFileSync(join(dir, n), await inner.file(n).async('uint8array'));
+  writeFileSync(join(dir, 'host.html'), `<!doctype html><body style="margin:0"><script>
+    window.vars = { ${JSON.stringify(cmdVar)}: '' }; window.sets = [];
+    window.GetPlayer = function () { return { GetVar: function (n) { return window.vars[n]; }, SetVar: function (n, v) { window.vars[n] = v; window.sets.push([n, v]); } }; };
+  </script><iframe id="f" src="index.html" style="width:560px;height:400px;border:0"></iframe></body>`);
+  const http = await import('node:http');
+  const server = http.createServer((req, res) => {
+    const f = join(dir, decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '') || 'host.html');
+    try { const body = readFileSync(f); res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const host = await (await browser.newContext({ viewport: { width: 700, height: 500 } })).newPage();
+  const errors = [];
+  host.on('pageerror', (e) => errors.push(e.message));
+  await host.goto(`http://127.0.0.1:${server.address().port}/host.html`);
+  const frame = host.frameLocator('#f');
+  await frame.locator('#stage canvas').waitFor({ timeout: 10000 });
+  await host.waitForFunction(() => !document.getElementById('f').contentDocument.getElementById('msg'), null, { timeout: 10000 });
+  await host.waitForTimeout(600);
+  const pinA = frame.locator('.pin').first();
+  check('the web object draws the model and its pins', (await frame.locator('.pin').count()) === 2 && await pinA.isVisible());
+  const shotA = await frame.locator('.pin').first().boundingBox();
+  await frame.locator('.pin').nth(0).click({ force: true });
+  check('a pin opens its card', (await frame.locator('#popTitle').innerText()) === 'Front face');
+  await frame.locator('.pin').nth(1).click({ force: true });
+  await host.waitForTimeout(100);
+  const sets = await host.evaluate(() => window.sets);
+  check('opening every pin sets the done variable in Storyline', sets.some(([n, v]) => n === `m3d_${modelId}_done` && v === true), JSON.stringify(sets));
+  await host.evaluate((n) => { window.vars[n] = 'view:Top'; }, cmdVar);
+  await host.waitForTimeout(1300);
+  const shotB = await frame.locator('.pin').first().boundingBox();
+  check('setting the command variable moves the camera', Math.abs(shotB.y - shotA.y) > 25, JSON.stringify({ shotA, shotB }));
+  check('and the page empties it again', (await host.evaluate((n) => window.vars[n], cmdVar)) === '');
+  check('the reset button is there', (await frame.getByRole('button', { name: 'Reset view' }).count()) === 1);
+  check('no errors in the web object page', errors.length === 0, errors.join('; '));
+  await host.screenshot({ path: join(tmpdir(), 'm3d-webobject.png') });
+  await host.context().close();
+  server.close();
 }
 
 await browser.close();

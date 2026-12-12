@@ -3559,8 +3559,20 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   overflow: hidden;
   margin-bottom: 6px;
 }
-.model-prop-preview.placing { cursor: crosshair; outline: 2px solid var(--accent); }
-.model-prop-preview.placing canvas { cursor: crosshair; }
+.m3d-pin.m3d-pin-mini { width: 20px; height: 20px; font-size: 10px; pointer-events: none; cursor: default; }
+.model-hs-editor { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; min-height: 0; }
+.model-hs-stage { position: relative; height: min(62vh, 560px); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--well); overflow: hidden; cursor: crosshair; }
+.model-hs-stage canvas { cursor: crosshair; }
+.model-hs-stage canvas:active { cursor: grabbing; }
+.m3d-pin.m3d-pin-edit { cursor: grab; touch-action: none; }
+.m3d-pin.m3d-pin-edit:active { cursor: grabbing; }
+.m3d-pin.m3d-pin-edit.open { background: #ffb020; color: #2a1a00; outline: 3px solid rgba(255, 176, 32, 0.35); z-index: 3; }
+.model-hs-missed { color: var(--danger); }
+.model-hs-list { display: flex; flex-direction: column; gap: 8px; max-height: min(62vh, 560px); overflow: auto; padding-right: 2px; }
+.model-hs-item { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
+.model-hs-item.open { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.06); cursor: default; }
+.model-hs-actions { justify-content: space-between; }
+.model-hs-foot { margin-top: auto; display: flex; justify-content: flex-end; padding-top: 8px; }
 .model-prop-status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-soft); font-size: var(--fs-sm); }
 .model-prop-actions { flex-wrap: wrap; gap: 6px; }
 

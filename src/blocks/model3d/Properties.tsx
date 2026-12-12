@@ -5,6 +5,7 @@ import { CheckboxInput, ColorInput, Field, NumberInput, RangeInput, SelectInput,
 import { uid, model3dDoneVariableName } from '../../schema/factory';
 import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { MODEL_ACCEPT, embeddedBytes, formatFromName, lookOf } from './shared';
+import { HotspotEditor } from './HotspotEditor';
 
 const LIGHTING = [
   { value: 'studio', label: 'Studio' },
@@ -21,7 +22,8 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
   const viewerRef = useRef<EngineViewer | null>(null);
   const [clips, setClips] = useState<string[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [placing, setPlacing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const layerRef = useRef<HTMLDivElement>(null);
 
   // A live viewer for setting up views and placing hotspots.
   useEffect(() => {
@@ -29,13 +31,15 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
     const host = hostRef.current;
     if (!props.src || !host || !engine || !webglAvailable()) { setStatus('idle'); return; }
     setStatus('loading');
-    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true });
+    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true, hotspotLayer: layerRef.current ?? undefined });
     viewerRef.current = v;
     let live = true;
-    v.load().then((r) => { if (live) { setClips(r.clips); setStatus('ready'); } }).catch(() => { if (live) setStatus('error'); });
+    v.load().then((r) => { if (live) { v.setHotspots(props.hotspots); setClips(r.clips); setStatus('ready'); } }).catch(() => { if (live) setStatus('error'); });
     return () => { live = false; v.dispose(); viewerRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [block.id, props.src, props.format, props.color]);
+
+  useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
 
   useEffect(() => { viewerRef.current?.setLook(lookOf(props)); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,14 +56,6 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       if (!p.alt) p.alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
     });
     reader.readAsDataURL(file);
-  };
-
-  const onPreviewClick = (e: React.MouseEvent) => {
-    if (!placing || !viewerRef.current) return;
-    const pos = viewerRef.current.pick(e.clientX, e.clientY);
-    if (!pos) return;
-    setPlacing(false);
-    set((p) => { p.hotspots.push({ id: uid('m3h'), title: `Hotspot ${p.hotspots.length + 1}`, body: 'Describe this part.', position: pos }); });
   };
 
   const bytes = embeddedBytes(props.src);
@@ -90,19 +86,23 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
         <>
           <div
             ref={hostRef}
-            className={`model-prop-preview ${placing ? 'placing' : ''}`}
+            className="model-prop-preview"
             style={{ background: props.background || undefined }}
-            onClick={onPreviewClick}
             data-testid="m3d-prop-preview"
           >
+            <div ref={layerRef} className="m3d-hotspots">
+              {status === 'ready' && props.hotspots.map((h, i) => (
+                <span key={h.id} data-hotspot-id={h.id} className="m3d-pin m3d-pin-mini" title={h.title} aria-hidden="true">{i + 1}</span>
+              ))}
+            </div>
             {status === 'loading' && <span className="model-prop-status">Loading...</span>}
             {status === 'error' && <span className="model-prop-status">Could not read this model.</span>}
           </div>
-          <p className="hint">{placing ? 'Click a spot on the model to place the hotspot. Press Cancel to stop.' : 'Drag to turn, scroll to zoom.'}</p>
+          <p className="hint">Drag to turn, scroll to zoom.</p>
           <div className="field-row model-prop-actions">
             <button className="btn" disabled={status !== 'ready'} onClick={() => { const v = viewerRef.current?.currentView(); if (v) set((p) => { p.startView = v; }); }}>Use as start view</button>
             <button className="btn" disabled={status !== 'ready'} onClick={() => { const v = viewerRef.current?.currentView(); if (v) set((p) => { p.views.push({ id: uid('m3v'), name: `View ${p.views.length + 1}`, ...v }); }); }}>Save view</button>
-            <button className={`btn ${placing ? 'btn-primary' : ''}`} disabled={status !== 'ready'} onClick={() => setPlacing((x) => !x)}>{placing ? 'Cancel' : '+ Hotspot'}</button>
+            <button className="btn" disabled={status !== 'ready'} onClick={() => setEditing(true)}>Place hotspots...</button>
           </div>
         </>
       )}
@@ -164,7 +164,10 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
 
       <div className="divider" />
       <h4 className="panel-subtitle">Hotspots</h4>
-      {props.hotspots.length === 0 && <p className="hint">Press + Hotspot, then click the model where the hotspot goes.</p>}
+      {props.hotspots.length === 0 && <p className="hint">Press Place hotspots, then click the model where each one goes.</p>}
+      {props.src && props.hotspots.length > 0 && (
+        <button className="btn" disabled={status !== 'ready'} onClick={() => setEditing(true)}>Place and move hotspots...</button>
+      )}
       {props.hotspots.map((h, i) => (
         <div key={h.id} className="lg-prop-marker">
           <div className="field-row">
@@ -178,6 +181,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       {props.hotspots.length > 0 && (
         <p className="hint">When every hotspot has been opened once, sets the boolean <code>{model3dDoneVariableName(block.id)}</code> for triggers.</p>
       )}
+      {editing && <HotspotEditor props={props} set={set} onClose={() => setEditing(false)} />}
     </>
   );
 }

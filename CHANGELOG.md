@@ -4147,3 +4147,16 @@ Save as Storyline: animations follow the seekbar, spin and swivel open, scripts 
 - Scripted animations and motion paths now read the seekbar, so dragging it, going back and replaying all land every object on the right frame. Before, they ran once from the moment the trigger fired and a seek broke them. On a layer (which has its own timeline) they still run from when the layer appears.
 - Spin and swivel entrances and exits are written with dir="none", like Grow. Storyline called a slide with either one invalid without it.
 - Script triggers are named for what they do and when, such as "Animate Picture: blur + spin in (starts 7.5s)" and "Move Start along its curve path (starts 1.5s)".
+
+# 0.2.107-alpha
+
+3D models: placing hotspots is easier, and Save as Storyline keeps the model.
+
+- **Place hotspots** (in the 3D model's Format panel) opens a big view of the model. Move the pointer over the model and a blue ring lies on the surface where the hotspot will go, with a short stick showing which way that surface faces. Click and the hotspot lands there, with its title ready to type. You no longer press a button before each one.
+- Drag a pin to slide it over the surface. Drag anywhere else to turn the model, and scroll to zoom. A click beside the model adds nothing and says why.
+- The list beside the view holds each hotspot's title and text. Turn to it swings the camera round so that hotspot faces you, and Delete (or the Delete key) removes it.
+- The small preview in the Format panel now shows the numbered pins, so you can see where each one sits.
+- Save as Storyline writes each 3D model as a web object instead of an outlined box. Inside the web object are the model file, the 3D engine and a page with the pins, popups, Reset and Play buttons, and the same keyboard keys as Midline's player. The thumbnail in Storyline is a picture of the model.
+- The web object talks to Storyline. Opening every hotspot sets m3d_<id>_done to true. A text variable, m3d_<id>_cmd, takes commands: view:<saved view name>, rotate:<degrees>, play, pause, spin:on, spin:off and reset. Midline's own 3D model trigger actions are saved as "set m3d_<id>_cmd" triggers, so they work in Storyline as well. Any trigger in Storyline can set it too.
+
+Not tested: the web object in Storyline itself, or published from Storyline to an LMS. It was tested in a frame with a stand-in Storyline player. Like every web object, it runs in the published course and not in Storyline's slide preview.
