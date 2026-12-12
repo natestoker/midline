@@ -19,7 +19,7 @@ const project = await demoProject((p) => { p.completion = { mode: 'allSlides', a
 const browser = await launch({ args: ['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights'] }); // the LRS is on loopback
 const { readFileSync } = await import('node:fs');
 const { join } = await import('node:path');
-const player = readFileSync(join(new URL('../..', import.meta.url).pathname, 'dist/player.html'), 'utf8');
+const player = readFileSync(new URL('../../dist/player.html', import.meta.url), 'utf8');
 const html = player.replace('<head>', `<head>\n<script>window.FORGE_PUBLISH = { target: "xapi" };</script>\n<script id="forge-project" type="application/json">${JSON.stringify(project).replace(/</g, '\\u003c')}</script>\n`);
 const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 } });
 const page = await ctx.newPage();

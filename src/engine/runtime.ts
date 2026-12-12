@@ -9,7 +9,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
-import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, slideQuestionId } from './scoring';
+import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, scorePercentOf, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
 import { blockContains } from './hotspotShape';
@@ -357,7 +357,7 @@ export class Runtime {
     const parts = blendParts(this.project, quiz);
     const started = this.quizSubmitted.has(quiz.id) || ids.some((id) => id in this.answers)
       || (parts.length > 0 && parts.every((q) => this.quizSubmitted.has(q.id)));
-    const percent = started && max > 0 ? Math.round((points / max) * 100) : null;
+    const percent = started && max > 0 ? scorePercentOf(this.project, points, max) : null;
     return { percent, points, max, pass: Math.round((max * passMark) / 100), passed: percent !== null && percent >= passMark };
   }
 
@@ -818,7 +818,7 @@ export class Runtime {
     // every question is worth the same, so this is the share answered right.
     const { score, max } = this.points();
     if (max <= 0) return;
-    this.applyScore(Math.round((score / max) * 100));
+    this.applyScore(scorePercentOf(this.project, score, max));
     this.emit();
   }
 

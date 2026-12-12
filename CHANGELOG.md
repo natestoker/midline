@@ -4283,3 +4283,14 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 - **Learners:** a new setting, "Learner can open a large view", adds an "Open large view" button to the model. The large window starts where the learner was looking, has the same hotspots, popups, audio and view cube, and runs the same hotspot triggers; a camera move from a trigger happens in the large window while it is open. Closing it (Escape, the close button or a click outside) leaves the small view looking the same way and puts focus back on the button.
 - Save as Storyline leaves the large view button out and says so in its report.
 - The camera timeline browser test no longer fails on slow machines (it blocked the GitHub Pages deploy).
+
+# 0.2.121-alpha
+
+Quiz scores match Storyline's to the decimal.
+
+- Storyline works out a score percent one of two ways, depending on its "round score up" setting (read from its published player). With it on, the percent is rounded to a whole number, so two of three right is 67%. With it off, the percent is cut to two decimals, so two of three is 66.66%, and a 67% pass mark fails it.
+- Midline always rounded, but Save as Storyline wrote the setting off. A learner with two of three right passed a 67% quiz in Midline and failed the same quiz in Storyline. Save as Storyline now writes it on, so both agree.
+- Opening a Storyline file with the setting off keeps it off, and Midline then scores that course the way Storyline does, to two decimals.
+- Publish has a new checkbox under the pass mark, "Round the score to a whole percent", for the same setting. It's on unless a Storyline file turned it off.
+- Three browser tests (SCORM conformance, media compression, xAPI) now find their files on Windows.
+

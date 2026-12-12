@@ -4430,6 +4430,7 @@ summary.player-presenter-head { cursor: pointer; }
 .pd-check { flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; }
 .pd-check input { margin-top: 2px; accent-color: var(--pd-accent); }
 .pd-check-text { display: flex; flex-direction: column; gap: 3px; }
+.pd-check-inline { display: flex; font-size: var(--fs-sm); color: var(--pd-text); }
 
 .pd-checks-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .pd-quality { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--muted); }
