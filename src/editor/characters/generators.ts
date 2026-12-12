@@ -56,12 +56,15 @@ export interface CharacterGenerator {
 
 // The color a choice uses for one of the generator's colors, following
 // fallbacks when the choice leaves it unset.
+// Only plain #rrggbb colors ever reach the markup: a project file is
+// untrusted, and the builder shows the markup as HTML.
+const HEX = /^#[0-9a-fA-F]{6}$/;
 export function characterColor(gen: Pick<CharacterGenerator, 'colors'>, choice: CharacterChoice, id: string, seen: string[] = []): string {
-  const v = choice.colors[id];
-  if (v) return v;
+  const v = choice.colors?.[id];
+  if (typeof v === 'string' && HEX.test(v)) return v;
   const fb = gen.colors.find((c) => c.id === id)?.fallback;
-  if (!fb || seen.includes(id)) return '';
-  if (fb.startsWith('#')) return fb;
+  if (!fb || seen.includes(id)) return '#000000';
+  if (fb.startsWith('#')) return HEX.test(fb) ? fb : '#000000';
   return characterColor(gen, choice, fb, [...seen, id]);
 }
 

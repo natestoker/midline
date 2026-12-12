@@ -56,10 +56,15 @@ export const SCRUBS = '#8FA7DF';
 export const SCRUBS_TOP = '#9FD8E5';
 export const WHITES = '#FFFFFF';
 const fixed = (hex: string) => `fill="${hex}"`;
+// A part's drawing by name. Names come from a project file, so only the
+// library's own entries count (never "__proto__" and the like).
+const own = (rec: Record<string, string> | undefined, key: string | undefined): string =>
+  rec && typeof key === 'string' && Object.prototype.hasOwnProperty.call(rec, key) && typeof rec[key] === 'string' ? rec[key] : '';
 
 function poseMarkup(id: string): string {
-  const [kind, name] = id.split('/') as [keyof Parts['pose'], string];
-  return P.pose[kind]?.[name] ?? '';
+  const [kind, name] = String(id ?? '').split('/') as [keyof Parts['pose'], string];
+  const group = Object.prototype.hasOwnProperty.call(P.pose, kind) ? P.pose[kind] : undefined;
+  return own(group, name);
 }
 
 export const LINE_SWATCHES = ['#1b1b1b', '#3b2a20', '#1f2f5c', '#4a1f4f', '#0f5246', '#7a1f1f'];
@@ -94,9 +99,9 @@ export const openPeeps: CharacterGenerator = {
     { id: 'hair', label: 'Hair', swatches: HAIR_SWATCHES, fallback: 'line' },
     { id: 'facialHair', label: 'Facial hair', swatches: HAIR_SWATCHES, fallback: 'hair', applies: (c) => Boolean(c.parts.facialHair) && c.parts.facialHair !== 'None' },
     { id: 'glasses', label: 'Glasses', swatches: LINE_SWATCHES, fallback: 'line', applies: (c) => Boolean(c.parts.accessory) && c.parts.accessory !== 'None' },
-    { id: 'scrubs', label: 'Scrubs', swatches: SCRUBS_SWATCHES, fallback: SCRUBS.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), SCRUBS) || has(P.hair[c.parts.hair], SCRUBS) },
+    { id: 'scrubs', label: 'Scrubs', swatches: SCRUBS_SWATCHES, fallback: SCRUBS.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), SCRUBS) || has(own(P.hair, c.parts.hair), SCRUBS) },
     { id: 'scrubsTop', label: 'Scrubs top', swatches: SCRUBS_SWATCHES, fallback: SCRUBS_TOP.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), SCRUBS_TOP) },
-    { id: 'whites', label: 'Coat and mask', swatches: WHITES_SWATCHES, fallback: WHITES.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), WHITES) || has(P.hair[c.parts.hair], WHITES) }
+    { id: 'whites', label: 'Coat and mask', swatches: WHITES_SWATCHES, fallback: WHITES.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), WHITES) || has(own(P.hair, c.parts.hair), WHITES) }
   ],
   defaults: () => ({
     parts: { pose: 'standing/ShirtWB', face: 'Smile', hair: 'Short', facialHair: 'None', accessory: 'None' },
@@ -126,10 +131,10 @@ export const openPeeps: CharacterGenerator = {
     const col = (id: string) => characterColor(openPeeps, c, id);
     const outfit = { [fixed(SCRUBS)]: fixed(col('scrubs')), [fixed(SCRUBS_TOP)]: fixed(col('scrubsTop')), [fixed(WHITES)]: fixed(col('whites')) };
     const head =
-      `<g data-part="hair">${paint(P.hair[p.hair] ?? '', { '{S}': col('hair'), '{B}': col('skin'), ...outfit })}</g>` +
-      `<g data-part="face" transform="translate(159 186)">${paint(P.face[p.face] ?? '', { '{S}': col('line'), '{B}': col('skin') })}</g>` +
-      `<g data-part="facialHair" transform="translate(123 338)">${paint(P.facialHair[p.facialHair] ?? '', { '{S}': col('facialHair'), '{B}': col('skin') })}</g>` +
-      `<g data-part="glasses" transform="translate(47 241)">${paint(P.accessories[p.accessory] ?? '', { '{S}': col('glasses'), '{B}': col('skin') })}</g>`;
+      `<g data-part="hair">${paint(own(P.hair, p.hair), { '{S}': col('hair'), '{B}': col('skin'), ...outfit })}</g>` +
+      `<g data-part="face" transform="translate(159 186)">${paint(own(P.face, p.face), { '{S}': col('line'), '{B}': col('skin') })}</g>` +
+      `<g data-part="facialHair" transform="translate(123 338)">${paint(own(P.facialHair, p.facialHair), { '{S}': col('facialHair'), '{B}': col('skin') })}</g>` +
+      `<g data-part="glasses" transform="translate(47 241)">${paint(own(P.accessories, p.accessory), { '{S}': col('glasses'), '{B}': col('skin') })}</g>`;
     const body = paint(poseMarkup(p.pose), { '{S}': col('line'), '{B}': col('fill'), ...outfit });
     return `<g><g data-part="body">${body}</g><g transform="translate(225 0)">${head}</g></g>`;
   }

@@ -61,6 +61,13 @@ yes('scrubs recolor the body and the cap', fills(part(d1, 'body')).includes('#86
 yes('the scrubs top and coat recolor', fills(d1).includes('#c4b5fd') && fills(d1).includes('#fef3c7'));
 yes('none of the old outfit colors remain', ![SCRUBS, SCRUBS_TOP, WHITES].some((h) => d1.includes(`fill="${h}"`)));
 
+// ---- colors from a project file are checked ------------------------------------------
+const evil: CharacterChoice = { ...old, colors: { line: '"><script>alert(1)</script>', fill: 'red" onload="x', hair: '#12345' } };
+const e = openPeeps.render(evil);
+yes('a color that is not #rrggbb never reaches the markup', !/script|onload|#12345"/.test(e), e.slice(0, 200));
+eq('it falls back instead', [characterColor(openPeeps, evil, 'line'), characterColor(openPeeps, evil, 'fill'), characterColor(openPeeps, evil, 'hair')], ['#1b1b1b', '#ffffff', '#1b1b1b']);
+yes('unknown parts draw nothing', !openPeeps.render({ ...old, parts: { pose: '<img src=x onerror=alert(1)>', hair: '__proto__' } }).includes('onerror'));
+
 // ---- random -------------------------------------------------------------------------------
 let seed = 7;
 const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
