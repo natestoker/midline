@@ -25,12 +25,18 @@ type Engine = Pick<MidlineThreeEngine, 'surfaceSpots' | 'modelParts'>;
 const partKey = (n: string) => n.toLowerCase().replace(/[\s_.-]+/g, '');
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const vec = (v: Vec3) => v.map(f2).join(', ');
+// Part names come from inside the model file, which may be anyone's: only
+// letters, digits, spaces, dots, dashes and underscores reach the AI, at
+// most 48 characters, so a name cannot pose as Midline's own words.
+export const safePartName = (n: string) => n.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 48);
 // Most parts listed for the assistant; the rest are the smallest.
 const MAX_PARTS = 30;
 
-async function partsOf(p: Model3dProps, engine: Engine): Promise<ModelPart[]> {
+async function partsOf(p: Model3dProps, engine: Engine): Promise<(ModelPart & { label: string })[]> {
   if (!engine.modelParts) return [];
-  try { return await engine.modelParts(lookOf(p)); } catch { return []; }
+  try {
+    return (await engine.modelParts(lookOf(p))).map((x) => ({ ...x, label: safePartName(x.name) })).filter((x) => x.label);
+  } catch { return []; }
 }
 
 // Puts every hotspot marked snap on its model's surface and aims every
@@ -51,8 +57,8 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
     const unknown: string[] = [];
     const onPart: (string | undefined)[] = todo.map((h) => {
       if (!h.part) return undefined;
-      const part = parts.find((x) => partKey(x.name) === partKey(h.part!));
-      if (!part) { unknown.push(`"${h.title}" (${h.part})`); return undefined; }
+      const part = parts.find((x) => partKey(x.label) === partKey(h.part!) || partKey(x.name) === partKey(h.part!));
+      if (!part) { unknown.push(`"${h.title}" (${safePartName(h.part!)})`); return undefined; }
       const centred = h.position.every((n) => n === 0);
       if (centred || dist(h.position, part.centre) > part.size * 1.5 + 0.05) h.position = [...part.spot];
       return part.name;
@@ -69,7 +75,7 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
       const was = was0[i];
       if (onPart[i]) {
         h.position = s.position;
-        placed.push(`"${h.title}" on ${onPart[i]}`);
+        placed.push(`"${h.title}" on ${safePartName(onPart[i]!)}`);
       } else if (s.gap >= 0.005) {
         h.position = s.position;
         moved.push(`"${h.title}" (${f2(s.gap)} off)`);
@@ -80,7 +86,7 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
       }
     });
     if (placed.length) lines.push(`Put on their parts of ${name(block)}: ${placed.join(', ')}.`);
-    if (unknown.length) lines.push(`${name(block)} has no part named ${unknown.join(', ')}; ${parts.length ? `its parts are ${parts.slice(0, MAX_PARTS).map((x) => x.name).join(', ')}` : 'it names no parts'}. Those went to the nearest point of the surface instead.`);
+    if (unknown.length) lines.push(`${name(block)} has no part named ${unknown.join(', ')}; ${parts.length ? `its parts are ${parts.slice(0, MAX_PARTS).map((x) => x.label).join(', ')}` : 'it names no parts'}. Those went to the nearest point of the surface instead.`);
     if (todo.length > placed.length) {
       lines.push(moved.length
         ? `Moved onto the surface of ${name(block)}: ${moved.join(', ')}. ${todo.length - moved.length ? `${todo.length - moved.length} more were on it already.` : ''}`.trim()
@@ -129,7 +135,7 @@ export async function partsReport(slides: Slide[], engine: Engine | null): Promi
     const parts = await partsOf(block.props as Model3dProps, engine);
     if (!parts.length) continue;
     const shown = parts.slice(0, MAX_PARTS);
-    out.push(`${name(block)} (${block.id}) has ${parts.length} named parts${parts.length > shown.length ? ` (the ${shown.length} biggest)` : ''}: ${shown.map((x) => `${x.name} (centre ${vec(x.centre)}; size ${f2(x.size)})`).join('; ')}.`);
+    out.push(`${name(block)} (${block.id}) has ${parts.length} named parts${parts.length > shown.length ? ` (the ${shown.length} biggest)` : ''}: ${shown.map((x) => `${x.label} (centre ${vec(x.centre)}; size ${f2(x.size)})`).join('; ')}.`);
   }
   return out.length ? `Named parts, in model space (the model fits a ball of radius 1; +y up, +z towards the start view). Give a hotspot part: "<name>" to put it on that part: ${out.join(' ')}` : '';
 }

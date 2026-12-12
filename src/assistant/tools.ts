@@ -759,6 +759,11 @@ const RUN: Record<string, Run> = {
     const s = slideOf(project, text(input, 'slide_id'));
     const type = text(input, 'type') as BlockType;
     if (!ADDABLE.includes(type)) fail(`${type} is not a block type. The types are: ${ADDABLE.join(', ')}.`);
+    // A flat slide hotspot given a 3D position or a model part: the author
+    // meant a hotspot on the 3D model (Qwen3 8B mixed the two up).
+    const model = type === 'hotspot' && isObject(input.props) && ('part' in input.props || (Array.isArray(input.props.position) && input.props.position.length === 3))
+      ? s.layers.flatMap((l) => l.blocks).find((b) => b.type === 'model3d') : undefined;
+    if (model) fail(`A hotspot block is a flat clickable area on the slide, not a hotspot on the 3D model. To add hotspots to the model, call update_block on ${model.id} with props.hotspots, for example {block_id: "${model.id}", props: {hotspots: [{id: "hCochlea", title: "Cochlea", body: "One sentence about it.", part: "cochlea"}]}}.`);
     const layerId = text(input, 'layer_id', false);
     const layer = layerId ? s.layers.find((l) => l.id === layerId) ?? fail(`"${s.name}" has no layer with the id ${layerId}.`) : s.layers[0];
     const block = createBlock(type, number(input, 'x', true)!, number(input, 'y', true)!);

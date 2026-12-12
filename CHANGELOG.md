@@ -4351,3 +4351,5 @@ AI assistant on a 3D model with a small model on your own computer: hotspots by 
 - **Plain stops.** A step that fails the same way three times is reported to the model as not going to work, and a fourth try ends the request ("Stopped: the AI kept trying a step that did not work"). Before, Qwen3 8B repeated a failing step for 19 rounds.
 - When every step the AI tried failed, the chat says nothing in the course changed, even if the AI's last words claim it made changes.
 - Errors about missing hotspots now show how to add one, with an example.
+- A flat slide hotspot block given a 3D position or a part, on a slide with a 3D model, is refused with how to add a hotspot on the model instead. Qwen3 8B mixed the two up.
+- Part names come from inside the model file, so only letters, digits, spaces, dots, dashes and underscores reach the AI, at most 48 characters.
