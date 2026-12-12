@@ -1408,6 +1408,11 @@ export interface CompletionSettings {
   // (%ScorePoints%, %PassPoints%, %MaxPoints%). Absent = 10. The score that
   // is reported stays a percentage.
   pointsPerQuestion?: number;
+  // Keep two decimals of the score percent instead of rounding it to a whole
+  // one: Storyline's "round score up" switched off (roundUpScorePercent="false").
+  // Two of three right is then 66.66%, which fails a 67% pass mark. Absent =
+  // round, so two of three is 67%. Set when a Storyline file has it off.
+  exactScore?: boolean;
 }
 
 // A question bank: a pool of slides of which each learner sees a random

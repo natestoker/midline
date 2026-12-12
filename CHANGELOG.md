@@ -4274,3 +4274,13 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 # 0.2.119-alpha
 
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
+
+# 0.2.120-alpha
+
+Quiz scores match Storyline's to the decimal.
+
+- Storyline works out a score percent one of two ways, depending on its "round score up" setting (read from its published player). With it on, the percent is rounded to a whole number, so two of three right is 67%. With it off, the percent is cut to two decimals, so two of three is 66.66%, and a 67% pass mark fails it.
+- Midline always rounded, but Save as Storyline wrote the setting off. A learner with two of three right passed a 67% quiz in Midline and failed the same quiz in Storyline. Save as Storyline now writes it on, so both agree.
+- Opening a Storyline file with the setting off keeps it off, and Midline then scores that course the way Storyline does, to two decimals.
+- Publish has a new checkbox under the pass mark, "Round the score to a whole percent", for the same setting. It's on unless a Storyline file turned it off.
+- Three browser tests (SCORM conformance, media compression, xAPI) now find their files on Windows.
