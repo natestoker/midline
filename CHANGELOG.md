@@ -4202,3 +4202,13 @@ Pictures work like placeholders: double-click or drop to put in your own.
 - The web object talks to Storyline. Opening every hotspot sets m3d_<id>_done to true. A text variable, m3d_<id>_cmd, takes commands: view:<saved view name>, rotate:<degrees>, play, pause, spin:on, spin:off and reset. Midline's own 3D model trigger actions are saved as "set m3d_<id>_cmd" triggers, so they work in Storyline as well. Any trigger in Storyline can set it too.
 
 Not tested: the web object in Storyline itself, or published from Storyline to an LMS. It was tested in a frame with a stand-in Storyline player. Like every web object, it runs in the published course and not in Storyline's slide preview.
+
+# 0.2.112-alpha
+
+Save as Storyline: objects keep their names, and the 3D web object checked in Storyline.
+
+- Storyline's timeline and trigger lists show an object's typeName, not its name (tested in Storyline 360: with only name set, every button showed as "Rectangle" and every text as "Text Box"). Saved objects now carry their Midline name in typeName, so "Show top" is "Show top" in Storyline. Named web objects, videos and text-entry fields no longer get a number added ("Cube", not "Cube 1").
+- Opening a Storyline file takes the name Storyline shows (typeName) when there is one.
+- Checked in Storyline 360: a Midline 3D model saved as a web object opens, publishes, and works in the published player. The model and pins draw, each pin opens its card, opening both sets m3d_<id>_done (a "%m3d_<id>_done%" text on the slide changed to true), "Show top" moves the camera to the saved view, "Spin" turns the model 90 degrees each time it is pressed, and Reset brings back the start view.
+- Not fixed: Storyline's editor shows a grey "Web Object" box on the slide instead of the picture of the model.
+
