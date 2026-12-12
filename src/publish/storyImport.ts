@@ -1059,7 +1059,9 @@ async function importShapes(
     // Feedback layers use their own tag names for an ordinary text box and button.
     const tag = ({ feedbackTextBox: 'textBox', feedBackBtn: 'btn', rsltBtn: 'btn', aisound: 'sound' } as Record<string, string>)[rawTag] ?? rawTag;
     const g = shape.getAttribute('g') ?? '';
-    const name = shape.getAttribute('name') || undefined;
+    // Storyline shows typeName in its timeline and keeps an internal name
+    // beside it; the one the author sees is the one to keep.
+    const name = shape.getAttribute('typeName')?.trim() || shape.getAttribute('name') || undefined;
     for (const t of kids(kid(shape, 'trigLst'), 'trig')) shapeTriggers.push({ owner: g, el: t });
 
     // A group is only a wrapper: its children are separate shapes in the same

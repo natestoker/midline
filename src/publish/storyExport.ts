@@ -678,7 +678,7 @@ async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Pro
   ctx.slideRelIds.set(thumbFile, relId);
   return WEB_OBJECT
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
-    .replace('@@G@@', ctx.blockG.get(b.id)!).replace('@@NAME@@', xa(b.name || w.label)).replace('@@Z@@', String(z))
+    .replace('@@G@@', ctx.blockG.get(b.id)!).replace(/@@NAME@@/g, xa(b.name || w.label)).replace('@@Z@@', String(z))
     .replace('@@ASSET@@', g).replace('@@DUR@@', String(totalMs))
     .replace('@@W@@', String(ctx.w)).replace('@@H@@', String(ctx.h))
     .replace('@@L@@', n(b.x)).replace('@@T@@', n(b.y)).replace('@@R@@', n(b.x + b.w)).replace('@@B@@', n(b.y + b.h))
@@ -740,7 +740,7 @@ function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number): string {
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   return VIDEO_OBJECT
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
-    .replace('@@G@@', ctx.blockG.get(b.id)!).replace('@@NAME@@', xa(b.name || 'Video')).replace('@@Z@@', String(z))
+    .replace('@@G@@', ctx.blockG.get(b.id)!).replace(/@@NAME@@/g, xa(b.name || 'Video')).replace('@@Z@@', String(z))
     .replace('@@ASSET@@', v.g).replace('@@ANS@@', guid()).replace('@@SRC@@', v.g).replace('@@THUMB@@', v.thumbG ?? ZERO)
     .replace('@@CC@@', v.vtt ? ` ccG="${v.vtt.g}"` : '')
     .replace('@@CTRLS@@', p.controls ? 'true' : 'false').replace('@@LOOP@@', p.loop ? 'true' : 'false')
@@ -797,7 +797,7 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
 // being Selected (Storyline's own Pick One answers carry grpId="Pick One").
 const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
 const head = (b: Block, g: string, z: number, state: string, fallbackName: string) =>
-  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
+  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name?.trim() ?? '')}" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).
@@ -1515,7 +1515,7 @@ function boxShape(ctx: Ctx, o: BoxOpts): string {
     : `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />`;
   const geom = o.tag === 'roundRect' ? `<prstGeom><roundRect vertexSet="true" radius="${n(o.radius ?? 0.16667)}" /></prstGeom>` : '';
   const bg = o.tag === 'textBox' ? BG_DEFAULT : paintBg(o.fill, o.line, o.lineW);
-  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true"${grpAttr(o.grpId)} autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
+  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(o.name)}" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true"${grpAttr(o.grpId)} autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
 }
 
 function stateXml(ctx: Ctx, name: string, inner: BoxOpts): string {
@@ -1754,7 +1754,7 @@ function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: 
   return TEXT_ENTRY_FIELD
     .replace(/ verG="[0-9a-f-]{36}"/g, () => ` verG="${guid()}"`)
     .replace(/<(tmProps|txtTmCtx|textEntryTrig) g="[0-9a-f-]{36}"/g, (_m, tag) => `<${tag} g="${guid()}"`)
-    .replace(/@@G@@/g, o.g).replace(/@@VARG@@/g, o.varG).replace('@@NAME@@', xa(o.name)).replace('@@Z@@', String(o.z))
+    .replace(/@@G@@/g, o.g).replace(/@@VARG@@/g, o.varG).replace(/@@NAME@@/g, xa(o.name)).replace('@@Z@@', String(o.z))
     .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h))
     .replace('@@L@@', n(o.x)).replace('@@T@@', n(o.y)).replace('@@R@@', n(o.x + o.w)).replace('@@B@@', n(o.y + o.h))
     .replace('@@BG@@', paintBg(o.fill === undefined ? 'FFFFFF' : o.fill, o.line === undefined ? 'A9B5AC' : o.line, o.lineW))
@@ -2050,7 +2050,7 @@ function tabsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayer
     const paras = htmlToParas(panel.html || '<p> </p>', { color: '1C211D', size: (p.fontSize ?? 16) * k, font: DEFAULT_FONT, align: 'left', bold: false });
     const text = `<text>${xa(documentXml(paras.length ? paras : [{ runs: [], align: 'left', list: '' }]))}</text>`;
     const inset = px(18);
-    const panelShape = `<roundRect g="${guid()}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(panel.label)} panel" state="110855" zOrder="0" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="l" vertAlign="t" textDir="not"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />${paintBg('FFFFFF', 'C3CCC5', Math.max(1, px(1.5)))}${locXml(ctx, body)}<animEffect />${hLink}${text}${propBag()}<prstGeom><roundRect vertexSet="true" radius="0.04" /></prstGeom>${DIAL}<textMargin l="${inset}" t="${inset}" r="${inset}" b="${inset}" /><bounds l="${inset}" t="${inset}" r="${n(body.w - inset)}" b="${n(body.h - inset)}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain><hLinkLst /></roundRect>`;
+    const panelShape = `<roundRect g="${guid()}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(panel.label)} panel" id="-1" name="${xa(panel.label)} panel" state="110855" zOrder="0" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="l" vertAlign="t" textDir="not"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />${paintBg('FFFFFF', 'C3CCC5', Math.max(1, px(1.5)))}${locXml(ctx, body)}<animEffect />${hLink}${text}${propBag()}<prstGeom><roundRect vertexSet="true" radius="0.04" /></prstGeom>${DIAL}<textMargin l="${inset}" t="${inset}" r="${inset}" b="${inset}" /><bounds l="${inset}" t="${inset}" r="${n(body.w - inset)}" b="${n(body.h - inset)}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain><hLinkLst /></roundRect>`;
     layers += layerXml(ctx, { g: lg, id: firstLayerId + i, name: panel.label || `Panel ${i + 1}`, shapes: `<shapeLst>${panelShape}</shapeLst>`, trigs: '', modal: false, pause: false, ms: totalMs });
   });
   const slideG = '';
