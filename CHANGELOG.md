@@ -4358,3 +4358,10 @@ AI assistant on a 3D model with a small model on your own computer: hotspots by 
 - After a step works, the AI hears which steps failed earlier in the same request, so steps sent before what they needed existed get sent again. Qwen3 8B sent triggers before their hotspots and then stopped.
 - After views go on a model or a hotspot trigger is added, the AI hears which of the model's hotspots still have no click trigger.
 - With these, the real Qwen3 8B did the whole three-hotspot request (hotspots on their parts, close-ups, triggers) in 2 of its last 4 runs. Before, it never did.
+
+# 0.2.129-alpha
+
+Turned turn motion paths are checked against Storyline.
+
+- A Storyline turn path that is itself turned (rot 30 and 135 in the test file) comes into Midline on the same points Storyline's published player uses, to within 0.01 px. The import report no longer says such a path "was placed by rule but not checked against Storyline".
+
