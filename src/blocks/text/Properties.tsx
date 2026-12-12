@@ -1,3 +1,4 @@
+import { isThemeFont, themeFontOptions } from '../../shared/theme';
 import { useState } from 'react';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
@@ -72,11 +73,12 @@ export function TextProperties({ block, onUpdateProps }: PropertiesRendererProps
           disabled={overridesFontFamily}
           options={[
             { value: '', label: 'JetBrains Mono (default)' },
+            ...themeFontOptions(useProjectStore.getState().project.theme),
             ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: `${f.family} (System)` })),
             ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: `${f.family} (${f.category})` }))
           ]}
           onChange={(v) => {
-            if (v) { ensureFont(v); mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), v])]; }); }
+            if (v && !isThemeFont(v)) { ensureFont(v); mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), v])]; }); }
             onUpdateProps((p: TextProps) => { p.fontFamily = v || undefined; });
           }}
         />

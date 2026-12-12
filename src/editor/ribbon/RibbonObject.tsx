@@ -1,3 +1,4 @@
+import { isThemeFont, themeFontOptions } from '../../shared/theme';
 import { useProjectStore, useSelectedBlock } from '../../state/projectStore';
 import { CheckboxInput, ColorInput, Field, NumberInput, SelectInput, TextInput } from '../fields';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../../shared/fonts';
@@ -45,7 +46,7 @@ type SetProps = <T>(fn: (p: T) => void) => void;
 type Mutate = ReturnType<typeof useProjectStore.getState>['mutate'];
 
 function addFont(mutate: Mutate, family: string) {
-  if (!family) return;
+  if (!family || isThemeFont(family)) return;
   ensureFont(family);
   mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), family])]; });
 }
@@ -65,6 +66,7 @@ function TextGroups({ block, setProps, mutate, kind }: { block: Block; setProps:
                 value={p.fontFamily ?? ''}
                 options={[
                   { value: '', label: 'Default' },
+                  ...themeFontOptions(useProjectStore.getState().project.theme),
                   ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: f.family })),
                   ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: f.family }))
                 ]}
@@ -147,7 +149,7 @@ function ButtonGroup({ block, setProps, mutate }: { block: Block; setProps: SetP
         <Field label="Fill"><ColorInput ariaLabel="Button fill" value={p.fill ?? '#3ddc97'} onChange={(v) => setProps<ButtonProps>((x) => { x.fill = v; })} /></Field>
         <Field label="Text"><ColorInput ariaLabel="Button text color" value={p.textColor ?? '#0b1220'} onChange={(v) => setProps<ButtonProps>((x) => { x.textColor = v; })} /></Field>
         <Field label="Font">
-          <SelectInput ariaLabel="Button font" value={p.fontFamily ?? ''} options={[{ value: '', label: 'Default' }, ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: f.family })), ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: f.family }))]} onChange={(v) => { addFont(mutate, v); setProps<ButtonProps>((x) => { x.fontFamily = v || undefined; }); }} />
+          <SelectInput ariaLabel="Button font" value={p.fontFamily ?? ''} options={[{ value: '', label: 'Default' }, ...themeFontOptions(useProjectStore.getState().project.theme), ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: f.family })), ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: f.family }))]} onChange={(v) => { addFont(mutate, v); setProps<ButtonProps>((x) => { x.fontFamily = v || undefined; }); }} />
         </Field>
       </div>
       <span className="ribbon-group-title">Button</span>

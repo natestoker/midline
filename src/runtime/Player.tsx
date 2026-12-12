@@ -34,6 +34,7 @@ import { gsap } from 'gsap';
 import type { StateStyle } from '../schema/types';
 import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts, fontStack, themeFontVars } from '../shared/fonts';
+import { resolveThemeRefs } from '../shared/theme';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
 import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
@@ -81,7 +82,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
 }) {
   // Slide masters are folded into the slides that use them before anything
   // plays, so a published file carries each master's artwork once.
-  const project = useMemo(() => resolveMasters(authored), [authored]);
+  // Theme color references become hex here too, so everything the player
+  // draws (and so the published course) shows the theme's current colors.
+  const project = useMemo(() => resolveThemeRefs(resolveMasters(authored), authored.theme), [authored]);
   const review = useReview(authored, !!reviewOn);
   // Preview opened on a master starts on the first slide that uses it.
   const startSlideId = authored.slides.find((s) => s.id === startAt)?.master
