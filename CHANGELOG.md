@@ -4193,3 +4193,12 @@ Pictures work like placeholders: double-click or drop to put in your own.
 - The swap is one undo step.
 - New "Picture placeholder" box in the image panel, for template authors. A marked image shows "Double-click or drop to replace" when selected, and reads "Picture placeholder" while empty. The learner sees nothing different.
 - The panel's file picker, canvas drops and placeholders all store the picture the same way (embedded in the course).
+
+# 0.2.111-alpha
+
+3D models: Save as Storyline keeps the model, as a web object.
+
+- Save as Storyline writes each 3D model as a web object instead of an outlined box. Inside the web object are the model file, the 3D engine and a page with the pins, popups, Reset and Play buttons, and the same keyboard keys as Midline's player. The thumbnail in Storyline is a picture of the model.
+- The web object talks to Storyline. Opening every hotspot sets m3d_<id>_done to true. A text variable, m3d_<id>_cmd, takes commands: view:<saved view name>, rotate:<degrees>, play, pause, spin:on, spin:off and reset. Midline's own 3D model trigger actions are saved as "set m3d_<id>_cmd" triggers, so they work in Storyline as well. Any trigger in Storyline can set it too.
+
+Not tested: the web object in Storyline itself, or published from Storyline to an LMS. It was tested in a frame with a stand-in Storyline player. Like every web object, it runs in the published course and not in Storyline's slide preview.

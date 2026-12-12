@@ -4,7 +4,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -14,9 +14,11 @@ import { singleLineHeight, weightFromName } from '../shared/fonts';
 import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
 import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
-import { createBlock, createSlide, uid, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
+import { model3dCmdVariableName, model3dCommand, model3dPage } from './storyModel3d';
+import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
 import { hasVideoEdits } from '../blocks/video/edit';
@@ -556,9 +558,36 @@ var sl = { get: function (n) { try { return parent.GetPlayer().GetVar(n); } catc
            set: function (n, v) { try { parent.GetPlayer().SetVar(n, v); } catch (e) {} } };`;
 const safeVar = (name: string) => name.replace(/[^A-Za-z0-9_]/g, '_');
 // A widget can only set a Storyline variable that exists in the file.
-function ensureVar(ctx: Ctx, name: string, dataType: 'num' | 'bool', val: string): void {
-  if (ctx.project.variables.some((v) => v.name === name) || ctx.extraVars.some((v) => v.name === safeVar(name))) return;
-  ctx.extraVars.push({ g: guid(), name: safeVar(name), dataType, val });
+function ensureVar(ctx: Ctx, name: string, dataType: 'num' | 'bool' | 'text', val: string): string | undefined {
+  const own = ctx.project.variables.find((v) => v.name === name);
+  if (own) return ctx.varG.get(own.id);
+  const extra = ctx.extraVars.find((v) => v.name === safeVar(name));
+  if (extra) return extra.g;
+  const g = guid();
+  ctx.extraVars.push({ g, name: safeVar(name), dataType, val });
+  return g;
+}
+
+// A 3D model's web object: the page, the model file and the 3D engine.
+async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null> {
+  const p = b.props as Model3dProps;
+  const threeEngineJs = (await window.__midlineEngineSource?.()) ?? '';
+  if (!p.src || !threeEngineJs) return null;
+  let bytes: Uint8Array;
+  try { bytes = new Uint8Array(await (await fetch(p.src)).arrayBuffer()); } catch { return null; }
+  const ext = p.format ?? (p.fileName?.split('.').pop()?.toLowerCase() as Model3dProps['format']) ?? 'glb';
+  const file = `model.${ext}`;
+  const doneVar = safeVar(model3dDoneVariableName(b.id));
+  const cmdVar = safeVar(model3dCmdVariableName(b.id));
+  if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
+  ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+  // The editor has the engine, so the thumbnail is the model itself.
+  let thumb: string | undefined;
+  try {
+    const engine = getEngine();
+    if (engine) thumb = (await engine.renderPoster({ src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background }, p.startView, Math.max(40, b.w), Math.max(30, b.h))).url;
+  } catch { /* the labelled box will do */ }
+  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar), [file]: bytes, 'three-engine.js': threeEngineJs } };
 }
 const pageShell = (body: string, css: string, js: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${SL_BRIDGE}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
@@ -620,7 +649,7 @@ function webBlockFiles(b: Block): { label: string; files: Record<string, string 
 }
 
 async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Promise<string | null> {
-  const w = webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
+  const w: { label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null = (b.type === 'model3d' ? await model3dFiles(ctx, b) : null) ?? webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
   if (!w) return null;
   const inner = new JSZip();
   for (const [path, data] of Object.entries(w.files)) inner.file(path, data);
@@ -638,8 +667,12 @@ async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Pro
   c.width = Math.max(40, Math.round(b.w)); c.height = Math.max(30, Math.round(b.h));
   const d = c.getContext('2d')!;
   d.fillStyle = '#f4f7f5'; d.fillRect(0, 0, c.width, c.height);
-  d.fillStyle = '#5b6660'; d.font = '600 16px sans-serif'; d.textAlign = 'center'; d.textBaseline = 'middle';
-  d.fillText(w.label, c.width / 2, c.height / 2);
+  const pic = w.thumb ? await new Promise<HTMLImageElement | null>((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = w.thumb!; }) : null;
+  if (pic) d.drawImage(pic, 0, 0, c.width, c.height);
+  else {
+    d.fillStyle = '#5b6660'; d.font = '600 16px sans-serif'; d.textAlign = 'center'; d.textBaseline = 'middle';
+    d.fillText(w.label, c.width / 2, c.height / 2);
+  }
   ctx.looseFiles.set(thumbFile, Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.8).split(',')[1]), (ch) => ch.charCodeAt(0)));
   ctx.slideMedia.add(thumbFile);
   ctx.slideRelIds.set(thumbFile, relId);
@@ -1254,6 +1287,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
         : a.op === 'copy' && from ? `p.GetVar(${nm(from)})` : '';
       if (!expr) return 'a variable change with nothing to do';
       return { action: 'executeJavaScript', js: `var p = GetPlayer();\np.SetVar(${nm(v)}, ${expr});` };
+    }
+    case 'model3d': {
+      // The model's web object watches a text variable for commands.
+      const id = self(a.blockId);
+      const blk = ctx.project.slides.flatMap((sl) => sl.layers.flatMap((l) => flatBlocks(l.blocks))).find((x) => x.id === id);
+      if (!blk || blk.type !== 'model3d') return 'a 3D model action on a deleted model';
+      const g = ensureVar(ctx, model3dCmdVariableName(id), 'text', '');
+      return { action: 'adjustVar', sub: 'spec', other: `varG="${g}" op="ass" varVal1="${xa(model3dCommand(a, blk.props as Model3dProps))}" useVar="false" dblVal="0" boolVal="True"` };
     }
     case 'sendEmail': {
       // Storyline's own "Send email to" action has an XML form nobody has
@@ -2088,6 +2129,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     const vid = ctx.blockVideo.get(b.id);
     if (vid) { out += videoXml(ctx, b, vid, z++); continue; }
+    if (b.type === 'model3d') {
+      const wx = await webObjectXml(ctx, b, z, totalMs);
+      if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); continue; }
+    }
     if (b.type === 'code' || b.type === 'slider' || b.type === 'timer') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, 'code, slider and timer blocks were saved as web objects: they run when the course is published, not in Storyline\'s slide preview'); continue; }

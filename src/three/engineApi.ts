@@ -10,6 +10,9 @@ export type Vec3 = [number, number, number];
 // multiplier where 1 frames the whole model.
 export interface ModelView { yaw: number; pitch: number; zoom: number }
 
+// A point on the model's surface and the way the surface faces there.
+export interface SurfaceHit { position: Vec3; normal: Vec3 }
+
 export interface ModelLook {
   src: string;
   format?: ModelFormat;
@@ -43,6 +46,9 @@ export interface EngineViewer {
   resetModel(): void;
   setHotspots(list: { id: string; position: Vec3 }[]): void;
   pick(clientX: number, clientY: number): Vec3 | null;
+  pickSurface(clientX: number, clientY: number): SurfaceHit | null;
+  setMarker(hit: SurfaceHit | null, kind?: 'hover' | 'active'): void;
+  focusOn(position: Vec3, animate?: boolean): void;
   dispose(): void;
 }
 
@@ -62,7 +68,7 @@ export interface MidlineThreeEngine {
 }
 
 declare global {
-  interface Window { __midlineThree?: MidlineThreeEngine }
+  interface Window { __midlineThree?: MidlineThreeEngine; __midlineEngineSource?: () => Promise<string> }
 }
 
 export function getEngine(): MidlineThreeEngine | null {

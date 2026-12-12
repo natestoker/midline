@@ -16,7 +16,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelView, PosterResult, Vec3 } from './engineApi';
+import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelView, PosterResult, SurfaceHit, Vec3 } from './engineApi';
 
 const FOV = 35;
 // Camera distance that frames a radius-1 sphere, with a little margin.
@@ -301,6 +301,7 @@ export class Viewer implements EngineViewer {
   private canvas: HTMLCanvasElement;
   private opts: EngineViewerOptions;
   private look: ModelLook;
+  private marker: THREE.Group | null = null;
 
   constructor(container: HTMLElement, look: ModelLook, opts: EngineViewerOptions) {
     this.opts = opts;
@@ -405,14 +406,69 @@ export class Viewer implements EngineViewer {
 
   // Point on the model under a client position, in model space, or null.
   pick(clientX: number, clientY: number): Vec3 | null {
+    return this.pickSurface(clientX, clientY)?.position ?? null;
+  }
+
+  // Like pick, plus the surface normal there (model space, unit length), so
+  // the editor can draw a marker lying flat on the surface.
+  pickSurface(clientX: number, clientY: number): SurfaceHit | null {
     if (!this.pivot) return null;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
-    const hit = this.raycaster.intersectObject(this.pivot, true)[0];
+    const hit = this.raycaster.intersectObject(this.pivot, true).find((h) => !this.isMarker(h.object));
     if (!hit) return null;
     const local = this.pivot.worldToLocal(hit.point.clone());
-    return [r3(local.x), r3(local.y), r3(local.z)];
+    let normal: THREE.Vector3;
+    if (hit.face) {
+      normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    } else {
+      normal = this.camera.position.clone().sub(hit.point);
+    }
+    // World direction into pivot space (the pivot only turns, never scales).
+    const inv = this.pivot.getWorldQuaternion(new THREE.Quaternion()).invert();
+    normal.applyQuaternion(inv).normalize();
+    // A face seen from behind (open meshes) still gets a marker facing us.
+    const toCam = this.pivot.worldToLocal(this.camera.position.clone()).sub(local);
+    if (normal.dot(toCam) < 0) normal.negate();
+    return { position: [r3(local.x), r3(local.y), r3(local.z)], normal: [r3(normal.x), r3(normal.y), r3(normal.z)] };
+  }
+
+  // The editor's placing marker: a ring lying on the surface, or null to hide.
+  setMarker(hit: SurfaceHit | null, kind: 'hover' | 'active' = 'hover') {
+    if (!this.pivot) return;
+    if (!hit) { if (this.marker) this.marker.visible = false; return; }
+    if (!this.marker) this.marker = makeMarker();
+    if (this.marker.parent !== this.pivot) this.pivot.add(this.marker);
+    this.marker.visible = true;
+    this.marker.position.set(...hit.position);
+    this.marker.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...hit.normal));
+    const color = kind === 'active' ? 0xffb020 : 0x2f80ed;
+    this.marker.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (m && 'color' in m) m.color.setHex(color);
+    });
+  }
+
+  // Turn the camera so it looks straight at a point on the model, keeping
+  // the zoom. Used by the hotspot editor's "Turn to it".
+  focusOn(position: Vec3, animate = true) {
+    if (!this.pivot) return;
+    const world = this.pivot.localToWorld(new THREE.Vector3(...position));
+    if (world.lengthSq() < 1e-6) return;
+    world.normalize();
+    const cur = viewOf(this.camera);
+    const target: ModelView = {
+      yaw: round1(THREE.MathUtils.radToDeg(Math.atan2(world.x, world.z))),
+      pitch: round1(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(world.y)), -80, 80)),
+      zoom: cur.zoom
+    };
+    this.goToView(target, animate);
+  }
+
+  private isMarker(o: THREE.Object3D): boolean {
+    for (let n: THREE.Object3D | null = o; n; n = n.parent) if (n === this.marker) return true;
+    return false;
   }
 
   dispose() {
@@ -497,3 +553,19 @@ export class Viewer implements EngineViewer {
   }
 }
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
+// A flat ring with a dot in the middle, drawn on top of the model so it is
+// never hidden by the surface it lies on. Sized in model space (radius 1).
+function makeMarker(): THREE.Group {
+  const g = new THREE.Group();
+  const mat = () => new THREE.MeshBasicMaterial({ color: 0x2f80ed, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 40), mat());
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), mat());
+  // A short stick out of the surface shows which way it faces.
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 8), mat());
+  stick.rotation.x = Math.PI / 2;
+  stick.position.z = 0.04;
+  for (const m of [ring, dot, stick]) { m.renderOrder = 999; m.raycast = () => {}; g.add(m); }
+  g.visible = false;
+  return g;
+}

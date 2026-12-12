@@ -141,8 +141,8 @@ The pen tool edits one path at a time. Union, subtract, intersect and exclude ne
 
 ## 3D objects: what's next
 The first part shipped in 0.2.15 (the 3D Model block: formats, lighting, views, hotspots, animation, triggers, keyboard access, and the engine only in courses that use it). Still to do:
-- Save as Storyline as a web object (the published model plus the engine), instead of an outlined box.
 - Triggers on the model's own events: a hotspot opened, a view reached, the animation finished.
+- Keyboard placing in the hotspot editor (today hotspots are placed with a mouse or pen; learners can reach them by keyboard).
 - Show, hide or recolour parts of the model by name (a pump with its casing hidden).
 - Draco and KTX2 compressed files. They need decoder files that would have to travel with the course.
 - glTF files that point at separate .bin and texture files. Today the .gltf must be self-contained; a .glb always is.
