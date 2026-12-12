@@ -33,6 +33,11 @@ eq('a model the author picked is kept', modelOf(gemini('gemini-3.5-flash')), 'ge
 eq('a name copied from Google\'s list loses its models/ prefix', modelOf(gemini('models/gemini-3.5-flash')), 'gemini-3.5-flash');
 eq('a retired model is never sent', modelOf(gemini('gemini-2.5-flash-lite')), 'gemini-3.5-flash-lite');
 eq('nor with the models/ prefix', modelOf(gemini('models/gemini-2.5-flash-lite')), 'gemini-3.5-flash-lite');
+eq('gemini-2.5-pro is retired too', modelOf(gemini('models/gemini-2.5-pro')), 'gemini-3.5-flash-lite');
+eq('so is any dated or preview 2.x name', isRetiredModel('gemini', 'gemini-2.5-pro-preview-06-05'), true);
+eq('and any 1.x name', isRetiredModel('gemini', 'gemini-1.0-pro'), true);
+eq('a 3.x model is not retired', isRetiredModel('gemini', 'gemini-3.8-flash'), false);
+eq('gemma models are left alone', isRetiredModel('gemini', 'gemma-3-27b-it'), false);
 eq('other services still need a model name', modelOf({ provider: 'openai', models: {}, customUrl: '' }), '');
 eq('a gemini name means nothing to other services', isRetiredModel('openrouter', 'gemini-2.5-flash-lite'), false);
 

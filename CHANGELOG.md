@@ -4270,3 +4270,7 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 - **For learners**: "Show a view cube and zoom buttons" under Interaction and motion puts the same cube in the course. It shows the cube only when learners can turn the model, and the zoom buttons only when they can zoom. Reduced motion jumps straight to the view.
 - **Hotspot audio**: each hotspot card has "Audio when clicked". The audio plays when a learner clicks the hotspot and stops when its popup closes or another hotspot opens. A hotspot with no popup plays its audio to the end. The card's summary says "audio".
 - The Storyline web object has the view cube, the zoom buttons and the hotspot audio too.
+
+# 0.2.119-alpha
+
+- AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
