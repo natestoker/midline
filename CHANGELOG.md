@@ -4249,3 +4249,7 @@ AI assistant: Google Gemini works with a fresh key again.
 - Save as Storyline writes curve and freeform paths as Storyline's own curve and freeform paths. Before, they played from a script. You can now see and edit them in Storyline, and a trigger can start them. Checked in a course published from Storyline: every point and curve handle lands where Midline puts it, and Turn to follow the path carries over.
 
 Not checked: a turn path that is itself turned at an angle (none of the sample files have one).
+
+# 0.2.117-alpha
+
+- AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
