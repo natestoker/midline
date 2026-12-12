@@ -3611,14 +3611,21 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .m3d-pin.editable:active { cursor: grabbing; }
 .m3d-pin.picked { outline: 3px solid rgba(var(--accent-rgb), 0.55); outline-offset: 1px; z-index: 3; }
 .m3d-pin.pending { opacity: 0.7; pointer-events: none; }
+/* The edit bar floats just below the selected model, so it never sits under
+   the view cube (top right) and is not cut off on a small model. */
+.m3d-block.m3d-editing { overflow: visible; }
+.m3d-block.m3d-editing > .m3d-poster, .m3d-block.m3d-editing > .m3d-live-host { border-radius: 10px; overflow: hidden; }
 .m3d-edit-bar {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: calc(100% + 12px);
+  right: 0;
   transform-origin: top right;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
+  width: max-content;
   z-index: 4;
 }
 .m3d-edit-btn {

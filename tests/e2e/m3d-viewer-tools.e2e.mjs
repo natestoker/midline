@@ -31,6 +31,17 @@ const propsOf = (page, bid) => page.evaluate((id) => {
   await page.waitForSelector(`.stage-block[data-block-id="${id}"] .m3d-live-host.ready`, { timeout: 8000 });
   check('Turn shows the model live on the slide, with a view cube', await blk.locator('.m3d-navcube').isVisible());
   check('and the hint says how', await blk.getByText('Drag to turn, scroll to zoom').isVisible());
+  const apart = async (b) => {
+    const nav = await b.locator('.m3d-nav').boundingBox();
+    const bar = await b.locator('.m3d-edit-bar').boundingBox();
+    const blkBox = await b.boundingBox();
+    const clear = nav && bar && (nav.y >= bar.y + bar.height || bar.y >= nav.y + nav.height || nav.x >= bar.x + bar.width || bar.x >= nav.x + nav.width);
+    return { clear, inside: bar && bar.width <= Math.max(240, blkBox.width) + 1 && Math.abs(bar.x + bar.width - (blkBox.x + blkBox.width)) < 3, nav, bar };
+  };
+  {
+    const a = await apart(blk);
+    check('the view cube and the edit bar do not overlap', a.clear, JSON.stringify(a));
+  }
   await blk.getByRole('button', { name: 'Look from the right' }).click();
   await page.waitForTimeout(900);
   await blk.getByRole('button', { name: 'Use as start view' }).click();
@@ -47,6 +58,29 @@ const propsOf = (page, bid) => page.evaluate((id) => {
   eq('Escape stops turning', await page.evaluate(() => window.__uiStore.getState().m3dTurning), null);
   check('and the slide shows the still again', (await blk.locator('.m3d-live-host').count()) === 0);
 
+  {
+    // A small model: the bar wraps to the model's width and still clears the cube.
+    const sid = await page.evaluate((s) => window.__forgeStore.getState().addBlock('model3d', (b) => {
+      Object.assign(b.props, { src: s, format: 'glb', alt: 'Small cube', hotspots: [] });
+      b.w = 260; b.h = 200; b.x = 560; b.y = 40;
+    }), src);
+    const sb = page.locator(`.stage-block[data-block-id="${sid}"]`);
+    await page.waitForSelector(`.stage-block[data-block-id="${sid}"] img.m3d-poster`, { timeout: 8000 });
+    await sb.click();
+    await page.waitForTimeout(300);
+    await sb.getByRole('button', { name: 'Turn', exact: true }).click();
+    await page.waitForSelector(`.stage-block[data-block-id="${sid}"] .m3d-navcube`, { timeout: 8000 });
+    const a = await apart(sb);
+    check('on a small model too, and the bar wraps to the model\'s width (240 px at least)', a.clear && a.inside, JSON.stringify(a));
+    await sb.getByRole('button', { name: '+ Add hotspot' }).click();
+    await page.waitForTimeout(300);
+    const b2 = await apart(sb);
+    check('also while adding hotspots', b2.clear, JSON.stringify(b2));
+    await page.keyboard.press('Escape');
+    await page.evaluate((x) => window.__forgeStore.getState().deleteBlock(x), sid);
+    await blk.click();
+    await page.waitForTimeout(200);
+  }
   const panel = page.locator('.sidebar-right');
   await page.waitForSelector('.model-prop-preview .m3d-navcube', { timeout: 8000 });
   check('the inspector preview has the view cube too', await panel.locator('.model-prop-preview .m3d-navcube').isVisible());

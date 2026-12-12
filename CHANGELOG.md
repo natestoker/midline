@@ -4365,3 +4365,9 @@ Turned turn motion paths are checked against Storyline.
 
 - A Storyline turn path that is itself turned (rot 30 and 135 in the test file) comes into Midline on the same points Storyline's published player uses, to within 0.01 px. The import report no longer says such a path "was placed by rule but not checked against Storyline".
 
+# 0.2.130-alpha
+
+3D models: the edit bar no longer sits under the view cube.
+
+- With a 3D model selected on the slide, its edit bar (Turn, + Add hotspot, Large view, Use as start view, Save view) now floats just below the model instead of along its top edge, where the view cube covered its right end while turning or adding hotspots.
+- On a small model the bar wraps to the model's width (240 px at least) instead of being cut off on the left.
