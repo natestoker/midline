@@ -4371,3 +4371,14 @@ Turned turn motion paths are checked against Storyline.
 
 - With a 3D model selected on the slide, its edit bar (Turn, + Add hotspot, Large view, Use as start view, Save view) now floats just below the model instead of along its top edge, where the view cube covered its right end while turning or adding hotspots.
 - On a small model the bar wraps to the model's width (240 px at least) instead of being cut off on the left.
+
+# 0.2.132-alpha
+
+Characters: a color per part, a credit link, and an easy way back into the builder.
+
+- **A color per part.** An Open Peeps character now has its own Skin, Hair, Facial hair and Glasses colors as well as Lines and Clothes and hands. Doctors also get Scrubs, Scrubs top and Coat and mask. A color only shows up when it would change something: no beard, no Facial hair color. Pick them in the Character builder, or change them any time in the new Character section of the inspector, which opens when you select a character. The picture is redrawn with the new colors, so the canvas, Preview, the published course and Save as Storyline all show them.
+- **What cannot be split.** Open Peeps draws each body as one fill shape and one ink shape, so the shirt, pants, shoes and hands share the Clothes and hands color, and dark clothes (the B half of the A and B outfits) follow Lines. The inspector says so.
+- **Older characters look the same.** Skin follows Clothes and hands, Hair follows Lines, Facial hair follows Hair and Glasses follow Lines until you pick something else. Reset colors goes back to the defaults.
+- **Back into the builder.** Double-click a character on the slide, or use Edit character in its Character section, to change its body, face, hair or colors. Double-clicking any other picture still replaces it with a file.
+- **Credit link.** The Character builder and the Character section credit Open Peeps by Pablo Stanley with a link to openpeeps.com, for anyone who wants to support the artist. Open Peeps is CC0, so nothing is added to the published course; the picture's Credit line is filled in as before.
+- The 3D model and pin color labels and the States hint now say "color".

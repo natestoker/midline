@@ -1,7 +1,7 @@
-// Character builder (Insert > Image > Character, or Edit character on a
-// picture made here). Mix and match a body, face, hair, facial hair and
-// glasses from a character generator (Open Peeps built in), pick the line
-// and fill colors, then place it as a picture. The picture remembers its
+// Character builder (Insert > Image > Character, Edit character on a
+// picture made here, or a double-click on one). Mix and match a body, face,
+// hair, facial hair and glasses from a character generator (Open Peeps built
+// in), pick a color per part, then place it as a picture. The picture remembers its
 // parts in ImageProps.character so it can be changed later.
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from './Modal';
@@ -9,9 +9,10 @@ import { useUiStore } from '../state/uiStore';
 import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import type { Block, ImageProps } from '../schema/types';
 import {
-  characterGenerators, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
+  characterColor, characterColorsFor, characterGenerators, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
   type CharacterChoice, type CharacterGenerator
 } from './characters/generators';
+import { CharacterCredit } from './CharacterSection';
 import { placeSize } from './mediaLibrary';
 
 export function CharacterDialog() {
@@ -124,19 +125,24 @@ function Inner({ editing }: { editing: boolean }) {
             <button type="button" className="btn" onClick={() => setChoice(gen.random())}>Random</button>
             <label className="char-check"><input type="checkbox" checked={!!choice.flip} onChange={(e) => set((c) => { c.flip = e.target.checked || undefined; })} /> Mirror</label>
           </div>
-          {gen.colors.map((col) => (
-            <fieldset key={col.id} className="char-colors">
-              <legend>{col.label}</legend>
-              {col.swatches.map((sw) => (
-                <button key={sw} type="button" className={`char-swatch${choice.colors[col.id] === sw ? ' on' : ''}`} style={{ background: sw }}
-                  aria-label={`${col.label} ${sw}`} aria-pressed={choice.colors[col.id] === sw}
-                  onClick={() => set((c) => { c.colors[col.id] = sw; })} />
-              ))}
-              <input type="color" aria-label={`${col.label}, any color`} value={choice.colors[col.id] ?? '#000000'}
-                onChange={(e) => set((c) => { c.colors[col.id] = e.target.value; })} />
-            </fieldset>
-          ))}
-          <p className="media-note">{gen.credit}. Free to use, no credit needed.</p>
+          <div className="char-color-list">
+          {characterColorsFor(gen, choice).map((col) => {
+            const value = characterColor(gen, choice, col.id);
+            return (
+              <fieldset key={col.id} className="char-colors">
+                <legend>{col.label}</legend>
+                {col.swatches.map((sw) => (
+                  <button key={sw} type="button" className={`char-swatch${value === sw ? ' on' : ''}`} style={{ background: sw }}
+                    aria-label={`${col.label} ${sw}`} aria-pressed={value === sw}
+                    onClick={() => set((c) => { c.colors[col.id] = sw; })} />
+                ))}
+                <input type="color" aria-label={`${col.label}, any color`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'}
+                  onChange={(e) => set((c) => { c.colors[col.id] = e.target.value; })} />
+              </fieldset>
+            );
+          })}
+          </div>
+          <CharacterCredit gen={gen} />
         </div>
         <div className="char-main">
           {gens.length > 1 && (

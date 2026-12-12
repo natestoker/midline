@@ -27,6 +27,12 @@ export interface CharacterColor {
   id: string;       // key in CharacterChoice.colors
   label: string;
   swatches: string[];
+  // When the choice has no value for this color: follow another color (its
+  // id) or use a fixed color. Characters saved before a color existed keep
+  // their old look this way.
+  fallback?: string;
+  // Hidden when it would change nothing (no beard, a body without scrubs).
+  applies?: (choice: CharacterChoice) => boolean;
 }
 
 export interface CharacterChoice {
@@ -39,12 +45,38 @@ export interface CharacterGenerator {
   id: string;
   name: string;
   credit: string;   // written on the picture's Credit line
+  creditUrl?: string; // the artist's page, linked wherever an author picks a character
   slots: CharacterSlot[];
   colors: CharacterColor[];
   defaults(): CharacterChoice;
   random(rand?: () => number): CharacterChoice;
   // The character's markup, without an outer <svg> element.
   render(choice: CharacterChoice): string;
+}
+
+// The color a choice uses for one of the generator's colors, following
+// fallbacks when the choice leaves it unset.
+export function characterColor(gen: Pick<CharacterGenerator, 'colors'>, choice: CharacterChoice, id: string, seen: string[] = []): string {
+  const v = choice.colors[id];
+  if (v) return v;
+  const fb = gen.colors.find((c) => c.id === id)?.fallback;
+  if (!fb || seen.includes(id)) return '';
+  if (fb.startsWith('#')) return fb;
+  return characterColor(gen, choice, fb, [...seen, id]);
+}
+
+// The colors an author can change for this choice.
+export function characterColorsFor(gen: CharacterGenerator, choice: CharacterChoice): CharacterColor[] {
+  return gen.colors.filter((c) => !c.applies || c.applies(choice));
+}
+
+// The finished picture for a choice: its markup, a viewBox that fits it and
+// the SVG data URL a picture block shows (editor, player, publish and the
+// PNG written into a .story all come from this URL).
+export function characterPicture(gen: CharacterGenerator, choice: CharacterChoice): { markup: string; view: string; src: string } {
+  const markup = gen.render(choice);
+  const view = fitViewBox(markup, '0 0 850 1200');
+  return { markup, view, src: svgDataUrl(svgDocument(markup, view, choice.flip)) };
 }
 
 const registry = new Map<string, () => Promise<CharacterGenerator>>();

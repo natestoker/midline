@@ -1,7 +1,7 @@
 // Open Peeps (openpeeps.com) by Pablo Stanley, released under CC0. The part
 // data is built from the react-peeps package by scripts/build-open-peeps.mjs.
 import parts from './openPeepsParts.json';
-import type { CharacterChoice, CharacterGenerator, CharacterOption } from './generators';
+import { characterColor, type CharacterGenerator, type CharacterOption } from './generators';
 
 type Parts = {
   pose: Record<'standing' | 'sitting' | 'bust', Record<string, string>>;
@@ -42,8 +42,20 @@ const KIND_VIEW: Record<string, string> = {
 };
 const HEAD_VIEW = '130 -80 680 780';
 
-const fill = (svg: string, c: CharacterChoice) =>
-  svg.split('{S}').join(c.colors.line || '#1b1b1b').split('{B}').join(c.colors.fill || '#ffffff');
+// Each part's drawing has two placeholder colors, {S} (its ink: outlines
+// and solid dark areas) and {B} (its fill), plus a few fixed colors on the
+// medical outfits. Every part is a separate layer, so each can take its own
+// colors; within one part the art is flat (one fill shape, one ink shape).
+const paint = (svg: string, map: Record<string, string>) => {
+  let out = svg;
+  for (const [from, to] of Object.entries(map)) out = out.split(from).join(to);
+  return out;
+};
+// The fixed colors Open Peeps uses on the medical outfits and caps.
+export const SCRUBS = '#8FA7DF';
+export const SCRUBS_TOP = '#9FD8E5';
+export const WHITES = '#FFFFFF';
+const fixed = (hex: string) => `fill="${hex}"`;
 
 function poseMarkup(id: string): string {
   const [kind, name] = id.split('/') as [keyof Parts['pose'], string];
@@ -52,6 +64,12 @@ function poseMarkup(id: string): string {
 
 export const LINE_SWATCHES = ['#1b1b1b', '#3b2a20', '#1f2f5c', '#4a1f4f', '#0f5246', '#7a1f1f'];
 export const FILL_SWATCHES = ['#ffffff', '#f6dcc0', '#d9a273', '#8d5a3b', '#fde68a', '#bfdbfe', '#fbcfe8', '#bbf7d0'];
+export const SKIN_SWATCHES = ['#ffffff', '#f6dcc0', '#e8b98f', '#d9a273', '#a86f48', '#8d5a3b', '#5c3a24'];
+export const HAIR_SWATCHES = ['#1b1b1b', '#3b2a20', '#6b4423', '#a0522d', '#d4a24c', '#e8d39a', '#9ca3af', '#b91c1c'];
+export const SCRUBS_SWATCHES = [SCRUBS.toLowerCase(), SCRUBS_TOP.toLowerCase(), '#86efac', '#c4b5fd', '#fda4af', '#1f2f5c'];
+export const WHITES_SWATCHES = ['#ffffff', '#e5e7eb', '#bfdbfe', '#fef3c7'];
+
+const has = (svg: string | undefined, hex: string) => Boolean(svg && svg.includes(fixed(hex)));
 
 const pick = <T,>(list: T[], rand: () => number) => list[Math.floor(rand() * list.length) % list.length];
 
@@ -59,6 +77,7 @@ export const openPeeps: CharacterGenerator = {
   id: 'openPeeps',
   name: 'Open Peeps',
   credit: 'Open Peeps by Pablo Stanley (openpeeps.com), CC0',
+  creditUrl: 'https://www.openpeeps.com',
   slots: [
     { id: 'pose', label: 'Body', options: poseOptions, thumbView: (_c, o) => KIND_VIEW[o.split('/')[0]] ?? KIND_VIEW.standing },
     { id: 'face', label: 'Face', options: opts(P.face), thumbView: () => HEAD_VIEW, thumbHide: ['pose'] },
@@ -66,9 +85,18 @@ export const openPeeps: CharacterGenerator = {
     { id: 'facialHair', label: 'Facial hair', options: opts(P.facialHair, true), thumbView: () => HEAD_VIEW, thumbHide: ['pose'] },
     { id: 'accessory', label: 'Glasses', options: opts(P.accessories, true), thumbView: () => HEAD_VIEW, thumbHide: ['pose'] }
   ],
+  // Colors left unset follow their fallback, so characters saved before a
+  // color existed (only Lines and Fill) look the same as they did.
   colors: [
-    { id: 'line', label: 'Lines', swatches: LINE_SWATCHES },
-    { id: 'fill', label: 'Fill', swatches: FILL_SWATCHES }
+    { id: 'line', label: 'Lines', swatches: LINE_SWATCHES, fallback: '#1b1b1b' },
+    { id: 'fill', label: 'Clothes and hands', swatches: FILL_SWATCHES, fallback: '#ffffff' },
+    { id: 'skin', label: 'Skin', swatches: SKIN_SWATCHES, fallback: 'fill' },
+    { id: 'hair', label: 'Hair', swatches: HAIR_SWATCHES, fallback: 'line' },
+    { id: 'facialHair', label: 'Facial hair', swatches: HAIR_SWATCHES, fallback: 'hair', applies: (c) => Boolean(c.parts.facialHair) && c.parts.facialHair !== 'None' },
+    { id: 'glasses', label: 'Glasses', swatches: LINE_SWATCHES, fallback: 'line', applies: (c) => Boolean(c.parts.accessory) && c.parts.accessory !== 'None' },
+    { id: 'scrubs', label: 'Scrubs', swatches: SCRUBS_SWATCHES, fallback: SCRUBS.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), SCRUBS) || has(P.hair[c.parts.hair], SCRUBS) },
+    { id: 'scrubsTop', label: 'Scrubs top', swatches: SCRUBS_SWATCHES, fallback: SCRUBS_TOP.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), SCRUBS_TOP) },
+    { id: 'whites', label: 'Coat and mask', swatches: WHITES_SWATCHES, fallback: WHITES.toLowerCase(), applies: (c) => has(poseMarkup(c.parts.pose), WHITES) || has(P.hair[c.parts.hair], WHITES) }
   ],
   defaults: () => ({
     parts: { pose: 'standing/ShirtWB', face: 'Smile', hair: 'Short', facialHair: 'None', accessory: 'None' },
@@ -84,16 +112,25 @@ export const openPeeps: CharacterGenerator = {
         facialHair: rand() < 0.7 ? 'None' : pick(Object.keys(P.facialHair), rand),
         accessory: rand() < 0.7 ? 'None' : pick(Object.keys(P.accessories), rand)
       },
-      colors: { line: LINE_SWATCHES[0], fill: pick(FILL_SWATCHES, rand) }
+      colors: {
+        line: LINE_SWATCHES[0],
+        fill: pick(FILL_SWATCHES, rand),
+        skin: pick(SKIN_SWATCHES, rand),
+        // About half keep the classic ink-colored hair.
+        hair: rand() < 0.5 ? LINE_SWATCHES[0] : pick(HAIR_SWATCHES, rand)
+      }
     };
   },
   render(c) {
     const p = c.parts;
+    const col = (id: string) => characterColor(openPeeps, c, id);
+    const outfit = { [fixed(SCRUBS)]: fixed(col('scrubs')), [fixed(SCRUBS_TOP)]: fixed(col('scrubsTop')), [fixed(WHITES)]: fixed(col('whites')) };
     const head =
-      `<g>${P.hair[p.hair] ?? ''}</g>` +
-      `<g transform="translate(159 186)">${P.face[p.face] ?? ''}</g>` +
-      `<g transform="translate(123 338)">${P.facialHair[p.facialHair] ?? ''}</g>` +
-      `<g transform="translate(47 241)">${P.accessories[p.accessory] ?? ''}</g>`;
-    return fill(`<g>${poseMarkup(p.pose)}<g transform="translate(225 0)">${head}</g></g>`, c);
+      `<g data-part="hair">${paint(P.hair[p.hair] ?? '', { '{S}': col('hair'), '{B}': col('skin'), ...outfit })}</g>` +
+      `<g data-part="face" transform="translate(159 186)">${paint(P.face[p.face] ?? '', { '{S}': col('line'), '{B}': col('skin') })}</g>` +
+      `<g data-part="facialHair" transform="translate(123 338)">${paint(P.facialHair[p.facialHair] ?? '', { '{S}': col('facialHair'), '{B}': col('skin') })}</g>` +
+      `<g data-part="glasses" transform="translate(47 241)">${paint(P.accessories[p.accessory] ?? '', { '{S}': col('glasses'), '{B}': col('skin') })}</g>`;
+    const body = paint(poseMarkup(p.pose), { '{S}': col('line'), '{B}': col('fill'), ...outfit });
+    return `<g><g data-part="body">${body}</g><g transform="translate(225 0)">${head}</g></g>`;
   }
 };
