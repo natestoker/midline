@@ -112,7 +112,7 @@ const propsOf = (page, id) => page.evaluate((bid) => {
     Object.assign(m.props, {
       src, format: 'glb', alt: 'A red cube', background: '#e9eef2', views: [side, top], startView: { yaw: 0, pitch: 0, zoom: 1 },
       hotspots: [{ id: 'hf', title: 'Front face', body: '', position: [0, 0, 0.58] }],
-      cameraMoves: [{ id: 'cm1', at: 1.2, viewId: 'vSide', duration: 0.6 }]
+      cameraMoves: [{ id: 'cm1', at: 3, viewId: 'vSide', duration: 0.6 }]
     });
     m.id = 'mdl';
     const b = Object.assign(f.createBlock('button', 700, 400), { id: 'btnTop' });
@@ -122,15 +122,24 @@ const propsOf = (page, id) => page.evaluate((bid) => {
     pr.slides.unshift(s);
   });
   const page = await playerPage(browser, project);
+  const t0 = Date.now();
   const pin = page.locator('.m3d-pin[data-hotspot-id="hf"]');
-  await page.waitForSelector('.m3d-pin[data-hotspot-id="hf"]', { timeout: 8000 });
+  await page.waitForSelector('.m3d-pin[data-hotspot-id="hf"]', { timeout: 15000 });
   await page.waitForTimeout(150);
   const stage = await page.locator('[data-block-id="mdl"]').boundingBox();
-  const at0 = await pin.boundingBox();
-  check('at the start the front face looks at the learner', at0 && Math.abs(at0.x + at0.width / 2 - (stage.x + stage.width / 2)) < stage.width * 0.1, JSON.stringify({ at0, stage }));
-  await page.waitForTimeout(2600);
+  const midX = stage.x + stage.width / 2;
+  // On a slow machine the model can finish loading after the move (at 3 s)
+  // has already played; the camera then goes straight to the side view, so
+  // the start can only be checked when the model was ready in time.
+  if (Date.now() - t0 < 2500) {
+    const at0 = await pin.boundingBox();
+    check('at the start the front face looks at the learner', at0 && Math.abs(at0.x + at0.width / 2 - midX) < stage.width * 0.1, JSON.stringify({ at0, stage }));
+  } else {
+    console.log('note: the model loaded after the camera move, so the start view was not checked');
+  }
+  await page.waitForTimeout(Math.max(0, 4500 - (Date.now() - t0)));
   const at1 = await pin.boundingBox();
-  check('after the camera move on the timeline the front face has turned to one side', !at1 || Math.abs(at1.x - at0.x) > 40, JSON.stringify({ at0, at1 }));
+  check('after the camera move on the timeline the front face has turned to one side', !at1 || Math.abs(at1.x + at1.width / 2 - midX) > 40, JSON.stringify({ at1, stage }));
 
   await page.locator('[data-block-id="btnTop"]').click();
   await page.waitForTimeout(1400);

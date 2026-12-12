@@ -1855,6 +1855,9 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     if (mine && quiz.hasAttribute('passScore')) ctx.quizPass.set(mine.id, num(quiz, 'passScore', 80));
     if (ctx.passScore === null && quiz.hasAttribute('passScore')) ctx.passScore = num(quiz, 'passScore', 80);
   }
+  // Storyline cuts the score percent to two decimals unless "round score up"
+  // is on (read from its player, Dec 2026). Midline rounds unless told not to.
+  const exactScore = quizEls.length > 0 && quizEls[0].getAttribute('roundUpScorePercent') === 'false';
   const points = num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10);
 
   // Media: checksum -> file, then asset id -> checksum. Older Storyline
@@ -2182,7 +2185,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.
-      completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
+      completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}), ...(exactScore ? { exactScore: true } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
       fonts: [...ctx.fonts]
     },
     warnings

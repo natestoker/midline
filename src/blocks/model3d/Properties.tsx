@@ -202,6 +202,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       {(props.allowOrbit || props.allowZoom) && (
         <CheckboxInput label="Show a view cube and zoom buttons" checked={props.showNavCube ?? false} onChange={(v) => set((p) => { if (v) p.showNavCube = true; else delete p.showNavCube; })} />
       )}
+      <CheckboxInput label="Learner can open a large view" checked={props.allowLargeView ?? false} onChange={(v) => set((p) => { if (v) p.allowLargeView = true; else delete p.allowLargeView; })} />
       <CheckboxInput label="Turn slowly on its own" checked={props.autoRotate} onChange={(v) => set((p) => { p.autoRotate = v; })} />
       {props.autoRotate && (
         <Field label="Turn speed (degrees per second)">

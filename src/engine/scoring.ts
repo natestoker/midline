@@ -78,6 +78,14 @@ export function quizPassingScore(project: Project, quiz: Quiz | undefined): numb
   return typeof n === 'number' && isFinite(n) ? Math.max(0, Math.min(100, n)) : DEFAULT_PASSING_SCORE;
 }
 
+// The score percent for points out of max, as Storyline's player works it
+// out: rounded to a whole percent, or with exactScore cut (not rounded) to
+// two decimals, Math.floor(100 * percent) / 100.
+export function scorePercentOf(project: Project, points: number, max: number): number {
+  const pct = max > 0 ? (points / max) * 100 : 0;
+  return project.completion?.exactScore ? Math.floor(100 * pct) / 100 : Math.round(pct);
+}
+
 export function passingScoreOf(project: Project): number {
   const quiz = reportedQuiz(project);
   if (quiz) return quizPassingScore(project, quiz);
