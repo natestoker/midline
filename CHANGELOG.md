@@ -4312,3 +4312,12 @@ Save as Storyline keeps triggers on 3D model hotspots.
 - The web object now writes the id of each hotspot clicked to a text variable, m3d_<model>_hotspot (blank first, so a second click on the same hotspot counts too). Each hotspot trigger is saved as a slide trigger that runs when that variable changes and holds that hotspot's id, with the trigger's own conditions added.
 - A hotspot trigger with "or" conditions is still left out, with a warning, since Storyline can't combine it with the hotspot test.
 
+
+# 0.2.124-alpha
+
+Save as Storyline keeps camera moves on a 3D model's timeline.
+
+- Camera moves were left out with a warning to rebuild them by hand. Each one is now a "when the timeline reaches" trigger at the move's time, which sends view:<name> to the model's web object through its command variable, the same way a button's camera trigger already did.
+- The web object turns at its own speed, so a move's length isn't kept.
+- Camera moves on a model on a layer are still left out, with a warning.
+

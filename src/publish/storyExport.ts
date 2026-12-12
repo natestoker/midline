@@ -599,7 +599,6 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
   ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
   const hsVar = safeVar(model3dHotspotVariableName(b.id));
-  if (p.cameraMoves?.length) warn(ctx, 'camera moves on a 3D model\'s timeline were left out; in Storyline, add "when the timeline reaches" triggers that move the camera');
   if (p.allowLargeView) warn(ctx, 'the large view button on a 3D model was left out; Storyline shows the model at the size of its web object');
   // The editor has the engine, so the thumbnail is the model itself.
   let thumb: string | undefined;
@@ -2284,11 +2283,28 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   ctx.cueNum = new Map(); ctx.pathG = new Map(); ctx.emphG = new Map();
   const markers: { id: number; ms: number; name: string }[] = [];
   const marker = (ms: number, name: string) => { const mk = { id: markers.length + 1, ms, name }; markers.push(mk); return mk; };
+  let autoMoves = '';
   for (const c of slide.timeline?.cues ?? []) ctx.cueNum.set(c.id, marker(Math.max(0, Math.round(c.time * 1000)), c.name || `Cue Point ${markers.length + 1}`));
   // Motion: a straight path is an object next to its shape. One that runs on
   // the clock (not on a trigger) gets a trigger at its start time.
-  let autoMoves = '';
   const autoBlockMoves = new Map<string, string>();
+  // Camera moves on a 3D model's timeline (base layer only): a "when the
+  // timeline reaches" trigger writes view:<name> to the model's command
+  // variable, which its web object runs. The web object turns at its own
+  // speed, so a move's length is not kept.
+  for (const b of flatBlocks(slide.layers[0]?.blocks ?? [])) {
+    if (b.type !== 'model3d' || !ctx.blockG.get(b.id)) continue;
+    const mp = b.props as Model3dProps;
+    if (!mp.cameraMoves?.length) continue;
+    const cmdG = ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+    for (const mv of [...mp.cameraMoves].sort((x, y) => x.at - y.at)) {
+      const view = mp.views.find((v) => v.id === mv.viewId);
+      const at = Math.max(0, Math.round(mv.at * 1000));
+      const mk = markers.find((k) => k.ms === at) ?? marker(at, `Camera ${n(at / 1000)} s`);
+      autoMoves += trigXml(g, { name: `Turn ${b.name?.trim() || '3D model'} to ${view?.name ?? 'the start view'}`, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="${xa(view ? `view:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`, time: mk.ms / 1000, cue: String(mk.id) });
+    }
+  }
+  for (const l of slide.layers.slice(1)) if (flatBlocks(l.blocks).some((b) => b.type === 'model3d' && (b.props as Model3dProps).cameraMoves?.length)) warn(ctx, 'camera moves on a 3D model on a layer were left out; in Storyline, add "when the timeline reaches" triggers on the layer');
   const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
   slide.layers.forEach((layer, li) => {
     for (const b of flatBlocks(layer.blocks)) {

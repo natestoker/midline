@@ -234,6 +234,8 @@ async function coverage(page, selector) {
   const withTools = JSON.parse(JSON.stringify(project));
   const wm = withTools.slides[0].layers[0].blocks.find((b) => b.type === 'model3d');
   wm.props.showNavCube = true;
+  // A camera move to the Top view, two seconds into the slide.
+  wm.props.cameraMoves = [{ id: 'cm1', at: 2, viewId: 'vTop', duration: 1.5 }];
   // A click on the second hotspot turns on a variable.
   withTools.variables.push({ id: 'vback', name: 'SawBack', type: 'boolean', defaultValue: false });
   withTools.slides[0].triggers.push({ id: 'thb', event: 'onClick', sourceBlockId: wm.id, hotspotId: 'h2', conditions: [], actions: [{ type: 'setVariable', variableId: 'vback', value: true }] });
@@ -267,6 +269,9 @@ async function coverage(page, selector) {
   check('and no warning says it was left out', !/hotspot was left out/.test(report), report);
   const cmdG = new RegExp(`<var g="([^"]+)"[^>]*name="${cmdVar}"`).exec(story)?.[1];
   check('the Show top button\'s trigger sets the command to view:Top', !!cmdG && new RegExp(`varG="${cmdG}" op="ass" varVal1="view:Top"`).test(slides));
+  const camTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnTimelineEvent"(?:(?!<\/trig>).)*varVal1="view:Top"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
+  check('a camera move becomes a "timeline reaches" trigger that sends view:Top', camTrig.includes(`varG="${cmdG}"`) && /time="PT2S"/.test(camTrig), camTrig.slice(0, 500));
+  check('and the report no longer says camera moves were left out', !/camera moves/.test(report), report);
   const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
   let thumbs = [];
   for (const n of Object.keys(zip.files).filter((f) => /story\/slides\/_rels\/.*\.rels$/.test(f))) {
