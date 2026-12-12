@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { Model3dProps } from '../../schema/types';
 import { model3dDoneVariableName } from '../../schema/factory';
@@ -6,6 +6,7 @@ import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/eng
 import { liveModels, lookOf, prefersReducedMotion } from './shared';
 import { CameraFollower } from './cameraTrack';
 import { pinClass, pinVars, placeBeside } from './pinLook';
+import { ViewCube } from './ViewCube';
 import { PinFace } from './PinFace';
 
 // A live, turnable model. Keyboard: arrows turn, + and - zoom, Home goes back
@@ -125,8 +126,25 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
     return () => cancelAnimationFrame(raf);
   }, [openId, beside]);
 
+  // One hotspot's audio at a time; it stops when its popup closes.
+  // A hotspot with no popup plays its audio to the end.
+  const soundRef = useRef<{ el: HTMLAudioElement; id: string; withPopup: boolean } | null>(null);
+  const stopSound = () => { soundRef.current?.el.pause(); soundRef.current = null; };
+  useEffect(() => stopSound, []);
+  useEffect(() => {
+    const s = soundRef.current;
+    if (s && s.withPopup && s.id !== openId) stopSound();
+  }, [openId]);
+  const getViewer = useCallback(() => viewerRef.current, []);
+
   const open = (id: string) => {
     const h = props.hotspots.find((x) => x.id === id);
+    stopSound();
+    if (h?.audio && (h.popup === false || openId !== id)) {
+      const el = new Audio(h.audio);
+      soundRef.current = { el, id, withPopup: h.popup !== false };
+      el.play().catch(() => undefined);
+    }
     // A hotspot with its popup off only runs its triggers.
     if (h?.popup !== false) setOpenId((cur) => (cur === id ? null : id));
     else setOpenId(null);
@@ -206,6 +224,9 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
           </div>
           {current.body && <p>{current.body}</p>}
         </div>
+      )}
+      {status === 'ready' && props.showNavCube && (props.allowOrbit || props.allowZoom) && (
+        <ViewCube viewer={getViewer} turn={props.allowOrbit} zoom={props.allowZoom} animate={!reduced} />
       )}
       {status === 'ready' && props.showControls && (
         <div className="m3d-tools">

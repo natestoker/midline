@@ -4263,4 +4263,14 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 
 # 0.2.118-alpha
 
+3D models: turn them right on the slide, a view cube with zoom buttons, and audio for each hotspot.
+
+- **Turn**: a new button on a selected 3D model makes it live on the slide. Drag to turn it, scroll to zoom, then "Use as start view" or "Save view" keeps what you see. Escape or Done goes back to the still. "+ Add hotspot" works from there too.
+- **View cube**: while you turn a model on the slide, and in the inspector preview, a small cube in the corner turns with the camera. Click a face to look at the model from that side. Zoom buttons sit under it. Faces seen edge-on are too thin to click, but each face is a button, so the keyboard reaches all six.
+- **For learners**: "Show a view cube and zoom buttons" under Interaction and motion puts the same cube in the course. It shows the cube only when learners can turn the model, and the zoom buttons only when they can zoom. Reduced motion jumps straight to the view.
+- **Hotspot audio**: each hotspot card has "Audio when clicked". The audio plays when a learner clicks the hotspot and stops when its popup closes or another hotspot opens. A hotspot with no popup plays its audio to the end. The card's summary says "audio".
+- The Storyline web object has the view cube, the zoom buttons and the hotspot audio too.
+
+# 0.2.119-alpha
+
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
