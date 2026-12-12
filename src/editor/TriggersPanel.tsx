@@ -467,6 +467,10 @@ export function TriggersPanel() {
     if (EVENTS[t.event].scope === 'slide') return { name: 'This slide', icon: 'presentation', bad: false };
     if (!t.sourceBlockId) return { name: 'choose block…', icon: 'box', bad: true };
     const b = blockById(t.sourceBlockId);
+    if (b && t.hotspotId) {
+      const hs = b.type === 'model3d' ? (b.props as Model3dProps).hotspots.find((h) => h.id === t.hotspotId) : undefined;
+      return hs ? { name: `Hotspot "${hs.title}" on ${blockLabel(b)}`, icon: 'map-pin', bad: false } : { name: `deleted hotspot on ${blockLabel(b)}`, icon: 'triangle-alert', bad: true };
+    }
     return b ? { name: blockLabel(b), icon: blockIcon(b.type), bad: false } : { name: 'deleted block', icon: 'triangle-alert', bad: true };
   };
 
@@ -639,14 +643,25 @@ export function TriggersPanel() {
               if (EVENTS[x.event].scope !== 'slide') { x.event = 'onSlideLoad'; x.sourceBlockId = undefined; }
             })
           },
-          ...blocks.map(({ block, layerName }) => ({
+          ...blocks.flatMap(({ block, layerName }) => [{
             label: `${blockLabel(block)} (${layerName})`, icon: blockIcon(block.type),
-            selected: EVENTS[t.event].scope === 'block' && t.sourceBlockId === block.id,
+            selected: EVENTS[t.event].scope === 'block' && t.sourceBlockId === block.id && !t.hotspotId,
             pick: () => edit(t.id, (x) => {
               if (EVENTS[x.event].scope !== 'block') { x.event = 'onClick'; x.key = undefined; x.cueId = undefined; x.watchVariableId = undefined; }
               x.sourceBlockId = block.id;
+              x.hotspotId = undefined;
             })
-          }))
+          },
+          // A 3D model's hotspots are sources of their own (clicks only).
+          ...(block.type === 'model3d' ? (block.props as Model3dProps).hotspots : []).map((h) => ({
+            label: `Hotspot "${h.title}" on ${blockLabel(block)}`, icon: 'map-pin',
+            selected: t.sourceBlockId === block.id && t.hotspotId === h.id,
+            pick: () => edit(t.id, (x) => {
+              x.event = 'onClick'; x.key = undefined; x.cueId = undefined; x.watchVariableId = undefined;
+              x.sourceBlockId = block.id;
+              x.hotspotId = h.id;
+            })
+          }))])
         ];
         return list('Choose source', opts);
       }
@@ -656,6 +671,7 @@ export function TriggersPanel() {
           label: EVENTS[k].label, icon: EVENTS[k].icon, selected: t.event === k,
           pick: () => edit(t.id, (x) => {
             x.event = k;
+            if (k !== 'onClick') x.hotspotId = undefined;
             if (k === 'onKeyPress') x.key = x.key ?? 'Enter'; else x.key = undefined;
             if (k !== 'onCuePoint') x.cueId = undefined;
             if (k === 'onCuePoint') x.cueId = x.cueId ?? slide.timeline?.cues?.[0]?.id;

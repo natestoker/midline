@@ -5,6 +5,7 @@ import { Scaled } from '../shared/Scaled';
 import type { Block, Layer, ShapeProps } from '../schema/types';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
+import { deleteHotspot } from '../blocks/model3d/edit';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
 import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters';
@@ -647,6 +648,14 @@ export function EditorCanvas() {
         if (e.key === 'v') { e.preventDefault(); store.pasteBlocks(); return; }
         if (e.key === 'd') { e.preventDefault(); store.duplicateBlocks(); return; }
         if (e.key === 'g') { e.preventDefault(); if (e.shiftKey) store.ungroupBlocks(); else store.groupBlocks(); return; }
+      }
+
+      // 3D model hotspots: Escape leaves add-hotspot mode; Delete removes
+      // the picked hotspot rather than the whole model.
+      const ui = useUiStore.getState();
+      if (e.key === 'Escape' && ui.m3dPlacing) { ui.setM3dPlacing(null); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && ui.m3dHotspotId && store.selection.blockId) {
+        if (deleteHotspot(store.selection.blockId, ui.m3dHotspotId)) { e.preventDefault(); ui.setM3dHotspotId(null); return; }
       }
 
       // Arrows/Delete act on the WHOLE selection, not just the primary block.

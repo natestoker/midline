@@ -5,11 +5,12 @@ import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BASE, axeViolations, check, eq, finish, launch, demoProject, playerPage, editorPage } from './harness.mjs';
 import { cubeDataUrl } from './glbCube.mjs';
 
-const root = resolve(new URL('../..', import.meta.url).pathname);
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const require = createRequire(import.meta.url);
 const browser = await launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
@@ -200,7 +201,10 @@ async function coverage(page, selector) {
   if (await preview.count()) {
     await page.waitForSelector('[data-testid="m3d-prop-preview"] canvas', { timeout: 8000 });
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: '+ Hotspot' }).click();
+    // Add mode from the inspector; the preview takes clicks too (it reaches the back of the model).
+    await page.locator('.sidebar-right').getByRole('button', { name: '+ Add hotspot' }).click();
+    await preview.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
     const pb = await preview.boundingBox();
     await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2);
     await page.waitForTimeout(300);
@@ -209,7 +213,7 @@ async function coverage(page, selector) {
       for (const s of st.project.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === bid) return b.props.hotspots;
       return null;
     }, id);
-    check('clicking the model in Format places a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
+    check('in add mode, clicking the model preview places a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
   } else {
     check('the Format panel shows a live model preview', false, 'no preview element (is the block selected and Format open?)');
   }

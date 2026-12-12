@@ -125,6 +125,25 @@ function MenuBtn({ icon, label, items }: { icon: string; label: string; items: {
 
 export function RibbonInsert() {
   const addBlock = useProjectStore((s) => s.addBlock);
+  // With a 3D model selected, Hotspot means a pin on the model, not a flat
+  // click area dropped on top of it.
+  const insertHotspot = () => {
+    const st = useProjectStore.getState();
+    const id = st.selection.blockId;
+    const slide = st.project.slides.find((s) => s.id === st.selection.slideId);
+    const sel = id ? slide?.layers.flatMap((l) => l.blocks).find((b) => b.id === id) : undefined;
+    if (sel?.type === 'model3d' && (sel.props as { src?: string }).src) {
+      const ui = useUiStore.getState();
+      ui.setM3dPlacing(sel.id);
+      ui.setRightTab('inspect');
+      ui.setToast({
+        message: 'Click the 3D model to add a hotspot on it.',
+        action: { label: 'Add a flat hotspot instead', run: () => { useUiStore.getState().setM3dPlacing(null); addBlock('hotspot'); } }
+      });
+      return;
+    }
+    addBlock('hotspot');
+  };
   const svgInput = useRef<HTMLInputElement>(null);
   // The shelf clips overflow (overflow-x: auto), so the popover renders with
   // position: fixed at the button's screen position instead of absolute.
@@ -272,7 +291,7 @@ export function RibbonInsert() {
         <div className="ribbon-items">
           <div className="rbn-grid4">
             <MBtn icon="button" label="Button" onClick={() => addBlock('button')} />
-            <MBtn icon="hotspot" label="Hotspot" onClick={() => addBlock('hotspot')} />
+            <MBtn icon="hotspot" label="Hotspot" onClick={insertHotspot} />
             <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
             <MBtn icon="trueFalse" label="True/False" onClick={() => addBlock('multipleChoice', makeTrueFalse)} />
             <MBtn icon="matching" label="Match" onClick={() => addBlock('matching')} />
