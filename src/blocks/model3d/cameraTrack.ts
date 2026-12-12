@@ -10,7 +10,7 @@ export function sortedMoves(p: Model3dProps): Model3dCameraMove[] {
 // The view a move goes to. viewId '' (or a deleted view) = the start view.
 export function moveTarget(p: Model3dProps, m: Model3dCameraMove): Model3dView {
   const v = p.views.find((x) => x.id === m.viewId);
-  return v ? { yaw: v.yaw, pitch: v.pitch, zoom: v.zoom } : p.startView;
+  return v ? { yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, ...(v.target ? { target: v.target } : {}) } : p.startView;
 }
 
 // Same easing and shortest-way-round turn as the viewer's own view tween.
@@ -19,11 +19,18 @@ export function easeOut(k: number): number {
 }
 export function lerpView(from: Model3dView, to: Model3dView, e: number): Model3dView {
   const dy = ((((to.yaw - from.yaw) % 360) + 540) % 360) - 180;
-  return {
+  const view: Model3dView = {
     yaw: from.yaw + dy * e,
     pitch: from.pitch + (to.pitch - from.pitch) * e,
     zoom: from.zoom + (to.zoom - from.zoom) * e
   };
+  // The focus point slides across too (absent = the centre).
+  if (from.target || to.target) {
+    const a = from.target ?? [0, 0, 0];
+    const b = to.target ?? [0, 0, 0];
+    view.target = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+  }
+  return view;
 }
 
 // Where the camera is at time t if nobody touched it: the start view, then

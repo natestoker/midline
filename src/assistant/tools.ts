@@ -1,5 +1,5 @@
 import type {
-  Action, ActionType, Block, BlockType, Layer, Model3dHotspot, Model3dNamedView, Model3dProps, Project, Slide, Trigger, TriggerEvent, Variable, VariableValue
+  Action, ActionType, Block, BlockType, Layer, Model3dHotspot, Model3dNamedView, Model3dProps, Model3dView, Project, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
 import {
   blockResultVariable, cloneSlideFresh, createBlock, createLayer, createSlide, DEFAULT_BLOCK_SIZE, defaultProps, uid
@@ -76,7 +76,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
   resetBlock: 'blockId',
   pulseBlock: 'blockId, emphasis (pulse, bounce, shake, float)',
   playMotion: 'blockId',
-  model3d: 'blockId (a 3D model block), op (goToView, rotate, playAnimation, pauseAnimation, autoRotateOn, autoRotateOff, reset), viewId? (for goToView; left out = start view), degrees? (for rotate), clip?',
+  model3d: 'blockId (a 3D model block), op (goToView, rotate, playAnimation, pauseAnimation, autoRotateOn, autoRotateOff, reset), viewId? (for goToView; left out = start view; how close it comes is the view\'s zoom), degrees? (for rotate), clip?',
   goToSlide: 'slideId',
   goToScene: 'sceneId',
   nextSlide: '',
@@ -264,7 +264,7 @@ const CORE_TOOLS: ToolDef[] = [
   },
   {
     name: 'update_block',
-    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed. Example: {block_id: "blk_abc", props: {color: "#ffffff", fontSize: 40}}.',
+    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed. Example: {block_id: "blk_abc", props: {color: "#ffffff", fontSize: 40}}. 3D model views: zoom is the camera\'s distance, 1 frames the whole model, smaller is closer, bigger is farther (0.45 to 3 looking at the centre). For a close-up of one part give the view facing: "<hotspot id>" and zoom 0.15 to 0.5 (0.3 is a good close-up; 0.08 is the closest).',
     input_schema: {
       type: 'object',
       properties: {
@@ -280,6 +280,18 @@ const CORE_TOOLS: ToolDef[] = [
           properties: { start: num('Seconds.'), end: num('Seconds.'), animIn: { type: 'object' }, animOut: { type: 'object' } },
           required: ['start']
         }
+      },
+      required: ['block_id']
+    }
+  },
+  {
+    name: 'put_hotspots_on_model',
+    description: 'Move hotspots on a 3D model (model3d) block onto the model\'s surface, each to the nearest point of the surface, and point the views that look at them at their new places. Use it when hotspots float off the model ("put the hotspots back on the model"). get_slide says which hotspots are off the surface. Example: {block_id: "blk_abc"} does every hotspot; add hotspot_ids for some.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        block_id: str('The 3D model block id.'),
+        hotspot_ids: { type: 'array', items: { type: 'string' }, description: 'Only these hotspots. Left out, all of them.' }
       },
       required: ['block_id']
     }
@@ -429,6 +441,24 @@ export function viewFacing(p: [number, number, number]): { yaw: number; pitch: n
   return { yaw: round1((Math.atan2(x, z) * 180) / Math.PI), pitch: round1((Math.asin(Math.max(-1, Math.min(1, y / r))) * 180) / Math.PI) };
 }
 
+// Zoom is the camera's distance: 1 frames the whole model, smaller is
+// closer. These match the viewer (three/viewer.ts).
+export const ZOOM_MIN_CENTRE = 0.45;
+export const ZOOM_MIN_FOCUS = 0.08;
+export const ZOOM_MAX = 3;
+const FACING_ZOOM = 0.3;
+function checkZoom(v: Model3dView & { name?: string }): void {
+  const name = v.name ? `View "${v.name}"` : 'A view';
+  if (typeof v.zoom !== 'number' || !Number.isFinite(v.zoom)) fail(`${name} needs a zoom number (1 frames the whole model; smaller is closer).`);
+  const focused = Array.isArray(v.target) && v.target.some((n) => Math.abs(n) > 1e-4);
+  if (v.zoom > ZOOM_MAX) fail(`${name}: zoom ${v.zoom} is farther than the camera goes (${ZOOM_MAX}). Zoom is the camera's distance: 1 frames the whole model, smaller numbers are closer, bigger are farther.`);
+  if (v.zoom < (focused ? ZOOM_MIN_FOCUS : ZOOM_MIN_CENTRE)) {
+    fail(focused
+      ? `${name}: zoom ${v.zoom} is closer than the camera goes (${ZOOM_MIN_FOCUS}). Use ${ZOOM_MIN_FOCUS} to 0.5 for a close-up.`
+      : `${name}: zoom ${v.zoom} is closer than the camera can go while it looks at the model's centre (${ZOOM_MIN_CENTRE}), so it would not change anything. To close in on a part, give the view facing: "<hotspot id>" and a zoom from 0.15 to 0.5 (0.3 is a good close-up); the camera then looks at that hotspot.`);
+  }
+}
+
 function applyProps(block: Block, props: unknown): void {
   if (props === undefined || props === null) return;
   if (!isObject(props)) fail('props must be an object of prop names and values.');
@@ -436,6 +466,7 @@ function applyProps(block: Block, props: unknown): void {
   // 3D hotspots: the assistant cannot see the model, so its positions are
   // guesses. Mark new or moved ones for the editor to put on the surface.
   const before = block.type === 'model3d' ? new Map(((target.hotspots as Model3dHotspot[] | undefined) ?? []).map((h) => [h.id, JSON.stringify(h.position)])) : null;
+  const viewsBefore = new Set(block.type === 'model3d' ? ((target.views as Model3dNamedView[] | undefined) ?? []).map((v) => JSON.stringify(v)) : []);
   for (const [key, value] of Object.entries(props)) {
     if (block.type === 'group' && key === 'blocks') fail('Change the blocks inside a group one at a time, by their own ids.');
     if (typeof value === 'string' && value.startsWith(EMBEDDED)) continue; // the stub get_slide showed; the file stays
@@ -444,16 +475,27 @@ function applyProps(block: Block, props: unknown): void {
     else target[key] = value;
   }
   fillIds(target);
-  // A view can face a hotspot instead of giving yaw and pitch.
+  // A view can face a hotspot instead of giving yaw and pitch: it looks at
+  // the hotspot and turns round it, so a small zoom is a real close-up. The
+  // editor then picks an angle the model does not block (aim).
   if (block.type === 'model3d' && Array.isArray(target.views)) {
     const hs = (target.hotspots as Model3dHotspot[] | undefined) ?? [];
     for (const v of target.views as (Model3dNamedView & { facing?: unknown })[]) {
       if (!isObject(v) || v.facing === undefined) continue;
       const h = hs.find((x) => x.id === v.facing);
       if (!h) fail(`View ${String(v.name ?? v.id)}: facing names no hotspot. The hotspots are: ${hs.map((x) => `${x.id} (${x.title})`).join(', ') || 'none'}.`);
-      Object.assign(v, viewFacing(h.position), { zoom: typeof v.zoom === 'number' ? v.zoom : 0.6 });
+      Object.assign(v, viewFacing(h.position), { zoom: typeof v.zoom === 'number' ? v.zoom : FACING_ZOOM, target: [...h.position], aim: h.id });
       delete v.facing;
     }
+  }
+  if (block.type === 'model3d') {
+    // Only the views this call sets or changes: one left as it was is not
+    // this request's business.
+    const views = [
+      ...(Array.isArray(target.views) ? (target.views as Model3dNamedView[]).filter((v) => !viewsBefore.has(JSON.stringify(v))) : []),
+      ...(isObject(target.startView) && isObject((props as Record<string, unknown>).startView) ? [{ ...(target.startView as unknown as Model3dView), name: 'start view' }] : [])
+    ];
+    for (const v of views) if (isObject(v)) checkZoom(v as Model3dView & { name?: string });
   }
   if (before && Array.isArray(target.hotspots)) {
     for (const h of target.hotspots as Model3dHotspot[]) {
@@ -719,6 +761,23 @@ const RUN: Record<string, Run> = {
       result: JSON.stringify({ block_id: block.id, w: block.w, h: block.h, ...(variable ? { result_variable: { id: variable.id, name: variable.name, type: variable.type } } : {}) }),
       note: `Added ${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type} block${name ? ` "${name}"` : ''} to "${s.name}"`,
       slideId: s.id
+    };
+  },
+
+  put_hotspots_on_model: (project, input) => {
+    const { slide, block } = findBlock(project, text(input, 'block_id'));
+    if (block.type !== 'model3d') fail(`${label(block)} is a ${block.type} block, not a 3D model.`);
+    const p = block.props as Model3dProps;
+    if (!p.hotspots.length) fail(`${label(block)} has no hotspots yet.`);
+    const ids = Array.isArray(input.hotspot_ids) ? (input.hotspot_ids as unknown[]).map(String) : null;
+    const unknown = ids?.filter((id) => !p.hotspots.some((h) => h.id === id)) ?? [];
+    if (unknown.length) fail(`${label(block)} has no hotspot ${unknown.join(', ')}. Its hotspots are: ${p.hotspots.map((h) => `${h.id} (${h.title})`).join(', ')}.`);
+    const picked = p.hotspots.filter((h) => !ids || ids.includes(h.id));
+    for (const h of picked) h.snap = true;
+    return {
+      result: `Marked ${picked.length} hotspot${picked.length === 1 ? '' : 's'} to go on the surface of ${label(block)}.`,
+      note: `Put ${picked.length === 1 ? `"${picked[0].title}"` : `${picked.length} hotspots`} on the model`,
+      slideId: slide.id
     };
   },
 

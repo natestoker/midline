@@ -4,6 +4,7 @@ import {
   type AssistantSettings, type ProviderId
 } from '../assistant/client';
 import { listModels } from '../assistant/openai';
+import { blindModelMessage, checkVision, imageUrl, MAX_IMAGES, toChatImage, visionByName, type ChatImage, type Vision } from '../assistant/vision';
 import { useAssistantStore, type ChatItem } from '../state/assistantStore';
 import { useProjectStore } from '../state/projectStore';
 import { Lucide } from './lucide';
@@ -33,9 +34,38 @@ function Chat({ onSettings }: { onSettings: () => void }) {
   const ask = useAssistantStore((s) => s.ask);
   const stop = useAssistantStore((s) => s.stop);
   const newChat = useAssistantStore((s) => s.newChat);
+  const saved = useAssistantStore((s) => s.settings);
   const [draft, setDraft] = useState('');
+  const [pics, setPics] = useState<ChatImage[]>([]);
+  const [picNote, setPicNote] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const [vision, setVision] = useState<Vision>(() => visionByName(saved));
   const logRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Can the chosen model see pictures? Asked of the service where it can say.
+  useEffect(() => {
+    let live = true;
+    setVision(visionByName(saved));
+    void checkVision(saved).then((v) => { if (live) setVision(v); });
+    return () => { live = false; };
+  }, [saved]);
+
+  const addPictures = async (files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'));
+    if (!images.length) { if (files.length) setPicNote('Only pictures can be attached.'); return; }
+    const room = MAX_IMAGES - pics.length;
+    const notes: string[] = [];
+    if (images.length > room) notes.push(`Up to ${MAX_IMAGES} pictures go with one message.`);
+    const added: ChatImage[] = [];
+    for (const [i, f] of images.slice(0, Math.max(0, room)).entries()) {
+      try { added.push(await toChatImage(f, f.name || `Pasted picture ${pics.length + i + 1}`)); } catch (e) { notes.push((e as Error).message); }
+    }
+    setPics((p) => [...p, ...added].slice(0, MAX_IMAGES));
+    setPicNote(notes.join(' '));
+  };
+  const blind = pics.length > 0 && vision === 'no';
 
   // Keep the newest line in view as the reply grows.
   useEffect(() => {
@@ -44,14 +74,22 @@ function Chat({ onSettings }: { onSettings: () => void }) {
   }, [items]);
 
   const send = (text: string) => {
-    if (!text.trim() || busy) return;
+    if ((!text.trim() && !pics.length) || busy || blind) return;
     setDraft('');
-    void ask(text);
+    void ask(text, pics);
+    setPics([]);
+    setPicNote('');
     boxRef.current?.focus();
   };
 
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
   return (
-    <div className="as-root">
+    <div
+      className={`as-root${dragging ? ' as-dropping' : ''}`}
+      onDragOver={(e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDragging(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDragging(false); void addPictures(Array.from(e.dataTransfer.files)); }}
+    >
       <div className="as-bar">
         <span className="as-title">Assistant</span>
         <button className="btn btn-ghost btn-icon" onClick={newChat} disabled={items.length === 0} title="Start a new chat" aria-label="Start a new chat"><Lucide name="plus" size={14} /></button>
@@ -73,6 +111,19 @@ function Chat({ onSettings }: { onSettings: () => void }) {
         ) : items.map((item) => <Bubble key={item.id} item={item} />)}
       </div>
       <form className="as-compose" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+        {pics.length > 0 && (
+          <ul className="as-pics" aria-label="Attached pictures">
+            {pics.map((im, i) => (
+              <li key={i} className="as-pic">
+                <img src={imageUrl(im)} alt={im.name} />
+                <button type="button" className="as-pic-x" aria-label={`Remove ${im.name}`} title="Remove" onClick={() => setPics((p) => p.filter((_, j) => j !== i))}><Lucide name="x" size={12} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {blind && <p className="as-notice bad" role="alert">{blindModelMessage(saved)}</p>}
+        {pics.length > 0 && vision === 'unknown' && <p className="as-notice" role="status">Midline cannot tell whether {modelOf(saved) || 'this model'} takes pictures. If it does not, the service will say so.</p>}
+        {picNote && <p className="as-notice" role="status">{picNote}</p>}
         <textarea
           ref={boxRef}
           className="input as-box"
@@ -81,15 +132,26 @@ function Chat({ onSettings }: { onSettings: () => void }) {
           aria-label="Message to the assistant"
           placeholder="Ask for a change to the course"
           onChange={(e) => setDraft(e.target.value)}
+          onPaste={(e) => {
+            const files = Array.from(e.clipboardData.items).filter((x) => x.kind === 'file' && x.type.startsWith('image/')).map((x) => x.getAsFile()).filter((f): f is File => !!f);
+            if (!files.length) return;
+            e.preventDefault();
+            void addPictures(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); }
           }}
         />
         <div className="as-compose-row">
-          <span className="as-hint">Enter to send, Shift+Enter for a new line</span>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={() => fileRef.current?.click()} disabled={pics.length >= MAX_IMAGES} aria-label="Attach pictures" title="Attach pictures (or paste or drop them here)"><Lucide name="paperclip" size={14} /></button>
+          <input
+            ref={fileRef} type="file" accept="image/*" multiple hidden
+            onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void addPictures(files); }}
+          />
+          <span className="as-hint">Enter to send, Shift+Enter for a new line. Paste or drop a picture to show what you mean.</span>
           {busy
             ? <button type="button" className="btn" onClick={stop}><Lucide name="square" size={12} /> Stop</button>
-            : <button type="submit" className="btn btn-accent" disabled={!draft.trim()}>Send</button>}
+            : <button type="submit" className="btn btn-accent" disabled={(!draft.trim() && !pics.length) || blind}>Send</button>}
         </div>
       </form>
     </div>
@@ -100,7 +162,18 @@ function Bubble({ item }: { item: ChatItem }) {
   const project = useProjectStore((s) => s.project);
   const undoTurn = useAssistantStore((s) => s.undoTurn);
   if (item.role === 'user') {
-    return <div className="as-msg as-user"><span className="as-who">You</span><p>{item.parts.map((p) => (p.kind === 'text' ? p.text : '')).join('')}</p></div>;
+    const said = item.parts.map((p) => (p.kind === 'text' ? p.text : '')).join('');
+    return (
+      <div className="as-msg as-user">
+        <span className="as-who">You</span>
+        {item.images?.length ? (
+          <ul className="as-pics" aria-label="Pictures you sent">
+            {item.images.map((im, i) => <li key={i} className="as-pic"><img src={imageUrl(im)} alt={im.name} /></li>)}
+          </ul>
+        ) : null}
+        {said && <p>{said}</p>}
+      </div>
+    );
   }
   const canUndo = !!item.after && item.after === project && item.state !== 'working';
   return (
@@ -240,7 +313,7 @@ function AssistantSetup({ first, onDone }: { first: boolean; onDone: () => void 
       </label>
       <p className="as-note">
         {p.keysUrl && <>Get a key from <a href={p.keysUrl} target="_blank" rel="noreferrer noopener">{p.name}</a>. </>}
-        The key stays in this browser{remember ? '' : ' until you close the tab'} and is never saved in the course or anything you publish. Usage is billed by {provider === 'custom' ? 'that service' : p.name} to your account there. What you ask, and the parts of the course the assistant reads, are sent to {provider === 'custom' ? 'the address above' : p.name}.
+        The key stays in this browser{remember ? '' : ' until you close the tab'} and is never saved in the course or anything you publish. Usage is billed by {provider === 'custom' ? 'that service' : p.name} to your account there. What you ask, any pictures you attach, and the parts of the course the assistant reads, are sent to {provider === 'custom' ? 'the address above' : p.name}.
       </p>
       <div className="as-field">
         <label htmlFor={`${listId}-f4`}>Model</label>

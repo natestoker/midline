@@ -562,8 +562,18 @@ export interface Model3dPinStyle {
   label?: 'number' | 'name' | 'numberName' | 'plus' | 'dot';
   popup?: 'beside' | 'corner';                   // where a hotspot's popup opens; absent = beside its pin
 }
-export interface Model3dView { yaw: number; pitch: number; zoom: number }
-export interface Model3dNamedView extends Model3dView { id: string; name: string }
+// yaw and pitch in degrees; zoom is the camera's distance (1 frames the
+// whole model, smaller is closer: 0.45 to 3 looking at the centre). target
+// is a point in model space the camera looks at and turns round; with one,
+// zoom goes down to 0.08, so a view can close in on one part.
+export interface Model3dView { yaw: number; pitch: number; zoom: number; target?: [number, number, number] }
+export interface Model3dNamedView extends Model3dView {
+  id: string;
+  name: string;
+  // Set when the AI assistant made the view to face this hotspot: the editor
+  // finds a camera angle the model does not block, then clears this.
+  aim?: string;
+}
 // A camera move on the slide timeline: at `at` seconds the camera flies to a
 // saved view over `duration` seconds. viewId '' = the start view.
 export interface Model3dCameraMove { id: string; at: number; viewId: string; duration: number }
