@@ -6,6 +6,7 @@ import { getEngine, webglAvailable, type EngineViewer } from '../../three/engine
 import { useUiStore } from '../../state/uiStore';
 import { lookOf } from './shared';
 import { deleteHotspot } from './edit';
+import { cameraAt } from './cameraTrack';
 
 type Pin = { id: string; x: number; y: number; behind?: boolean };
 
@@ -28,7 +29,15 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   const placing = useUiStore((s) => s.m3dPlacing === block.id);
   const pickedId = useUiStore((s) => s.m3dHotspotId);
   const zoom = useUiStore((s) => s.canvasScale) || 1;
-  const key = JSON.stringify([lookOf(props), props.startView, props.hotspots, Math.round(block.w), Math.round(block.h)]);
+  // With the timeline playhead set, the still shows the camera where the
+  // camera moves put it at that time; otherwise the start view.
+  const scrubT = useUiStore((s) => s.scrubT);
+  const hasMoves = Boolean(props.cameraMoves?.length);
+  const shown = hasMoves && scrubT !== null ? cameraAt(props, scrubT).view : props.startView;
+  const shownKey = JSON.stringify([+shown.yaw.toFixed(1), +shown.pitch.toFixed(1), +shown.zoom.toFixed(3)]);
+  const lookKey = JSON.stringify([lookOf(props), props.hotspots, Math.round(block.w), Math.round(block.h)]);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   // Add mode: a live viewer of this model, turned by dragging.
   const hostRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -45,7 +54,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
     const engine = getEngine();
     const host = hostRef.current;
     if (!engine || !host) return;
-    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: false, hotspotLayer: layerRef.current ?? undefined });
+    const v = engine.createViewer(host, lookOf(props), { startView: shownRef.current, allowOrbit: true, allowZoom: false, hotspotLayer: layerRef.current ?? undefined });
     liveRef.current = v;
     let alive = true;
     v.load()
@@ -57,19 +66,35 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
 
   useEffect(() => { liveRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
 
+  // One still at a time: while one renders, only the newest request waits.
+  const drawing = useRef(false);
+  const wanted = useRef<(() => void) | null>(null);
+  const lookKeyRef = useRef(lookKey);
   useEffect(() => {
     const engine = getEngine();
     if (!props.src || !engine || !webglAvailable()) { setPoster(null); return; }
     let live = true;
-    // Wait for resizes and colour drags to settle before redrawing.
-    const timer = window.setTimeout(() => {
-      engine.renderPoster(lookOf(props), props.startView, block.w, block.h, props.hotspots)
+    const draw = () => {
+      if (drawing.current) { wanted.current = draw; return; }
+      drawing.current = true;
+      engine.renderPoster(lookOf(props), shownRef.current, block.w, block.h, props.hotspots)
         .then((r) => { if (live) { setPoster(r); setLocal({}); setError(''); } })
-        .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
-    }, 150);
+        .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); })
+        .finally(() => {
+          drawing.current = false;
+          const next = wanted.current;
+          wanted.current = null;
+          next?.();
+        });
+    };
+    // Wait for resizes and colour drags to settle before redrawing; a camera
+    // that only moved with the playhead redraws at once.
+    const lookChanged = lookKeyRef.current !== lookKey;
+    lookKeyRef.current = lookKey;
+    const timer = window.setTimeout(draw, lookChanged || !poster ? 150 : 0);
     return () => { live = false; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [lookKey, shownKey]);
 
   // Leaving the model (selecting something else) ends add mode and drops
   // the picked hotspot if it was one of this model's.
@@ -95,7 +120,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   const pickAt = (x: number, y: number) => {
     const engine = getEngine();
     if (!engine?.pickPoster) return Promise.resolve(null);
-    return engine.pickPoster(lookOf(props), props.startView, block.w, block.h, x, y);
+    return engine.pickPoster(lookOf(props), shownRef.current, block.w, block.h, x, y);
   };
 
   const onPlace = (e: React.PointerEvent) => {

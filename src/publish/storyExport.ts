@@ -598,6 +598,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   const cmdVar = safeVar(model3dCmdVariableName(b.id));
   if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
   ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+  if (p.cameraMoves?.length) warn(ctx, 'camera moves on a 3D model\'s timeline were left out; in Storyline, add "when the timeline reaches" triggers that move the camera');
   // The editor has the engine, so the thumbnail is the model itself.
   let thumb: string | undefined;
   try {

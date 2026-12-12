@@ -548,6 +548,9 @@ export interface Model3dHotspot {
 }
 export interface Model3dView { yaw: number; pitch: number; zoom: number }
 export interface Model3dNamedView extends Model3dView { id: string; name: string }
+// A camera move on the slide timeline: at `at` seconds the camera flies to a
+// saved view over `duration` seconds. viewId '' = the start view.
+export interface Model3dCameraMove { id: string; at: number; viewId: string; duration: number }
 export interface Model3dProps {
   src: string;                                    // data URL or URL; empty = placeholder
   format?: 'glb' | 'gltf' | 'obj' | 'stl' | 'fbx'; // absent = sniffed from the file
@@ -559,6 +562,7 @@ export interface Model3dProps {
   background?: string;                            // absent = transparent
   startView: Model3dView;
   views: Model3dNamedView[];                      // named camera views for triggers
+  cameraMoves?: Model3dCameraMove[];              // timed on the slide clock; absent = none
   allowOrbit: boolean;
   allowZoom: boolean;
   autoRotate: boolean;
