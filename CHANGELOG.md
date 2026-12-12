@@ -4225,3 +4225,15 @@ AI assistant: Google Gemini works with a fresh key again.
 - A saved choice of a retired Gemini model (2.5 Flash, 2.5 Flash-Lite, 2.0 and 1.5) moves to gemini-3.5-flash-lite when the editor opens, and the move is saved. Typing one in Settings shows which model will be used instead.
 - List the models leaves out the retired Gemini models, and the "does not know that model" message points to List the models.
 - Requests still go through Gemini's OpenAI-compatible chat endpoint. Google's newer Interactions API is not used.
+
+# 0.2.115-alpha
+
+3D models: move the camera with the timeline, or with a button, without opening Triggers.
+
+- Camera moves on the timeline. In the model's settings, "+ Add camera move" adds a move such as "At 3 s, move to Side view over 1.5 s". It goes at the playhead if one is set. Otherwise it goes after the last move, to the next saved view, so a few clicks make a tour.
+- Each move shows as a mark on the model's row in the slide timeline. Drag the mark to retime the move.
+- The slide's picture of the model follows the playhead, so scrubbing or playing the timeline in the editor shows the camera moving. Hotspot pins move with it.
+- In the player the camera follows the slide clock, including pause, seeking, replay and resume. Between moves the learner can still turn the model, and the next move starts from wherever they left it. With reduced motion on, the camera cuts to each view instead of flying.
+- "Make a button" beside each saved view adds a button named after the view, just below the model. Clicking it moves the camera to that view. The trigger is an ordinary one, so it can be changed in Triggers.
+- Camera moves run on the slide timeline only, not on a layer's own timeline.
+- Save as Storyline leaves camera moves out and says so in its report. Buttons made for views are saved, since their triggers already convert.

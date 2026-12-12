@@ -8,7 +8,8 @@ import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
 import { describeAction } from '../../engine/describeTrigger';
 import { MODEL_ACCEPT, embeddedBytes, formatFromName, lookOf } from './shared';
-import { addHotspotAction, deleteHotspot, hotspotTriggers, removeHotspotAction, slideOfBlock } from './edit';
+import { addHotspotAction, addViewButton, deleteHotspot, hotspotTriggers, removeHotspotAction, slideOfBlock } from './edit';
+import { moveEnd, sortedMoves } from './cameraTrack';
 
 const LIGHTING = [
   { value: 'studio', label: 'Studio' },
@@ -159,12 +160,15 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
             <div key={v.id} className="field-row">
               <TextInput value={v.name} ariaLabel="View name" onChange={(val) => set((p) => { p.views[i].name = val; })} />
               <button className="btn btn-ghost" disabled={status !== 'ready'} onClick={() => viewerRef.current?.goToView(v)}>Show</button>
+              <button className="btn btn-ghost" title={`Add a button that moves the camera to ${v.name}`} aria-label={`Make a button for ${v.name}`} onClick={() => addViewButton(block.id, v.id)}>Make a button</button>
               <button className="btn btn-ghost btn-icon btn-danger" title="Delete view" aria-label={`Delete view ${v.name}`} onClick={() => set((p) => { p.views.splice(i, 1); })}>x</button>
             </div>
           ))}
-          <p className="hint">A trigger or a hotspot can move the camera to a saved view.</p>
+          <p className="hint">A button, a trigger or a hotspot can move the camera to a saved view.</p>
         </>
       )}
+
+      {props.src && <CameraMoves props={props} set={set} />}
 
       <div className="divider" />
       <h4 className="panel-subtitle">Look</h4>
@@ -324,3 +328,47 @@ function HotspotCard({ block, h, index, open, set }: {
 }
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Camera moves on the slide timeline: "At 3 s, move to Side view over 1.5 s".
+// They also show as marks on the model's timeline row, where they can be
+// dragged, and the slide's still follows the playhead.
+function CameraMoves({ props, set }: { props: Model3dProps; set: (fn: (p: Model3dProps) => void) => void }) {
+  const moves = sortedMoves(props);
+  const viewOptions = [{ value: '', label: 'Start view' }, ...props.views.map((v) => ({ value: v.id, label: v.name }))];
+  const edit = (id: string, fn: (m: NonNullable<Model3dProps['cameraMoves']>[number]) => void) =>
+    set((p) => { const m = p.cameraMoves?.find((x) => x.id === id); if (m) fn(m); });
+  const add = () => {
+    const scrubT = useUiStore.getState().scrubT;
+    const last = moves[moves.length - 1];
+    const at = scrubT !== null ? scrubT : last ? moveEnd(last) + 1 : 1;
+    // The next saved view after the last move's, so a few clicks make a tour.
+    const lastView = last ? props.views.findIndex((v) => v.id === last.viewId) : -1;
+    const view = props.views[(lastView + 1) % Math.max(1, props.views.length)];
+    set((p) => {
+      p.cameraMoves = [...(p.cameraMoves ?? []), { id: uid('m3c'), at: Math.round(at * 10) / 10, viewId: view?.id ?? '', duration: 1.5 }];
+    });
+  };
+  return (
+    <>
+      <h4 className="panel-subtitle">Camera moves on the timeline</h4>
+      {moves.map((m, i) => (
+        <div key={m.id} className="m3d-move-row" data-camera-move={m.id}>
+          <span>At</span>
+          <NumberInput value={m.at} min={0} step={0.1} ariaLabel={`Camera move ${i + 1} starts at (seconds)`} onChange={(v) => edit(m.id, (x) => { x.at = Math.max(0, v); })} />
+          <span>s, move to</span>
+          <SelectInput value={props.views.some((v) => v.id === m.viewId) ? m.viewId : ''} options={viewOptions} ariaLabel={`Camera move ${i + 1} view`} onChange={(v) => edit(m.id, (x) => { x.viewId = v; })} />
+          <span>over</span>
+          <NumberInput value={m.duration} min={0} step={0.1} ariaLabel={`Camera move ${i + 1} length (seconds)`} onChange={(v) => edit(m.id, (x) => { x.duration = Math.max(0, v); })} />
+          <span>s</span>
+          <button className="btn btn-ghost btn-icon btn-danger" title="Delete this camera move" aria-label={`Delete camera move ${i + 1}`}
+            onClick={() => set((p) => { p.cameraMoves = (p.cameraMoves ?? []).filter((x) => x.id !== m.id); if (!p.cameraMoves.length) delete p.cameraMoves; })}>x</button>
+        </div>
+      ))}
+      <button className="btn" onClick={add}>+ Add camera move</button>
+      <p className="hint">
+        {props.views.length ? 'Plays with the slide timeline, at the playhead if one is set. Drag the marks on the timeline to retime them.' : 'Save a view above first, then add moves to it.'}
+        {props.views.length > 0 && props.allowOrbit ? ' Between moves the learner can still turn the model.' : ''}
+      </p>
+    </>
+  );
+}

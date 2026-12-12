@@ -606,6 +606,10 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         prevTRef.current = tt;
         setT(tt);
         timedMediaRef.current.sync(tt, clockRef.current?.isPlaying ?? true);
+        // 3D camera moves follow the slide clock; a backward step or a big
+        // leap is a seek, replay or resume.
+        const jumped = tt < prev || tt - prev > 0.5;
+        for (const m of liveModels.values()) m.timeline?.(tt, jumped);
         // Threshold crossings feed the onBlockEnters / onAnimationComplete
         // trigger events. Forward motion only; scrubbing back re-arms them.
         if (tt > prev) {

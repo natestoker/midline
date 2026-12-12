@@ -4,7 +4,7 @@ import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../st
 import { useUiStore } from '../state/uiStore';
 import { timelineDuration } from '../engine/timeline';
 import { blockDisplayName } from '../shared/blockName';
-import type { Block, Layer } from '../schema/types';
+import type { Block, Layer, Model3dProps } from '../schema/types';
 import { useWaveform } from '../shared/useWaveform';
 import { ScrubAudio } from './scrubAudio';
 import { uid } from '../schema/factory';
@@ -412,6 +412,37 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
     tlWin().addEventListener('pointerup', onUp);
   };
 
+  // Drag a 3D camera move's mark along the model's row to retime it.
+  const startCamDrag = (e: React.PointerEvent, blockId: string, moveId: string) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    const content = trackRef.current?.querySelector('.timeline-grid-scroll-content') as HTMLElement | null;
+    if (!content) return;
+    const r0 = content.getBoundingClientRect();
+    const blk = walkBlocks(slide.layers.flatMap((l) => l.blocks)).find((x) => x.id === blockId);
+    const m0 = (blk?.props as Model3dProps | undefined)?.cameraMoves?.find((x) => x.id === moveId);
+    if (!m0) return;
+    const grab = ((e.clientX - r0.left) / r0.width) * duration - m0.at;
+    let recorded = false;
+    const onMove = (ev: PointerEvent) => {
+      const r = content.getBoundingClientRect();
+      const t = Math.max(0, Math.min(duration, ((ev.clientX - r.left) / r.width) * duration - grab));
+      if (!recorded) { record(); recorded = true; }
+      mutate((p) => {
+        const sl = p.slides.find((x) => x.id === slide.id);
+        const b = sl && walkBlocks(sl.layers.flatMap((l) => l.blocks)).find((x) => x.id === blockId);
+        const m = (b?.props as Model3dProps | undefined)?.cameraMoves?.find((x) => x.id === moveId);
+        if (m) m.at = Math.round(t * 10) / 10;
+      }, false);
+    };
+    const onUp = () => {
+      tlWin().removeEventListener('pointermove', onMove);
+      tlWin().removeEventListener('pointerup', onUp);
+    };
+    tlWin().addEventListener('pointermove', onMove);
+    tlWin().addEventListener('pointerup', onUp);
+  };
+
   // Shift/Cmd/Ctrl-click a row to add it to (or remove it from) the timeline
   // selection - the same multi-selection the canvas and property panels use.
   // Returns true if it handled a multi-select (so the caller skips the drag).
@@ -604,6 +635,24 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
             {!locked && <span className="timeline-bar-handle start" onPointerDown={(e) => onDown(e, b.id, 'trimStart')} title="Drag to change the start (trims, doesn't move)" />}
             {!locked && <span className="timeline-bar-handle" onPointerDown={(e) => onDown(e, b.id, 'trim')} title="Drag to trim the end" />}
           </div>
+          {/* 3D camera moves run on the slide clock, so they show on the
+              slide timeline only, not on a layer's own one. */}
+          {b.type === 'model3d' && !layerMode && ((b.props as Model3dProps).cameraMoves ?? []).map((m, i) => {
+            const mp = b.props as Model3dProps;
+            const name = mp.views.find((v) => v.id === m.viewId)?.name ?? 'Start view';
+            return (
+              <span
+                key={m.id}
+                className={`tl-cam-move ${locked ? 'locked' : ''}`}
+                data-camera-move={m.id}
+                style={{ left: pct(m.at), width: pct(Math.max(0, Math.min(m.duration, duration - m.at))) }}
+                title={`Camera move ${i + 1}: ${name} at ${m.at.toFixed(1)}s over ${m.duration.toFixed(1)}s${locked ? '' : ' - drag to retime'}`}
+                onPointerDown={(e) => { if (!locked) startCamDrag(e, b.id, m.id); }}
+              >
+                <span className="tl-cam-move-mark" aria-hidden="true" />
+              </span>
+            );
+          })}
         </div>
         {b.type === 'group' && expandedGroups.has(b.id) && (
           <Fragment key={b.id + '_children_lanes'}>
