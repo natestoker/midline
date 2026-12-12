@@ -400,7 +400,8 @@ interface Ctx {
   questionSlides: string[];     // slide ids (ours) that hold a question, in order
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
-  extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string }[]; // text variables that text-entry fields write to
+  extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
+  numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
   onResultSlide: boolean;      // the slide being written holds the results block
   needsScore: boolean;   // something shows the score, so a Score variable is kept
   scoreG: string;        // that variable's id
@@ -1768,7 +1769,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
 
 // A text-entry field. Storyline gives it a built-in trigger that copies what
 // is typed into a text variable when the field loses focus.
-function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
+function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; numeric?: boolean; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
   return TEXT_ENTRY_FIELD
     .replace(/ verG="[0-9a-f-]{36}"/g, () => ` verG="${guid()}"`)
     .replace(/<(tmProps|txtTmCtx|textEntryTrig) g="[0-9a-f-]{36}"/g, (_m, tag) => `<${tag} g="${guid()}"`)
@@ -1780,7 +1781,8 @@ function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: 
     .replace('@@ALT@@', xa(o.name)).replace('@@PLAIN@@', xa(o.placeholder))
     .replace('r="@@PAD@@" b="@@PADY@@"', `r="${Math.round(o.padR ?? o.padX)}" b="${Math.round(o.padB ?? o.padY)}"`)
     .replace(/@@PAD@@/g, String(Math.round(o.padX))).replace(/@@PADY@@/g, String(Math.round(o.padY))).replace('@@BR@@', n(o.w - (o.padR ?? o.padX))).replace('@@BB@@', n(o.h - (o.padB ?? o.padY)))
-    .replace('multi="false"', `multi="${o.multi ? 'true' : 'false'}"`)
+    .replace('multi="false"', `multi="${o.multi && !o.numeric ? 'true' : 'false'}"`)
+    .replace('numeric="false"', `numeric="${o.numeric ? 'true' : 'false'}"`)
     .replace(/txtTmCtx ([^>]*)dur="\d+"/, `txtTmCtx $1dur="${o.totalMs}"`);
 }
 
@@ -2188,19 +2190,21 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'textEntry') {
       // Bound to the block's own text variable when the project has it.
       const tp0 = b.props as unknown as { variableId?: string; numeric?: boolean };
-      // Storyline's numeric entry is a different object whose form isn't
-      // confirmed; save a text field on a text variable of its own instead.
-      if (tp0.numeric) warn(ctx, `"${b.name || 'a numeric entry field'}" was saved as a text entry field; replace it with a numeric entry in Storyline`);
-      const own = tp0.numeric ? undefined : tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
+      // Storyline's numeric entry is the same field with numeric="true", on a
+      // number variable that starts blank (val="", defaultEmptyIfZero), as in
+      // a Storyline-made numeric question (Dec 2026).
+      const own = tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
       let varG = own ? ctx.varG.get(own.id) : undefined;
-      if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `TextEntry${ctx.extraVars.length + 1}` }); }
+      if (tp0.numeric && own && own.type !== 'number') varG = undefined;
+      if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `${tp0.numeric ? 'NumericEntry' : 'TextEntry'}${ctx.extraVars.length + 1}`, ...(tp0.numeric ? { dataType: 'num' as const, val: '', emptyIfZero: true } : {}) }); }
+      else if (tp0.numeric && own) ctx.numericVarIds.add(own.id);
       const tp = b.props as unknown as { placeholder?: string; fontSize?: number; multiline?: boolean; fill?: string; textColor?: string; fontFamily?: string; borderColor?: string; inset?: { top: number; right: number; bottom: number; left: number } };
       const kk = scaleOf(ctx);
       // An imported field keeps its own colours, font and margins.
       const noLine = tp.borderColor === 'transparent';
       out += entryFieldXml(ctx, {
         g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
-        padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
+        padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, numeric: !!tp0.numeric, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
         ...(tp.fill ? { fill: tp.fill === 'transparent' ? null : hex6(tp.fill, 'FFFFFF') } : {}),
         ...(tp.borderColor ? { line: noLine ? null : hex6(tp.borderColor, 'A9B5AC') } : {}),
         ...(tp.textColor ? { color: hex6(tp.textColor, '5B6660') } : {}),
@@ -2433,7 +2437,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
@@ -2562,8 +2566,9 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   let story = await read('story/story.xml');
   const vars = project.variables.map((v) => {
     const dt = v.type === 'boolean' ? 'bool' : v.type === 'number' ? 'num' : 'text';
-    const val = v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : String(v.defaultValue ?? '');
-    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
+    const blank = ctx.numericVarIds.has(v.id) && !Number(v.defaultValue);
+    const val = v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : blank ? '' : String(v.defaultValue ?? '');
+    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="${blank ? 'true' : 'false'}" />`;
   }).join('');
   // Score: a number that each question's Correct layer adds to, so a
   // "%Score%" readout shows a real percentage in Storyline.
@@ -2576,7 +2581,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     let name = v.name;
     while (taken.has(name)) name += '_';
     taken.add(name);
-    return `<var g="${v.g}" verG="${guid()}" name="${name}" dataType="${v.dataType ?? 'text'}" val="${v.val ?? ''}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
+    return `<var g="${v.g}" verG="${guid()}" name="${name}" dataType="${v.dataType ?? 'text'}" val="${v.val ?? ''}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="${v.emptyIfZero ? 'true' : 'false'}" />`;
   }).join('');
   // The quiz: Storyline reads its score through four variables whose path is
   // the quiz's own part id.

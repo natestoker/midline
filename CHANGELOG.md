@@ -4274,3 +4274,11 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 # 0.2.119-alpha
 
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
+
+# 0.2.124-alpha
+
+Numeric entry fields save to Storyline as numeric entry fields.
+
+- A text entry field set to numbers only was saved as a plain text field on a new text variable, with a warning to replace it by hand.
+- A numeric entry question in one of your own Storyline files shows Storyline's form: the same field with numeric="true", on a number variable that starts blank (val="", defaultEmptyIfZero="true"). Save as Storyline now writes that, on the field's own number variable, so Storyline triggers can compare the number.
+- Opening a Storyline file reads numeric="true" back, so the field stays numbers only.
