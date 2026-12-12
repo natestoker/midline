@@ -4,6 +4,7 @@ import type { Model3dProps } from '../../schema/types';
 import { model3dDoneVariableName } from '../../schema/factory';
 import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { liveModels, lookOf, prefersReducedMotion } from './shared';
+import { CameraFollower } from './cameraTrack';
 
 // A live, turnable model. Keyboard: arrows turn, + and - zoom, Home goes back
 // to the start view. Hotspots are real buttons laid over the canvas, so they
@@ -20,6 +21,8 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
   const [moving, setMoving] = useState(false);
   const [hasClips, setHasClips] = useState(false);
   const reduced = prefersReducedMotion();
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
   useEffect(() => {
     if (!props.src) return;
@@ -61,13 +64,27 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
     // Registered at once so a slide-load trigger finds it; each action waits
     // for the model to finish loading.
     const later = (fn: (v: EngineViewer) => void) => { ready.then((v) => { if (v && live) { fn(v); syncMoving(); } }); };
+    // Camera moves on the slide timeline. Ticks before the model has loaded
+    // only remember the time; once it is ready the camera goes straight to
+    // where the timeline says it should be.
+    let follower: CameraFollower | null = null;
+    let lastT: number | null = null;
+    ready.then((v) => {
+      if (!v || !live) return;
+      follower = new CameraFollower((view) => v.goToView(view, false), () => v.currentView());
+      if (lastT !== null) follower.tick(propsRef.current, lastT, true, reduced);
+    });
     liveModels.set(block.id, {
       goToView: (id) => later((v) => v.goToView(props.views.find((x) => x.id === id) ?? props.startView, !reduced)),
       rotate: (deg) => later((v) => v.rotateModel(deg, !reduced)),
       play: (clip) => later((v) => v.playAnimation(clip || props.animation, props.animationLoop)),
       pause: () => later((v) => v.pauseAnimation()),
       autoRotate: (on) => later((v) => v.setAutoRotate(on, props.autoRotateSpeed ?? 20)),
-      reset: () => later((v) => { v.resetModel(); v.goToView(props.startView, !reduced); })
+      reset: () => later((v) => { v.resetModel(); v.goToView(props.startView, !reduced); }),
+      timeline: (t, jumped) => {
+        lastT = t;
+        follower?.tick(propsRef.current, t, jumped, reduced);
+      }
     });
     return () => {
       live = false;

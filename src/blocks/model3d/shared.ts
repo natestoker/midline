@@ -18,6 +18,9 @@ export interface ModelController {
   pause(): void;
   autoRotate(on: boolean): void;
   reset(): void;
+  // The slide clock moved: follow the camera moves on the timeline. jumped =
+  // a seek, replay or resume rather than normal play.
+  timeline?(t: number, jumped: boolean): void;
 }
 export const liveModels = new Map<string, ModelController>();
 

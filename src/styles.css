@@ -3633,6 +3633,24 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .m3d-add-btn { width: 100%; justify-content: center; margin-bottom: 4px; }
 .m3d-hs-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 .m3d-hs-card { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); }
+/* 3D camera moves: one row per move in the inspector, a mark per move on the
+   model's timeline row (a diamond at the start, a band for the flight). */
+.m3d-move-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 6px; font-size: var(--fs-sm); color: var(--text-soft); }
+.m3d-move-row input[type="number"] { width: 58px; }
+.m3d-move-row select { flex: 1 1 110px; min-width: 0; }
+.tl-cam-move {
+  position: absolute; top: 2px; height: 9px; min-width: 2px;
+  background: rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--r-sm);
+  cursor: ew-resize; z-index: 2;
+}
+.tl-cam-move.locked { cursor: default; }
+.tl-cam-move-mark {
+  position: absolute; left: -5px; top: -1px; width: 9px; height: 9px;
+  background: var(--accent); border: 1px solid var(--panel);
+  transform: rotate(45deg);
+}
+.tl-cam-move:hover .tl-cam-move-mark { background: var(--text); }
 .m3d-hs-card.open { border-color: var(--accent); }
 .m3d-hs-head {
   display: flex;
