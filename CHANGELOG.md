@@ -4274,3 +4274,11 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 # 0.2.119-alpha
 
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
+
+# 0.2.122-alpha
+
+Save as Storyline keeps triggers on 3D model hotspots.
+
+- A trigger on a click of one of a 3D model's hotspots (show a layer, jump to a slide, set a variable) was left out with a warning that 3D models are not converted, which stopped being true when 3D models became web objects.
+- The web object now writes the id of each hotspot clicked to a text variable, m3d_<model>_hotspot (blank first, so a second click on the same hotspot counts too). Each hotspot trigger is saved as a slide trigger that runs when that variable changes and holds that hotspot's id, with the trigger's own conditions added.
+- A hotspot trigger with "or" conditions is still left out, with a warning, since Storyline can't combine it with the hotspot test.

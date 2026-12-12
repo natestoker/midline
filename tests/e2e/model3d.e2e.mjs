@@ -234,6 +234,9 @@ async function coverage(page, selector) {
   const withTools = JSON.parse(JSON.stringify(project));
   const wm = withTools.slides[0].layers[0].blocks.find((b) => b.type === 'model3d');
   wm.props.showNavCube = true;
+  // A click on the second hotspot turns on a variable.
+  withTools.variables.push({ id: 'vback', name: 'SawBack', type: 'boolean', defaultValue: false });
+  withTools.slides[0].triggers.push({ id: 'thb', event: 'onClick', sourceBlockId: wm.id, hotspotId: 'h2', conditions: [], actions: [{ type: 'setVariable', variableId: 'vback', value: true }] });
   wm.props.hotspots[0].audio = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
   await page.evaluate((p) => window.__forgeStore.getState().setProject(p), withTools);
   await page.waitForTimeout(300);
@@ -254,6 +257,12 @@ async function coverage(page, selector) {
   eq('the zip holds the page, the model and the 3D engine', names, ['index.html', 'model.glb', 'three-engine.js']);
   const cmdVar = `m3d_${modelId}_cmd`;
   check('the done and command variables exist in the file', new RegExp(`name="m3d_${modelId}_done" dataType="bool"`).test(story) && new RegExp(`name="${cmdVar}" dataType="text"`).test(story));
+  const hsVar = `m3d_${modelId}_hotspot`;
+  const hsG = new RegExp(`<var g="([^"]+)"[^>]*name="${hsVar}" dataType="text"`).exec(story)?.[1];
+  check('a hotspot trigger adds the hotspot variable', !!hsG);
+  const hsTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnVariableValueChange"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
+  check('the hotspot trigger runs when that variable changes to the hotspot', hsTrig.includes(`varChangeG="${hsG}"`) && hsTrig.includes(`strVal1="h2"`) && hsTrig.includes(`varG="${hsG}"`), hsTrig.slice(0, 400));
+  check('and no warning says it was left out', !/hotspot was left out/.test(report), report);
   const cmdG = new RegExp(`<var g="([^"]+)"[^>]*name="${cmdVar}"`).exec(story)?.[1];
   check('the Show top button\'s trigger sets the command to view:Top', !!cmdG && new RegExp(`varG="${cmdG}" op="ass" varVal1="view:Top"`).test(slides));
   const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
@@ -306,6 +315,7 @@ async function coverage(page, selector) {
   await frame.locator('.pin').nth(1).click({ force: true });
   await host.waitForTimeout(100);
   const sets = await host.evaluate(() => window.sets);
+  check('a pin click blanks, then sets, the hotspot variable', JSON.stringify(sets.filter(([n]) => n === `m3d_${modelId}_hotspot`)) === JSON.stringify([[`m3d_${modelId}_hotspot`, ''], [`m3d_${modelId}_hotspot`, 'h1'], [`m3d_${modelId}_hotspot`, ''], [`m3d_${modelId}_hotspot`, 'h2']]), JSON.stringify(sets));
   check('opening every pin sets the done variable in Storyline', sets.some(([n, v]) => n === `m3d_${modelId}_done` && v === true), JSON.stringify(sets));
   await host.evaluate((n) => { window.vars[n] = 'view:Top'; }, cmdVar);
   await host.waitForTimeout(1300);
