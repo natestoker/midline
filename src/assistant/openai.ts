@@ -107,7 +107,7 @@ export function explainServiceError(e: unknown, name: string): string | null {
   if (e instanceof ServiceError) {
     const said = e.message ? ` It said: ${e.message}` : '';
     if (e.status === 401 || e.status === 403) return `${name} did not accept that API key. Check the key under Settings and try again.${said}`;
-    if (e.status === 404) return `${name} does not know that model or address. Check both under Settings.${said}`;
+    if (e.status === 404) return `${name} does not know that model or address. Check both under Settings, where List the models shows the names it offers you.${said}`;
     if (e.status === 429) return `${name} says you have hit a limit or run out of credit. Wait a minute, or check your account there.${said}`;
     if (e.status >= 500) return `${name} is busy or having trouble right now. Try again in a moment.${said}`;
     return `${name} turned the request down.${said}`;

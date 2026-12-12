@@ -37,7 +37,10 @@ eq('the author picks the service', await service.locator('option').allInnerTexts
 await ed.getByRole('button', { name: 'Ollama on this computer' }).click();
 eq('Ollama fills in the local address and a model', [await service.inputValue(), await ed.getByLabel('Address').inputValue(), await ed.getByLabel('Model', { exact: true }).inputValue()], ['custom', 'http://localhost:11434/v1', 'qwen3:8b']);
 await ed.getByRole('button', { name: 'Gemini free tier' }).click();
-eq('Gemini free tier picks Gemini', await service.inputValue(), 'gemini');
+eq('Gemini free tier picks Gemini and a model Google offers new accounts', [await service.inputValue(), await ed.getByLabel('Model', { exact: true }).inputValue()], ['gemini', 'gemini-3.5-flash-lite']);
+await ed.getByLabel('Model', { exact: true }).fill('gemini-2.5-flash-lite');
+await ed.getByText('no longer offers gemini-2.5-flash-lite to new accounts').waitFor();
+check('a retired Gemini model says what will be used instead', await ed.getByText('Midline will use gemini-3.5-flash-lite instead').isVisible());
 await ed.getByRole('button', { name: 'OpenRouter free models' }).click();
 eq('OpenRouter free picks a free model', [await service.inputValue(), await ed.getByLabel('Model', { exact: true }).inputValue()], ['openrouter', 'openrouter/free']);
 await service.selectOption('claude');
