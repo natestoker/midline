@@ -133,19 +133,9 @@ This XML is the **ground truth** for validating any runtime variable classifier 
 
 **Paragraphs**: each Block's last Span ends in a line feed, except in the final Block. It is the paragraph break, not an extra blank line.
 
-**Part names**: a slide's rel id and a media file's name are derived from its GUID: `'R' + base62(Data1 | Data2<<32 | Data3<<48)`, alphabet `0-9A-Za-z`. To find a picture's file, either compute that from the asset `g` or match the `<md5Checksum>` in `story.xml` `<mediaLst>` against the MD5 of each file in `story/media/`.
-
-**Masters and layouts**: a slide's `layoutG` matches a layout's `internalG`. Locked artwork on the layout and its master shows on the slide. Theme colours are in the master's `clrLst`, theme fonts in `<fonts major minor>` (`+major` / `+minor` in a Span's `FontFamily`).
-
-**Layers**: `sldLayer` for ordinary layers, `feedBackLayer` for a question's Correct / Incorrect / Try again layers. A layer set to Hidden at start and a base-layer object with `initState="Hidden"` are different things.
-
-**Freeform questions** sit entirely on the slide: `layoutType="Quiz Questions"`, an invisible `freePickOneIntr` / `freePickManyIntr` / `dragDropIntr` object, `<choices><intrFreeChoice shpG matchShpG><scoringData correct>`, feedback through `corFbG` / `incFbG`, and a `submitInteraction` trigger. `shpG` is the choice (or drag item), `matchShpG` the drop target. Built-in form questions (the ones made in Form view) are stored differently and are not mapped here.
+**Part names**: a slide's rel id and a media file's name are derived from its GUID: `'R' + base62(Data1 | Data2<<32 | Data3<<48)`, alphabet `0-9A-Za-z`. To find a picture's file, either compute that from the asset `g` or match the checksum in `story.xml` `<mediaLst>` against a hash of each file in `story/media/`. **Older builds write `<md5Checksum><stream>` (MD5); newer builds write `<checksum><stream>` (SHA-256).** Index both. A few entries carry no hash; fall back to the one file whose size equals the entry's `bytes`. (Midline reads both since v6.52.)
 
 **Text on states**: a shape's own `<text>` can be empty while its words sit on the copy of the shape inside each state (`<stateLst><state name="Normal"><shapeLst>...`). Styled buttons built by script often do this. Read the Normal state's inner shape when the outer one has no `Text=` runs.
-
-**Form questions** (built in Form view): the question object is `<xxxIntr>` (`multiChoiceIntr`, `trueFalseIntr`, `multiRespIntr`, `matchDragDropIntr`, `matchDropDownIntr`, `seqDragDropIntr`, `seqDropDownIntr`, `textEntryIntr`, `numericIntr`, `whichWordIntr`, `hotSpotIntr`; survey kinds `pickOneIntr`, `pickManyIntr`, `likertIntr`, `rankingDrapDropIntr`, `shortAnswerIntr`, `howManyIntr`). Its `<loc>` is the whole question area and `<intrProps>` holds `titleBoxG` (the question text box), `corFbG` / `incFbG` / `tryFbG` (feedback layers), `corPts`, `attempts`, `shuffle`. Choices are sibling shapes with `parentG` = the question's g: `radio` / `checkBox` / `wordBankItem` with `<scoreData correct>`. A radio's label is in the `<plain>` of its Normal state shape, not on the radio itself; True/False radios have no text at all (first is True). Matching rows are `matchDragDropItem` whose `<childLst>` names a `matchDropArea` (left) and a `matchDragItem` (right). Drop-down matching pairs `intrLabelDropDown` with the following `comboMatch`. Sequence items are in slide position order (top to bottom is the right order). Fill-in answers are `<choices><intrFreeChoice><text>bare words</text>`; numeric uses `compType="eq" numA`. The entry field is `textEntryG`.
-
-**Result slides**: `rsltsIntr` with `quizG`. `story.xml` `<quizMgr><quizLst><quiz passScore scorePct scorePoints passPct passPoints resultSldG>` names the built-in variables (`Quiz1.ScorePercent` and so on, `type="prop"`). The Success and Failure layers are shown by `OnStart` triggers whose `<trigCond dataType="var" varG=score varG2=pass>` compares two variables.
 
 **Video**: MP4 bytes are stored in a file named `<partId>.mpeg` (content type `video/mpeg`). story.xml and theme.xml list a `<video type="Mp4" ... as="as3" compressedOnInsert><userState w h/><md5Checksum>` asset. The slide object is `<video assetG srcG thumbG ccG showCtrls loop play>` with `<vidTmCtx start dur untilEnd="true">` and `<movie dur fps><sz w h/></movie>`; `thumbG` is a PNG media asset used as the poster. An edited video has two assets: `assetG` is the edited copy (with `<encPkg>` trim settings) and `srcG` the original. A `<video>` whose `vidG`, `thumbG` and `srcG` are all zeros and has no `assetG` is an empty placeholder, not a video.
 
@@ -153,9 +143,136 @@ This XML is the **ground truth** for validating any runtime variable classifier 
 
 **Text entry**: `<textEntry createVarG="text variable g">` carries its own `<textEntryTrig event="OnLostFocus" action="adjustVar">` that writes the typed text to that variable. A freeform fill-in question is `freeTextEntryIntr textEntryG="field g"`.
 
+**Masters and layouts**: a slide's `layoutG` matches a layout's `internalG`. Locked artwork on the layout and its master shows on the slide. Theme colours are in the master's `clrLst`, theme fonts in `<fonts major minor>` (`+major` / `+minor` in a Span's `FontFamily`).
+
+**Layers**: `sldLayer` for ordinary layers, `feedBackLayer` for a question's Correct / Incorrect / Try again layers. A layer set to Hidden at start and a base-layer object with `initState="Hidden"` are different things.
+
+**Freeform questions** sit entirely on the slide: `layoutType="Quiz Questions"`, an invisible `freePickOneIntr` / `freePickManyIntr` / `dragDropIntr` object, `<choices><intrFreeChoice shpG matchShpG><scoringData correct>`, feedback through `corFbG` / `incFbG`, and a `submitInteraction` trigger. `shpG` is the choice (or drag item), `matchShpG` the drop target. Built-in form questions (the ones made in Form view) are stored differently and are not mapped here.
+
+**Form questions** (built in Form view): the question object is `<xxxIntr>` (`multiChoiceIntr`, `trueFalseIntr`, `multiRespIntr`, `matchDragDropIntr`, `matchDropDownIntr`, `seqDragDropIntr`, `seqDropDownIntr`, `textEntryIntr`, `numericIntr`, `whichWordIntr`, `hotSpotIntr`; survey kinds `pickOneIntr`, `pickManyIntr`, `likertIntr`, `rankingDrapDropIntr`, `shortAnswerIntr`, `howManyIntr`). Its `<loc>` is the whole question area and `<intrProps>` holds `titleBoxG` (the question text box), `corFbG` / `incFbG` / `tryFbG` (feedback layers), `corPts`, `attempts`, `shuffle`. Choices are sibling shapes with `parentG` = the question's g: `radio` / `checkBox` / `wordBankItem` with `<scoreData correct>`. A radio's label is in the `<plain>` of its Normal state shape, not on the radio itself; True/False radios have no text at all (first is True). Matching rows are `matchDragDropItem` whose `<childLst>` names a `matchDropArea` (left) and a `matchDragItem` (right). Drop-down matching pairs `intrLabelDropDown` with the following `comboMatch`. Sequence items are in slide position order (top to bottom is the right order). Fill-in answers are `<choices><intrFreeChoice><text>bare words</text>`; numeric uses `compType="eq" numA`. The entry field is `textEntryG`.
+
+**Result slides**: `rsltsIntr` with `quizG`. `story.xml` `<quizMgr><quizLst><quiz passScore scorePct scorePoints passPct passPoints resultSldG>` names the built-in variables (`Quiz1.ScorePercent` and so on, `type="prop"`). The Success and Failure layers are shown by `OnStart` triggers whose `<trigCond dataType="var" varG=score varG2=pass>` compares two variables.
+
 **Audio**: story.xml `<audio type="Mp3" ClosedCaptionsAssetGuid hasClosedCaptions>` with `<props>` describing the mono 16-bit WAV it decodes to (`sampleCnt`, `bits` = sampleCnt x 2, `bytes` = bits + 78, `startPt="78"`); captions are a `<media type="Vtt">`. On the slide: `<sound assetG>` (or `<aisound>` for AI voice) with `<sndTmCtx start dur>` and `<sndProps ccG>`, placed off-stage at the bottom left. The slide's `tmProps min` covers the audio.
 
 **Slide background**: `<bg>` on the slide normally holds only defaults; real backgrounds come from the master or from a full-slide shape or picture on the base layer.
+
+## Checked in Storyline 360 (build 3.131, Dec 2026)
+
+Each fact here came from opening a file in Storyline, publishing it to Web,
+and reading the published `html5/data/js/<slide>.js` (see
+`storyline-published-qa`). Coordinates in published motion paths are the
+object's top-left (`xPos`, `yPos`).
+
+**Object names**: the timeline and trigger panel show `typeName`, not
+`name`. A shape with only `name` shows as "Rectangle"/"Text Box". A named
+object with a positive `id` gets " <id>" added ("Go 7"), so a renamed object
+uses `id="-1"`, as Storyline's own renamed objects do.
+
+**Pick One answer groups**: every freeform Pick One answer carries
+`grpId="Pick One"` (3,070 of 3,070 Pick One slides in the template set; Pick
+Many never). Without it, a learner can pick two answers and a right answer
+scores wrong. The same `grpId` makes any set of buttons a button set. Put it on
+the object only, not on its state copies. A picked answer shows only through
+its Selected state; a border-only Selected look is too faint to see.
+
+**Motion paths** are their own elements in the slide's `shapeLst`, placed
+right after their object and tied to it by `shapeG="<object g>"`. Each has `<loc l t r b>` in pixels relative to the object, `rot` (degrees,
+-1 = none), `easingType`, `easingDir`, `reverse`, `autoReverse`,
+`relativeStart`, `orientShape`. Played by a Move trigger whose `motionPathG`
+and `animationG` are the path's `g`. Shapes:
+
+| Element | How Storyline plays it |
+|---|---|
+| `linePath` | straight line to (r, b) |
+| `arcPath dir="d"` | fixed 8-segment shape stretched to the box and turned `rot` about the start. u (along) = 0 .26806 .32430 .40417 .5 .59583 .67570 .73194 1; v (across, x h = b - t) = 0 .74234 .90966 1 1 1 .90966 .74234 0. Flat top, not a circle. The SIGN of h picks the side; any depth is valid |
+| `shapePath shapeType="cir"` | ellipse the size of the box, long axis at `rot`, starting at the object at the ellipse's top and running clockwise (counterclockwise when `reverse="true"`). Centre = start + R(rot)(0, h/2). The box may be off-centre |
+| `shapePath` sq / triangle / trapezoid | fixed outline in the box, turned `rot` about the box centre, starting at the object, clockwise. sq (0,0)(1,0)(1,1)(0,1); triangle (.5,0)(1,1)(0,1); trapezoid (1/6,0)(5/6,0)(1,1)(0,1) |
+| `turnPath dir` = d, u, dr, ur | an L with a rounded corner to (l + r, t + b). "d"/"u" go across first, "dr"/"ur" go vertical first. Corner: (.5,0) (.5+.5K,0) (1,.5-.5K) (1,.5) with K = 0.55228 |
+| `customPath pathType="free"` / `"scrib"` | straight lines through `<pts><pt x y/>` (fractions of the box). Ends `...<parLst /><plain></plain><localizedPlainText /><hLinkLst /><pts>...</pts></customPath>`, no `dir` |
+| `customPath pathType="curve"` | Catmull-Rom curve through the points, clamped ends |
+
+`pts[0]` of a customPath is often away from the object; Storyline jumps the
+object there when the path starts. A path repeats with a trigger on the
+object: `event="OnAnimationComplete" action="Move"` naming the same path.
+
+**Easing**: `easingDir="none"` always plays at an even speed by arc length
+(published as "linear"), whatever `easingType` says. With `easingDir="inOut"`
+the type is kept.
+
+**Execute JavaScript on a timeline cue runs again on every seek** that lands
+before the cue and plays across it. A script that reads the object's pose at
+start drifts on each re-run; write the rest pose into the script and let only
+the newest run keep a loop. On a layer, the script runs on "transition in" of
+the layer, again each time it reopens; the seekbar keeps showing the base
+timeline and seeking does not re-run layer scripts.
+
+## From CourseCraft's format notes (Dec 2026, not yet checked by us)
+
+CourseCraft (github.com/ad1-kamath/coursecraft, MIT/Apache) keeps detailed
+`.story` notes in `docs/formats/story/` (29 own or openly shared samples,
+builds 3.0 to 3.129, with a generated census of every element). Facts there
+that these notes did not have. Treat them as strong leads, and confirm on a
+real file before relying on one:
+
+- **Drawing order:** group members are siblings in the same `shapeLst`
+  with `parentG`, and `zOrder` counts within the parent, so stored order is
+  not drawing order. Draw a walk of the group tree with each level sorted by
+  `zOrder` (first = bottom).
+- **Colours:** a rich-text `#RRGGBB,AA` suffix is an alpha byte (`00` =
+  none). On a scheme name (`dk1,07`, `accent1,08`) the suffix picks a picker
+  shade: 06 to 10 are the five shades top to bottom (white 08 = 25% darker,
+  black 07 = 35% lighter; others follow the Office picker). 01 to 05 are not
+  decoded.
+- **Line spacing:** `LineSpacingRule="Exactly"` carries points. The
+  published player skips the space-before of a text's first paragraph.
+- **Text margins:** `textMargin -1` is the default, 10 px across and 5 px
+  down (confirmed). `bounds` is not always updated after a resize; trust
+  `textMargin`, unless a group resize left the whole object behind (then the
+  Normal state copy's `textMargin` is the real one, see above).
+- **Media bytes lie about type:** most `.jpg` parts are PNG, and video
+  parts named `.mpeg` are MP4. Detect from magic bytes, never the extension.
+  EMF pictures appear for imported clip art (CourseCraft converts them to SVG
+  with vectors kept).
+- **Vector geometry** (imported shapes): `points/point@x,y` plus base64
+  `types` bytes (0 start, 1 line, 3 Bezier, 0x80 close), like a GDI+ path.
+- **Package quirks:** relationship type `featureManfiest` and content type
+  `applicaton/featureManifest+xml` are misspelt as saved; match verbatim.
+  `featureManifest.xml` is optional on load. Relationship `Target`s are
+  absolute.
+- **Privacy:** a `.story` can hold the author's display name, OS account
+  names (core properties, temp paths in audio `props@file`), the course
+  title, publish targets (LMS URL, FTP server and user) and an encoded LRS
+  password. Never log or copy these; strip them from any shell you ship.
+- **Animation:** a wipe is always saved with `dir="none"` plus its `wd`
+  side. Float In is a wipe from `wd` plus a short motion path both starting
+  when the object appears.
+- **Shadows** are cast in slide space: a rotated object's shadow keeps its
+  direction.
+
+They also confirm the Storyline runtime rule that **jumping to a slide
+ends the event**: remaining actions and triggers for that click are
+dropped.
+
+## Checked against a published course (Dec 2026, 33 slides, Review 360)
+
+Each of these was confirmed by comparing the .story with what the published player draws:
+
+- **Group resize leaves members behind.** Resizing a group updates the group's `loc` and every member's state copies, but can leave a member's own `loc` and `textMargin` at the old size. The player draws the Normal state copy's size and margins. Safe rule: use the copy when the member spills past its group and the copy fits inside it.
+- **Styled buttons** keep their words and look in the Normal state's first shape (`stateLst > state[name=Normal] > shapeLst`); the button's own `<plain>` can be empty. Extra shapes in that state (an accent bar) are drawn on the face.
+- **Callout tail** `<v x y>` is measured from the body's **top-left corner** as a fraction of its width and height, not from the centre. A tip inside 0..1 on both axes means no tail.
+- **Text styles:** a paragraph's `StyleKey` (`H1`..`H4`, default `P`) takes font, size, bold and spacing from the master's `<textStyle lev><baseSpStl fFam fSize bold spc>`. A span's `Spacing` is letter spacing in points.
+- **Line spacing:** Storyline's single spacing is the font's own height (about 1.05 x size for Gotham, about 1.36 for Open Sans). `Exactly` is used as given, even when tight; `AtLeast` only when looser.
+- **Paragraph spacing:** `SpacingBefore` / `SpacingAfter` in points; the first paragraph's space before is skipped.
+- **System colours:** a span's `ForegroundColor` can be `window` (white) or `windowtext` (black).
+- **Sideways text:** `textDir="rot270"` (or `vert`, `vert270`, `rot90`) turns the text, not the box.
+- **Pictures** are stretched to their `loc`; Storyline never letterboxes them.
+- **Lists:** text starts about 2/3 of `LeadingMargin` in from the bullet.
+- **Shadows** (`bG > shdw`, mode not `noShdw`) are cast by the shape's outline, so a text box with no fill and no line casts none.
+- **Arches:** `roundSameSideCorner` uses `prstGeom > roundSameSideCorner@r` for the top corners and `@l` for the bottom, as fractions of the shorter side (`r="0.5" l="0"` is an arch).
+- **Player buttons:** the Submit button's frame GUID is `ded656e9-96d2-4bb0-825c-2290fa8c4a2b` (Next `0ec0db78-...`, Back `ae475cc5-...`). `changeShapeState` with `frame@frameStateG` and `setStateName="Hidden"` hides a player button.
+- **Resources** are `playerProps.xml` `<item url title><AssetGuid>`, packed as `.bin` files matched by MD5. A "open file" trigger with a local path keeps the author's folders in the XML; never copy those out.
+- **Review 360 reference shots:** gated slides pass once their activity is completed (type into the fields, then Submit); `DS.pubSub.trigger(DS.events.request.NEXT_SLIDE)` moves on from other slides. Keep the cursor off buttons when capturing (Hover state shows).
 
 ## Workflow & inspection tips
 
