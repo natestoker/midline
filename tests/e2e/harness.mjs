@@ -1,13 +1,14 @@
 // Shared helpers for the browser suites. Each suite is a plain Node script
 // that imports this, runs real Chromium against the built app in dist/, prints
 // ok / FAIL lines, and exits non-zero on failure. Run them with `npm run test:e2e`.
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const root = resolve(new URL('../..', import.meta.url).pathname);
+const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const require = createRequire(import.meta.url);
 
 export const BASE = process.env.E2E_BASE_URL;

@@ -685,6 +685,10 @@ export interface MotionPath {
   // curve / freeform: the points after the start, as px offsets from the
   // block's authored position. The last one is also kept in `vector`.
   points?: { x: number; y: number }[];
+  // arc: how far it bows, as a fraction of the chord (start to end). Positive
+  // bows to the right of the direction of travel on screen (clockwise side),
+  // negative to the left. Missing = 0.2, Midline's default arc.
+  depth?: number;
   // Turn the object to follow the path's direction (Orient shape to path).
   orient?: boolean;
   // Travel the path from its end back to its start.
