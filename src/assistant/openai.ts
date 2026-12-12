@@ -19,7 +19,27 @@ export interface ChatMsg {
 }
 
 export class ServiceError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  // local: the service runs on this computer (Ollama, LM Studio).
+  constructor(public status: number, message: string, public local = false) { super(message); }
+}
+
+// A service on this computer: Ollama and LM Studio by default.
+export function isLocalService(baseUrl: string): boolean {
+  try { return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(baseUrl.trim()).hostname); } catch { return false; }
+}
+
+// A model's reasoning from earlier steps, sent back each step, fills a small
+// local model's context fast (Qwen3 8B thinks about 1,500 tokens a step
+// against 16,384 in all). Services on this computer do not need it back, so
+// it is left out for them; services elsewhere may (Gemini's signatures).
+const REASONING = ['reasoning', 'reasoning_content', 'thinking'];
+export function forLocalModel(messages: ChatMsg[]): ChatMsg[] {
+  return messages.map((m) => {
+    if (m.role !== 'assistant' || !REASONING.some((k) => k in m)) return m;
+    const out = { ...m };
+    for (const k of REASONING) delete out[k];
+    return out;
+  });
 }
 
 const tools = TOOLS.map(({ name, description, input_schema }) => ({ type: 'function', function: { name, description, parameters: input_schema } }));
@@ -32,14 +52,14 @@ function headers(apiKey: string): Record<string, string> {
   return { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) };
 }
 
-async function failure(res: Response): Promise<ServiceError> {
+async function failure(res: Response, local = false): Promise<ServiceError> {
   let detail = '';
   try {
     const body = await res.json() as { error?: { message?: string } | string } | { error?: { message?: string } }[];
     const err = Array.isArray(body) ? body[0]?.error : body.error;
     detail = typeof err === 'string' ? err : err?.message ?? '';
   } catch { /* no readable body */ }
-  return new ServiceError(res.status, detail);
+  return new ServiceError(res.status, detail, local);
 }
 
 export function readChatReply(body: unknown): ModelReply<ChatMsg> {
@@ -67,13 +87,14 @@ export function chatDialect(baseUrl: string, apiKey: string, model: string): Dia
       ? { role: 'user', content: [{ type: 'text' as const, text: `${text}\n\n${context}`.trim() }, ...images.map((im) => ({ type: 'image_url' as const, image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] }
       : { role: 'user', content: `${text}\n\n${context}` },
     send: async (messages, signal) => {
+      const local = isLocalService(baseUrl);
       const res = await fetch(join(baseUrl, 'chat/completions'), {
         method: 'POST',
         headers: headers(apiKey),
         signal,
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages], tools })
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...(local ? forLocalModel(messages) : messages)], tools })
       });
-      if (!res.ok) throw await failure(res);
+      if (!res.ok) throw await failure(res, local);
       return readChatReply(await res.json());
     },
     // One message per result here.
@@ -114,6 +135,9 @@ export function explainServiceError(e: unknown, name: string): string | null {
     if (e.status === 401 || e.status === 403) return `${name} did not accept that API key. Check the key under Settings and try again.${said}`;
     if (e.status === 404) return `${name} does not know that model or address. Check both under Settings, where List the models shows the names it offers you.${said}`;
     if (e.status === 429) return `${name} says you have hit a limit or run out of credit. Wait a minute, or check your account there.${said}`;
+    // A model on this computer that stops partway is most often out of room:
+    // the request plus its reply outgrew its context length.
+    if (e.status >= 500 && e.local) return `The model on your computer stopped partway. Most often that means the conversation outgrew its memory (its context length). Ask for less at once, start a new chat, or give the model a longer context length (in Ollama: Settings, Context length).${said}`;
     if (e.status >= 500) return `${name} is busy or having trouble right now. Try again in a moment.${said}`;
     return `${name} turned the request down.${said}`;
   }

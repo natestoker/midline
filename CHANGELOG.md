@@ -4340,3 +4340,14 @@ AI assistant and 3D models: close-ups that really close in, hotspots that sit on
 - Reading a slide tells the assistant which hotspots float off the model and by how much. A new tool puts them back on, so "put the hotspots back on the model" fixes old ones in one request. Views that looked at a hotspot follow it.
 - **Pictures in the AI chat.** Attach screenshots or photos with the paperclip, paste them, or drop them on the chat, up to 5 per message, to show what you mean. They go to Claude, OpenAI, Gemini, OpenRouter and Ollama models that can see pictures. Big pictures are scaled down first. When the chosen model can't take pictures (Qwen3 8B in Ollama, for example), the chat says so, names models that can, and doesn't send. For OpenRouter and Ollama, Midline asks the service whether the model takes images.
 - Pictures stay in the chat only: they are never saved in the project, the browser's storage, or a published course. Pictures that are part of the course still go to the AI only as placeholders.
+
+# 0.2.128-alpha
+
+AI assistant on a 3D model with a small model on your own computer: hotspots by part name, room to work, and plain stops.
+
+- **Hotspots by part.** Many models name their parts (the test ear names cochlea, earDrum, malleus, outerEar and more). The assistant is now told each named part's place and size with every request and when it reads the slide. A hotspot can give part: "cochlea" instead of a guessed position and goes on that part's own surface, facing out. A position given as well picks the side of the part nearest it. A part name the model doesn't have is said plainly, with the names it does have. A view can face such a hotspot in the same step, and can name it by its title or part.
+- **Room to work.** A model running on your computer (Ollama, LM Studio) was sent its own earlier reasoning back every step. Qwen3 8B thinks about 1,500 tokens a step, so a request for three hotspots filled its 16,384-token context by the third step and Ollama failed. Earlier reasoning is now left out for services on your computer, and each step grows by about 300 tokens instead. Services elsewhere still get it back, since some need it.
+- When a model on your computer stops partway, the chat says it most likely ran out of context length and what to do (ask for less, start a new chat, or raise Context length in Ollama's settings), instead of saying the service is busy.
+- **Plain stops.** A step that fails the same way three times is reported to the model as not going to work, and a fourth try ends the request ("Stopped: the AI kept trying a step that did not work"). Before, Qwen3 8B repeated a failing step for 19 rounds.
+- When every step the AI tried failed, the chat says nothing in the course changed, even if the AI's last words claim it made changes.
+- Errors about missing hotspots now show how to add one, with an example.

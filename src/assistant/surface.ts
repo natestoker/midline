@@ -1,6 +1,6 @@
 import type { Block, Model3dProps, Project, Slide } from '../schema/types';
 import { lookOf } from '../blocks/model3d/shared';
-import type { MidlineThreeEngine, SurfaceSpot, Vec3 } from '../three/engineApi';
+import type { MidlineThreeEngine, ModelPart, SurfaceSpot, Vec3 } from '../three/engineApi';
 
 // The assistant cannot see a 3D model, so where it puts a hotspot is a guess.
 // These run between its tool calls, in the editor, where the 3D engine is:
@@ -19,7 +19,19 @@ const same = (a: Vec3 | undefined, b: Vec3) => !!a && Math.hypot(a[0] - b[0], a[
 const name = (b: Block) => b.name || '3D model';
 const f2 = (n: number) => (Math.round(n * 100) / 100).toString();
 
-type Engine = Pick<MidlineThreeEngine, 'surfaceSpots'>;
+type Engine = Pick<MidlineThreeEngine, 'surfaceSpots' | 'modelParts'>;
+
+// As the engine compares part names: no case, spaces, underscores or dashes.
+const partKey = (n: string) => n.toLowerCase().replace(/[\s_.-]+/g, '');
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const vec = (v: Vec3) => v.map(f2).join(', ');
+// Most parts listed for the assistant; the rest are the smallest.
+const MAX_PARTS = 30;
+
+async function partsOf(p: Model3dProps, engine: Engine): Promise<ModelPart[]> {
+  if (!engine.modelParts) return [];
+  try { return await engine.modelParts(lookOf(p)); } catch { return []; }
+}
 
 // Puts every hotspot marked snap on its model's surface and aims every
 // view marked aim. Changes the project in place; returns lines for the
@@ -30,17 +42,35 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
   const lines: string[] = [];
   for (const block of modelsOf(project.slides)) {
     const p = block.props as Model3dProps;
-    const todo = p.hotspots.filter((h) => h.snap);
+    const todo = p.hotspots.filter((h) => h.snap || h.part);
     const aimed = p.views.filter((v) => v.aim);
     if (!todo.length && !aimed.length) continue;
-    const spots = await engine.surfaceSpots(lookOf(p), todo.map((h) => h.position));
+    // Hotspots that name a part go on that part: from their position when
+    // it is near the part, else from the part's own outward spot.
+    const parts = todo.some((h) => h.part) ? await partsOf(p, engine) : [];
+    const unknown: string[] = [];
+    const onPart: (string | undefined)[] = todo.map((h) => {
+      if (!h.part) return undefined;
+      const part = parts.find((x) => partKey(x.name) === partKey(h.part!));
+      if (!part) { unknown.push(`"${h.title}" (${h.part})`); return undefined; }
+      const centred = h.position.every((n) => n === 0);
+      if (centred || dist(h.position, part.centre) > part.size * 1.5 + 0.05) h.position = [...part.spot];
+      return part.name;
+    });
+    const was0 = todo.map((h) => h.position);
+    const spots = await engine.surfaceSpots(lookOf(p), todo.map((h) => h.position), undefined, onPart);
     const moved: string[] = [];
+    const placed: string[] = [];
     todo.forEach((h, i) => {
       const s = spots[i];
       delete h.snap;
+      delete h.part;
       if (!s) return;
-      const was = h.position;
-      if (s.gap >= 0.005) {
+      const was = was0[i];
+      if (onPart[i]) {
+        h.position = s.position;
+        placed.push(`"${h.title}" on ${onPart[i]}`);
+      } else if (s.gap >= 0.005) {
         h.position = s.position;
         moved.push(`"${h.title}" (${f2(s.gap)} off)`);
       }
@@ -49,10 +79,12 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
         if (v.aim === h.id || same(v.target, was)) { v.target = [...h.position]; v.aim = h.id; }
       }
     });
-    if (todo.length) {
+    if (placed.length) lines.push(`Put on their parts of ${name(block)}: ${placed.join(', ')}.`);
+    if (unknown.length) lines.push(`${name(block)} has no part named ${unknown.join(', ')}; ${parts.length ? `its parts are ${parts.slice(0, MAX_PARTS).map((x) => x.name).join(', ')}` : 'it names no parts'}. Those went to the nearest point of the surface instead.`);
+    if (todo.length > placed.length) {
       lines.push(moved.length
         ? `Moved onto the surface of ${name(block)}: ${moved.join(', ')}. ${todo.length - moved.length ? `${todo.length - moved.length} more were on it already.` : ''}`.trim()
-        : `The ${todo.length === 1 ? 'hotspot was' : `${todo.length} hotspots were`} already on the surface of ${name(block)}.`);
+        : `The ${todo.length - placed.length === 1 ? 'hotspot was' : `${todo.length - placed.length} hotspots were`} already on the surface of ${name(block)}.`);
     }
     // A clear angle for each view that faces a hotspot, at its own zoom.
     const views = p.views.filter((v) => v.aim);
@@ -85,4 +117,19 @@ export async function surfaceReport(slides: Slide[], engine: Engine | null): Pro
       : `${name(block)} (${block.id}): all ${p.hotspots.length} hotspots are on the model's surface.`);
   }
   return out.length ? `Measured on the 3D model${out.length > 1 ? 's' : ''} (distances in model units; the model fits a ball of radius 1): ${out.join(' ')}` : '';
+}
+
+// The named parts of each 3D model on these slides, as a line for the
+// assistant, so it can put hotspots on parts rather than guess positions.
+// Empty when no model names its parts.
+export async function partsReport(slides: Slide[], engine: Engine | null): Promise<string> {
+  if (!engine?.modelParts) return '';
+  const out: string[] = [];
+  for (const block of modelsOf(slides)) {
+    const parts = await partsOf(block.props as Model3dProps, engine);
+    if (!parts.length) continue;
+    const shown = parts.slice(0, MAX_PARTS);
+    out.push(`${name(block)} (${block.id}) has ${parts.length} named parts${parts.length > shown.length ? ` (the ${shown.length} biggest)` : ''}: ${shown.map((x) => `${x.name} (centre ${vec(x.centre)}; size ${f2(x.size)})`).join('; ')}.`);
+  }
+  return out.length ? `Named parts, in model space (the model fits a ball of radius 1; +y up, +z towards the start view). Give a hotspot part: "<name>" to put it on that part: ${out.join(' ')}` : '';
 }

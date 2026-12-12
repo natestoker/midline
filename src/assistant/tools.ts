@@ -264,7 +264,7 @@ const CORE_TOOLS: ToolDef[] = [
   },
   {
     name: 'update_block',
-    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed. Example: {block_id: "blk_abc", props: {color: "#ffffff", fontSize: 40}}. 3D model views: zoom is the camera\'s distance, 1 frames the whole model, smaller is closer, bigger is farther (0.45 to 3 looking at the centre). For a close-up of one part give the view facing: "<hotspot id>" and zoom 0.15 to 0.5 (0.3 is a good close-up; 0.08 is the closest).',
+    description: 'Change a block: move or resize it, rename it, or set props. Only the props you name change; a prop set to null is removed. Example: {block_id: "blk_abc", props: {color: "#ffffff", fontSize: 40}}. 3D model views: zoom is the camera\'s distance, 1 frames the whole model, smaller is closer, bigger is farther (0.45 to 3 looking at the centre). For a close-up of one part give the view facing: "<hotspot id>" and zoom 0.15 to 0.5 (0.3 is a good close-up; 0.08 is the closest). A hotspot can give part: "<part name>" (from the model\'s named parts) instead of a position, and it goes on that part.',
     input_schema: {
       type: 'object',
       properties: {
@@ -450,7 +450,9 @@ const FACING_ZOOM = 0.3;
 function checkZoom(v: Model3dView & { name?: string }): void {
   const name = v.name ? `View "${v.name}"` : 'A view';
   if (typeof v.zoom !== 'number' || !Number.isFinite(v.zoom)) fail(`${name} needs a zoom number (1 frames the whole model; smaller is closer).`);
-  const focused = Array.isArray(v.target) && v.target.some((n) => Math.abs(n) > 1e-4);
+  // A view facing a hotspot is a close-up even before the hotspot settles
+  // (one placed by part sits at the centre until the editor moves it).
+  const focused = !!(v as { aim?: unknown }).aim || (Array.isArray(v.target) && v.target.some((n) => Math.abs(n) > 1e-4));
   if (v.zoom > ZOOM_MAX) fail(`${name}: zoom ${v.zoom} is farther than the camera goes (${ZOOM_MAX}). Zoom is the camera's distance: 1 frames the whole model, smaller numbers are closer, bigger are farther.`);
   if (v.zoom < (focused ? ZOOM_MIN_FOCUS : ZOOM_MIN_CENTRE)) {
     fail(focused
@@ -475,6 +477,16 @@ function applyProps(block: Block, props: unknown): void {
     else target[key] = value;
   }
   fillIds(target);
+  // A hotspot can name a part of the model instead of (or as well as) giving
+  // a position: the editor puts it on that part. Until then it sits at the
+  // centre, so views can face it in the same call.
+  if (block.type === 'model3d' && Array.isArray(target.hotspots)) {
+    for (const h of target.hotspots as (Model3dHotspot & { part?: unknown })[]) {
+      if (!isObject(h)) continue;
+      if (h.part !== undefined && typeof h.part !== 'string') fail(`Hotspot ${String(h.id)}: part must be the name of a part of the model.`);
+      if (typeof h.part === 'string' && !Array.isArray(h.position)) h.position = [0, 0, 0];
+    }
+  }
   // A view can face a hotspot instead of giving yaw and pitch: it looks at
   // the hotspot and turns round it, so a small zoom is a real close-up. The
   // editor then picks an angle the model does not block (aim).
@@ -482,8 +494,12 @@ function applyProps(block: Block, props: unknown): void {
     const hs = (target.hotspots as Model3dHotspot[] | undefined) ?? [];
     for (const v of target.views as (Model3dNamedView & { facing?: unknown })[]) {
       if (!isObject(v) || v.facing === undefined) continue;
-      const h = hs.find((x) => x.id === v.facing);
+      // By id; a small model may give the hotspot's title or part instead.
+      const loose = (x: unknown) => String(x ?? '').toLowerCase().replace(/[\s_.-]+/g, '');
+      const h = hs.find((x) => x.id === v.facing)
+        ?? hs.find((x) => loose((x as { part?: unknown }).part) === loose(v.facing) || loose(x.title) === loose(v.facing));
       if (!h) fail(`View ${String(v.name ?? v.id)}: facing names no hotspot. The hotspots are: ${hs.map((x) => `${x.id} (${x.title})`).join(', ') || 'none'}.`);
+      if (!Array.isArray(h.position)) fail(`Hotspot ${h.id} has no position. Give it position [x, y, z] or part: "<part name>".`);
       Object.assign(v, viewFacing(h.position), { zoom: typeof v.zoom === 'number' ? v.zoom : FACING_ZOOM, target: [...h.position], aim: h.id });
       delete v.facing;
     }
@@ -499,7 +515,8 @@ function applyProps(block: Block, props: unknown): void {
   }
   if (before && Array.isArray(target.hotspots)) {
     for (const h of target.hotspots as Model3dHotspot[]) {
-      if (isObject(h) && Array.isArray(h.position) && before.get(h.id) !== JSON.stringify(h.position)) h.snap = true;
+      if (!isObject(h) || !Array.isArray(h.position)) continue;
+      if (typeof h.part === 'string' || before.get(h.id) !== JSON.stringify(h.position)) h.snap = true;
     }
   }
 }
@@ -540,7 +557,7 @@ function buildTrigger(project: Project, slide: Slide, raw: unknown, id: string):
     if (event !== 'onClick') fail('hotspotId goes with the onClick event only.');
     if (!src || src.type !== 'model3d') fail('hotspotId needs sourceBlockId to be a 3D model block on this slide.');
     const hs = (src.props as Model3dProps).hotspots;
-    if (!hs.some((h) => h.id === t.hotspotId)) fail(`${src.name || 'That model'} has no hotspot "${t.hotspotId}". Its hotspots are: ${hs.map((h) => `${h.id} (${h.title})`).join(', ') || 'none'}.`);
+    if (!hs.some((h) => h.id === t.hotspotId)) fail(`${src.name || 'That model'} has no hotspot "${t.hotspotId}". Its hotspots are: ${hs.map((h) => `${h.id} (${h.title})`).join(', ') || 'none'}. Add the hotspot first (update_block with props.hotspots, each {id, title, body, part or position}), then its trigger.`);
   }
   copy('time', 'number');
   if (Array.isArray(raw.watchBlockIds)) t.watchBlockIds = raw.watchBlockIds.map(String);
@@ -768,10 +785,11 @@ const RUN: Record<string, Run> = {
     const { slide, block } = findBlock(project, text(input, 'block_id'));
     if (block.type !== 'model3d') fail(`${label(block)} is a ${block.type} block, not a 3D model.`);
     const p = block.props as Model3dProps;
-    if (!p.hotspots.length) fail(`${label(block)} has no hotspots yet.`);
+    const howToAdd = `This tool only moves hotspots that exist. To add hotspots, call update_block with props.hotspots, for example {block_id: "${block.id}", props: {hotspots: [{id: "hCochlea", title: "Cochlea", body: "One sentence about it.", part: "cochlea"}]}} (part: one of the model's named parts, if it has them).`;
+    if (!p.hotspots.length) fail(`${label(block)} has no hotspots yet. ${howToAdd}`);
     const ids = Array.isArray(input.hotspot_ids) ? (input.hotspot_ids as unknown[]).map(String) : null;
     const unknown = ids?.filter((id) => !p.hotspots.some((h) => h.id === id)) ?? [];
-    if (unknown.length) fail(`${label(block)} has no hotspot ${unknown.join(', ')}. Its hotspots are: ${p.hotspots.map((h) => `${h.id} (${h.title})`).join(', ')}.`);
+    if (unknown.length) fail(`${label(block)} has no hotspot ${unknown.join(', ')}. Its hotspots are: ${p.hotspots.map((h) => `${h.id} (${h.title})`).join(', ')}. ${howToAdd}`);
     const picked = p.hotspots.filter((h) => !ids || ids.includes(h.id));
     for (const h of picked) h.snap = true;
     return {

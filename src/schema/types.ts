@@ -550,6 +550,10 @@ export interface Model3dHotspot {
   // Set when the position came from somewhere that cannot see the model (the
   // AI assistant): the editor moves it onto the surface, then clears this.
   snap?: boolean;
+  // Set by the AI assistant: the named part of the model (as the engine
+  // lists them) the hotspot belongs on. The editor puts it on that part's
+  // surface, then clears this.
+  part?: string;
 }
 // How the hotspot pins look, for the whole model. Absent fields = the
 // defaults: mint, medium, circle, numbered.

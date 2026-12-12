@@ -54,8 +54,9 @@ export interface TurnHost {
 
 export interface TurnResult<M> {
   // done: the model finished. refused: it declined the request. cut: the
-  // reply ran out of room. limit: too many rounds of tools.
-  status: 'done' | 'refused' | 'cut' | 'limit';
+  // reply ran out of room. limit: too many rounds of tools. stuck: it kept
+  // sending a step that failed the same way.
+  status: 'done' | 'refused' | 'cut' | 'limit' | 'stuck';
   // The conversation to keep for the next turn. Only `done` extends it; any
   // other ending keeps the conversation as it was before this turn, so what
   // is sent next is always something the model has already seen in full.
@@ -76,12 +77,18 @@ export function asksToContinue(text: string): boolean {
 
 // A turn that needs more rounds than this has gone wrong somewhere.
 export const MAX_ROUNDS = 40;
+// A step that fails the same way this many times is not going to work: the
+// model hears so, and one more try ends the turn. Small models otherwise
+// repeat a failing step until the round limit (Qwen3 8B did, 19 rounds).
+export const MAX_SAME_FAILURE = 3;
 
 export async function runTurn<M>(history: M[], userText: string, context: string, dialect: Dialect<M>, host: TurnHost, signal: AbortSignal, images: ChatImage[] = []): Promise<TurnResult<M>> {
   const messages: M[] = [...history, dialect.user(userText, context, images)];
 
   let ranTool = false;
   let nudges = 0;
+  // How often each tool has failed with each message this turn.
+  const failures = new Map<string, number>();
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const reply = await dialect.send(messages, signal);
     for (const t of reply.texts) if (t.trim()) host.onText(t.trim());
@@ -115,8 +122,12 @@ export async function runTurn<M>(history: M[], userText: string, context: string
         results.push({ id: call.id, name: call.name, content: out.result, isError: false });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
+        const key = `${call.name}\n${message}`;
+        const times = (failures.get(key) ?? 0) + 1;
+        failures.set(key, times);
+        if (times > MAX_SAME_FAILURE) return { status: 'stuck', messages: history };
         host.onStep(message, false);
-        results.push({ id: call.id, name: call.name, content: message, isError: true });
+        results.push({ id: call.id, name: call.name, content: times === MAX_SAME_FAILURE ? `${message} This step has now failed ${times} times the same way. Do not send it again: do something else, or tell the author what you could not do.` : message, isError: true });
       }
     }
     messages.push(...dialect.results(results));
