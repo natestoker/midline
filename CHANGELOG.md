@@ -4160,7 +4160,9 @@ Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline 
 
 # 0.2.108-alpha
 
-Opening a Storyline file: motion paths with no easing direction keep their even speed.
+Storyline files: circle paths and looping paths go both ways, and paths with no easing direction keep their even speed.
 
 - A Storyline motion path whose easing direction is "none" plays at an even speed, whatever easing type it shows. Storyline publishes it as linear (checked on 36 arc and circle paths in two published courses). Midline used to read it as an ease-in-out of that type, so the object slowed down at both ends. It now comes in with no easing.
 - Checked in Storyline's published player: an object on an oval path moves at a steady speed along the oval (9.6 to 10 px/s against 9.79 for an even speed, over two 30-second laps). Midline plays an imported oval with no easing the same way.
+- Save as Storyline writes a Midline circle path as Storyline's own circle motion path, not a script, so authors can see and edit it in Storyline. Checked in Storyline: the saved file opens, and the published player moves each circle exactly as Midline does (clockwise from the object, counterclockwise when reversed, the right size and centre, turned to the circle's far side).
+- A looping motion path is saved as Storyline's own loop: a "move along the path when its animation completes" trigger on the object. Storyline shows it as "When the animation Circle Motion Path 1 on Oval completes" and plays the path again each time it ends. Opening a Storyline file turns that trigger back into a looping path. Before, the loop was dropped with a warning on save, and on open it became a trigger that fired when the object first appeared.

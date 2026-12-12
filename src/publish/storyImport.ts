@@ -1524,9 +1524,19 @@ function convertTrigger(
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
       const ids = targets(other?.getAttribute('moveG'));
       if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      // "When the animation completes, move along the same path" on the
+      // moving object itself is how Storyline loops a path: it comes in as a
+      // looping path, not as a trigger.
+      const waitsFor = other?.getAttribute('animationG');
+      if (event === 'OnAnimationComplete' && waitsFor && waitsFor === other?.getAttribute('motionPathG') && ownerBlocks.length && ids.every((id) => ownerBlocks.includes(id))) {
+        for (const b of slideBlocksDeep(ctx.currentSlide)) {
+          if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...b.motion, loop: true };
+        }
+        return [];
+      }
       // The object waits at its start until this trigger plays the path.
       for (const b of slideBlocksDeep(ctx.currentSlide)) {
-        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path };
+        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...(b.motion?.loop ? { loop: true } : {}) };
       }
       actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
       break;

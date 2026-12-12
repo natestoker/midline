@@ -282,10 +282,28 @@ export function arcBox(vx: number, vy: number, depth = ARC_DEPTH): { rot: number
   const cx = (w / 2) * c - (h / 2) * s, cy = (w / 2) * s + (h / 2) * c;
   return { rot: rot * 180 / Math.PI, l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
 }
+// A circle path (shapePath shapeType="cir") is a w x h box turned rot
+// degrees about its center. Storyline's player starts the object at the top
+// of the ellipse and goes round clockwise, so the center sits h/2 down the
+// turned box from the object (checked on 5 published circles, Dec 2026).
+// Midline's circle starts at the object and its vector is the far side, so
+// the center is half the vector away and rot turns "down" onto the vector.
+export function circleBox(vx: number, vy: number): { rot: number; l: number; t: number; r: number; b: number } {
+  const d = Math.hypot(vx, vy) || 1;
+  let rot = Math.atan2(-vx, vy) * 180 / Math.PI;
+  if (rot < 0) rot += 360;
+  const cx = vx / 2, cy = vy / 2;
+  return { rot, l: cx - d / 2, t: cy - d / 2, r: cx + d / 2, b: cy + d / 2 };
+}
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
   const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y, m.depth ?? ARC_DEPTH) : null;
-  const tag = arc ? 'arcPath' : 'linePath';
+  const cir = m.preset === 'circle' ? circleBox(m.vector.x, m.vector.y) : null;
+  const box = arc ?? cir;
+  const tag = arc ? 'arcPath' : cir ? 'shapePath' : 'linePath';
+  // Storyline writes rot="-1" for an unturned path.
+  const rotAttr = box && Math.abs(box.rot) > 1e-6 && Math.abs(box.rot - 360) > 1e-6 ? n(box.rot) : '-1';
+  const dirAttr = cir ? 'shapeType="cir"' : `dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}"`;
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
@@ -293,10 +311,10 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
-  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${arc ? n(arc.rot) : '-1'}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}">`
+  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : cir ? 'Circle' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${rotAttr}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} ${dirAttr}>`
     + `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="${start}" dur="${Math.max(250, end - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />`
     + `<bG><lineStyle w="0" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`
-    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${arc ? `<loc l="${n(arc.l)}" t="${n(arc.t)}" r="${n(arc.r)}" b="${n(arc.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
+    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${box ? `<loc l="${n(box.l)}" t="${n(box.t)}" r="${n(box.r)}" b="${n(box.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
 }
 
 // ---------- animation ----------
@@ -877,7 +895,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const motion = scriptedMotion(b);
   if (motion) {
     trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'} along its ${motion.preset ?? 'curved'} path (starts ${n(motion.start)}s)`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0)), b.timing?.start ?? 0, pose) });
-    keep(ctx, 'curved, arc, circle and freeform motion paths');
+    keep(ctx, 'curved and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const anim = !emphXml ? entr : entr === '<animEffect />' ? `<animEffect>${emphXml}</animEffect>` : entr.replace('</animEffect>', `${emphXml}</animEffect>`);
@@ -2190,16 +2208,19 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of flatBlocks(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc') {
-        // Curves, circles and freeform paths: played by a script on the
+      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc' && b.motion.preset !== 'circle') {
+        // Curves and freeform paths: played by a script on the
         // object (see scriptedMotion), unless a trigger starts them.
         if (b.motion.trigger) warn(ctx, 'a curved motion path that a trigger starts was left out (only straight paths can be started by a trigger in the saved file)');
         continue;
       }
       ctx.pathG.set(b.id, guid());
-      if (b.motion.loop) warn(ctx, 'a looping motion path plays once in Storyline');
-      if (b.motion.trigger) continue;
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
+      // A looping path: Storyline plays it again each time it ends, by a Move
+      // trigger on the object "when the animation completes" that names the
+      // path as the animation it waits for (as Storyline's own files do).
+      if (b.motion.loop) autoBlockMoves.set(b.id, (autoBlockMoves.get(b.id) ?? '') + trigXml(ctx.blockG.get(b.id)!, { name: `Loop ${b.name?.trim() || 'object'}`, event: 'OnAnimationComplete', action: 'Move', sub: 'next', move: `${move}animationG="${ctx.pathG.get(b.id)}" `, cue: '0' }));
+      if (b.motion.trigger) continue;
       // The motion's start is already slide time, not time after the block appears.
       const at = Math.round((b.motion.start ?? 0) * 1000);
       const owner = li === 0 ? g : ctx.layerG.get(layer.id)!;
@@ -2620,6 +2641,6 @@ function exportSceneGroups(project: Project): { name: string | null; slides: Sli
 const MOTION_SCRIPT_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
 function scriptedMotion(b: Block): MotionPath | null {
   const m = b.motion;
-  if (!m || m.preset === 'line' || m.preset === 'arc' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
+  if (!m || m.preset === 'line' || m.preset === 'arc' || m.preset === 'circle' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
   return m;
 }
