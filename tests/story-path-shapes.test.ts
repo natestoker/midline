@@ -25,6 +25,13 @@ function matches(name: string, tag: string, kind: string, loc: Loc, rot: number,
 
 matches('turn down: across, cut corner, down', 'turnPath', 'd', L(0, 0, 409.5, 164.75), -1,
   P([[204.7, 0], [317.8, 0], [409.5, 36.9], [409.5, 82.4], [409.5, 164.75]]));
+// Turned turns: the same down turn turned 30 degrees, and a small one turned
+// 135 degrees, published by Storyline 360 (Dec 2026). No import note.
+const turned30 = matches('turn down, turned 30 degrees', 'turnPath', 'd', L(0, 0, 409.5, 164.75), 30,
+  P([[177.3, 102.4], [275.2, 158.9], [336.2, 236.7], [313.5, 276.1], [272.3, 347.4]]));
+ok('a turned turn path has no import note', !turned30?.note, String(turned30?.note));
+matches('turn down, small, turned 135 degrees', 'turnPath', 'd', L(0, 0, 21, 69), 135,
+  P([[-7.4, 7.4], [-11.5, 11.5], [-25.8, 3.9], [-39.2, -9.5], [-63.6, -33.9]]));
 matches('turn down right: down first, then across', 'turnPath', 'dr', L(0, 0, 531.7096, 188.432983), -1,
   P([[0, 94.2], [0, 146.3], [119.0, 188.4], [265.9, 188.4], [531.7, 188.4]]));
 matches('turn up right with a leftward box: up first, then left', 'turnPath', 'ur', L(0, -259, -430.991516, 0), -1,

@@ -4330,3 +4330,9 @@ Numeric entry fields save to Storyline as numeric entry fields.
 - A numeric entry question in one of your own Storyline files shows Storyline's form: the same field with numeric="true", on a number variable that starts blank (val="", defaultEmptyIfZero="true"). Save as Storyline now writes that, on the field's own number variable, so Storyline triggers can compare the number.
 - Opening a Storyline file reads numeric="true" back, so the field stays numbers only.
 
+
+# 0.2.127-alpha
+
+Turned turn motion paths are checked against Storyline.
+
+- A Storyline turn path that is itself turned (rot 30 and 135 in the test file) comes into Midline on the same points Storyline's published player uses, to within 0.01 px. The import report no longer says such a path "was placed by rule but not checked against Storyline".
