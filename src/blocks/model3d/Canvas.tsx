@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { Model3dProps } from '../../schema/types';
 import { uid } from '../../schema/factory';
-import { getEngine, webglAvailable } from '../../three/engineApi';
+import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { useUiStore } from '../../state/uiStore';
 import { lookOf } from './shared';
 import { deleteHotspot } from './edit';
@@ -12,8 +12,10 @@ type Pin = { id: string; x: number; y: number; behind?: boolean };
 // The editor canvas shows a still of the model from its start view, drawn by
 // one shared renderer, so a course full of models never runs out of WebGL
 // contexts. Hotspots are edited right here: with the model selected, "Add
-// hotspot" turns clicks on the model into pins, a pin can be dragged to a new
-// spot, and clicking one opens it in the inspector.
+// hotspot" makes this one model live, so the author can drag to turn it and
+// click the side they are looking at; the pin lands on the surface under the
+// pointer from that view. Outside add mode a pin can be dragged to a new spot
+// on the still, and clicking one opens it in the inspector.
 export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRendererProps) {
   const props = block.props as Model3dProps;
   const [poster, setPoster] = useState<{ url: string; pins: Pin[] } | null>(null);
@@ -27,6 +29,33 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   const pickedId = useUiStore((s) => s.m3dHotspotId);
   const zoom = useUiStore((s) => s.canvasScale) || 1;
   const key = JSON.stringify([lookOf(props), props.startView, props.hotspots, Math.round(block.w), Math.round(block.h)]);
+  // Add mode: a live viewer of this model, turned by dragging.
+  const hostRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<EngineViewer | null>(null);
+  const [liveReady, setLiveReady] = useState(false);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const hotspotsRef = useRef(props.hotspots);
+  hotspotsRef.current = props.hotspots;
+  // Only the copy on the slide itself, not the filmstrip thumbnail.
+  const canLive = placing && selected && Boolean(props.src) && Boolean(getEngine()) && webglAvailable();
+
+  useEffect(() => {
+    if (!canLive) return;
+    const engine = getEngine();
+    const host = hostRef.current;
+    if (!engine || !host) return;
+    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: false, hotspotLayer: layerRef.current ?? undefined });
+    liveRef.current = v;
+    let alive = true;
+    v.load()
+      .then(() => { if (alive) { v.setHotspots(hotspotsRef.current); setLiveReady(true); } })
+      .catch(() => { if (alive) setNote('Could not turn this model here. Use the preview in the inspector.'); });
+    return () => { alive = false; v.dispose(); liveRef.current = null; setLiveReady(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canLive, props.src, props.format, props.color]);
+
+  useEffect(() => { liveRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
 
   useEffect(() => {
     const engine = getEngine();
@@ -91,6 +120,42 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
     });
   };
 
+  // Live add mode: a drag turns the model (the viewer's own controls), a
+  // click without moving drops a pin on the surface under the pointer, and
+  // hovering shows a ring where it would land.
+  const addHotspot = (pos: [number, number, number]) => {
+    const id = uid('m3h');
+    onUpdateProps((p: Model3dProps) => {
+      p.hotspots.push({ id, title: `Hotspot ${p.hotspots.length + 1}`, body: '', position: pos });
+    });
+    const ui = useUiStore.getState();
+    ui.setM3dHotspotId(id);
+    ui.setRightTab('inspect');
+  };
+  const onLiveDown = (e: React.PointerEvent) => {
+    e.stopPropagation(); // keep the canvas from moving or reselecting the block
+    if (e.button !== 0) return;
+    downAt.current = { x: e.clientX, y: e.clientY };
+  };
+  // No stopPropagation here: the orbit controls listen for the release on
+  // the document, and without it they keep turning the model as the mouse moves.
+  const onLiveUp = (e: React.PointerEvent) => {
+    const d = downAt.current;
+    downAt.current = null;
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    const v = liveRef.current;
+    // Still loading: place from the start-view still, as before.
+    if (!v || !liveReady) { onPlace(e); return; }
+    const hit = v.pickSurface(e.clientX, e.clientY);
+    if (!hit) { setNote('That spot is off the model. Click on the model itself.'); return; }
+    addHotspot(hit.position);
+  };
+  const onLiveMove = (e: React.PointerEvent) => {
+    const v = liveRef.current;
+    if (!v || e.buttons) return;
+    v.setMarker(v.pickSurface(e.clientX, e.clientY));
+  };
+
   // Pins: click picks the hotspot, drag moves it over the model.
   const onPinDown = (e: React.PointerEvent, id: string) => {
     useUiStore.getState().setM3dHotspotId(id);
@@ -143,9 +208,27 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
 
   return (
     <div ref={rootRef} className={`m3d-block ${placing ? 'm3d-placing' : ''}`} style={{ background: props.background || undefined }}>
-      {poster ? <img src={poster.url} alt="" className="m3d-poster" draggable={false} /> : <div className="m3d-loading">Loading model...</div>}
-      {placing && <div className="m3d-edit-catch" data-testid="m3d-place-surface" onPointerDown={onPlace} />}
-      {pins.map((pin) => {
+      {poster && !liveReady ? <img src={poster.url} alt="" className="m3d-poster" draggable={false} /> : !poster && <div className="m3d-loading">Loading model...</div>}
+      {canLive && (
+        <div
+          ref={hostRef}
+          className={`m3d-live-host ${liveReady ? 'ready' : ''}`}
+          data-testid="m3d-place-live"
+          onPointerDown={onLiveDown}
+          onPointerUp={onLiveUp}
+          onPointerMove={onLiveMove}
+          onPointerLeave={() => liveRef.current?.setMarker(null)}
+        />
+      )}
+      {canLive && (
+        <div ref={layerRef} className="m3d-hotspots" aria-hidden="true">
+          {liveReady && props.hotspots.map((h, i) => (
+            <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin ${pickedId === h.id ? 'picked' : ''}`} title={h.title}>{i + 1}</span>
+          ))}
+        </div>
+      )}
+      {placing && !canLive && <div className="m3d-edit-catch" data-testid="m3d-place-surface" onPointerDown={onPlace} />}
+      {!liveReady && pins.map((pin) => {
         const i = props.hotspots.findIndex((h) => h.id === pin.id);
         const h = props.hotspots[i];
         return (
@@ -164,7 +247,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
       ))}
       {selected && canPick && (
         <div className="m3d-edit-bar" style={chrome} onPointerDown={(e) => e.stopPropagation()}>
-          {placing && <span className="m3d-edit-hint">Click the model to add a hotspot</span>}
+          {placing && <span className="m3d-edit-hint">{liveReady ? 'Drag to turn the model, click to add a hotspot' : 'Click the model to add a hotspot'}</span>}
           <button
             type="button"
             className={`m3d-edit-btn ${placing ? 'on' : ''}`}

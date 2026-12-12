@@ -4212,3 +4212,7 @@ Save as Storyline: objects keep their names, and the 3D web object checked in St
 - Checked in Storyline 360: a Midline 3D model saved as a web object opens, publishes, and works in the published player. The model and pins draw, each pin opens its card, opening both sets m3d_<id>_done (a "%m3d_<id>_done%" text on the slide changed to true), "Show top" moves the camera to the saved view, "Spin" turns the model 90 degrees each time it is pressed, and Reset brings back the start view.
 - Not fixed: Storyline's editor shows a grey "Web Object" box on the slide instead of the picture of the model.
 
+# 0.2.113-alpha
+
+- Adding 3D hotspots works from any side of the model. With "+ Add hotspot" on, the model on the slide turns when you drag it, so you can bring the side you want to the front. A click without dragging puts a pin on the model, right under the pointer, on the side you are looking at. A ring shows where the pin will land as you move over the model.
+- Turning the model to place a pin doesn't change the view learners start with. Done puts the slide back to the saved start view.

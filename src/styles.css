@@ -3558,6 +3558,11 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 /* Editor canvas: placing, picking and dragging hotspots on the still. */
 .m3d-block.m3d-placing { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .m3d-edit-catch { position: absolute; inset: 0; cursor: crosshair; z-index: 1; }
+.m3d-live-host { position: absolute; inset: 0; z-index: 1; cursor: crosshair; opacity: 0; }
+.m3d-live-host.ready { opacity: 1; }
+.m3d-live-host canvas { cursor: crosshair; }
+.m3d-live-host canvas:active { cursor: grabbing; }
+.m3d-block.m3d-placing .m3d-hotspots { z-index: 2; }
 .m3d-pin.editable { cursor: grab; }
 .m3d-pin.editable:active { cursor: grabbing; }
 .m3d-pin.picked { outline: 3px solid rgba(var(--accent-rgb), 0.55); outline-offset: 1px; z-index: 3; }
