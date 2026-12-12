@@ -49,6 +49,7 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
     animationAutoplay: p.animationAutoplay,
     animationLoop: p.animationLoop,
     showControls: p.showControls,
+    showNavCube: Boolean(p.showNavCube && (p.allowOrbit || p.allowZoom)),
     hotspots: p.hotspots,
     pinClass: pinClass(p.pinStyle),
     pinLabel: p.pinStyle?.label ?? 'number',
@@ -81,12 +82,18 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 .tool{width:32px;height:32px;border-radius:8px;border:0;background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.2);display:grid;place-items:center;cursor:pointer;padding:0}
 .tool:hover{background:#fff}.tool:focus-visible{outline:3px solid #2f80ed}
 .tool svg{width:16px;height:16px;fill:none;stroke:#1c211d;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nav{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;align-items:center;gap:14px}
+#cube{width:56px;height:56px;perspective:260px}#cubeBox{position:relative;width:100%;height:100%;transform-style:preserve-3d;pointer-events:none}
+.face{position:absolute;inset:0;display:grid;place-items:center;padding:0;border:1px solid rgba(28,33,29,.35);border-radius:4px;background:rgba(255,255,255,.9);color:#1c211d;font:700 10px/1 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;backface-visibility:hidden;cursor:pointer;pointer-events:auto}
+.face:hover{background:#d8f7e9}.face:focus-visible{outline:3px solid #2f80ed}
+#zoom{display:flex;flex-direction:column;gap:4px}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:#5b6660;font-size:14px;text-align:center;padding:12px}
 </style></head><body>
 <div id="stage" tabindex="0" role="application" aria-roledescription="3D model" aria-label="${esc(label)}"></div>
 <div id="pins"></div>
 <div id="pop" role="dialog" hidden><div class="head"><b id="popTitle"></b><button type="button" id="popClose" aria-label="Close">&times;</button></div><p id="popBody"></p></div>
 <div id="tools"></div>
+<div id="nav" hidden></div>
 <div id="msg">Loading 3D model...</div>
 <script src="three-engine.js"></script>
 <script>
@@ -136,6 +143,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     pop.setAttribute('aria-label', h.title); pop.hidden = false;
     if (C.popupBeside) { pop.className = 'beside'; follow(); }
     seen[id] = true;
+    stopSound();
+    if (h.audio) { sound = new Audio(h.audio); sound.play().catch(function () {}); }
     if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
   }
   // The popup sits beside its pin and follows it as the model turns.
@@ -155,8 +164,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     }
     raf = requestAnimationFrame(follow);
   }
+  var sound = null;
+  function stopSound() { if (sound) { sound.pause(); sound = null; } }
   function closePop() {
     pop.hidden = true;
+    stopSound();
     if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); pinEl(openId).focus(); }
     openId = null;
   }
@@ -179,6 +191,34 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     b.addEventListener('click', fn);
     document.getElementById('tools').appendChild(b);
     return b;
+  }
+
+  // A view cube that turns with the camera (click a face to look from that
+  // side) and zoom buttons, like the player's.
+  function navCube() {
+    var nav = document.getElementById('nav'); nav.hidden = false;
+    var box = null;
+    if (C.allowOrbit) {
+      var cube = document.createElement('div'); cube.id = 'cube'; cube.setAttribute('role', 'group'); cube.setAttribute('aria-label', 'Turn to a side');
+      box = document.createElement('div'); box.id = 'cubeBox'; cube.appendChild(box); nav.appendChild(cube);
+      [['Front', 0, 0, 'translateZ(28px)'], ['Back', 180, 0, 'rotateY(180deg) translateZ(28px)'], ['Right', 90, 0, 'rotateY(90deg) translateZ(28px)'],
+       ['Left', -90, 0, 'rotateY(-90deg) translateZ(28px)'], ['Top', 0, 85, 'rotateX(90deg) translateZ(28px)'], ['Bottom', 0, -85, 'rotateX(-90deg) translateZ(28px)']].forEach(function (f) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'face'; b.textContent = f[0]; b.style.transform = f[3];
+        b.title = 'Look from the ' + f[0].toLowerCase(); b.setAttribute('aria-label', b.title);
+        b.addEventListener('click', function () { v.goToView({ yaw: f[1], pitch: f[2], zoom: v.currentView().zoom }, !reduced); });
+        box.appendChild(b);
+      });
+      (function spin() { var c = v.currentView(); box.style.transform = 'rotateX(' + (-c.pitch) + 'deg) rotateY(' + (-c.yaw) + 'deg)'; requestAnimationFrame(spin); })();
+    }
+    if (C.allowZoom) {
+      var z = document.createElement('div'); z.id = 'zoom'; nav.appendChild(z);
+      [['Zoom in', '<path d="M12 5v14M5 12h14"/>', 0.8], ['Zoom out', '<path d="M5 12h14"/>', 1 / 0.8]].forEach(function (t) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'tool'; b.title = t[0]; b.setAttribute('aria-label', t[0]);
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + t[1] + '</svg>';
+        b.addEventListener('click', function () { v.nudge(0, 0, t[2]); });
+        z.appendChild(b);
+      });
+    }
   }
 
   stage.addEventListener('keydown', function (e) {
@@ -220,6 +260,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     pins.querySelectorAll('.pin').forEach(function (b) { b.style.display = ''; });
     if (C.autoRotate && !reduced) v.setAutoRotate(true, C.autoRotateSpeed);
     if (C.animationAutoplay && !reduced) v.playAnimation(C.animation, C.animationLoop);
+    if (C.showNavCube) navCube();
     if (C.showControls) {
       tool('Reset view', '<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>', function () { reset(); });
       if (C.autoRotate || hasClips) {

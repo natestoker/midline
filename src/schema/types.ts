@@ -545,6 +545,8 @@ export interface Model3dHotspot {
   // false: clicking it runs its triggers only, no title and text popup.
   // Absent = the popup shows.
   popup?: boolean;
+  // Plays when the learner clicks the hotspot (a data URL or an address).
+  audio?: string;
   // Set when the position came from somewhere that cannot see the model (the
   // AI assistant): the editor moves it onto the surface, then clears this.
   snap?: boolean;
@@ -585,6 +587,7 @@ export interface Model3dProps {
   animationAutoplay: boolean;
   animationLoop: boolean;
   showControls: boolean;                          // reset view and pause buttons in the player
+  showNavCube?: boolean;                          // a view cube (and zoom buttons) for learners
   hotspots: Model3dHotspot[];
   pinStyle?: Model3dPinStyle;
 }
