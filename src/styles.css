@@ -1283,6 +1283,11 @@ select.input { appearance: auto; }
   background: #f4f6f8;
 }
 .image-placeholder-sub { font-size: 11px; }
+.image-placeholder-badge {
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  padding: 2px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none;
+  font: 11px/1.5 var(--ui, system-ui, sans-serif); color: #fff; background: rgba(20, 24, 22, 0.78);
+}
 
 .statement-block {
   font-family: var(--content);

@@ -4182,3 +4182,14 @@ Storyline files: circle paths and looping paths go both ways, paths with no easi
 - Pick one answers saved for Storyline form Storyline's own "Pick One" button set (the grpId Storyline gives them in every one of 3,070 Pick One slides checked). Before, they had none: in Storyline's player a learner who changed their answer had both answers picked, and a right answer was marked wrong. The same goes for a quiz block's single-answer choices. Checked in Storyline's published player: picking Brick and then Apple leaves only Apple picked and marks it right; Venus then Mars on a quiz block is Correct; the results slide shows 100%.
 - Button sets are saved as Storyline's own button sets (grpId), not as click triggers that clear the other members, and the report no longer warns about them. Opening a Storyline file reads a grpId back as a button set, and a radio button keeps its own set. Checked in Storyline's player: one member of a set is Selected at a time.
 - A freeform Pick one or Pick many answer with no Selected look gets one filled with the accent colour. Storyline shows a picked answer only through its Selected state, so before, nothing showed which answer was picked.
+
+# 0.2.110-alpha
+
+Pictures work like placeholders: double-click or drop to put in your own.
+
+- Double-click an image on the canvas to pick a picture. It takes the block's place: same size, same spot, same clip shape, so a circle stays a circle. An empty image now says "Double-click or drop an image".
+- Dropping a picture file on an image does the same (it already swapped the picture; it now follows the same rules).
+- A clipped image still on the default "Contain" fit switches to "Cover" when a new picture goes in, so the photo fills the shape with no gaps. "Cover" and "Stretch" are left as they are.
+- The swap is one undo step.
+- New "Picture placeholder" box in the image panel, for template authors. A marked image shows "Double-click or drop to replace" when selected, and reads "Picture placeholder" while empty. The learner sees nothing different.
+- The panel's file picker, canvas drops and placeholders all store the picture the same way (embedded in the course).
