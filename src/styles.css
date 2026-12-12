@@ -4437,6 +4437,7 @@ summary.player-presenter-head { cursor: pointer; }
 .pd-check { flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; }
 .pd-check input { margin-top: 2px; accent-color: var(--pd-accent); }
 .pd-check-text { display: flex; flex-direction: column; gap: 3px; }
+.pd-check-inline { display: flex; font-size: var(--fs-sm); color: var(--pd-text); }
 
 .pd-checks-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .pd-quality { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--muted); }
@@ -5497,7 +5498,15 @@ label.cs-line { cursor: default; }
 .as-box { width: 100%; resize: vertical; min-height: 64px; font: 400 var(--fs-md)/1.4 var(--content); }
 .as-compose-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .as-compose-row .btn { display: inline-flex; align-items: center; gap: 6px; }
-.as-hint { font-size: var(--fs-micro); color: var(--muted); }
+.as-hint { flex: 1; font-size: var(--fs-micro); color: var(--muted); }
+.as-dropping .as-compose { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.as-pics { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.as-pic { position: relative; width: 64px; height: 64px; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--panel-2); }
+.as-user .as-pic { width: 96px; height: 72px; }
+.as-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.as-pic-x { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--panel); color: var(--text); cursor: pointer; }
+.as-pic-x:hover { border-color: var(--border-hover); }
+.as-pic-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .as-settings { display: flex; flex-direction: column; gap: var(--sp-3); }
 .as-settings .panel-title { margin: 0; }
 .as-note { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-soft); }

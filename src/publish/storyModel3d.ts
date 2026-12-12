@@ -14,6 +14,8 @@ import { pinClass, pinVars } from '../blocks/model3d/pinLook';
 import type { Action, Model3dProps } from '../schema/types';
 
 export const model3dCmdVariableName = (blockId: string) => `m3d_${blockId}_cmd`;
+// The id of the hotspot last clicked, for Storyline triggers on hotspot clicks.
+export const model3dHotspotVariableName = (blockId: string) => `m3d_${blockId}_hotspot`;
 
 // The command text a Midline 3D model action becomes.
 export function model3dCommand(a: Extract<Action, { type: 'model3d' }>, p: Model3dProps | undefined): string {
@@ -36,7 +38,7 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // JSON that is safe inside a <script> element.
 const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 
-export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string, cmdVar: string): string {
+export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string, cmdVar: string, hsVar = ''): string {
   const config = {
     look: { src: modelFile, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background },
     startView: p.startView,
@@ -55,7 +57,8 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
     pinLabel: p.pinStyle?.label ?? 'number',
     popupBeside: p.pinStyle?.popup !== 'corner',
     doneVar,
-    cmdVar
+    cmdVar,
+    hsVar
   };
   const keys = [p.allowOrbit && 'arrow keys turn it', p.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
   const label = `${p.alt || '3D model'}. ${keys.charAt(0).toUpperCase()}${keys.slice(1)}.`;
@@ -125,7 +128,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     if (C.pinLabel === 'name' || C.pinLabel === 'numberName') { var nm = document.createElement('span'); nm.className = 'name'; nm.textContent = h.title || ('Hotspot ' + (i + 1)); b.appendChild(nm); }
     b.setAttribute('data-hotspot-id', h.id);
     b.setAttribute('aria-label', 'Hotspot ' + (i + 1) + ': ' + h.title);
-    b.setAttribute('aria-expanded', 'false');
+    if (h.popup !== false) b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', function () { openHs(h.id); });
     b.style.display = 'none';
     pins.appendChild(b);
@@ -136,6 +139,23 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   function openHs(id) {
     var h = C.hotspots.filter(function (x) { return x.id === id; })[0];
     if (!h) return;
+    // Storyline triggers on a hotspot click watch this variable: blank it
+    // first so a second click on the same hotspot is a change too.
+    if (C.hsVar) { setVar(C.hsVar, ''); setVar(C.hsVar, id); }
+    // Like Midline's player: a hotspot with its popup off only plays its
+    // audio (to the end) and counts as seen; clicking the open pin again
+    // closes its popup.
+    if (h.popup === false || openId === id) {
+      if (openId) closePop(true);
+      stopSound();
+      if (h.popup === false) {
+        pinEl(id).classList.add('seen');
+        seen[id] = true;
+        if (h.audio) { sound = new Audio(h.audio); sound.play().catch(function () {}); }
+        if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
+      }
+      return;
+    }
     if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); }
     openId = id;
     var el = pinEl(id); el.classList.add('open', 'seen'); el.setAttribute('aria-expanded', 'true');
@@ -166,10 +186,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   }
   var sound = null;
   function stopSound() { if (sound) { sound.pause(); sound = null; } }
-  function closePop() {
+  function closePop(keepFocus) {
     pop.hidden = true;
     stopSound();
-    if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); pinEl(openId).focus(); }
+    if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); if (keepFocus !== true) pinEl(openId).focus(); }
     openId = null;
   }
   document.getElementById('popClose').addEventListener('click', closePop);

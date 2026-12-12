@@ -72,8 +72,8 @@ export function storylinePathShape(tag: string, kind: string, loc: Loc, rot: num
     const X = loc.l + loc.r, Y = loc.t + loc.b;
     const acrossFirst = kind === 'd' || kind === 'u';
     const raw = TURN.map(([a, b]) => (acrossFirst ? { x: a * X, y: b * Y } : { x: b * X, y: a * Y }));
-    const note = rotDeg ? 'a turned turn path was placed by rule but not checked against Storyline' : undefined;
-    return shape('freeform', finish(raw, loc, rotDeg), note);
+    // Turned turns (rot 30 and 135) match Storyline's published points too.
+    return shape('freeform', finish(raw, loc, rotDeg));
   }
   if (tag === 'shapePath') {
     const outline = OUTLINES[kind];

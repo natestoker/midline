@@ -318,6 +318,17 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                     <div className="pd-help">
                       {quizMode ? 'Score needed to pass the quiz.' : 'Also sets passed or failed in the LMS when a score is reported.'}
                     </div>
+                    <label className="pd-check pd-check-inline">
+                      <input
+                        type="checkbox"
+                        checked={!project.completion?.exactScore}
+                        onChange={(e) => setCompletion({ exactScore: e.target.checked ? undefined : true })}
+                      />
+                      Round the score to a whole percent
+                    </label>
+                    <div className="pd-help">
+                      {project.completion?.exactScore ? 'Two of three right is 66.66%, so a 67% pass mark fails it.' : 'Two of three right is 67%. Storyline calls this "round score up".'}
+                    </div>
                   </div>
                 )}
                 <div className="pd-card">

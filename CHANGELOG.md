@@ -4284,7 +4284,88 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 - Save as Storyline leaves the large view button out and says so in its report.
 - The camera timeline browser test no longer fails on slow machines (it blocked the GitHub Pages deploy).
 
-# 0.2.126-alpha
+# 0.2.121-alpha
+
+Quiz scores match Storyline's to the decimal.
+
+- Storyline works out a score percent one of two ways, depending on its "round score up" setting (read from its published player). With it on, the percent is rounded to a whole number, so two of three right is 67%. With it off, the percent is cut to two decimals, so two of three is 66.66%, and a 67% pass mark fails it.
+- Midline always rounded, but Save as Storyline wrote the setting off. A learner with two of three right passed a 67% quiz in Midline and failed the same quiz in Storyline. Save as Storyline now writes it on, so both agree.
+- Opening a Storyline file with the setting off keeps it off, and Midline then scores that course the way Storyline does, to two decimals.
+- Publish has a new checkbox under the pass mark, "Round the score to a whole percent", for the same setting. It's on unless a Storyline file turned it off.
+- Three browser tests (SCORM conformance, media compression, xAPI) now find their files on Windows.
+
+
+# 0.2.122-alpha
+
+3D models saved to Storyline: hotspots with their popup off work as they do in Midline.
+
+- In the web object, a hotspot with its popup turned off still opened a card. Now it opens nothing, plays its audio to the end, and counts toward "every hotspot opened", as in Midline's player.
+- Clicking the pin of an open card closes the card, as in Midline. Before, it opened the card again and restarted its audio.
+- Checked by opening the web object from a saved .story in a browser: the view cube turns the camera, the zoom buttons zoom, and hotspot audio plays when a card opens and stops when it closes.
+
+
+# 0.2.123-alpha
+
+Save as Storyline keeps triggers on 3D model hotspots.
+
+- A trigger on a click of one of a 3D model's hotspots (show a layer, jump to a slide, set a variable) was left out with a warning that 3D models are not converted, which stopped being true when 3D models became web objects.
+- The web object now writes the id of each hotspot clicked to a text variable, m3d_<model>_hotspot (blank first, so a second click on the same hotspot counts too). Each hotspot trigger is saved as a slide trigger that runs when that variable changes and holds that hotspot's id, with the trigger's own conditions added.
+- A hotspot trigger with "or" conditions is still left out, with a warning, since Storyline can't combine it with the hotspot test.
+
+
+# 0.2.124-alpha
+
+Save as Storyline keeps camera moves on a 3D model's timeline.
+
+- Camera moves were left out with a warning to rebuild them by hand. Each one is now a "when the timeline reaches" trigger at the move's time, which sends view:<name> to the model's web object through its command variable, the same way a button's camera trigger already did.
+- The web object turns at its own speed, so a move's length isn't kept.
+- Camera moves on a model on a layer are still left out, with a warning.
+
+
+# 0.2.125-alpha
+
+Numeric entry fields save to Storyline as numeric entry fields.
+
+- A text entry field set to numbers only was saved as a plain text field on a new text variable, with a warning to replace it by hand.
+- A numeric entry question in one of your own Storyline files shows Storyline's form: the same field with numeric="true", on a number variable that starts blank (val="", defaultEmptyIfZero="true"). Save as Storyline now writes that, on the field's own number variable, so Storyline triggers can compare the number.
+- Opening a Storyline file reads numeric="true" back, so the field stays numbers only.
+
+# 0.2.127-alpha
+
+AI assistant and 3D models: close-ups that really close in, hotspots that sit on the model, and pictures in the chat.
+
+- **Zoom in saved views now works.** A view always looked at the model's center, and the camera could not come closer than 0.45, so asking the assistant to zoom in on a small part changed numbers but not the picture. A view can now look at a point on the model and turn round it, and then it can come in as close as 0.08. When the assistant makes a view facing a hotspot, it looks at that hotspot from an angle the model doesn't block, at 0.3 unless asked otherwise. Clicking the hotspot in the player flies the camera in to it, with the hotspot in the middle of the view. Camera moves on the timeline slide over to the new spot too.
+- The assistant is told plainly what zoom means: the camera's distance, where 1 frames the whole model, smaller is closer and bigger is farther (0.45 to 3 at the center, down to 0.08 for a close-up). A zoom the camera would ignore is refused with how to get a close-up instead, so it can't "zoom in" four times with nothing happening.
+- **Hotspots the assistant adds land on the model.** Each new or moved one goes to the nearest point of the model's surface in the same step, and the assistant is told which ones moved and how far. Before, they were moved along a line from the model's center, which missed on shapes like an ear and left some floating.
+- Reading a slide tells the assistant which hotspots float off the model and by how much. A new tool puts them back on, so "put the hotspots back on the model" fixes old ones in one request. Views that looked at a hotspot follow it.
+- **Pictures in the AI chat.** Attach screenshots or photos with the paperclip, paste them, or drop them on the chat, up to 5 per message, to show what you mean. They go to Claude, OpenAI, Gemini, OpenRouter and Ollama models that can see pictures. Big pictures are scaled down first. When the chosen model can't take pictures (Qwen3 8B in Ollama, for example), the chat says so, names models that can, and doesn't send. For OpenRouter and Ollama, Midline asks the service whether the model takes images.
+- Pictures stay in the chat only: they are never saved in the project, the browser's storage, or a published course. Pictures that are part of the course still go to the AI only as placeholders.
+
+# 0.2.128-alpha
+
+AI assistant on a 3D model with a small model on your own computer: hotspots by part name, room to work, and plain stops.
+
+- **Hotspots by part.** Many models name their parts (the test ear names cochlea, earDrum, malleus, outerEar and more). The assistant is now told each named part's place and size with every request and when it reads the slide. A hotspot can give part: "cochlea" instead of a guessed position and goes on that part's own surface, facing out. A position given as well picks the side of the part nearest it. A part name the model doesn't have is said plainly, with the names it does have. A view can face such a hotspot in the same step, and can name it by its title or part.
+- **Room to work.** A model running on your computer (Ollama, LM Studio) was sent its own earlier reasoning back every step. Qwen3 8B thinks about 1,500 tokens a step, so a request for three hotspots filled its 16,384-token context by the third step and Ollama failed. Earlier reasoning is now left out for services on your computer, and each step grows by about 300 tokens instead. Services elsewhere still get it back, since some need it.
+- When a model on your computer stops partway, the chat says it most likely ran out of context length and what to do (ask for less, start a new chat, or raise Context length in Ollama's settings), instead of saying the service is busy.
+- **Plain stops.** A step that fails the same way three times is reported to the model as not going to work, and a fourth try ends the request ("Stopped: the AI kept trying a step that did not work"). Before, Qwen3 8B repeated a failing step for 19 rounds.
+- When every step the AI tried failed, the chat says nothing in the course changed, even if the AI's last words claim it made changes.
+- Errors about missing hotspots now show how to add one, with an example.
+- A flat slide hotspot block given a 3D position or a part, on a slide with a 3D model, is refused with how to add a hotspot on the model instead. Qwen3 8B mixed the two up.
+- Part names come from inside the model file, so only letters, digits, spaces, dots, dashes and underscores reach the AI, at most 48 characters.
+- A worked recipe for "hotspots with close-ups that the camera moves to when clicked" is in the assistant's instructions: one update_block with the hotspots and their views, then one trigger per hotspot.
+- An empty reply (no words, no steps) is asked again once. A second empty reply ends the request with a plain message instead of a blank answer. Qwen3 8B sometimes thinks through the whole request and sends nothing.
+- After a step works, the AI hears which steps failed earlier in the same request, so steps sent before what they needed existed get sent again. Qwen3 8B sent triggers before their hotspots and then stopped.
+- After views go on a model or a hotspot trigger is added, the AI hears which of the model's hotspots still have no click trigger.
+- With these, the real Qwen3 8B did the whole three-hotspot request (hotspots on their parts, close-ups, triggers) in 2 of its last 4 runs. Before, it never did.
+
+# 0.2.129-alpha
+
+Turned turn motion paths are checked against Storyline.
+
+- A Storyline turn path that is itself turned (rot 30 and 135 in the test file) comes into Midline on the same points Storyline's published player uses, to within 0.01 px. The import report no longer says such a path "was placed by rule but not checked against Storyline".
+
+# 0.2.130-alpha
 
 3D models: the edit bar no longer sits under the view cube.
 
