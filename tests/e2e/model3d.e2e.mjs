@@ -230,7 +230,12 @@ async function coverage(page, selector) {
 {
   const JSZip = require('jszip');
   const page = await editorPage(browser);
-  await page.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
+  // With the view cube on and audio on the first hotspot.
+  const withTools = JSON.parse(JSON.stringify(project));
+  const wm = withTools.slides[0].layers[0].blocks.find((b) => b.type === 'model3d');
+  wm.props.showNavCube = true;
+  wm.props.hotspots[0].audio = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  await page.evaluate((p) => window.__forgeStore.getState().setProject(p), withTools);
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /^File/ }).click();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
@@ -308,6 +313,16 @@ async function coverage(page, selector) {
   check('setting the command variable moves the camera', Math.abs(shotB.y - shotA.y) > 25, JSON.stringify({ shotA, shotB }));
   check('and the page empties it again', (await host.evaluate((n) => window.vars[n], cmdVar)) === '');
   check('the reset button is there', (await frame.getByRole('button', { name: 'Reset view' }).count()) === 1);
+  check('the view cube and zoom buttons are there', (await frame.getByRole('button', { name: 'Look from the right' }).count()) === 1 && (await frame.getByRole('button', { name: 'Zoom in' }).count()) === 1);
+  await frame.getByRole('button', { name: 'Look from the right' }).evaluate((el) => el.click()); // edge-on here: as the keyboard would
+  await host.waitForTimeout(1200);
+  const cubeT = await frame.locator('#cubeBox').evaluate((el) => el.style.transform);
+  check('clicking a face turns the model, and the cube turns with it', /rotateY\(-90/.test(cubeT), cubeT);
+  await frame.locator('body').evaluate(() => { window.__snd = []; window.Audio = function (src) { window.__snd.push('new'); this.play = function () { window.__snd.push('play'); return Promise.resolve(); }; this.pause = function () { window.__snd.push('pause'); }; }; });
+  await frame.locator('#popClose').click({ force: true }).catch(() => {});
+  await frame.locator('.pin').nth(0).click({ force: true });
+  await frame.locator('#popClose').click({ force: true });
+  eq('a hotspot with audio plays it, and closing its card stops it', await frame.locator('body').evaluate(() => window.__snd), ['new', 'play', 'pause']);
   check('no errors in the web object page', errors.length === 0, errors.join('; '));
   await host.screenshot({ path: join(tmpdir(), 'm3d-webobject.png') });
   await host.context().close();

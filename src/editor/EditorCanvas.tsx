@@ -661,6 +661,7 @@ export function EditorCanvas() {
       // the picked hotspot rather than the whole model.
       const ui = useUiStore.getState();
       if (e.key === 'Escape' && ui.m3dPlacing) { ui.setM3dPlacing(null); return; }
+      if (e.key === 'Escape' && ui.m3dTurning) { ui.setM3dTurning(null); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && ui.m3dHotspotId && store.selection.blockId) {
         if (deleteHotspot(store.selection.blockId, ui.m3dHotspotId)) { e.preventDefault(); ui.setM3dHotspotId(null); return; }
       }

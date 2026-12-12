@@ -4260,3 +4260,13 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 - The AI assistant can make a trigger for one hotspot. Before, its "move the camera when this hotspot is clicked" triggers fired when any part of the model was clicked, all at once. A trigger now takes the hotspot's id, and a wrong id is refused with the model's list of hotspots. To fix triggers it made before, ask it to give them their hotspots.
 - The assistant can make a view that looks straight at a hotspot by naming the hotspot instead of guessing angles. The prompt also explains where hotspots and views sit on a 3D model.
 - A hotspot's popup opens beside its pin and follows it as the model turns, instead of in the bottom corner. It opens to the left when there's no room on the right. "Popup opens" in Hotspot look can put it back in the bottom corner. The Storyline web object does the same.
+
+# 0.2.118-alpha
+
+3D models: turn them right on the slide, a view cube with zoom buttons, and audio for each hotspot.
+
+- **Turn**: a new button on a selected 3D model makes it live on the slide. Drag to turn it, scroll to zoom, then "Use as start view" or "Save view" keeps what you see. Escape or Done goes back to the still. "+ Add hotspot" works from there too.
+- **View cube**: while you turn a model on the slide, and in the inspector preview, a small cube in the corner turns with the camera. Click a face to look at the model from that side. Zoom buttons sit under it. Faces seen edge-on are too thin to click, but each face is a button, so the keyboard reaches all six.
+- **For learners**: "Show a view cube and zoom buttons" under Interaction and motion puts the same cube in the course. It shows the cube only when learners can turn the model, and the zoom buttons only when they can zoom. Reduced motion jumps straight to the view.
+- **Hotspot audio**: each hotspot card has "Audio when clicked". The audio plays when a learner clicks the hotspot and stops when its popup closes or another hotspot opens. A hotspot with no popup plays its audio to the end. The card's summary says "audio".
+- The Storyline web object has the view cube, the zoom buttons and the hotspot audio too.

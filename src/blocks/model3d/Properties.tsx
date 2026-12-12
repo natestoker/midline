@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { Action, Block, Model3dHotspot, Model3dProps } from '../../schema/types';
-import { CheckboxInput, ColorInput, Field, NumberInput, RangeInput, SelectInput, TextArea, TextInput } from '../../editor/fields';
+import { CheckboxInput, ColorInput, Field, ImagePicker, NumberInput, RangeInput, SelectInput, TextArea, TextInput } from '../../editor/fields';
 import { uid, model3dDoneVariableName } from '../../schema/factory';
 import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { useProjectStore } from '../../state/projectStore';
@@ -12,6 +12,7 @@ import { addHotspotAction, addViewButton, deleteHotspot, hotspotTriggers, remove
 import { moveEnd, sortedMoves } from './cameraTrack';
 import { DEFAULT_PIN_COLOR, pinClass, pinVars } from './pinLook';
 import { PinFace } from './PinFace';
+import { ViewCube } from './ViewCube';
 
 const LIGHTING = [
   { value: 'studio', label: 'Studio' },
@@ -33,6 +34,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
   const pickedId = useUiStore((s) => s.m3dHotspotId);
   const setPlacing = (on: boolean) => useUiStore.getState().setM3dPlacing(on ? block.id : null);
   const listRef = useRef<HTMLDivElement>(null);
+  const getPreview = useCallback(() => viewerRef.current, []);
 
   // A live viewer for setting up camera views; in add-hotspot mode a click
   // on it drops a pin too, which reaches the sides the slide's still hides.
@@ -146,6 +148,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
                 <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin preview ${pinClass(props.pinStyle)} ${pickedId === h.id ? 'picked' : ''}`}><PinFace look={props.pinStyle} index={i} title={h.title} /></span>
               ))}
             </div>
+            {status === 'ready' && <ViewCube viewer={getPreview} />}
             {status === 'loading' && <span className="model-prop-status">Loading...</span>}
             {status === 'error' && <span className="model-prop-status">Could not read this model.</span>}
           </div>
@@ -196,6 +199,9 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       <CheckboxInput label="Learner can turn it" checked={props.allowOrbit} onChange={(v) => set((p) => { p.allowOrbit = v; })} />
       <CheckboxInput label="Learner can zoom" checked={props.allowZoom} onChange={(v) => set((p) => { p.allowZoom = v; })} />
       <CheckboxInput label="Show reset and pause buttons" checked={props.showControls} onChange={(v) => set((p) => { p.showControls = v; })} />
+      {(props.allowOrbit || props.allowZoom) && (
+        <CheckboxInput label="Show a view cube and zoom buttons" checked={props.showNavCube ?? false} onChange={(v) => set((p) => { if (v) p.showNavCube = true; else delete p.showNavCube; })} />
+      )}
       <CheckboxInput label="Turn slowly on its own" checked={props.autoRotate} onChange={(v) => set((p) => { p.autoRotate = v; })} />
       {props.autoRotate && (
         <Field label="Turn speed (degrees per second)">
@@ -281,7 +287,7 @@ function HotspotCard({ block, h, index, open, set }: {
     setKind('');
   };
 
-  const summary = [h.popup !== false ? 'popup' : '', actionCount ? `${actionCount} action${actionCount > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') || 'does nothing yet';
+  const summary = [h.popup !== false ? 'popup' : '', h.audio ? 'audio' : '', actionCount ? `${actionCount} action${actionCount > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') || 'does nothing yet';
 
   return (
     <div className={`m3d-hs-card ${open ? 'open' : ''}`} data-hotspot-card={h.id}>
@@ -302,6 +308,10 @@ function HotspotCard({ block, h, index, open, set }: {
             <TextArea value={h.body} rows={2} placeholder="What the learner reads, e.g. Turn this valve to stop the flow."
               onChange={(v) => patch((x) => { x.body = v; })} />
           )}
+          <Field label="Audio when clicked">
+            <ImagePicker accept="audio/*" src={h.audio ?? ''} onChange={(v) => patch((x) => { if (v) x.audio = v; else delete x.audio; })} />
+          </Field>
+          {h.audio && <button type="button" className="btn btn-ghost" onClick={() => patch((x) => { delete x.audio; })}>Remove audio</button>}
           {triggers.map((t) => t.actions.map((a, j) => (
             <div key={`${t.id}-${j}`} className="m3d-hs-action">
               <span>{sentence(slide ? describeAction(a, slide, project) : a.type)}</span>

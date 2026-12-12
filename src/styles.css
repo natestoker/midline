@@ -3577,12 +3577,34 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .m3d-tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .m3d-tool:hover { background: #ffffff; }
 .m3d-tool:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.7); outline-offset: 1px; }
+/* View cube and zoom buttons (ViewCube.tsx): top right of the model. */
+.m3d-nav { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 6; pointer-events: auto; }
+.m3d-navcube { width: 56px; height: 56px; perspective: 260px; }
+.m3d-navcube-box { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; pointer-events: none; }
+.m3d-navcube-face {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 0;
+  border: 1px solid rgba(28, 33, 29, 0.35); border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9); color: #1c211d;
+  font: 700 10px/1 "Segoe UI", system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.02em;
+  backface-visibility: hidden; cursor: pointer; pointer-events: auto;
+}
+.m3d-navcube-face:hover { background: #d8f7e9; }
+.m3d-navcube-face:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.7); }
+.m3d-navcube-face.front { transform: translateZ(28px); }
+.m3d-navcube-face.back { transform: rotateY(180deg) translateZ(28px); }
+.m3d-navcube-face.right { transform: rotateY(90deg) translateZ(28px); }
+.m3d-navcube-face.left { transform: rotateY(-90deg) translateZ(28px); }
+.m3d-navcube-face.top { transform: rotateX(90deg) translateZ(28px); }
+.m3d-navcube-face.bottom { transform: rotateX(-90deg) translateZ(28px); }
+.m3d-navzoom { display: flex; flex-direction: column; gap: 4px; }
 /* Editor canvas: placing, picking and dragging hotspots on the still. */
 .m3d-block.m3d-placing { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .m3d-edit-catch { position: absolute; inset: 0; cursor: crosshair; z-index: 1; }
 .m3d-live-host { position: absolute; inset: 0; z-index: 1; cursor: crosshair; opacity: 0; }
 .m3d-live-host.ready { opacity: 1; }
 .m3d-live-host canvas { cursor: crosshair; }
+.m3d-live-host.turning, .m3d-live-host.turning canvas { cursor: grab; }
+.m3d-live-host.turning:active canvas { cursor: grabbing; }
 .m3d-live-host canvas:active { cursor: grabbing; }
 .m3d-block.m3d-placing .m3d-hotspots { z-index: 2; }
 .m3d-pin.editable { cursor: grab; }

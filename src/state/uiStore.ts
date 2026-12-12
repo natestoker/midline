@@ -121,6 +121,10 @@ interface UiStore {
   // (clicks on it drop pins), and the hotspot picked for editing.
   m3dPlacing: string | null;
   setM3dPlacing: (blockId: string | null) => void;
+  // The model being turned live on the slide (Turn), to look round it and
+  // save views. Off while placing hotspots, which turns it live anyway.
+  m3dTurning: string | null;
+  setM3dTurning: (blockId: string | null) => void;
   m3dHotspotId: string | null;
   setM3dHotspotId: (id: string | null) => void;
 }
@@ -245,7 +249,9 @@ export const useUiStore = create<UiStore>((set) => ({
   setTriggerGroup: (on) => set({ triggerGroup: on }),
   setFocusTriggerId: (id) => set({ focusTriggerId: id }),
   m3dPlacing: null,
-  setM3dPlacing: (blockId) => set({ m3dPlacing: blockId }),
+  setM3dPlacing: (blockId) => set(blockId ? { m3dPlacing: blockId, m3dTurning: null } : { m3dPlacing: null }),
+  m3dTurning: null,
+  setM3dTurning: (blockId) => set(blockId ? { m3dTurning: blockId, m3dPlacing: null } : { m3dTurning: null }),
   m3dHotspotId: null,
   setM3dHotspotId: (id) => set({ m3dHotspotId: id })
 }));
