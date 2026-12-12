@@ -4294,3 +4294,12 @@ Quiz scores match Storyline's to the decimal.
 - Publish has a new checkbox under the pass mark, "Round the score to a whole percent", for the same setting. It's on unless a Storyline file turned it off.
 - Three browser tests (SCORM conformance, media compression, xAPI) now find their files on Windows.
 
+
+# 0.2.122-alpha
+
+3D models saved to Storyline: hotspots with their popup off work as they do in Midline.
+
+- In the web object, a hotspot with its popup turned off still opened a card. Now it opens nothing, plays its audio to the end, and counts toward "every hotspot opened", as in Midline's player.
+- Clicking the pin of an open card closes the card, as in Midline. Before, it opened the card again and restarted its audio.
+- Checked by opening the web object from a saved .story in a browser: the view cube turns the camera, the zoom buttons zoom, and hotspot audio plays when a card opens and stops when it closes.
+
