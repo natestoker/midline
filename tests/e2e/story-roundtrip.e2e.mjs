@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
@@ -76,6 +76,7 @@ const project = {
         { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] },
           stateStyles: { hover: { fill: '#AAAAAA', borderColor: '#AAAAAA', textColor: '#FFFFFF', decor: [{ x: 5, y: 5, w: 90, h: 90, fill: '#CC1133', wipeIn: 'l', wipeOut: 'r', dur: 0.75 }] } } },
         { id: 'b-logo', type: 'image', name: 'Logo', x: 760, y: 420, w: 80, h: 40, props: { src: png, fit: 'fill', alt: 'Logo' } },
+        { id: 'b-amt', type: 'textEntry', name: 'AmountField', x: 760, y: 330, w: 160, h: 50, props: { placeholder: 'Amount', fontSize: 18, multiline: false, numeric: true, variableId: 'v-amt' } },
         { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
       ]
     }, {
@@ -186,6 +187,16 @@ check('Arial Black is not bolded on top', !/FontFamily=&quot;Arial Black&quot;[^
 check('the button keeps its square corners, font and spacing', /<roundRect vertexSet="true" radius="0" \/>/.test(btn) && /FontFamily="Arial Black"/.test(un(btn)) && /Spacing="3"/.test(un(btn)), un(btn).slice(0, 400));
 const field = /<textEntry [^>]*name="Idea"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
 check('the text field keeps its fill, no line, font, colour and margins', field.includes('<srgbClr val="FFF8E0" />') && field.includes('<noLine />') && /FontFamily="Arial"[^>]*ForegroundColor="#333333"/.test(un(field)) && field.includes('<textMargin l="4" t="1" r="10" b="4" />'), un(field).slice(0, 600));
+// A numeric entry: the same field with numeric="true", on its number
+// variable, which starts blank (as in a Storyline-made numeric question).
+{
+  const st = await text('story/story.xml');
+  const amtVar = /<var g="([^"]+)"[^>]*name="Amount"[^>]*>/.exec(st);
+  const amt = /<textEntry [^>]*name="AmountField"[^>]*>/.exec(xml)?.[0] ?? '';
+  check('a numeric field is saved as Storyline numeric entry on its number variable', amt.includes('numeric="true"') && !!amtVar && amt.includes(`createVarG="${amtVar[1]}"`), amt.slice(0, 300));
+  check('its variable starts blank', !!amtVar && /dataType="num" val=""/.test(amtVar[0]) && amtVar[0].includes('defaultEmptyIfZero="true"'), amtVar?.[0]);
+  check('no warning about numeric entry', !/numeric entry/.test(report), report);
+}
 // Resources.
 const props = await text('story/playerProps.xml');
 const item = /<item guid="[^"]+" url="Handout\.pdf" originalurl="[^"]*" title="Handout">[\s\S]*?<AssetGuid>([^<]+)<\/AssetGuid><\/item>/.exec(props);
@@ -214,6 +225,10 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const back = await ed.evaluate(() => window.__forgeStore.getState().project);
 const s = back.slides[0];
+{
+  const amtBack = s.layers.flatMap((l) => l.blocks).find((b) => b.name === 'AmountField');
+  check('the numeric field comes back numeric, on the Amount variable', amtBack?.props.numeric === true && back.variables.find((v) => v.id === amtBack?.props.variableId)?.name === 'Amount', JSON.stringify(amtBack?.props));
+}
 const blocks = s.layers[0].blocks;
 const by = (name) => blocks.find((b) => b.name === name);
 const near = (a, b, tol = 0.1) => Math.abs(a - b) <= tol;

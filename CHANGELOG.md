@@ -4321,3 +4321,12 @@ Save as Storyline keeps camera moves on a 3D model's timeline.
 - The web object turns at its own speed, so a move's length isn't kept.
 - Camera moves on a model on a layer are still left out, with a warning.
 
+
+# 0.2.125-alpha
+
+Numeric entry fields save to Storyline as numeric entry fields.
+
+- A text entry field set to numbers only was saved as a plain text field on a new text variable, with a warning to replace it by hand.
+- A numeric entry question in one of your own Storyline files shows Storyline's form: the same field with numeric="true", on a number variable that starts blank (val="", defaultEmptyIfZero="true"). Save as Storyline now writes that, on the field's own number variable, so Storyline triggers can compare the number.
+- Opening a Storyline file reads numeric="true" back, so the field stays numbers only.
+

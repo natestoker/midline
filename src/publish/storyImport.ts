@@ -1337,6 +1337,7 @@ async function importShapes(
           placeholder: kid(shape, 'plain')?.textContent?.trim() ?? '',
           fontSize: text?.fontSize ?? Math.round(Math.max(12, Math.min(28, box.h * 0.35))),
           multiline: shape.getAttribute('multi') === 'true', ...(v ? { variableId: v.id } : {}),
+          ...(shape.getAttribute('numeric') === 'true' ? { numeric: true } : {}),
           ...(paint.fill ? { fill: paint.fill } : {}),
           ...(text?.color ? { textColor: text.color } : {}),
           ...(text?.font ? { fontFamily: text.font } : {}),
