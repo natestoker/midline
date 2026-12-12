@@ -54,8 +54,9 @@ export interface TurnHost {
 
 export interface TurnResult<M> {
   // done: the model finished. refused: it declined the request. cut: the
-  // reply ran out of room. limit: too many rounds of tools.
-  status: 'done' | 'refused' | 'cut' | 'limit';
+  // reply ran out of room. limit: too many rounds of tools. stuck: it kept
+  // sending a step that failed the same way.
+  status: 'done' | 'refused' | 'cut' | 'limit' | 'stuck' | 'empty';
   // The conversation to keep for the next turn. Only `done` extends it; any
   // other ending keeps the conversation as it was before this turn, so what
   // is sent next is always something the model has already seen in full.
@@ -76,12 +77,23 @@ export function asksToContinue(text: string): boolean {
 
 // A turn that needs more rounds than this has gone wrong somewhere.
 export const MAX_ROUNDS = 40;
+// A step that fails the same way this many times is not going to work: the
+// model hears so, and one more try ends the turn. Small models otherwise
+// repeat a failing step until the round limit (Qwen3 8B did, 19 rounds).
+export const MAX_SAME_FAILURE = 3;
 
 export async function runTurn<M>(history: M[], userText: string, context: string, dialect: Dialect<M>, host: TurnHost, signal: AbortSignal, images: ChatImage[] = []): Promise<TurnResult<M>> {
   const messages: M[] = [...history, dialect.user(userText, context, images)];
 
   let ranTool = false;
   let nudges = 0;
+  let empties = 0;
+  // How often each tool has failed with each message this turn.
+  const failures = new Map<string, number>();
+  // Steps that failed in earlier rounds, not yet told to the model again.
+  // Qwen3 8B sent views and triggers before the hotspots they pointed at,
+  // then added the hotspots and stopped; it needs to hear the rest can go now.
+  let failedBefore: string[] = [];
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const reply = await dialect.send(messages, signal);
     for (const t of reply.texts) if (t.trim()) host.onText(t.trim());
@@ -100,6 +112,15 @@ export async function runTurn<M>(history: M[], userText: string, context: string
         messages.push(dialect.user('Yes, continue. Finish every remaining slide or item now, and do not ask again.', context));
         continue;
       }
+      // An empty reply: no words and no steps. Qwen3 8B sometimes thinks
+      // through the whole request and then sends nothing. Ask once more.
+      if (reply.end === 'done' && !reply.texts.some((t) => t.trim())) {
+        if (empties++ < 1) {
+          messages.push(dialect.user('Your reply was empty. Do the request now with tool calls, or say in one sentence what you cannot do.', context));
+          continue;
+        }
+        return { status: 'empty', messages };
+      }
       return { status: 'done', messages };
     }
 
@@ -115,10 +136,22 @@ export async function runTurn<M>(history: M[], userText: string, context: string
         results.push({ id: call.id, name: call.name, content: out.result, isError: false });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
+        const key = `${call.name}\n${message}`;
+        const times = (failures.get(key) ?? 0) + 1;
+        failures.set(key, times);
+        if (times > MAX_SAME_FAILURE) return { status: 'stuck', messages: history };
         host.onStep(message, false);
-        results.push({ id: call.id, name: call.name, content: message, isError: true });
+        results.push({ id: call.id, name: call.name, content: times === MAX_SAME_FAILURE ? `${message} This step has now failed ${times} times the same way. Do not send it again: do something else, or tell the author what you could not do.` : message, isError: true });
       }
     }
+    const ok = results.filter((r) => !r.isError);
+    if (ok.length && failedBefore.length) {
+      const last = ok[ok.length - 1];
+      last.content += ` Earlier in this request ${failedBefore.length === 1 ? 'this step' : `these ${failedBefore.length} steps`} failed: ${failedBefore.join('; ')}. If they failed because something they needed did not exist yet, send them again now.`;
+      failedBefore = [];
+    }
+    failedBefore.push(...results.filter((r) => r.isError).map((r) => `${r.name} (${r.content.split('. ')[0].slice(0, 120)})`));
+    failedBefore = [...new Set(failedBefore)].slice(-8);
     messages.push(...dialect.results(results));
     if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
   }

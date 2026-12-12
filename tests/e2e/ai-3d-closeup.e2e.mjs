@@ -101,6 +101,8 @@ res = await results();
 const z = res.find((r) => r.id === 'z1');
 check('a centred view closer than 0.45 is refused, saying to face a hotspot', z?.error && z.content.includes('give the view facing'), z?.content);
 eq('and nothing changed', (await model()).views.map((v) => v.id), ['vCorner']);
+const told = await page.locator('.as-notice', { hasText: 'Nothing in the course changed' }).innerText({ timeout: 5000 }).catch(async () => JSON.stringify(await page.locator('.as-notice').allInnerTexts()));
+check('when every step failed, the chat says nothing changed, whatever the AI says after', told.includes('Nothing in the course changed'), told);
 
 // ---- 4. the player: clicking the hotspot flies in close ---------------------------
 const project = await page.evaluate(() => window.__forgeStore.getState().project);

@@ -71,8 +71,15 @@ export interface MidlineThreeEngine {
   snapToSurface?(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]>;
   // The nearest surface point to each point, how far off it the point was,
   // and a clear camera angle for a close-up there. Optional, like pickPoster.
-  surfaceSpots?(look: ModelLook, points: Vec3[], zoom?: number): Promise<(SurfaceSpot | null)[]>;
+  // parts: per point, a part name (from modelParts) whose surface it goes on.
+  surfaceSpots?(look: ModelLook, points: Vec3[], zoom?: number, parts?: (string | undefined)[]): Promise<(SurfaceSpot | null)[]>;
+  // The model's named parts, biggest first. Optional, like pickPoster.
+  modelParts?(look: ModelLook): Promise<ModelPart[]>;
 }
+
+// A named part of a model, in model space: the centre of its box, half its
+// box's diagonal, and a spot on its own surface facing out from the model.
+export interface ModelPart { name: string; centre: Vec3; size: number; spot: Vec3 }
 
 // gap: how far the point was from the surface, in model units (the model
 // fits a ball of radius 1). aim: yaw and pitch that see the spot unblocked.

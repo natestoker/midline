@@ -16,7 +16,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelView, PosterResult, SurfaceHit, SurfaceSpot, Vec3 } from './engineApi';
+import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelPart, ModelView, PosterResult, SurfaceHit, SurfaceSpot, Vec3 } from './engineApi';
 
 const FOV = 35;
 // Camera distance that frames a radius-1 sphere, with a little margin.
@@ -300,12 +300,13 @@ export function pickPoster(look: ModelLook, view: ModelView, width: number, heig
 // Every triangle of the model in world space (the pivot unturned, so world
 // is model space), with a bounding sphere each for a quick reject.
 interface TriSoup { tri: Float32Array; ball: Float32Array; count: number }
-function triangles(pivot: THREE.Object3D): TriSoup {
+function triangles(pivot: THREE.Object3D, only?: (m: THREE.Mesh) => boolean): TriSoup {
   const out: number[] = [];
   const v = new THREE.Vector3();
   pivot.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || !m.visible) return;
+    if (only && !only(m)) return;
     const geo = m.geometry as THREE.BufferGeometry;
     const pos = geo.getAttribute('position');
     if (!pos) return;
@@ -413,16 +414,29 @@ function clearAim(pivot: THREE.Object3D, point: THREE.Vector3, normal: THREE.Vec
 // there, how far off the surface the point was (gap, in model units: the
 // model fits a ball of radius 1), and a clear camera angle for a close-up
 // of that spot at `zoom`. Null when the model has no surface at all.
-export function surfaceSpots(look: ModelLook, points: Vec3[], zoom = 0.3): Promise<(SurfaceSpot | null)[]> {
+// parts: for each point, the name of a part of the model (as modelParts
+// lists them) whose surface it goes on, instead of the whole model's.
+export function surfaceSpots(look: ModelLook, points: Vec3[], zoom = 0.3, parts?: (string | undefined)[]): Promise<(SurfaceSpot | null)[]> {
   const job = posterQueue.then(async () => {
     const loaded = cloneLoaded(await loadCached(look.src, look.format, look.color ?? '#b8c4cc'));
     const scene = new THREE.Scene();
     const pivot = normalise(loaded.root);
     scene.add(pivot);
     scene.updateMatrixWorld(true);
-    const soup = triangles(pivot);
-    return points.map((pt) => {
-      const near = nearestOnSurface(soup, new THREE.Vector3(...pt));
+    const whole = triangles(pivot);
+    const soups = new Map<string, TriSoup>();
+    const soupFor = (part: string | undefined) => {
+      if (!part) return whole;
+      const key = partKey(part);
+      let soup = soups.get(key);
+      if (!soup) {
+        soup = triangles(pivot, (m) => partKey(partName(m, pivot)) === key);
+        soups.set(key, soup);
+      }
+      return soup.count ? soup : whole;
+    };
+    return points.map((pt, i) => {
+      const near = nearestOnSurface(soupFor(parts?.[i]), new THREE.Vector3(...pt));
       if (!near) return null;
       const local = pivot.worldToLocal(near.point.clone());
       return {
@@ -432,6 +446,61 @@ export function surfaceSpots(look: ModelLook, points: Vec3[], zoom = 0.3): Promi
         aim: clearAim(pivot, near.point, near.normal, zoom)
       };
     });
+  });
+  posterQueue = job.catch(() => undefined);
+  return job;
+}
+
+// The part a mesh belongs to: its own name, or the nearest named node
+// above it inside the model. Empty when nothing is named.
+function partName(o: THREE.Object3D, pivot: THREE.Object3D): string {
+  for (let n: THREE.Object3D | null = o; n && n !== pivot; n = n.parent) if (n.name) return n.name;
+  return '';
+}
+// Names compared without case, spaces, underscores or dashes: GLTF loaders
+// turn spaces into underscores.
+export const partKey = (name: string) => name.toLowerCase().replace(/[\s_.-]+/g, '');
+
+// The named parts of a model (meshes, or the named nodes they sit under),
+// for something that cannot see it: where each is (centre of its box), how
+// big (half its box's diagonal), and a spot on its own surface facing out
+// from the model's centre, which is a good place for a hotspot on it. In
+// model space: the model is centred on 0, 0, 0 and fits a ball of radius 1.
+// Empty when the model names none of its parts, or only one.
+export function modelParts(look: ModelLook): Promise<ModelPart[]> {
+  const job = posterQueue.then(async () => {
+    const loaded = cloneLoaded(await loadCached(look.src, look.format, look.color ?? '#b8c4cc'));
+    const scene = new THREE.Scene();
+    const pivot = normalise(loaded.root);
+    scene.add(pivot);
+    scene.updateMatrixWorld(true);
+    const boxes = new Map<string, { name: string; box: THREE.Box3 }>();
+    pivot.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible) return;
+      const name = partName(m, pivot);
+      if (!name) return;
+      const key = partKey(name);
+      const box = new THREE.Box3().setFromObject(m);
+      if (box.isEmpty()) return;
+      const had = boxes.get(key);
+      if (had) had.box.union(box);
+      else boxes.set(key, { name, box });
+    });
+    if (boxes.size < 2) return [];
+    const out: ModelPart[] = [];
+    for (const [key, { name, box }] of boxes) {
+      const centre = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3()).length() / 2;
+      const soup = triangles(pivot, (m) => partKey(partName(m, pivot)) === key);
+      const out1 = centre.lengthSq() > 1e-6 ? centre.clone().normalize() : new THREE.Vector3(0, 0, 1);
+      const near = nearestOnSurface(soup, centre.clone().addScaledVector(out1, size + 0.5));
+      const spot = pivot.worldToLocal((near ? near.point : centre).clone());
+      const c = pivot.worldToLocal(centre.clone());
+      out.push({ name, centre: [r3(c.x), r3(c.y), r3(c.z)], size: r3(size), spot: [r3(spot.x), r3(spot.y), r3(spot.z)] });
+    }
+    // Biggest first: the parts an author is likeliest to mean.
+    return out.sort((a, b) => b.size - a.size);
   });
   posterQueue = job.catch(() => undefined);
   return job;

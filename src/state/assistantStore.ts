@@ -5,7 +5,7 @@ import {
 } from '../assistant/client';
 import { runTurn } from '../assistant/run';
 import { isReadOnly, runTool, type ToolOutcome } from '../assistant/tools';
-import { settleModels, surfaceReport } from '../assistant/surface';
+import { partsReport, settleModels, surfaceReport } from '../assistant/surface';
 import { getEngine } from '../three/engineApi';
 import { blindModelMessage, looksLikeImageRefusal, type ChatImage } from '../assistant/vision';
 import { keepMastersLast, realSlides } from '../engine/masters';
@@ -71,6 +71,16 @@ function editorContext(): string {
   return `[From Midline, not the author: the course is "${project.title}". The author has ${where} open (id ${slide.id}, ${slide.width} by ${slide.height}).${onLayer}${picked}]`;
 }
 
+// The context, plus the named parts of any 3D model on the open slide: a
+// model that cannot see the scene places hotspots far better by part.
+async function editorContextWithParts(): Promise<string> {
+  const base = editorContext();
+  const { project, selection } = useProjectStore.getState();
+  const slide = project.slides.find((s) => s.id === selection.slideId) ?? project.slides[0];
+  const parts = await partsReport([slide], getEngine()).catch(() => '');
+  return parts ? `${base.slice(0, -1)} ${parts}]` : base;
+}
+
 export const useAssistantStore = create<AssistantStore>((set, get) => {
   const patch = (id: number, fn: (item: ChatItem) => ChatItem) =>
     set((s) => ({ items: s.items.map((x) => (x.id === id ? fn(x) : x)) }));
@@ -125,6 +135,7 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
       const controller = new AbortController();
       abort = controller;
       let changed = false;
+      let failedSteps = 0;
       let lastSlideId: string | undefined;
 
       const runOne = async (name: string, input: unknown): Promise<ToolOutcome> => {
@@ -134,7 +145,7 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
           const out = runTool(ps.project, name, input);
           // Reading a slide with a 3D model: say which hotspots float.
           const slide = name === 'get_slide' ? ps.project.slides.find((s) => s.id === out.slideId) : undefined;
-          const report = slide ? await surfaceReport([slide], engine).catch(() => '') : '';
+          const report = slide ? (await Promise.all([surfaceReport([slide], engine), partsReport([slide], engine)].map((p) => p.catch(() => '')))).filter(Boolean).join('\n\n') : '';
           return report ? { ...out, result: `${out.result}\n\n${report}` } : out;
         }
         // Work on a copy: a tool that fails leaves the course untouched.
@@ -168,17 +179,22 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
       };
 
       try {
-        const result = await runTurn(history, question, editorContext(), createDialect(settings, apiKey), {
+        const result = await runTurn(history, question, await editorContextWithParts(), createDialect(settings, apiKey), {
           runTool: runOne,
           onText: (t) => add({ kind: 'text', text: t }),
-          onStep: (note, ok) => add({ kind: 'step', note, ok })
+          onStep: (note, ok) => { if (!ok) failedSteps++; add({ kind: 'step', note, ok }); }
         }, controller.signal, images);
         history = result.messages;
-        finish('done',
+        // A small model can say it made changes when every step failed.
+        const nothing = !changed && failedSteps > 0 && result.status === 'done'
+          ? 'Nothing in the course changed: every step the AI tried failed. Ask again in other words, or for less at once.' : undefined;
+        finish('done', nothing ?? (
           result.status === 'refused' ? 'The AI declined this request.'
             : result.status === 'cut' ? 'The reply was cut short before it finished. Try asking for less at once.'
               : result.status === 'limit' ? 'Stopped after a long run of steps. Check the course, then ask for what is left.'
-                : undefined);
+                : result.status === 'empty' ? 'The AI sent back an empty reply twice. Ask again, perhaps for less at once, or try a larger model.'
+                : result.status === 'stuck' ? 'Stopped: the AI kept trying a step that did not work. Check the course, then ask again in other words or for less at once.'
+                  : undefined));
       } catch (e) {
         const kept = changed ? ' The changes made so far are still in the course; Undo takes them back.' : '';
         if (isAbort(e) || controller.signal.aborted) finish('stopped', `Stopped.${kept}`);
