@@ -1301,6 +1301,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
   for (const t of slide.triggers) {
+    // 3D models go out as a placeholder, so a click on one of their
+    // hotspots has nothing to attach to.
+    if (t.hotspotId) { warn(ctx, 'a trigger on a 3D model hotspot was left out (3D models are not converted)'); continue; }
     const cond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.

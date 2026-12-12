@@ -1,4 +1,4 @@
-import type { Action, Block, Condition, Project, Slide, Trigger } from '../schema/types';
+import type { Action, Block, Condition, Model3dProps, Project, Slide, Trigger } from '../schema/types';
 import { SELF_TARGET } from '../schema/types';
 import { blockDisplayName } from '../shared/blockName';
 import { variableLabel } from '../shared/variableLabel';
@@ -97,9 +97,10 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
   }
 }
 
-export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
+// One action as a phrase ("show layer Valve detail"). Used inside
+// describeTrigger and on its own where an action is listed alone.
+export function describeAction(a: Action, slide: Slide, project: Project): string {
   const { blockName, layerName, slideName, sceneName, varName, viewName } = makeNames(slide, project);
-
   const quizWords = (id?: string): string => (id ? ` of ${project.quizzes?.find((q) => q.id === id)?.name ?? 'a deleted quiz'}` : '');
   const action = (a: Action): string => {
     switch (a.type) {
@@ -177,11 +178,24 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
     }
   };
 
+  return action(a);
+}
+
+export function describeTrigger(trigger: Trigger, slide: Slide, project: Project): string {
+  const { blockName, layerName, slideName, sceneName, varName, viewName } = makeNames(slide, project);
+
+  const action = (a: Action): string => describeAction(a, slide, project);
+
   const when = (): string => {
     const t = trigger;
     const src = blockName(t.sourceBlockId);
     switch (t.event) {
-      case 'onClick': return `when ${src} is clicked`;
+      case 'onClick': {
+        if (!t.hotspotId) return `when ${src} is clicked`;
+        const src3d = slide.layers.flatMap((l) => walk(l.blocks)).find((b) => b.id === t.sourceBlockId);
+        const hs = src3d?.type === 'model3d' ? (src3d.props as Model3dProps).hotspots.find((h) => h.id === t.hotspotId) : undefined;
+        return hs ? `when hotspot "${hs.title}" on ${src} is clicked` : `when a deleted hotspot on ${src} is clicked`;
+      }
       case 'onDoubleClick': return `when ${src} is double-clicked`;
       case 'onDragOver': return `when ${src} is dragged over ${blockName(t.targetBlockId)}`;
       case 'onDropOn': return `when ${src} is dropped on ${blockName(t.targetBlockId)}`;

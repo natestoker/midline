@@ -4157,3 +4157,16 @@ Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline 
 - An arc of any depth, bowing either way, stays an arc (it used to come in as a curve through three points). Arcs keep their depth and side when saved, from the sign of the box height. The extra flip for dir="u" is gone: no Storyline file uses it.
 - Circle motion paths from Storyline come in: a round one as Midline's circle, an oval one as a closed curve, with a note. They start at the top and go round clockwise, as Storyline's player does (from one published sample).
 - The test runners work on Windows paths.
+
+# 0.2.108-alpha
+
+3D models: add, move and wire hotspots right on the slide.
+
+- Select a 3D model and it shows **+ Add hotspot** on the slide. Click the model and a numbered pin appears where you clicked. Keep clicking to add more; press Done or Esc to stop. A click beside the model adds nothing and says why. Before, the tool was a small preview further down the inspector, one click per button press, and the new pin didn't show where you clicked.
+- Drag a pin to move it over the model. Click a pin to open it in the inspector. Delete removes the picked hotspot (not the model), from the keyboard or the button on the slide.
+- Hotspots are now the first section of the model's settings, one card each: name, a "show a popup" switch with its text, and **When the learner clicks it** actions. The quick list covers show a layer, go to a slide, move the camera to a saved view and show an object. "Something else" opens the Triggers tab on that hotspot. The model's preview, now under "Camera", still takes clicks in add mode, so you can reach the back of the model.
+- A hotspot's actions are ordinary triggers (`Trigger.hotspotId`, an On click on the model for that one hotspot). The Triggers tab lists each hotspot as a source and names it in the sentence, for example: Show layer Valve detail when hotspot "Inlet valve" on Pump is clicked. The Why? panel and Test course follow them too.
+- With a 3D model selected, the ribbon's Hotspot button starts adding pins to the model instead of dropping a flat click area on top of it. The note that pops up offers the flat hotspot if that's what you wanted.
+- A hotspot with its popup switched off only runs its actions in the player. A popup with no text shows just the name.
+- Save as Storyline leaves hotspot triggers out, with a note, since 3D models still go out as a placeholder there.
+- Engine: `pickPoster` finds the point on the model under a spot of the editor's still, and the still's pins know when the model hides them.

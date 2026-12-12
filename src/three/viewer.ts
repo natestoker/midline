@@ -230,11 +230,45 @@ export function renderPoster(look: ModelLook, view: ModelView, width: number, he
     r.render(scene, cam);
     const url = r.domElement.toDataURL('image/png');
     scene.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
     const pins = hotspots.map((hs) => {
-      const p = pivot.localToWorld(new THREE.Vector3(...hs.position)).project(cam);
-      return { id: hs.id, x: ((p.x + 1) / 2) * 100, y: ((1 - p.y) / 2) * 100 };
+      const world = pivot.localToWorld(new THREE.Vector3(...hs.position));
+      // Behind the model from this view: something else is hit first.
+      const dir = world.clone().sub(cam.position);
+      const dist = dir.length();
+      ray.set(cam.position, dir.normalize());
+      const hit = ray.intersectObject(pivot, true)[0];
+      const behind = Boolean(hit && hit.distance < dist - 0.02);
+      const p = world.project(cam);
+      return { id: hs.id, x: ((p.x + 1) / 2) * 100, y: ((1 - p.y) / 2) * 100, behind };
     });
     return { url, pins };
+  });
+  posterQueue = job.catch(() => undefined);
+  return job;
+}
+
+// The point on the model under a spot of a poster (x and y in percent of the
+// image), in model space, or null where the spot misses the model. The
+// editor uses it to place and move hotspots straight on the slide.
+export function pickPoster(look: ModelLook, view: ModelView, width: number, height: number, xPct: number, yPct: number): Promise<Vec3 | null> {
+  const job = posterQueue.then(async () => {
+    const loaded = cloneLoaded(await loadCached(look.src, look.format, look.color ?? '#b8c4cc'));
+    const w = Math.max(16, Math.round(width));
+    const h = Math.max(16, Math.round(height));
+    const scene = new THREE.Scene();
+    const pivot = normalise(loaded.root);
+    scene.add(pivot);
+    const cam = new THREE.PerspectiveCamera(FOV, w / h, 0.01, 100);
+    placeCamera(cam, view);
+    scene.updateMatrixWorld(true);
+    cam.updateMatrixWorld(); // not in the scene, so not updated with it
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((xPct / 100) * 2 - 1, -((yPct / 100) * 2 - 1)), cam);
+    const hit = ray.intersectObject(pivot, true)[0];
+    if (!hit) return null;
+    const local = pivot.worldToLocal(hit.point.clone());
+    return [r3(local.x), r3(local.y), r3(local.z)] as Vec3;
   });
   posterQueue = job.catch(() => undefined);
   return job;

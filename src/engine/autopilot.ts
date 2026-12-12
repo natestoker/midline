@@ -182,16 +182,21 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
 
     // Click something that leads on: a jump first, then anything that
     // shows a layer or unlocks Next. Each object is tried once per slide.
+    // A 3D model hotspot is its own target: "blockId#hotspotId".
     const candidates = s.triggers
       .filter((t) => t.enabled !== false && t.event === 'onClick' && t.sourceBlockId && forward(t))
-      .map((t) => t.sourceBlockId!)
+      .map((t) => (t.hotspotId ? `${t.sourceBlockId}#${t.hotspotId}` : t.sourceBlockId!))
       .filter((id, i, all) => all.indexOf(id) === i)
-      .filter((id) => !clicked.has(`${s.id}:${id}`) && visibleBlocks(s).some((b) => b.id === id));
-    const jumpy = (id: string) => s.triggers.some((t) => t.sourceBlockId === id && t.actions.some((a) => a.type === 'goToSlide' || a.type === 'nextSlide'));
+      .filter((id) => !clicked.has(`${s.id}:${id}`) && visibleBlocks(s).some((b) => b.id === id.split('#')[0]));
+    const jumpy = (key: string) => {
+      const [id, hs] = key.split('#');
+      return s.triggers.some((t) => t.sourceBlockId === id && (t.hotspotId ?? undefined) === (hs ?? undefined) && t.actions.some((a) => a.type === 'goToSlide' || a.type === 'nextSlide'));
+    };
     candidates.sort((a, b) => Number(jumpy(b)) - Number(jumpy(a)));
     if (candidates.length) {
       clicked.add(`${s.id}:${candidates[0]}`);
-      rt.clickBlock(candidates[0]);
+      const [id, hs] = candidates[0].split('#');
+      if (hs) rt.clickHotspot(id, hs); else rt.clickBlock(id);
       continue;
     }
 
