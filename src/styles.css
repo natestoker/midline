@@ -5614,3 +5614,36 @@ label.cs-line { cursor: default; }
 .as-free { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .as-free > summary { cursor: pointer; font-weight: 600; }
 .as-free .as-settings-row { flex-wrap: wrap; }
+/* Large view of a 3D model: the author's window (LargeEditView.tsx) and the
+   learner's (Runtime.tsx, allowLargeView). */
+.m3d-root { position: relative; width: 100%; height: 100%; }
+.m3d-big-backdrop {
+  position: fixed; inset: 0; z-index: var(--z-dialog);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--sp-5); background: rgba(6, 8, 11, 0.72);
+}
+.m3d-big {
+  position: relative; display: flex; flex-direction: column; gap: var(--sp-2);
+  width: min(1200px, 100%); height: min(820px, 100%);
+  padding: var(--sp-3); border-radius: var(--r-lg);
+  background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+}
+.m3d-big:focus { outline: none; }
+.m3d-big.learner { padding: 0; background: transparent; border: 0; }
+.m3d-big-head { display: flex; align-items: center; gap: var(--sp-2); }
+.m3d-big-title { margin: 0; flex: 1; font-size: var(--fs-lg); font-weight: 600; font-family: var(--content-base); }
+.m3d-block.m3d-big-stage { flex: 1; min-height: 0; height: auto; }
+.m3d-big.learner .m3d-block.m3d-big-stage { height: 100%; }
+.m3d-big-stage .m3d-live-host:focus-visible { outline: 3px solid rgba(var(--accent-rgb), 0.7); outline-offset: -3px; }
+.m3d-big-pins { z-index: 2; }
+.m3d-big-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.m3d-big-spacer { flex: 1; }
+.m3d-big-views {
+  font-family: var(--content-base); font-size: var(--fs-md);
+  padding: 5px 8px; border-radius: var(--r-md);
+  border: 1px solid var(--border-strong); background: var(--panel); color: var(--text);
+}
+.m3d-edit-btn:disabled { opacity: 0.5; cursor: default; }
+.m3d-big-note { left: 12px; bottom: 12px; z-index: 6; }
+.m3d-tool.m3d-big-close { position: absolute; top: 10px; left: 10px; z-index: 7; }
