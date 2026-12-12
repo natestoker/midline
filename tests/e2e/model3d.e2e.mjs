@@ -234,6 +234,8 @@ async function coverage(page, selector) {
   const withTools = JSON.parse(JSON.stringify(project));
   const wm = withTools.slides[0].layers[0].blocks.find((b) => b.type === 'model3d');
   wm.props.showNavCube = true;
+  // A camera move to the Top view, two seconds into the slide.
+  wm.props.cameraMoves = [{ id: 'cm1', at: 2, viewId: 'vTop', duration: 1.5 }];
   wm.props.hotspots[0].audio = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
   await page.evaluate((p) => window.__forgeStore.getState().setProject(p), withTools);
   await page.waitForTimeout(300);
@@ -256,6 +258,9 @@ async function coverage(page, selector) {
   check('the done and command variables exist in the file', new RegExp(`name="m3d_${modelId}_done" dataType="bool"`).test(story) && new RegExp(`name="${cmdVar}" dataType="text"`).test(story));
   const cmdG = new RegExp(`<var g="([^"]+)"[^>]*name="${cmdVar}"`).exec(story)?.[1];
   check('the Show top button\'s trigger sets the command to view:Top', !!cmdG && new RegExp(`varG="${cmdG}" op="ass" varVal1="view:Top"`).test(slides));
+  const camTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnTimelineEvent"(?:(?!<\/trig>).)*varVal1="view:Top"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
+  check('a camera move becomes a "timeline reaches" trigger that sends view:Top', camTrig.includes(`varG="${cmdG}"`) && /time="PT2S"/.test(camTrig), camTrig.slice(0, 500));
+  check('and the report no longer says camera moves were left out', !/camera moves/.test(report), report);
   const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
   let thumbs = [];
   for (const n of Object.keys(zip.files).filter((f) => /story\/slides\/_rels\/.*\.rels$/.test(f))) {

@@ -4274,3 +4274,11 @@ Not checked: a turn path that is itself turned at an angle (none of the sample f
 # 0.2.119-alpha
 
 - AI assistant: a saved Gemini model of gemini-2.5-pro moves to gemini-3.5-flash-lite. Google stopped offering 2.5-pro to new users, so asking for it failed with "no longer available to new users". Every other Gemini 1.x and 2.x model, including dated and preview names, is treated the same way and left out of List the models, so the next model Google drops does not break the assistant. Gemma and 3.x models are not affected.
+
+# 0.2.123-alpha
+
+Save as Storyline keeps camera moves on a 3D model's timeline.
+
+- Camera moves were left out with a warning to rebuild them by hand. Each one is now a "when the timeline reaches" trigger at the move's time, which sends view:<name> to the model's web object through its command variable, the same way a button's camera trigger already did.
+- The web object turns at its own speed, so a move's length isn't kept.
+- Camera moves on a model on a layer are still left out, with a warning.
