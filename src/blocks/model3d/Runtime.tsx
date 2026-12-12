@@ -5,6 +5,8 @@ import { model3dDoneVariableName } from '../../schema/factory';
 import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { liveModels, lookOf, prefersReducedMotion } from './shared';
 import { CameraFollower } from './cameraTrack';
+import { pinClass, pinVars, placeBeside } from './pinLook';
+import { PinFace } from './PinFace';
 
 // A live, turnable model. Keyboard: arrows turn, + and - zoom, Home goes back
 // to the start view. Hotspots are real buttons laid over the canvas, so they
@@ -98,6 +100,31 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
 
   useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
 
+  // An open popup sits beside its pin and follows it as the model turns.
+  const popupRef = useRef<HTMLDivElement>(null);
+  const beside = props.pinStyle?.popup !== 'corner';
+  useEffect(() => {
+    if (!openId || !beside) return;
+    let raf = 0;
+    const follow = () => {
+      const pop = popupRef.current;
+      const pin = layerRef.current?.querySelector<HTMLElement>(`[data-hotspot-id="${openId}"]`);
+      const area = pop?.parentElement;
+      if (pop && pin && area && pin.style.display !== 'none') {
+        const at = placeBeside(
+          { x: pin.offsetLeft, y: pin.offsetTop, size: pin.offsetWidth },
+          { w: pop.offsetWidth, h: pop.offsetHeight },
+          { w: area.clientWidth, h: area.clientHeight }
+        );
+        pop.style.left = `${at.left}px`;
+        pop.style.top = `${at.top}px`;
+      }
+      raf = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [openId, beside]);
+
   const open = (id: string) => {
     const h = props.hotspots.find((x) => x.id === id);
     // A hotspot with its popup off only runs its triggers.
@@ -149,7 +176,7 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
   const hasMotion = props.autoRotate || hasClips;
 
   return (
-    <div className="m3d-block live" style={{ background: props.background || undefined }} onClick={(e) => e.stopPropagation()}>
+    <div className="m3d-block live" style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
       <div
         ref={hostRef}
         className="m3d-stage"
@@ -164,15 +191,15 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
           <button
             key={h.id}
             data-hotspot-id={h.id}
-            className={`m3d-pin live ${openId === h.id ? 'open' : ''} ${seen[h.id] ? 'seen' : ''}`}
+            className={`m3d-pin live ${pinClass(props.pinStyle)} ${openId === h.id ? 'open' : ''} ${seen[h.id] ? 'seen' : ''}`}
             onClick={() => open(h.id)}
             aria-expanded={h.popup !== false ? openId === h.id : undefined}
             aria-label={`Hotspot ${i + 1}: ${h.title}`}
-          >{i + 1}</button>
+          ><PinFace look={props.pinStyle} index={i} title={h.title} /></button>
         ))}
       </div>
       {current && (
-        <div className="m3d-popup" role="dialog" aria-label={current.title}>
+        <div ref={popupRef} className={`m3d-popup ${beside ? 'beside' : ''}`} role="dialog" aria-label={current.title}>
           <div className="m3d-popup-head">
             <b>{current.title}</b>
             <button className="m3d-popup-close" onClick={() => setOpenId(null)} aria-label="Close">×</button>

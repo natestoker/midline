@@ -65,6 +65,7 @@ export interface MidlineThreeEngine {
   // and height), in model space; null where the spot misses the model.
   // Optional: an older engine bundle may not have it.
   pickPoster?(look: ModelLook, view: ModelView, width: number, height: number, xPct: number, yPct: number): Promise<Vec3 | null>;
+  snapToSurface?(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]>;
 }
 
 declare global {

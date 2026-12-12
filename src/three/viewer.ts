@@ -274,6 +274,44 @@ export function pickPoster(look: ModelLook, view: ModelView, width: number, heig
   return job;
 }
 
+// Puts points that may float off the model (an AI assistant guessing
+// positions) onto its surface. Each point is moved along the line from the
+// model's centre through it to the nearest surface on that line; a point
+// already on the surface stays put, so pins in hollows (an ear canal) keep
+// their place. A line that meets no surface leaves the point as it is (null).
+export function snapToSurface(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]> {
+  const job = posterQueue.then(async () => {
+    const loaded = cloneLoaded(await loadCached(look.src, look.format, look.color ?? '#b8c4cc'));
+    const scene = new THREE.Scene();
+    const pivot = normalise(loaded.root);
+    scene.add(pivot);
+    scene.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const origin = pivot.localToWorld(new THREE.Vector3(0, 0, 0));
+    return points.map((pt) => {
+      const world = pivot.localToWorld(new THREE.Vector3(...pt));
+      const dir = world.clone().sub(origin);
+      const len = dir.length();
+      if (len < 1e-4) dir.set(0, 0, 1); else dir.normalize();
+      // Every surface on the line that faces outward, looking in from far
+      // away on both sides (faces are hit from the front only).
+      const ds: number[] = [];
+      const R = 10;
+      ray.set(origin.clone().addScaledVector(dir, R), dir.clone().negate());
+      for (const h of ray.intersectObject(pivot, true)) ds.push(R - h.distance);
+      ray.set(origin.clone().addScaledVector(dir, -R), dir);
+      for (const h of ray.intersectObject(pivot, true)) ds.push(h.distance - R);
+      if (!ds.length) return null;
+      const best = ds.reduce((a, b) => (Math.abs(b - len) < Math.abs(a - len) ? b : a));
+      if (Math.abs(best - len) < 0.01) return pt;
+      const local = pivot.worldToLocal(origin.clone().addScaledVector(dir, best));
+      return [r3(local.x), r3(local.y), r3(local.z)] as Vec3;
+    });
+  });
+  posterQueue = job.catch(() => undefined);
+  return job;
+}
+
 // ---------------------------------------------------------------------------
 // The live viewer
 

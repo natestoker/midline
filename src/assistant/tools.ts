@@ -1,5 +1,5 @@
 import type {
-  Action, ActionType, Block, BlockType, Layer, Project, Slide, Trigger, TriggerEvent, Variable, VariableValue
+  Action, ActionType, Block, BlockType, Layer, Model3dHotspot, Model3dNamedView, Model3dProps, Project, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
 import {
   blockResultVariable, cloneSlideFresh, createBlock, createLayer, createSlide, DEFAULT_BLOCK_SIZE, defaultProps, uid
@@ -37,7 +37,7 @@ export interface ToolOutcome {
 // Record types, so a new event or action fails the build until it is listed.
 
 export const EVENT_HELP: Record<TriggerEvent, string> = {
-  onClick: 'sourceBlockId is clicked',
+  onClick: 'sourceBlockId is clicked; hotspotId? (one hotspot on a 3D model sourceBlockId)',
   onDoubleClick: 'sourceBlockId is double-clicked',
   onRightClick: 'sourceBlockId is right-clicked',
   onHover: 'the pointer enters sourceBlockId',
@@ -130,6 +130,7 @@ const TRIGGER_SCHEMA = {
   properties: {
     event: { type: 'string', enum: Object.keys(EVENT_HELP) },
     sourceBlockId: str('The block the event happens to, for block events.'),
+    hotspotId: str('onClick on a 3D model: run only when this hotspot (an id from the model\'s props.hotspots) is clicked.'),
     targetBlockId: str('onDragOver, onDropOn, onIntersect, onIntersectEnd: the other block.'),
     layerId: str('onLayerShown: which layer.'),
     watchVariableId: str('onVariableChange: which variable.'),
@@ -419,10 +420,22 @@ function fillIds(value: unknown): void {
   }
 }
 
+// The camera turn and tilt that look straight at a point from outside, the
+// same angles the viewer uses (yaw round the vertical axis from +z, pitch up).
+export function viewFacing(p: [number, number, number]): { yaw: number; pitch: number } {
+  const [x, y, z] = p;
+  const r = Math.hypot(x, y, z) || 1;
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  return { yaw: round1((Math.atan2(x, z) * 180) / Math.PI), pitch: round1((Math.asin(Math.max(-1, Math.min(1, y / r))) * 180) / Math.PI) };
+}
+
 function applyProps(block: Block, props: unknown): void {
   if (props === undefined || props === null) return;
   if (!isObject(props)) fail('props must be an object of prop names and values.');
   const target = block.props as unknown as Record<string, unknown>;
+  // 3D hotspots: the assistant cannot see the model, so its positions are
+  // guesses. Mark new or moved ones for the editor to put on the surface.
+  const before = block.type === 'model3d' ? new Map(((target.hotspots as Model3dHotspot[] | undefined) ?? []).map((h) => [h.id, JSON.stringify(h.position)])) : null;
   for (const [key, value] of Object.entries(props)) {
     if (block.type === 'group' && key === 'blocks') fail('Change the blocks inside a group one at a time, by their own ids.');
     if (typeof value === 'string' && value.startsWith(EMBEDDED)) continue; // the stub get_slide showed; the file stays
@@ -431,6 +444,22 @@ function applyProps(block: Block, props: unknown): void {
     else target[key] = value;
   }
   fillIds(target);
+  // A view can face a hotspot instead of giving yaw and pitch.
+  if (block.type === 'model3d' && Array.isArray(target.views)) {
+    const hs = (target.hotspots as Model3dHotspot[] | undefined) ?? [];
+    for (const v of target.views as (Model3dNamedView & { facing?: unknown })[]) {
+      if (!isObject(v) || v.facing === undefined) continue;
+      const h = hs.find((x) => x.id === v.facing);
+      if (!h) fail(`View ${String(v.name ?? v.id)}: facing names no hotspot. The hotspots are: ${hs.map((x) => `${x.id} (${x.title})`).join(', ') || 'none'}.`);
+      Object.assign(v, viewFacing(h.position), { zoom: typeof v.zoom === 'number' ? v.zoom : 0.6 });
+      delete v.facing;
+    }
+  }
+  if (before && Array.isArray(target.hotspots)) {
+    for (const h of target.hotspots as Model3dHotspot[]) {
+      if (isObject(h) && Array.isArray(h.position) && before.get(h.id) !== JSON.stringify(h.position)) h.snap = true;
+    }
+  }
 }
 
 function checkValue(type: Variable['type'], v: unknown, what: string): VariableValue {
@@ -463,7 +492,14 @@ function buildTrigger(project: Project, slide: Slide, raw: unknown, id: string):
     if (typeof v !== kind) fail(`${key} must be ${kind === 'string' ? 'text' : 'a number'}.`);
     (t as unknown as Record<string, unknown>)[key] = v;
   };
-  (['sourceBlockId', 'targetBlockId', 'layerId', 'watchVariableId', 'watchState', 'key', 'cueId', 'swipeDir'] as const).forEach((k) => copy(k, 'string'));
+  (['sourceBlockId', 'targetBlockId', 'layerId', 'watchVariableId', 'watchState', 'key', 'cueId', 'swipeDir', 'hotspotId'] as const).forEach((k) => copy(k, 'string'));
+  if (t.hotspotId) {
+    const src = walk(slide.layers.flatMap((l) => l.blocks)).find((b) => b.id === t.sourceBlockId);
+    if (event !== 'onClick') fail('hotspotId goes with the onClick event only.');
+    if (!src || src.type !== 'model3d') fail('hotspotId needs sourceBlockId to be a 3D model block on this slide.');
+    const hs = (src.props as Model3dProps).hotspots;
+    if (!hs.some((h) => h.id === t.hotspotId)) fail(`${src.name || 'That model'} has no hotspot "${t.hotspotId}". Its hotspots are: ${hs.map((h) => `${h.id} (${h.title})`).join(', ') || 'none'}.`);
+  }
   copy('time', 'number');
   if (Array.isArray(raw.watchBlockIds)) t.watchBlockIds = raw.watchBlockIds.map(String);
   if (raw.conditionLogic === 'or') t.conditionLogic = 'or';
