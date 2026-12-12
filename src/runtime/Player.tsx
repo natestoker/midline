@@ -1,3 +1,4 @@
+import { buttonStateStyles } from '../schema/buttonLooks';
 import { focusSorted } from '../shared/focusOrder';
 import { gainOf, trimOf } from '../blocks/video/edit';
 import { resolveMasters } from '../engine/masters';
@@ -1263,11 +1264,14 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                   (block.type === 'audio' || block.type === 'video' || Boolean(attachedAudio));
                 // Effective style: persistent state first, transient pointer
                 // states layered on top when interactive.
+                // A button with no Hover, Down or Disabled look of its own gets
+                // the default ones, the same that Save as Storyline writes.
+                const looks = buttonStateStyles(block);
                 let stateStyle: StateStyle | undefined =
                   pState.startsWith('custom:') ? block.customStates?.[pState.slice(7)]
-                    : pState !== 'normal' ? block.stateStyles?.[pState as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
-                if (clickable && downId === block.id && block.stateStyles?.down) stateStyle = block.stateStyles.down;
-                else if (clickable && hoverId === block.id && block.stateStyles?.hover && pState === 'normal') stateStyle = block.stateStyles.hover;
+                    : pState !== 'normal' ? looks?.[pState as 'selected' | 'visited' | 'disabled' | 'hover' | 'down'] : undefined;
+                if (clickable && downId === block.id && looks?.down) stateStyle = looks.down;
+                else if (clickable && hoverId === block.id && looks?.hover && pState === 'normal') stateStyle = looks.hover;
                 const draggable = !reflow && !disabled && runtime.isDragSource(block.id);
                 const dragOff = runtime.dragOffsetOf(block.id);
                 const entrance = reflow && Boolean(block.timing?.animIn || block.timing?.animInStack?.length);
