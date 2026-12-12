@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // The Publish "Compress" engine on real generated media: image, audio, video, and cancel.
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { check, eq, finish, launch } from './harness.mjs';
 
-const root = resolve(new URL('../..', import.meta.url).pathname);
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const out = join(mkdtempSync(join(tmpdir(), 'ef-compress-')), 'compress.js');
 await build({ entryPoints: [join(root, 'src/publish/compress.ts')], bundle: true, format: 'iife', globalName: 'Compress', outfile: out, logLevel: 'error' });
 
