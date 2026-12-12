@@ -82,6 +82,8 @@ const gOf = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xm
 check('each member has a Selected state', ['Small', 'Large', 'Tea', 'Coffee', 'Add milk'].every((n) => new RegExp(`name="${n}"[\\s\\S]*?<state [^>]*name="Selected"`).test(xml)));
 const headOf = (name) => new RegExp(`<\\w+ g="[^"]+"[^>]*name="${name}"[^>]*>`).exec(xml)?.[0] ?? '';
 const grpOf = (name) => /grpId="([^"]*)"/.exec(headOf(name))?.[1];
+// Storyline's timeline and trigger lists show typeName, not name.
+check('objects keep their names in Storyline (typeName)', ['Small', 'Large', 'Tea', 'Coffee'].every((nm) => headOf(nm).includes(`typeName="${nm}"`)), headOf('Small').slice(0, 200));
 check('set members are a Storyline button set (one grpId per set)', grpOf('Small') && grpOf('Small') === grpOf('Large') && grpOf('Tea') && grpOf('Tea') === grpOf('Coffee') && grpOf('Tea') !== grpOf('Small'), [grpOf('Small'), grpOf('Large'), grpOf('Tea'), grpOf('Coffee')]);
 check('no click triggers stand in for the set any more', !xml.includes(`setStateG="${gOf('Small')}" setStateName="Normal"`));
 
