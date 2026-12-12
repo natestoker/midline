@@ -1,3 +1,4 @@
+import { TEXT_DEFAULT_COLOR } from '../../schema/buttonLooks';
 import { useState } from 'react';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
@@ -169,7 +170,7 @@ export function TextProperties({ block, onUpdateProps }: PropertiesRendererProps
       <p className="hint">Tip: double-click the block on the canvas to edit text in place with a formatting toolbar.</p>
       <Field label="Color">
         <ColorInput
-          value={props.color ?? '#1c222b'}
+          value={props.color ?? TEXT_DEFAULT_COLOR}
           disabled={overridesColor}
           onChange={(v) => onUpdateProps((p: TextProps) => { p.color = v; })}
         />

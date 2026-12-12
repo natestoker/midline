@@ -1,3 +1,4 @@
+import { buttonStateStyles } from '../schema/buttonLooks';
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
 import { describeTrigger } from '../engine/describeTrigger';
@@ -2454,11 +2455,29 @@ export function withButtonSets(project: Project): { project: Project; notes: str
   return { project: touched ? { ...project, slides } : project, notes };
 }
 
+// Storyline's own buttons come with Hover, Down and Disabled states. A
+// Midline button with no looks of its own for those gets the defaults its
+// player shows (src/schema/buttonLooks.ts), so the saved button reacts to
+// the mouse in Storyline too and a trigger can switch it to Disabled.
+export function withButtonStates(project: Project): Project {
+  const accent = project.theme?.accent;
+  let touched = false;
+  const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
+    if (b.type === 'group') return { ...b, props: { ...(b.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
+    const looks = buttonStateStyles(b, accent);
+    if (looks === b.stateStyles) return b;
+    touched = true;
+    return { ...b, stateStyles: looks };
+  });
+  const slides = project.slides.map((slide) => ({ ...slide, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) }));
+  return touched ? { ...project, slides } : project;
+}
+
 export async function exportStory(authored: Project): Promise<StoryExportResult> {
   // Storyline's own master XML is not written yet: every slide is saved with
   // its own copy of its master's objects.
   const input = resolveMasters(authored);
-  const sets = withButtonSets(input);
+  const sets = withButtonSets(withButtonStates(input));
   const project = withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
   // No folder entries: a .story is an OPC package, and Storyline's reader

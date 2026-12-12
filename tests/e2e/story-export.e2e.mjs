@@ -53,6 +53,7 @@ check('drag and drop is a freeform drag-and-drop question', allSlides.includes('
 check('the quiz block is written as a freeform question', Boolean(quizSlide) && quizSlide.includes('layoutType="Quiz Questions"') && quizSlide.includes('action="submitInteraction"'));
 check('its choices have Normal, Hover and Selected states', ['Normal', 'Hover', 'Selected'].every((n) => quizSlide.includes(`name="${n}"`)));
 check('every choice the question lists is a shape on the slide, and both feedback layers exist', [...quizSlide.matchAll(/(?:shpG|corFbG|incFbG|submitG)="([^"]+)"/g)].every((m) => m[1].startsWith('00000000') || quizSlide.includes(` g="${m[1]}"`)));
+check('buttons with no state looks of their own get Storyline\'s Hover, Down and Disabled states', ['Hover', 'Down', 'Disabled'].every((n) => new RegExp(`<roundRect [^>]*initState="Normal"[\\s\\S]*?<state [^>]*name="${n}"`).test(allSlides)));
 check('every GUID a trigger points at exists', [...allSlides.matchAll(/(?:jumpG|showG|setStateG|lightBoxG)="([^"]+)"/g)].every((m) => allSlides.includes(`g="${m[1]}"`)));
 
 // Round trip: open what was just saved.
