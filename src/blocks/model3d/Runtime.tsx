@@ -82,7 +82,11 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
   useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
 
   const open = (id: string) => {
-    setOpenId((cur) => (cur === id ? null : id));
+    const h = props.hotspots.find((x) => x.id === id);
+    // A hotspot with its popup off only runs its triggers.
+    if (h?.popup !== false) setOpenId((cur) => (cur === id ? null : id));
+    else setOpenId(null);
+    runtime.clickHotspot(block.id, id);
     setSeen((s) => {
       if (s[id]) return s;
       const next = { ...s, [id]: true };
@@ -145,7 +149,7 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
             data-hotspot-id={h.id}
             className={`m3d-pin live ${openId === h.id ? 'open' : ''} ${seen[h.id] ? 'seen' : ''}`}
             onClick={() => open(h.id)}
-            aria-expanded={openId === h.id}
+            aria-expanded={h.popup !== false ? openId === h.id : undefined}
             aria-label={`Hotspot ${i + 1}: ${h.title}`}
           >{i + 1}</button>
         ))}
@@ -156,7 +160,7 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
             <b>{current.title}</b>
             <button className="m3d-popup-close" onClick={() => setOpenId(null)} aria-label="Close">×</button>
           </div>
-          <p>{current.body}</p>
+          {current.body && <p>{current.body}</p>}
         </div>
       )}
       {status === 'ready' && props.showControls && (
