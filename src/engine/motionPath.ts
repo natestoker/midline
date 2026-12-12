@@ -26,6 +26,24 @@ function smooth(pts: Pt[], per = 12): Pt[] {
   return out;
 }
 
+// Storyline's arc path, exactly as its player draws it: 8 straight segments
+// with a flat top, the same shape whatever the depth. Taken from published
+// courses (Dec 2026): every one of 26 arcs, at depths from 0.006 to 0.2 of the
+// chord and bowing either way, sat on these points to within 0.0001. u runs
+// along the chord (0 = start, 1 = end), v across it (1 = the full depth).
+export const ARC_DEPTH = 0.2;
+export const ARC_SHAPE: readonly (readonly [number, number])[] = [
+  [0, 0], [0.26806, 0.74234], [0.3243, 0.90966], [0.40417, 1], [0.5, 1],
+  [0.59583, 1], [0.6757, 0.90966], [0.73194, 0.74234], [1, 0]
+];
+
+// An arc from the origin to (x, y) bowing depth x chord to the clockwise side
+// of travel (negative depth: the other side).
+export function arcPoints(x: number, y: number, depth: number): Pt[] {
+  const px = -y, py = x; // the chord turned a quarter clockwise, chord long
+  return ARC_SHAPE.map(([u, v]) => ({ x: u * x + v * depth * px, y: u * y + v * depth * py }));
+}
+
 // The points a curve or freeform path goes through, origin first.
 export function pathNodes(m: MotionPath): Pt[] {
   const rest = m.points && m.points.length ? m.points : [m.vector];
@@ -40,21 +58,7 @@ export function motionPoints(m: MotionPath): Pt[] {
   if (m.preset === 'freeform') return pathNodes(m);
   if (m.preset === 'curve') return smooth(pathNodes(m));
 
-  if (m.preset === 'arc') {
-    // Quadratic bezier from origin to the handle, bowed out perpendicular
-    // to the chord so it reads as an arc.
-    const mx = x / 2, my = y / 2;
-    const len = Math.hypot(x, y) || 1;
-    const px = -y / len, py = x / len; // unit perpendicular
-    const bow = len * 0.4;
-    const cx = mx + px * bow, cy = my + py * bow;
-    const out: Pt[] = [];
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      out.push({ x: 2 * (1 - t) * t * cx + t * t * x, y: 2 * (1 - t) * t * cy + t * t * y });
-    }
-    return out;
-  }
+  if (m.preset === 'arc') return arcPoints(x, y, m.depth ?? ARC_DEPTH);
 
   // circle: the handle marks the far side; center is the midpoint, radius
   // half the handle distance. Travels a full loop back to the start.

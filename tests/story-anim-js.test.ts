@@ -13,6 +13,8 @@ const near = (name: string, got: number, want: number, tol = 0.6) => {
   console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : `got ${got}, want ${want}`);
 };
 
+// Where the stand-in object sits as authored (matches base below).
+const POSE = { x: 100, y: 50 };
 const fade: AnimSpec = { type: 'fade', duration: 0.5, ease: 'power2.out' };
 const spin: AnimSpec = { type: 'spin', duration: 0.8, ease: 'power2.out' };
 const blur: AnimSpec = { type: 'blur', duration: 0.6, ease: 'power2.out' };
@@ -36,7 +38,7 @@ const zoomOut: AnimSpec = { type: 'zoomOut', duration: 0.4, ease: 'power2.in' };
 {
   const s = splitAnimations({ start: 0, animOut: zoomOut });
   eq('an exit on an object with no end time plays nowhere', s.scriptOut, []);
-  eq('nothing to script means no script', animationScript('x', { start: 0, animIn: fade }, splitAnimations({ start: 0, animIn: fade })), null);
+  eq('nothing to script means no script', animationScript('x', { start: 0, animIn: fade }, splitAnimations({ start: 0, animIn: fade }), POSE), null);
 }
 
 eq('object id is the part id without its R', storylineObjectId('R5pGMn2y5GAn'), '5pGMn2y5GAn');
@@ -64,7 +66,7 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
 
 {
   const t: BlockTiming = { start: 0, animIn: fade, animInStack: [spin, drop] };
-  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const sc = animationScript('abc', t, splitAnimations(t), POSE)!;
   eq('first line carries the effects', sc.js.startsWith(ANIM_MARK), true);
   eq('the script owns opacity once it plays the fade', /mlObj\.opacity =/.test(sc.js), true);
   const { obj, log } = run(sc.js, base, 1500);
@@ -79,7 +81,7 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
 }
 {
   const t: BlockTiming = { start: 2, end: 5, animIn: blur, animOut: zoomOut };
-  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const sc = animationScript('abc', t, splitAnimations(t), POSE)!;
   const { log } = run(sc.js, base, 3200);
   eq('blur starts blurred', String(log[0].filter).startsWith('blur('), true);
   near('blur starts transparent', Number(log[0].opacity), 0, 1);
@@ -92,12 +94,12 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
 }
 {
   const t: BlockTiming = { start: 0, animIn: drop };
-  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const sc = animationScript('abc', t, splitAnimations(t), POSE)!;
   const { log } = run(sc.js, base, 100, true);
   near('reduce motion jumps to rest', Number(log[0].y), 50);
 }
 {
-  const sc = animationScript('nope', { start: 0, animIn: drop }, splitAnimations({ start: 0, animIn: drop }))!;
+  const sc = animationScript('nope', { start: 0, animIn: drop }, splitAnimations({ start: 0, animIn: drop }), POSE)!;
   let threw = false;
   try { run(sc.js, base, 50); } catch { threw = true; }
   eq('an object the API cannot find is left alone', threw, false);
@@ -107,7 +109,7 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
 // scrubbing forward, back and past the end all land on the right frame.
 {
   const t: BlockTiming = { start: 2, end: 6, animIn: blur, animInStack: [spin], animOut: zoomOut };
-  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const sc = animationScript('abc', t, splitAnimations(t), POSE)!;
   const obj: Record<string, unknown> = { ...base, style: { filter: '' } };
   let pct = 0;
   const fill = { getAttribute: () => `width: ${pct}%;` };
@@ -137,10 +139,49 @@ const base = { x: 100, y: 50, rotation: 0, scaleX: 100, scaleY: 100, opacity: 10
   near('dragging back from the end brings it back', Number(obj.opacity), 100, 1);
 }
 
+// Storyline runs the trigger again after a seek back across the start, while
+// the first run has the object moved and faded. The second run must still
+// draw from the authored pose, and the first run's loop must stop (seen in
+// Storyline 360: each run started 300 px lower, at opacity 0).
+{
+  const t: BlockTiming = { start: 0.8, animIn: { type: 'slide', duration: 0.5, ease: 'power2.out', direction: 'up', distance: 300 } as AnimSpec, animInStack: [blur] };
+  const sc = animationScript('abc', t, splitAnimations(t), { x: 104, y: 304 })!;
+  const obj: Record<string, unknown> = { x: 104, y: 304, rotation: 0, scaleX: 100, scaleY: 100, opacity: 100, style: { filter: '' } };
+  let pct = 0;
+  const fill = { getAttribute: () => `width: ${pct}%;` };
+  const bar = { getAttribute: () => '30000' };
+  const slideLayer = {};
+  const el = { closest: () => slideLayer };
+  const doc = {
+    querySelectorAll: () => [],
+    querySelector: (q: string) => (q.includes('data-model-id') ? el : q.includes('progressBarFill') ? fill : q.includes('progressBar') ? bar : q === '.slide-layer' ? slideLayer : null),
+    contains: () => true
+  };
+  const win = { matchMedia: () => ({ matches: false }) };
+  let frames: (() => void)[] = [];
+  const start = () => new Function('object', 'window', 'requestAnimationFrame', 'setTimeout', 'Date', 'document', sc.js)(
+    (id: string) => (id === 'abc' ? obj : null), win, (f: () => void) => frames.push(f), () => 0, { now: () => 0 }, doc
+  );
+  const at = (seconds: number) => { pct = (seconds / 30) * 100; const due = frames; frames = []; due.forEach((f) => f()); };
+  pct = (0.8 / 30) * 100; start();
+  at(0.9);
+  const firstY = Number(obj.y), firstOp = Number(obj.opacity);
+  eq('mid-entrance the object is moved and faded', firstY > 304 && firstOp < 100, true);
+  start(); // the seek re-fires the trigger
+  at(0.9);
+  near('a second run lands on the same y', Number(obj.y), firstY, 0.01);
+  near('and the same opacity', Number(obj.opacity), firstOp, 0.01);
+  at(2);
+  near('and ends at the authored y', Number(obj.y), 304, 0.01);
+  near('fully opaque', Number(obj.opacity), 100, 0.01);
+  at(2.1);
+  eq('only one loop is left running', frames.length, 1);
+}
+
 // Read back (import side), also with the note the importer adds on top.
 {
   const t: BlockTiming = { start: 0, animIn: fade, animInStack: [spin], end: 4, animOut: zoomOut };
-  const sc = animationScript('abc', t, splitAnimations(t))!;
+  const sc = animationScript('abc', t, splitAnimations(t), POSE)!;
   const read = readAnimationScript(`// Imported from Storyline. Change the ids.\n${sc.js}`)!;
   eq('reads the effects back', [read.in.map((a) => a.type), read.out.map((a) => a.type)], [['fade', 'spin'], ['zoomOut']]);
   const back = restoreAnimations({ start: 0, end: 4 }, read);

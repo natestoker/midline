@@ -12,7 +12,7 @@ const eq = (name: string, got: unknown, want: unknown) => {
 
 // Curved motion paths become a script that carries the path back.
 const curve: MotionPath = { preset: 'curve', vector: { x: 200, y: 0 }, points: [{ x: 100, y: -80 }, { x: 200, y: 0 }], start: 1.5, duration: 2, ease: 'power1.inOut', orient: true };
-const js = motionScript('6abc', curve, 1);
+const js = motionScript('6abc', curve, 1, 0, { x: 0, y: 0 });
 eq('script starts with the mark', js.startsWith(MOTION_MARK), true);
 eq('script finds the object', js.includes("object('6abc')"), true);
 eq('script waits for the start', js.includes('mpDelay = 1'), true);
@@ -20,7 +20,7 @@ eq('script follows the seekbar', js.includes('progressBarFill'), true);
 eq('script turns the object', js.includes('mpObj.rotation ='), true);
 eq('read back', readMotionScript(js), curve);
 const arc: MotionPath = { preset: 'arc', vector: { x: 0, y: 150 }, start: 0, duration: 1, ease: 'linear' };
-const arcJs = motionScript('7', arc, 0);
+const arcJs = motionScript('7', arc, 0, 0, { x: 0, y: 0 });
 eq('no delay plays at once', arcJs.includes('mpDelay = 0'), true);
 eq('no turn when not oriented', arcJs.includes('mpObj.rotation ='), false);
 const samples = JSON.parse(/var mpF = (\[.*?\]\]),/.exec(arcJs)![1]) as number[][];

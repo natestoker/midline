@@ -4147,3 +4147,13 @@ Save as Storyline: animations follow the seekbar, spin and swivel open, scripts 
 - Scripted animations and motion paths now read the seekbar, so dragging it, going back and replaying all land every object on the right frame. Before, they ran once from the moment the trigger fired and a seek broke them. On a layer (which has its own timeline) they still run from when the layer appears.
 - Spin and swivel entrances and exits are written with dir="none", like Grow. Storyline called a slide with either one invalid without it.
 - Script triggers are named for what they do and when, such as "Animate Picture: blur + spin in (starts 7.5s)" and "Move Start along its curve path (starts 1.5s)".
+
+# 0.2.107-alpha
+
+Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline draws them, and circle paths come in.
+
+- Checked in Storyline 360 on a published course: when you seek, Storyline runs a script trigger again while the first run is still going. Each new run took the object's current, already moved and faded spot as its resting place, so the same seekbar time showed a different picture depending on how you got there (on one slide the start crept 300 px lower each time). Scripts now carry the object's authored position, and only the newest run of each script keeps going. Forward, backward and random seeks in the real player now land on the same frame.
+- Arc paths use Storyline's own shape: 8 straight pieces with a flat top, stretched to the arc's box. All 26 arcs in three published courses matched it to within 0.0001. Midline's player draws arcs the same way now.
+- An arc of any depth, bowing either way, stays an arc (it used to come in as a curve through three points). Arcs keep their depth and side when saved, from the sign of the box height. The extra flip for dir="u" is gone: no Storyline file uses it.
+- Circle motion paths from Storyline come in: a round one as Midline's circle, an oval one as a closed curve, with a note. They start at the top and go round clockwise, as Storyline's player does (from one published sample).
+- The test runners work on Windows paths.

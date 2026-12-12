@@ -56,8 +56,8 @@ export function splitAnimations(timing: BlockTiming | undefined): AnimSplit {
 }
 
 // Storyline's object id in the JavaScript API (data-model-id in published
-// output). It appears to be the same base-62 number Storyline uses for part
-// names (partId without the "R"); not yet confirmed on a published course.
+// output): the base-62 number Storyline uses for part names, partId without
+// the "R". Confirmed on a published course (Dec 2026): all 29 ids matched.
 export function storylineObjectId(partId: string): string {
   return partId.replace(/^R/, '');
 }
@@ -87,9 +87,18 @@ function samples(spec: AnimSpec, entering: boolean): number[][] {
 // seekbar (or on a layer, which has its own timeline) it falls back to the
 // wall clock since the trigger ran. <p>Local() returns seconds since this
 // object appeared on its timeline.
+//
+// Storyline runs the trigger again whenever a seek sends the playhead back
+// across the object's start, and the seekbar fill is one element for the whole
+// course, so an older loop never ends by itself. Each run takes a token kept on
+// window for this object and script kind; a loop whose token was taken by a
+// newer run stops (<p>Mine). Without it, every seek left one more loop
+// fighting over the object (checked in Storyline 360, Dec 2026).
 function clockLines(p: string, objectId: string, objStart: number): string[] {
   return [
     `  var ${p}Id = '${objectId}', ${p}Start = ${r3(objStart)}, ${p}T0 = Date.now(), ${p}Fill = null, ${p}Doc = null, ${p}Dur = 0, ${p}Tries = 0;`,
+    `  var ${p}Runs = window.__midlineRuns = window.__midlineRuns || {}, ${p}Tok = {}; ${p}Runs['${p}' + ${p}Id] = ${p}Tok;`,
+    `  var ${p}Mine = function () { return ${p}Runs['${p}' + ${p}Id] === ${p}Tok; };`,
     `  var ${p}Look = function () {`,
     "    if (typeof document === 'undefined') return;",
     '    var docs = [document];',
@@ -115,8 +124,16 @@ function clockLines(p: string, objectId: string, objStart: number): string[] {
 
 export interface ScriptResult { js: string; usesWipe: boolean }
 
+// Where the object sits as authored, in Storyline's JavaScript units: x and y
+// are the top-left of its <loc> in slide pixels, rotation in degrees, opacity
+// and scale in percent (100 = as authored). The scripts draw from these, never
+// from the live object: a second run of the trigger (after a seek) would
+// otherwise start from wherever the first run had left it (moved, faded).
+export interface AuthoredPose { x: number; y: number; rotation?: number }
+const poseJs = (p: AuthoredPose) => `{ x: ${r3(p.x)}, y: ${r3(p.y)}, r: ${r3(p.rotation ?? 0)}, sx: 100, sy: 100, op: 100 }`;
+
 // The script for one object, or null when nothing needs scripting.
-export function animationScript(objectId: string, timing: BlockTiming | undefined, split: AnimSplit): ScriptResult | null {
+export function animationScript(objectId: string, timing: BlockTiming | undefined, split: AnimSplit, pose: AuthoredPose): ScriptResult | null {
   if (!timing || (!split.scriptIn.length && !split.scriptOut.length)) return null;
   const life = (timing.end ?? 0) - timing.start;
   const ins = split.scriptIn.map((a) => ({ d: r3(a.duration), w: 0, o: 0, f: samples(a, true) }));
@@ -133,7 +150,7 @@ export function animationScript(objectId: string, timing: BlockTiming | undefine
     'if (mlObj) {',
     `  var mlFx = ${JSON.stringify(all.map((e) => [e.d, e.w, e.f, e.o]))};`,
     "  var mlCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
-    '  var mlBase = { x: mlObj.x, y: mlObj.y, r: mlObj.rotation, sx: mlObj.scaleX, sy: mlObj.scaleY, op: mlObj.opacity };',
+    `  var mlBase = ${poseJs(pose)};`,
     '  var mlNow = [];',
     '  var mlAt = function (f, p) { var x = p * (f.length - 1), i = Math.floor(x), j = Math.min(i + 1, f.length - 1), w = x - i, a = f[i], b = f[j], v = []; for (var k = 0; k < 10; k++) v.push(a[k] + (b[k] - a[k]) * w); return v; };',
     '  var mlApply = function () {',
@@ -160,6 +177,7 @@ export function animationScript(objectId: string, timing: BlockTiming | undefine
     `  var mlLast = ${r3(Math.max(0, ...all.map((e) => e.w + e.d)))};`,
     '  var mlTick = function () {',
     '    var t;',
+    '    if (!mlMine()) return;',
     '    try { t = mlLocal(); mlDraw(t); } catch (e) { return; }',
     '    if (!mlAlive()) return;',
     '    if (!mlFill && t > mlLast + 0.1) return;',
@@ -220,7 +238,7 @@ function motionSamples(m: MotionPath): number[][] {
 
 // The script for an object's motion path. delay = seconds from when the
 // object appears until the path starts.
-export function motionScript(objectId: string, m: MotionPath, delay: number, objStart = 0): string {
+export function motionScript(objectId: string, m: MotionPath, delay: number, objStart: number, pose: AuthoredPose): string {
   const f = motionSamples(m);
   const turns = f.some((r) => r[2] !== 0);
   const lines = [
@@ -230,11 +248,12 @@ export function motionScript(objectId: string, m: MotionPath, delay: number, obj
     'if (mpObj) {',
     `  var mpF = ${JSON.stringify(f)}, mpRun = ${r3(motionRunTime(m))}, mpLoop = ${m.loop ? 'true' : 'false'}, mpDelay = ${r3(Math.max(0, delay))};`,
     "  var mpCalm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
-    '  var mpBase = { x: mpObj.x, y: mpObj.y, r: mpObj.rotation };',
+    `  var mpBase = ${poseJs(pose)};`,
     '  var mpAt = function (p) { var x = p * (mpF.length - 1), i = Math.floor(x), j = Math.min(i + 1, mpF.length - 1), w = x - i, a = mpF[i], b = mpF[j]; return [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w]; };',
     ...clockLines('mp', objectId, objStart),
     '  var mpTick = function () {',
     '    var t, p;',
+    '    if (!mpMine()) return;',
     '    try {',
     '      t = mpLocal() - mpDelay;',
     '      if (mpCalm) p = t >= 0 ? 1 : 0;',

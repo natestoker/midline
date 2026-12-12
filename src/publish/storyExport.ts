@@ -20,6 +20,7 @@ import { mailtoHref } from '../engine/mailto';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
 import { hasVideoEdits } from '../blocks/video/edit';
+import { ARC_DEPTH } from '../engine/motionPath';
 import { splitAnimations, animationScript, motionScript, storylineObjectId } from './storyAnimJs';
 
 // Save a project as an Articulate Storyline 360 file.
@@ -268,13 +269,14 @@ function resourceIcon(): string {
 // shape it moves, and its <loc> is the move (r - l across, b - t down). A Move
 // trigger plays it.
 const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quart', power4: 'quint', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' };
-// An arc path (seen in a real file, Dec 2026) is a box w long and h deep that
-// starts at its top-left corner: rot turns the box about its center so that
-// corner stays on the object and the far top corner is where the object ends.
-// The arc bows to the box's "down" side (dir="d"). Midline's arc is a
-// quadratic curve that bows 0.2 of the chord, which is the box depth.
-export function arcBox(vx: number, vy: number): { rot: number; l: number; t: number; r: number; b: number } {
-  const w = Math.hypot(vx, vy) || 1, h = w * 0.2;
+// An arc path is a box w long and h deep that starts at its top-left corner:
+// rot turns the box about its center so that corner stays on the object and
+// the far top corner is where the object ends. h = b - t is signed: its sign
+// picks the side the arc bows to and its size is the depth (checked against
+// Storyline's published output, Dec 2026; dir is "d" in every file seen). The
+// box keeps b < t for a negative depth, as Storyline's own files do.
+export function arcBox(vx: number, vy: number, depth = ARC_DEPTH): { rot: number; l: number; t: number; r: number; b: number } {
+  const w = Math.hypot(vx, vy) || 1, h = w * depth;
   const rot = Math.atan2(vy, vx);
   const c = Math.cos(rot), s = Math.sin(rot);
   const cx = (w / 2) * c - (h / 2) * s, cy = (w / 2) * s + (h / 2) * c;
@@ -282,7 +284,7 @@ export function arcBox(vx: number, vy: number): { rot: number; l: number; t: num
 }
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
-  const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y) : null;
+  const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y, m.depth ?? ARC_DEPTH) : null;
   const tag = arc ? 'arcPath' : 'linePath';
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
@@ -863,7 +865,8 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   // effects and ones it lacks are played by a JavaScript trigger instead.
   const split = splitAnimations(b.timing);
   const entr = animXml(split.native);
-  const script = animationScript(storylineObjectId(partId(g)), b.timing, split);
+  const pose = { x: b.x, y: b.y, rotation: b.rotation ?? 0 };
+  const script = animationScript(storylineObjectId(partId(g)), b.timing, split, pose);
   if (script) {
     const fx = (l: { type: string }[]) => [...new Set(l.map((a) => a.type))].join(' + ');
     const label = [split.scriptIn.length ? `${fx(split.scriptIn)} in` : '', split.scriptOut.length ? `${fx(split.scriptOut)} out` : ''].filter(Boolean).join(', ');
@@ -873,7 +876,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   }
   const motion = scriptedMotion(b);
   if (motion) {
-    trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'} along its ${motion.preset ?? 'curved'} path (starts ${n(motion.start)}s)`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0)), b.timing?.start ?? 0) });
+    trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'} along its ${motion.preset ?? 'curved'} path (starts ${n(motion.start)}s)`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0)), b.timing?.start ?? 0, pose) });
     keep(ctx, 'curved, arc, circle and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
