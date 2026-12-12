@@ -4380,3 +4380,10 @@ Buttons have Hover, Down and Disabled states, in Midline's player and in Storyli
 - Save as Storyline writes those as the button's own Hover, Down and Disabled states, the states Storyline's own buttons come with. Before, a saved button had only Normal, so it never changed under the mouse and a trigger could not switch it to Disabled. Checked in Storyline: the file opens, publishes, and the button turns to its hover color in the published player.
 - The Format ribbon showed #e8eef7 as the color of text that had no color of its own, while that text is drawn in the default dark #1c211d. The ribbon and the text panel now show the real color, so picking a light color on a dark slide takes effect.
 - New text added to a dark slide starts light (#f2f5f9), so it can be read right away.
+
+# 0.2.133-alpha
+
+Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
+
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
