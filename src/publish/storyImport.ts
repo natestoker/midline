@@ -11,6 +11,7 @@ import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { ARC_DEPTH } from '../engine/motionPath';
 import { readAnimationScript, readMotionScript, restoreAnimations } from './storyAnimJs';
 import { gradedBlockIds, quizRefName } from '../engine/scoring';
 
@@ -441,13 +442,17 @@ interface Ctx {
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
   // Line motion paths by their own g: which object moves, how far, how long.
-  motionPaths: Map<string, { preset: 'line' | 'arc' | 'curve'; points?: { x: number; y: number }[]; vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
+  motionPaths: Map<string, { preset: 'line' | 'arc' | 'circle' | 'curve'; depth?: number; points?: { x: number; y: number }[]; vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
   currentSlide: Slide | null;          // the slide whose triggers are being read (pass 3)
   note: (slide: string, msg: string) => void;
 }
 
-// Storyline's easing (easingType + easingDir) as a GSAP ease name.
+// Storyline's easing (easingType + easingDir) as a GSAP ease name. A path
+// with easingDir="none" plays at an even speed whatever easingType says:
+// Storyline publishes it as "linear" (36 arc and circle paths checked, Dec
+// 2026), so it comes in as no easing.
 function gsapEase(type: string | null, dir: string | null): string {
+  if (dir === 'none') return 'none';
   const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
   if (base === 'none') return 'none';
   return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;
@@ -1083,8 +1088,12 @@ async function importShapes(
     endMs = Math.max(endMs, end);
     const alt = kid(shape, 'alt')?.textContent?.split('\n')[0]?.trim();
     const shadow = shadowOf(shape, theme);
+    // Storyline's button set: objects sharing a grpId (its Pick One answers
+    // share grpId="Pick One").
+    const grpId = shape.getAttribute('grpId')?.trim();
     const common = {
       ...(name ? { name } : {}),
+      ...(grpId ? { buttonSet: grpId } : {}),
       ...(shadow ? { shadow } : {}),
       ...(rotation ? { rotation } : {}),
       ...(timing ? { timing } : {})
@@ -1134,15 +1143,15 @@ async function importShapes(
     } else if (tag === 'radio' || tag === 'checkBox') {
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the
-      // Normal state's shape. The button set a radio belongs to is not read
-      // yet, so the radio buttons on a slide share one set.
+      // Normal state's shape. A radio with no grpId joins the slide's shared
+      // "Radio buttons" set.
       const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text'))?.textContent, theme, ctx.fonts);
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || name || (tag === 'radio' ? 'Option' : 'Check box');
       made.push({
         id: uid('blk'), type: 'button', ...box, ...common,
-        ...(tag === 'radio' ? { buttonSet: 'Radio buttons' } : {}),
+        ...(tag === 'radio' ? { buttonSet: grpId || 'Radio buttons' } : {}),
         props: { label, variant: 'outline', fontSize: text?.fontSize ?? 16, control: tag === 'radio' ? 'radio' : 'checkbox', ...(text?.color ? { textColor: text.color } : {}) }
       } as Block);
     } else if (tag === 'btn') {
@@ -1245,34 +1254,56 @@ async function importShapes(
     } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
-    } else if (tag === 'linePath' || tag === 'arcPath') {
+    } else if (tag === 'linePath' || tag === 'arcPath' || (tag === 'shapePath' && shape.getAttribute('shapeType') === 'cir')) {
       // A motion path draws nothing: a Move trigger plays it. A line's <loc>
       // is the move (r - l, b - t). An arc's <loc> is a box w long and h deep,
       // turned by rot about its center; it starts at the box's top-left corner
       // and ends at the top-right one (so the move is w along the turned axis).
+      // h is signed: it bows h deep to the turned box's down side, and a
+      // negative h bows the other way. Storyline's player draws every arc on
+      // one shape (ARC_SHAPE), so any depth comes in as an arc.
       const l = kid(shape, 'loc');
       let vector = { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) };
-      let preset: 'line' | 'arc' | 'curve' = 'line';
+      let preset: 'line' | 'arc' | 'circle' | 'curve' = 'line';
+      let depth: number | undefined;
       let points: { x: number; y: number }[] | undefined;
-      if (tag === 'arcPath') {
-        const w = num(l, 'r', 0) - num(l, 'l', 0), h = num(l, 'b', 0) - num(l, 't', 0);
-        const rot = num(shape, 'rot', 0) * Math.PI / 180;
+      if (tag === 'shapePath') {
+        // A circle path (shapeType="cir") is an ellipse the size of its <loc>
+        // box, its w axis turned rot degrees. As Storyline's player draws it
+        // (published course, Dec 2026) the object starts at the top of the
+        // ellipse and goes once round clockwise, so the centre is half the
+        // height down the turned box from the object.
+        const w = Math.abs(num(l, 'r', 0) - num(l, 'l', 0)), h = Math.abs(num(l, 'b', 0) - num(l, 't', 0));
+        const rawRot = num(shape, 'rot', 0);
+        const rot = (rawRot === -1 ? 0 : rawRot) * Math.PI / 180;
         const c = Math.cos(rot), sn = Math.sin(rot);
-        vector = { x: w * c, y: w * sn };
-        const up = shape.getAttribute('dir') === 'u';
-        // Midline's own arc is a quadratic bow of 0.2 of the chord toward the
-        // box's down side. Anything else keeps its depth as a curve through
-        // three points.
-        if (!up && Math.abs(h - w * 0.2) <= w * 0.03) preset = 'arc';
-        else {
-          const side = up ? -1 : 1;
-          const apex = { x: vector.x / 2 + (-sn) * h * side, y: vector.y / 2 + c * h * side };
-          preset = 'curve'; points = [apex, vector];
-          ctx.note(slideName, `"${name ?? 'an object'}": an arc motion path of a different depth or direction was kept as a curve through three points`);
+        // A point at angle a round the ellipse (0 = the top, clockwise), as an
+        // offset from the object.
+        const at = (a: number) => {
+          const lx = (w / 2) * Math.sin(a), ly = (h / 2) * (1 - Math.cos(a));
+          return { x: lx * c - ly * sn, y: lx * sn + ly * c };
+        };
+        if (Math.abs(w - h) <= Math.max(w, h) * 0.02) {
+          // Round: Midline's circle starts at the object, goes clockwise, and
+          // its vector is the far side of the circle.
+          preset = 'circle'; vector = at(Math.PI);
+        } else {
+          preset = 'curve';
+          points = Array.from({ length: 24 }, (_, i) => at(((i + 1) / 24) * 2 * Math.PI));
+          points[points.length - 1] = { x: 0, y: 0 };
+          vector = { x: 0, y: 0 };
+          ctx.note(slideName, `"${name ?? 'an object'}": an oval motion path was kept as a closed curve through 24 points`);
         }
+      } else if (tag === 'arcPath') {
+        const w = num(l, 'r', 0) - num(l, 'l', 0), h = num(l, 'b', 0) - num(l, 't', 0);
+        const rawRot = num(shape, 'rot', 0);
+        const rot = (rawRot === -1 ? 0 : rawRot) * Math.PI / 180;
+        vector = { x: w * Math.cos(rot), y: w * Math.sin(rot) };
+        preset = 'arc';
+        depth = w ? Math.round((h / w) * 100000) / 100000 : 0;
       }
       ctx.motionPaths.set(shape.getAttribute('g') ?? '', {
-        preset, vector, ...(points ? { points } : {}),
+        preset, vector, ...(depth !== undefined && depth !== ARC_DEPTH ? { depth } : {}), ...(points ? { points } : {}),
         duration: isoSeconds(shape.getAttribute('aniDur'), 0.5),
         ease: gsapEase(shape.getAttribute('easingType'), shape.getAttribute('easingDir')),
         ...(shape.getAttribute('reverse') === 'true' ? { reverse: true } : {}),
@@ -1497,9 +1528,19 @@ function convertTrigger(
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
       const ids = targets(other?.getAttribute('moveG'));
       if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      // "When the animation completes, move along the same path" on the
+      // moving object itself is how Storyline loops a path: it comes in as a
+      // looping path, not as a trigger.
+      const waitsFor = other?.getAttribute('animationG');
+      if (event === 'OnAnimationComplete' && waitsFor && waitsFor === other?.getAttribute('motionPathG') && ownerBlocks.length && ids.every((id) => ownerBlocks.includes(id))) {
+        for (const b of slideBlocksDeep(ctx.currentSlide)) {
+          if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...b.motion, loop: true };
+        }
+        return [];
+      }
       // The object waits at its start until this trigger plays the path.
       for (const b of slideBlocksDeep(ctx.currentSlide)) {
-        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path };
+        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...(b.motion?.loop ? { loop: true } : {}) };
       }
       actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
       break;

@@ -52,7 +52,8 @@ export interface EngineViewer {
   dispose(): void;
 }
 
-export interface PosterResult { url: string; pins: { id: string; x: number; y: number }[] }
+// behind: the model hides the hotspot from this view.
+export interface PosterResult { url: string; pins: { id: string; x: number; y: number; behind?: boolean }[] }
 
 export interface MidlineThreeEngine {
   version: string;
@@ -60,6 +61,10 @@ export interface MidlineThreeEngine {
   // A still image of the model (the editor canvas), plus where each hotspot
   // lands on it in percent of the image.
   renderPoster(look: ModelLook, view: ModelView, width: number, height: number, hotspots?: { id: string; position: Vec3 }[]): Promise<PosterResult>;
+  // The point on the model under a spot of that still (percent of its width
+  // and height), in model space; null where the spot misses the model.
+  // Optional: an older engine bundle may not have it.
+  pickPoster?(look: ModelLook, view: ModelView, width: number, height: number, xPct: number, yPct: number): Promise<Vec3 | null>;
 }
 
 declare global {

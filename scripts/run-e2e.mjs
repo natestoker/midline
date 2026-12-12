@@ -1,13 +1,14 @@
 // Runs the browser suites in tests/e2e against the built app. Serves dist/ on a
 // local port, then runs each *.e2e.mjs in its own Node process.
 // Needs: `npm run build` first, and Chromium (`npx playwright install chromium`).
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { readdirSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { extname, join, resolve } from 'node:path';
 
-const root = resolve(new URL('..', import.meta.url).pathname);
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = join(root, 'dist');
 if (!existsSync(join(dist, 'index.html'))) { console.error('dist/ is missing. Run `npm run build` first.'); process.exit(2); }
 

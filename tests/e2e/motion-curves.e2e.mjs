@@ -76,6 +76,8 @@ await ed.screenshot({ path: '/tmp/motion-editor.png' });
 const lineProject = { ...project, slides: [{ ...project.slides[0], layers: [{ ...project.slides[0].layers[0], blocks: [
   box('step', 'Stepper', 500, 100, { motion: { preset: 'line', vector: { x: 50, y: 0 }, start: 0, duration: 0.5, ease: 'none', trigger: true, relativeStart: true, orient: true, reverse: true, autoReverse: true } }),
   box('arcy', 'Arcy', 100, 300, { motion: { preset: 'arc', vector: { x: 150, y: -130 }, start: 0, duration: 1.5, ease: 'none' } }),
+  box('shallow', 'Shallow', 400, 300, { motion: { preset: 'arc', vector: { x: 200, y: 0 }, depth: -0.1, start: 0, duration: 1.5, ease: 'none' } }),
+  box('roundy', 'Roundy', 700, 250, { motion: { preset: 'circle', vector: { x: 60, y: 80 }, start: 0, duration: 2, ease: 'none', loop: true } }),
   box('curvy', 'Curvy', 100, 100, { motion: { preset: 'curve', vector: { x: 100, y: 0 }, points: [{ x: 50, y: 40 }, { x: 100, y: 0 }], start: 0, duration: 1, ease: 'none' } }),
   btn
 ] }] }] };
@@ -85,7 +87,7 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
 const rep = await ed.locator('.story-report').innerText();
-check('a curve path is listed as kept as a JavaScript trigger', rep.includes('Kept as JavaScript triggers') && rep.includes('curved, arc, circle and freeform motion paths') && !rep.includes('left out'), rep.slice(0, 400));
+check('a curve path is listed as kept as a JavaScript trigger', rep.includes('Kept as JavaScript triggers') && rep.includes('curved and freeform motion paths') && !rep.includes('left out'), rep.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 const buf = readFileSync(await dl.path());
 const zip = await JSZip.loadAsync(buf);
@@ -107,12 +109,57 @@ check('its turn is the angle of the chord', Math.abs(rotDeg - Math.atan2(-130, 1
 const chord = Math.hypot(150, -130);
 check('its box is the chord long and a fifth as deep', Math.abs((al[3] - al[1]) - chord) < 0.01 && Math.abs((al[4] - al[2]) - chord * 0.2) < 0.01, al?.slice(1).join(','));
 const arcBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Arcy')?.motion);
+const sl = /<arcPath [^>]*name="Arc Motion Path"[^>]*shapeG="([^"]+)"[\s\S]*?<loc l="([-\d.]+)" t="([-\d.]+)" r="([-\d.]+)" b="([-\d.]+)" \/>/g;
+const boxes = [...xml.matchAll(sl)].map((m) => ({ w: m[4] - m[2], h: m[5] - m[3] }));
+check('a shallower arc bowing the other way keeps its depth, signed, in the box', boxes.some((b) => Math.abs(b.w - 200) < 0.01 && Math.abs(b.h + 20) < 0.01), JSON.stringify(boxes));
+const shallowBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Shallow')?.motion);
+check('and comes back as an arc with that depth, not a curve', shallowBack && shallowBack.preset === 'arc' && Math.abs(shallowBack.depth + 0.1) < 1e-4 && !shallowBack.points, JSON.stringify(shallowBack));
 check('the arc comes back as an arc to the same end', arcBack && arcBack.preset === 'arc' && Math.abs(arcBack.vector.x - 150) < 0.1 && Math.abs(arcBack.vector.y + 130) < 0.1, JSON.stringify(arcBack));
+// A circle is a native circle path: a box the circle's size, turned so its
+// "down" points from the object to the far side, and a loop is Storyline's own
+// "move again when the path completes" trigger on the object.
+const cp = /<shapePath [^>]*shapeType="cir"[^>]*>[\s\S]*?<loc l="([-\d.]+)" t="([-\d.]+)" r="([-\d.]+)" b="([-\d.]+)" \/>/.exec(xml);
+const cpRot = Number(/\srot="([-\d.]+)"/.exec(cp?.[0] ?? '')?.[1]);
+check('a circle is written as a native circle path', Boolean(cp) && cp[0].includes('name="Circle Motion Path"'), cp?.[0]?.slice(0, 300));
+check('its box is the circle and its turn points down at the far side', cp && Math.abs((cp[3] - cp[1]) - 100) < 0.01 && Math.abs((cp[4] - cp[2]) - 100) < 0.01 && Math.abs((+cp[1] + +cp[3]) / 2 - 30) < 0.01 && Math.abs((+cp[2] + +cp[4]) / 2 - 40) < 0.01 && Math.abs(cpRot - (Math.atan2(-60, 80) * 180 / Math.PI + 360)) < 0.01, `${cp?.slice(1).join(',')} rot ${cpRot}`);
+const cpG = /<shapePath [^>]*g="([^"]+)"[^>]*shapeType="cir"/.exec(xml)?.[1];
+check('a looping path gets a Move trigger when its own animation completes', Boolean(cpG) && new RegExp(`event="OnAnimationComplete" action="Move"[\\s\\S]*?motionPathG="${cpG}" animationG="${cpG}"`).test(xml));
+const roundBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Roundy')?.motion);
+check('the circle comes back as a looping circle to the same far side', roundBack && roundBack.preset === 'circle' && roundBack.loop === true && Math.abs(roundBack.vector.x - 60) < 0.1 && Math.abs(roundBack.vector.y - 80) < 0.1, JSON.stringify(roundBack));
+const roundTrigs = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const id = s.layers[0].blocks.find((b) => b.name === 'Roundy')?.id; return s.triggers.filter((t) => t.sourceBlockId === id).map((t) => t.event); });
+check('and the loop trigger is not kept as a trigger', !roundTrigs.includes('onAnimationComplete'), JSON.stringify(roundTrigs));
 check('the curve is a script on its object that names the path', xml.includes('// Midline motion: ') && xml.includes('executeJavaScript'));
 const curvyBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Curvy')?.motion);
 eq('the curve comes back as a curve', curvyBack && [curvyBack.preset, curvyBack.points?.length], ['curve', 2]);
 const curvyTrigs = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const id = s.layers[0].blocks.find((b) => b.name === 'Curvy')?.id; return s.triggers.filter((t) => t.sourceBlockId === id).length; });
 eq('and its script trigger is gone again', curvyTrigs, 0);
+
+// Circle paths from Storyline (shapePath shapeType="cir"): an ellipse the size
+// of the box, turned rot, starting at its top and going round clockwise.
+// Made by turning the saved arc paths into circle paths.
+let circledDone = 0;
+const circled = xml.replace(/<arcPath ([^>]*?) dir="d">([\s\S]*?)<\/arcPath>/g, (all, attrs, body, off) => {
+  const round = !circledDone++;
+  const loc = round ? '<loc l="0" t="0" r="100" b="100" />' : '<loc l="0" t="0" r="120" b="60" />';
+  return `<shapePath ${attrs.replace(/ rot="[^"]*"/, ' rot="-1"').replace(/easingDir="[^"]*"/, 'easingDir="none"').replace(/easingType="[^"]*"/, 'easingType="quad"')} shapeType="cir">${body.replace(/<loc [^>]*\/>/, loc)}</shapePath>`;
+});
+const zip2 = await JSZip.loadAsync(buf);
+zip2.file('story/slides/slide.xml', circled);
+const buf2 = await zip2.generateAsync({ type: 'nodebuffer' });
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Circles.story', mimeType: 'application/octet-stream', buffer: buf2 });
+await ed.waitForSelector('.story-report');
+const rep2 = await ed.locator('.story-report').innerText();
+await ed.locator('.story-report .btn-accent').click();
+await ed.waitForTimeout(400);
+const circ = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.filter((b) => b.motion).map((b) => [b.name, b.motion]));
+const roundOne = circ.find(([n]) => n === 'Arcy')?.[1];
+check('a round circle path comes in as a circle whose far side is straight down', roundOne && roundOne.preset === 'circle' && Math.abs(roundOne.vector.x) < 0.01 && Math.abs(roundOne.vector.y - 100) < 0.01, JSON.stringify(circ));
+const oval = circ.find(([n]) => n === 'Shallow')?.[1];
+check('an oval one comes in as a closed curve round the oval', oval && oval.preset === 'curve' && oval.points.length === 24 && Math.abs(oval.points[5].x - 60) < 1 && Math.abs(oval.points[5].y - 30) < 1 && Math.hypot(oval.points[23].x, oval.points[23].y) < 1e-6, JSON.stringify(oval));
+check('and the report says so', rep2.includes('oval motion path was kept as a closed curve'), rep2.slice(0, 400));
+// easingDir="none" plays at an even speed in Storyline whatever easingType says
+// (published as "linear"), so it comes in with no easing.
+check('a path with easing direction none comes in with no easing', roundOne && roundOne.ease === 'none', roundOne && roundOne.ease);
 
 await browser.close();
 finish();

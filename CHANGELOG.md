@@ -4150,12 +4150,54 @@ Save as Storyline: animations follow the seekbar, spin and swivel open, scripts 
 
 # 0.2.107-alpha
 
-3D models: placing hotspots is easier, and Save as Storyline keeps the model.
+Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline draws them, and circle paths come in.
 
-- **Place hotspots** (in the 3D model's Format panel) opens a big view of the model. Move the pointer over the model and a blue ring lies on the surface where the hotspot will go, with a short stick showing which way that surface faces. Click and the hotspot lands there, with its title ready to type. You no longer press a button before each one.
-- Drag a pin to slide it over the surface. Drag anywhere else to turn the model, and scroll to zoom. A click beside the model adds nothing and says why.
-- The list beside the view holds each hotspot's title and text. Turn to it swings the camera round so that hotspot faces you, and Delete (or the Delete key) removes it.
-- The small preview in the Format panel now shows the numbered pins, so you can see where each one sits.
+- Checked in Storyline 360 on a published course: when you seek, Storyline runs a script trigger again while the first run is still going. Each new run took the object's current, already moved and faded spot as its resting place, so the same seekbar time showed a different picture depending on how you got there (on one slide the start crept 300 px lower each time). Scripts now carry the object's authored position, and only the newest run of each script keeps going. Forward, backward and random seeks in the real player now land on the same frame.
+- Arc paths use Storyline's own shape: 8 straight pieces with a flat top, stretched to the arc's box. All 26 arcs in three published courses matched it to within 0.0001. Midline's player draws arcs the same way now.
+- An arc of any depth, bowing either way, stays an arc (it used to come in as a curve through three points). Arcs keep their depth and side when saved, from the sign of the box height. The extra flip for dir="u" is gone: no Storyline file uses it.
+- Circle motion paths from Storyline come in: a round one as Midline's circle, an oval one as a closed curve, with a note. They start at the top and go round clockwise, as Storyline's player does (from one published sample).
+- The test runners work on Windows paths.
+
+# 0.2.108-alpha
+
+3D models: add, move and wire hotspots right on the slide.
+
+- Select a 3D model and it shows **+ Add hotspot** on the slide. Click the model and a numbered pin appears where you clicked. Keep clicking to add more; press Done or Esc to stop. A click beside the model adds nothing and says why. Before, the tool was a small preview further down the inspector, one click per button press, and the new pin didn't show where you clicked.
+- Drag a pin to move it over the model. Click a pin to open it in the inspector. Delete removes the picked hotspot (not the model), from the keyboard or the button on the slide.
+- Hotspots are now the first section of the model's settings, one card each: name, a "show a popup" switch with its text, and **When the learner clicks it** actions. The quick list covers show a layer, go to a slide, move the camera to a saved view and show an object. "Something else" opens the Triggers tab on that hotspot. The model's preview, now under "Camera", still takes clicks in add mode, so you can reach the back of the model.
+- A hotspot's actions are ordinary triggers (`Trigger.hotspotId`, an On click on the model for that one hotspot). The Triggers tab lists each hotspot as a source and names it in the sentence, for example: Show layer Valve detail when hotspot "Inlet valve" on Pump is clicked. The Why? panel and Test course follow them too.
+- With a 3D model selected, the ribbon's Hotspot button starts adding pins to the model instead of dropping a flat click area on top of it. The note that pops up offers the flat hotspot if that's what you wanted.
+- A hotspot with its popup switched off only runs its actions in the player. A popup with no text shows just the name.
+- Save as Storyline leaves hotspot triggers out, with a note, since 3D models still go out as a placeholder there.
+- Engine: `pickPoster` finds the point on the model under a spot of the editor's still, and the still's pins know when the model hides them.
+
+# 0.2.109-alpha
+
+Storyline files: circle paths and looping paths go both ways, paths with no easing direction keep their even speed, and Pick one answers and button sets work in Storyline's player.
+
+- A Storyline motion path whose easing direction is "none" plays at an even speed, whatever easing type it shows. Storyline publishes it as linear (checked on 36 arc and circle paths in two published courses). Midline used to read it as an ease-in-out of that type, so the object slowed down at both ends. It now comes in with no easing.
+- Checked in Storyline's published player: an object on an oval path moves at a steady speed along the oval (9.6 to 10 px/s against 9.79 for an even speed, over two 30-second laps). Midline plays an imported oval with no easing the same way.
+- Save as Storyline writes a Midline circle path as Storyline's own circle motion path, not a script, so authors can see and edit it in Storyline. Checked in Storyline: the saved file opens, and the published player moves each circle exactly as Midline does (clockwise from the object, counterclockwise when reversed, the right size and centre, turned to the circle's far side).
+- A looping motion path is saved as Storyline's own loop: a "move along the path when its animation completes" trigger on the object. Storyline shows it as "When the animation Circle Motion Path 1 on Oval completes" and plays the path again each time it ends. Opening a Storyline file turns that trigger back into a looping path. Before, the loop was dropped with a warning on save, and on open it became a trigger that fired when the object first appeared.
+- Pick one answers saved for Storyline form Storyline's own "Pick One" button set (the grpId Storyline gives them in every one of 3,070 Pick One slides checked). Before, they had none: in Storyline's player a learner who changed their answer had both answers picked, and a right answer was marked wrong. The same goes for a quiz block's single-answer choices. Checked in Storyline's published player: picking Brick and then Apple leaves only Apple picked and marks it right; Venus then Mars on a quiz block is Correct; the results slide shows 100%.
+- Button sets are saved as Storyline's own button sets (grpId), not as click triggers that clear the other members, and the report no longer warns about them. Opening a Storyline file reads a grpId back as a button set, and a radio button keeps its own set. Checked in Storyline's player: one member of a set is Selected at a time.
+- A freeform Pick one or Pick many answer with no Selected look gets one filled with the accent colour. Storyline shows a picked answer only through its Selected state, so before, nothing showed which answer was picked.
+
+# 0.2.110-alpha
+
+Pictures work like placeholders: double-click or drop to put in your own.
+
+- Double-click an image on the canvas to pick a picture. It takes the block's place: same size, same spot, same clip shape, so a circle stays a circle. An empty image now says "Double-click or drop an image".
+- Dropping a picture file on an image does the same (it already swapped the picture; it now follows the same rules).
+- A clipped image still on the default "Contain" fit switches to "Cover" when a new picture goes in, so the photo fills the shape with no gaps. "Cover" and "Stretch" are left as they are.
+- The swap is one undo step.
+- New "Picture placeholder" box in the image panel, for template authors. A marked image shows "Double-click or drop to replace" when selected, and reads "Picture placeholder" while empty. The learner sees nothing different.
+- The panel's file picker, canvas drops and placeholders all store the picture the same way (embedded in the course).
+
+# 0.2.111-alpha
+
+3D models: Save as Storyline keeps the model, as a web object.
+
 - Save as Storyline writes each 3D model as a web object instead of an outlined box. Inside the web object are the model file, the 3D engine and a page with the pins, popups, Reset and Play buttons, and the same keyboard keys as Midline's player. The thumbnail in Storyline is a picture of the model.
 - The web object talks to Storyline. Opening every hotspot sets m3d_<id>_done to true. A text variable, m3d_<id>_cmd, takes commands: view:<saved view name>, rotate:<degrees>, play, pause, spin:on, spin:off and reset. Midline's own 3D model trigger actions are saved as "set m3d_<id>_cmd" triggers, so they work in Storyline as well. Any trigger in Storyline can set it too.
 

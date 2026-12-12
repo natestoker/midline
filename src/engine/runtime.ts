@@ -1154,6 +1154,24 @@ export class Runtime {
     (this.kept[blockId] ??= {})[key] = value;
   }
 
+  // A learner opened one hotspot of a 3D model: runs the onClick triggers
+  // that name that hotspot (Trigger.hotspotId).
+  clickHotspot(blockId: string, hotspotId: string): void {
+    const st = this.getBlockState(blockId);
+    if (st === 'disabled' || st === 'hidden') {
+      if (this.whyOn && st === 'disabled') this.noteBlockedClick(blockId, 'disabled');
+      return;
+    }
+    this.whyBegin('click', { blockId });
+    const matches = this.liveTriggers().filter(
+      (t) => t.event === 'onClick' && t.sourceBlockId === blockId && t.hotspotId === hotspotId
+    );
+    if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
+    this.runTriggers(matches, 0);
+    this.whyEnd();
+    this.emit();
+  }
+
   clickBlock(blockId: string): void {
     const st = this.getBlockState(blockId);
     if (st === 'disabled' || st === 'hidden') {
@@ -1194,7 +1212,7 @@ export class Runtime {
       this.setBlockState(blockId, 'visited');
     }
     const matches = this.liveTriggers().filter(
-      (t) => t.event === 'onClick' && t.sourceBlockId === blockId
+      (t) => t.event === 'onClick' && t.sourceBlockId === blockId && !t.hotspotId
     );
     if (this.whyNow && !matches.length) this.whyNow.blocked = { reason: 'noTrigger' };
     this.runTriggers(matches, 0);
@@ -1689,7 +1707,7 @@ export class Runtime {
 
   blockHasClickTrigger(blockId: string): boolean {
     return this.liveTriggers().some(
-      (t) => t.event === 'onClick' && t.sourceBlockId === blockId
+      (t) => t.event === 'onClick' && t.sourceBlockId === blockId && !t.hotspotId
     );
   }
 
@@ -1769,7 +1787,7 @@ export class Runtime {
 
   blockHasInteractionTrigger(blockId: string): boolean {
     return this.liveTriggers().some(
-      (t) => (t.event === 'onClick' || t.event === 'onHover' || t.event === 'onMouseLeave' || t.event === 'onDoubleClick') && t.sourceBlockId === blockId
+      (t) => (t.event === 'onClick' || t.event === 'onHover' || t.event === 'onMouseLeave' || t.event === 'onDoubleClick') && t.sourceBlockId === blockId && !t.hotspotId
     );
   }
 

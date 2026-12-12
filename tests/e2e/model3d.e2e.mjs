@@ -5,11 +5,12 @@ import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BASE, axeViolations, check, eq, finish, launch, demoProject, playerPage, editorPage } from './harness.mjs';
 import { cubeDataUrl } from './glbCube.mjs';
 
-const root = resolve(new URL('../..', import.meta.url).pathname);
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const require = createRequire(import.meta.url);
 const browser = await launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
@@ -204,78 +205,20 @@ async function coverage(page, selector) {
   }, id);
   if (await preview.count()) {
     await page.waitForSelector('[data-testid="m3d-prop-preview"] canvas', { timeout: 8000 });
-    await page.getByRole('button', { name: 'Place hotspots...' }).click();
-    const stage = page.locator('[data-testid="m3d-hs-stage"]');
-    await page.waitForSelector('[data-testid="m3d-hs-stage"] canvas', { timeout: 8000 });
     await page.waitForTimeout(800);
-    const sb = await stage.boundingBox();
-    check('the hotspot editor opens with a big view of the model', sb.width > 500 && sb.height > 300, JSON.stringify(sb));
-
-    // Hovering the model shows the placing ring: blue pixels appear.
-    const blue = async () => {
-      const shot = await stage.screenshot();
-      return page.evaluate(async (b64) => {
-        const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-        const d = c.getContext('2d'); d.drawImage(img, 0, 0);
-        const px = d.getImageData(0, 0, c.width, c.height).data;
-        let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 2] > 180 && px[i] < 90 && px[i + 1] > 90 && px[i + 1] < 160) n++;
-        return n;
-      }, shot.toString('base64'));
-    };
-    const before = await blue();
-    await page.mouse.move(sb.x + sb.width / 2 + 10, sb.y + sb.height / 2 + 10);
-    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
-    await page.waitForTimeout(250);
-    const hover = await blue();
-    check('hovering the model shows a ring where the hotspot will go', hover > before + 30, `${before} -> ${hover}`);
-    await page.mouse.move(sb.x + 8, sb.y + 8);
-    await page.waitForTimeout(250);
-    check('the ring goes away off the model', (await blue()) < hover / 2, '');
-
-    // One click on the model adds a hotspot there, no button needed.
-    await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
+    // Add mode from the inspector; the preview takes clicks too (it reaches the back of the model).
+    await page.locator('.sidebar-right').getByRole('button', { name: '+ Add hotspot' }).click();
+    await preview.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    let hs = await hotspotsOf();
-    check('one click on the model adds a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
-    check('the new hotspot\'s title is ready to type into', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Hotspot 1 title'));
-    await page.keyboard.type('Lid');
-    await page.waitForTimeout(100);
-    hs = await hotspotsOf();
-    check('typing names it', hs[0].title.endsWith('Lid'), hs[0].title);
-
-    // A click on empty space adds nothing and says why.
-    await page.mouse.click(sb.x + 10, sb.y + 10);
-    await page.waitForTimeout(200);
-    check('clicking beside the model adds nothing', (await hotspotsOf()).length === 1);
-    check('and says the click missed', /missed the model/.test(await page.locator('.model-hs-missed').innerText().catch(() => '')));
-
-    // Dragging the stage turns the model and adds nothing.
-    await page.mouse.move(sb.x + sb.width / 2 - 80, sb.y + sb.height / 2 + 60);
-    await page.mouse.down(); await page.mouse.move(sb.x + sb.width / 2 + 60, sb.y + sb.height / 2 + 40, { steps: 8 }); await page.mouse.up();
+    const pb = await preview.boundingBox();
+    await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2);
     await page.waitForTimeout(300);
-    check('dragging to turn adds no hotspot', (await hotspotsOf()).length === 1);
-
-    // Drag the pin to another spot on the surface.
-    await page.getByRole('button', { name: 'Turn to it' }).click();
-    await page.waitForTimeout(1000);
-    const pin = page.locator('[data-testid="m3d-hs-stage"] .m3d-pin').first();
-    const pb = await pin.boundingBox();
-    const from = (await hotspotsOf())[0].position;
-    await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(pb.x + pb.width / 2 + 40, pb.y + pb.height / 2 + 30, { steps: 10 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    hs = await hotspotsOf();
-    const to = hs[0].position;
-    check('dragging a pin moves the hotspot over the surface', hs.length === 1 && Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) > 0.05 && Math.hypot(...to) > 0.3, JSON.stringify({ from, to }));
-    check('Turn to it brings the hotspot to the middle of the view', Math.abs(pb.x + pb.width / 2 - (sb.x + sb.width / 2)) < 60 && Math.abs(pb.y + pb.height / 2 - (sb.y + sb.height / 2)) < 60, JSON.stringify({ pb, sb }));
-    await page.screenshot({ path: join(tmpdir(), 'm3d-hotspot-editor.png') });
-
-    await page.getByRole('button', { name: 'Done' }).click();
-    await page.waitForTimeout(500);
-    check('the Format preview shows the hotspot pins too', (await page.locator('[data-testid="m3d-prop-preview"] .m3d-pin').count()) === 1);
+    const hs = await page.evaluate((bid) => {
+      const st = window.__forgeStore.getState();
+      for (const s of st.project.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === bid) return b.props.hotspots;
+      return null;
+    }, id);
+    check('in add mode, clicking the model preview places a hotspot on its surface', hs && hs.length === 1 && Math.hypot(...hs[0].position) > 0.3, JSON.stringify(hs));
   } else {
     check('the Format panel shows a live model preview', false, 'no preview element (is the block selected and Format open?)');
   }

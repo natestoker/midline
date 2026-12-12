@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PropertiesRendererProps } from '../blockApi';
-import type { Model3dProps } from '../../schema/types';
+import type { Action, Block, Model3dHotspot, Model3dProps } from '../../schema/types';
 import { CheckboxInput, ColorInput, Field, NumberInput, RangeInput, SelectInput, TextArea, TextInput } from '../../editor/fields';
 import { uid, model3dDoneVariableName } from '../../schema/factory';
 import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
+import { useProjectStore } from '../../state/projectStore';
+import { useUiStore } from '../../state/uiStore';
+import { describeAction } from '../../engine/describeTrigger';
 import { MODEL_ACCEPT, embeddedBytes, formatFromName, lookOf } from './shared';
-import { HotspotEditor } from './HotspotEditor';
+import { addHotspotAction, deleteHotspot, hotspotTriggers, removeHotspotAction, slideOfBlock } from './edit';
 
 const LIGHTING = [
   { value: 'studio', label: 'Studio' },
@@ -19,31 +22,41 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
   const set = (fn: (p: Model3dProps) => void) => onUpdateProps(fn);
   const fileRef = useRef<HTMLInputElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const pinLayerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<EngineViewer | null>(null);
   const [clips, setClips] = useState<string[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [editing, setEditing] = useState(false);
-  const layerRef = useRef<HTMLDivElement>(null);
+  const placing = useUiStore((s) => s.m3dPlacing === block.id);
+  const pickedId = useUiStore((s) => s.m3dHotspotId);
+  const setPlacing = (on: boolean) => useUiStore.getState().setM3dPlacing(on ? block.id : null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  // A live viewer for setting up views and placing hotspots.
+  // A live viewer for setting up camera views; in add-hotspot mode a click
+  // on it drops a pin too, which reaches the sides the slide's still hides.
   useEffect(() => {
     const engine = getEngine();
     const host = hostRef.current;
     if (!props.src || !host || !engine || !webglAvailable()) { setStatus('idle'); return; }
     setStatus('loading');
-    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true, hotspotLayer: layerRef.current ?? undefined });
+    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true, hotspotLayer: pinLayerRef.current ?? undefined });
     viewerRef.current = v;
+    v.setHotspots(props.hotspots);
     let live = true;
-    v.load().then((r) => { if (live) { v.setHotspots(props.hotspots); setClips(r.clips); setStatus('ready'); } }).catch(() => { if (live) setStatus('error'); });
+    v.load().then((r) => { if (live) { setClips(r.clips); setStatus('ready'); } }).catch(() => { if (live) setStatus('error'); });
     return () => { live = false; v.dispose(); viewerRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [block.id, props.src, props.format, props.color]);
 
-  useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
-
   useEffect(() => { viewerRef.current?.setLook(lookOf(props)); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.lighting, props.exposure, props.background]);
+  useEffect(() => { viewerRef.current?.setHotspots(props.hotspots); }, [props.hotspots]);
+
+  // The hotspot picked on the slide scrolls into view here.
+  useEffect(() => {
+    if (!pickedId) return;
+    listRef.current?.querySelector(`[data-hotspot-card="${pickedId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [pickedId]);
 
   const onFile = (file: File) => {
     const reader = new FileReader();
@@ -56,6 +69,15 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       if (!p.alt) p.alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
     });
     reader.readAsDataURL(file);
+  };
+
+  const onPreviewClick = (e: React.MouseEvent) => {
+    if (!placing || !viewerRef.current) return;
+    const pos = viewerRef.current.pick(e.clientX, e.clientY);
+    if (!pos) return;
+    const id = uid('m3h');
+    set((p) => { p.hotspots.push({ id, title: `Hotspot ${p.hotspots.length + 1}`, body: '', position: pos }); });
+    useUiStore.getState().setM3dHotspotId(id);
   };
 
   const bytes = embeddedBytes(props.src);
@@ -84,26 +106,63 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
 
       {props.src && (
         <>
+          <div className="divider" />
+          <h4 className="panel-subtitle">Hotspots{props.hotspots.length ? ` (${props.hotspots.length})` : ''}</h4>
+          <button type="button" className={`btn m3d-add-btn ${placing ? 'btn-primary' : ''}`} aria-pressed={placing} onClick={() => setPlacing(!placing)}>
+            {placing ? 'Done adding hotspots' : '+ Add hotspot'}
+          </button>
+          <p className="hint">
+            {placing
+              ? 'Click the model on the slide to drop a pin. Keep clicking to add more. Turn the preview below to reach the back. Press Done or Esc to stop.'
+              : props.hotspots.length
+                ? 'Drag a pin on the slide to move it. Click a pin to edit it here.'
+                : 'Press + Add hotspot, then click the model on the slide where the hotspot goes.'}
+          </p>
+          <div ref={listRef} className="m3d-hs-list">
+            {props.hotspots.map((h, i) => (
+              <HotspotCard key={h.id} block={block} h={h} index={i} open={pickedId === h.id} set={set} />
+            ))}
+          </div>
+          {props.hotspots.length > 0 && (
+            <p className="hint">When every hotspot has been opened once, sets the boolean <code>{model3dDoneVariableName(block.id)}</code> for triggers.</p>
+          )}
+
+          <div className="divider" />
+          <h4 className="panel-subtitle">Camera</h4>
           <div
-            ref={hostRef}
-            className="model-prop-preview"
+            className={`model-prop-preview ${placing ? 'placing' : ''}`}
             style={{ background: props.background || undefined }}
+            onClick={onPreviewClick}
             data-testid="m3d-prop-preview"
           >
-            <div ref={layerRef} className="m3d-hotspots">
-              {status === 'ready' && props.hotspots.map((h, i) => (
-                <span key={h.id} data-hotspot-id={h.id} className="m3d-pin m3d-pin-mini" title={h.title} aria-hidden="true">{i + 1}</span>
+            <div ref={hostRef} className="model-prop-host" />
+            <div ref={pinLayerRef} className="m3d-hotspots" aria-hidden="true">
+              {props.hotspots.map((h, i) => (
+                <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin preview ${pickedId === h.id ? 'picked' : ''}`}>{i + 1}</span>
               ))}
             </div>
             {status === 'loading' && <span className="model-prop-status">Loading...</span>}
             {status === 'error' && <span className="model-prop-status">Could not read this model.</span>}
           </div>
-          <p className="hint">Drag to turn, scroll to zoom.</p>
+          <p className="hint">{placing ? 'Click a spot on the model to add a hotspot there.' : 'Drag to turn, scroll to zoom.'}</p>
           <div className="field-row model-prop-actions">
             <button className="btn" disabled={status !== 'ready'} onClick={() => { const v = viewerRef.current?.currentView(); if (v) set((p) => { p.startView = v; }); }}>Use as start view</button>
             <button className="btn" disabled={status !== 'ready'} onClick={() => { const v = viewerRef.current?.currentView(); if (v) set((p) => { p.views.push({ id: uid('m3v'), name: `View ${p.views.length + 1}`, ...v }); }); }}>Save view</button>
-            <button className="btn" disabled={status !== 'ready'} onClick={() => setEditing(true)}>Place hotspots...</button>
           </div>
+        </>
+      )}
+
+      {props.views.length > 0 && (
+        <>
+          <h4 className="panel-subtitle">Saved views</h4>
+          {props.views.map((v, i) => (
+            <div key={v.id} className="field-row">
+              <TextInput value={v.name} ariaLabel="View name" onChange={(val) => set((p) => { p.views[i].name = val; })} />
+              <button className="btn btn-ghost" disabled={status !== 'ready'} onClick={() => viewerRef.current?.goToView(v)}>Show</button>
+              <button className="btn btn-ghost btn-icon btn-danger" title="Delete view" aria-label={`Delete view ${v.name}`} onClick={() => set((p) => { p.views.splice(i, 1); })}>x</button>
+            </div>
+          ))}
+          <p className="hint">A trigger or a hotspot can move the camera to a saved view.</p>
         </>
       )}
 
@@ -146,42 +205,122 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
         </>
       )}
       <p className="hint">Learners who ask their system for reduced motion get a still model until they press play.</p>
-
-      {props.views.length > 0 && (
-        <>
-          <div className="divider" />
-          <h4 className="panel-subtitle">Saved views</h4>
-          {props.views.map((v, i) => (
-            <div key={v.id} className="field-row">
-              <TextInput value={v.name} onChange={(val) => set((p) => { p.views[i].name = val; })} />
-              <button className="btn btn-ghost" disabled={status !== 'ready'} onClick={() => viewerRef.current?.goToView(v)}>Show</button>
-              <button className="btn btn-ghost btn-icon btn-danger" title="Delete view" onClick={() => set((p) => { p.views.splice(i, 1); })}>x</button>
-            </div>
-          ))}
-          <p className="hint">A trigger can move the camera to a saved view.</p>
-        </>
-      )}
-
-      <div className="divider" />
-      <h4 className="panel-subtitle">Hotspots</h4>
-      {props.hotspots.length === 0 && <p className="hint">Press Place hotspots, then click the model where each one goes.</p>}
-      {props.src && props.hotspots.length > 0 && (
-        <button className="btn" disabled={status !== 'ready'} onClick={() => setEditing(true)}>Place and move hotspots...</button>
-      )}
-      {props.hotspots.map((h, i) => (
-        <div key={h.id} className="lg-prop-marker">
-          <div className="field-row">
-            <span className="seq-prop-num">{i + 1}</span>
-            <TextInput value={h.title} onChange={(v) => set((p) => { p.hotspots[i].title = v; })} />
-            <button className="btn btn-ghost btn-icon btn-danger" title="Delete hotspot" onClick={() => set((p) => { p.hotspots.splice(i, 1); })}>x</button>
-          </div>
-          <TextInput value={h.body} placeholder="Popup body text" onChange={(v) => set((p) => { p.hotspots[i].body = v; })} />
-        </div>
-      ))}
-      {props.hotspots.length > 0 && (
-        <p className="hint">When every hotspot has been opened once, sets the boolean <code>{model3dDoneVariableName(block.id)}</code> for triggers.</p>
-      )}
-      {editing && <HotspotEditor props={props} set={set} onClose={() => setEditing(false)} />}
     </>
   );
 }
+
+// The quick actions a hotspot can take without leaving the inspector. The
+// rest live in the Triggers tab ("Something else").
+type QuickKind = 'showLayer' | 'goToSlide' | 'goToView' | 'showBlock' | 'more';
+
+function HotspotCard({ block, h, index, open, set }: {
+  block: Block; h: Model3dHotspot; index: number; open: boolean; set: (fn: (p: Model3dProps) => void) => void;
+}) {
+  const project = useProjectStore((s) => s.project);
+  const slide = slideOfBlock(project, block.id);
+  const props = block.props as Model3dProps;
+  const triggers = hotspotTriggers(slide, block.id, h.id);
+  const actionCount = triggers.reduce((n, t) => n + t.actions.length, 0);
+  const [kind, setKind] = useState<QuickKind | ''>('');
+  const pick = () => useUiStore.getState().setM3dHotspotId(open ? null : h.id);
+  const patch = (fn: (x: Model3dHotspot) => void) => set((p) => { const x = p.hotspots.find((y) => y.id === h.id); if (x) fn(x); });
+
+  const layers = slide?.layers.slice(1) ?? [];
+  const slides = project.slides.filter((s) => s.id !== slide?.id);
+  const others = (slide?.layers ?? []).flatMap((l) => l.blocks).filter((b) => b.id !== block.id);
+  const kinds: { value: QuickKind; label: string }[] = [
+    ...(layers.length ? [{ value: 'showLayer' as const, label: 'Show a layer' }] : []),
+    { value: 'goToSlide', label: 'Go to a slide' },
+    ...(props.views.length ? [{ value: 'goToView' as const, label: 'Move the camera to a saved view' }] : []),
+    ...(others.length ? [{ value: 'showBlock' as const, label: 'Show an object' }] : []),
+    { value: 'more', label: 'Something else (opens Triggers)' }
+  ];
+  const targets: { value: string; label: string }[] =
+    kind === 'showLayer' ? layers.map((l) => ({ value: l.id, label: l.name }))
+      : kind === 'goToSlide' ? slides.map((s) => ({ value: s.id, label: s.name }))
+        : kind === 'goToView' ? props.views.map((v) => ({ value: v.id, label: v.name }))
+          : kind === 'showBlock' ? others.map((b) => ({ value: b.id, label: b.name || b.type }))
+            : [];
+
+  const openInTriggers = (triggerId: string) => {
+    const ui = useUiStore.getState();
+    ui.setRightTab('triggers');
+    ui.setFocusTriggerId(triggerId);
+  };
+
+  const chooseKind = (k: QuickKind | '') => {
+    if (k !== 'more') { setKind(k); return; }
+    setKind('');
+    let id = triggers[0]?.id;
+    if (!id) {
+      id = uid('t');
+      const tid = id;
+      useProjectStore.getState().mutate((p) => {
+        slideOfBlock(p, block.id)?.triggers.push({ id: tid, event: 'onClick', sourceBlockId: block.id, hotspotId: h.id, conditions: [], actions: [] });
+      });
+    }
+    openInTriggers(id);
+  };
+
+  const chooseTarget = (value: string) => {
+    if (!value || !kind || kind === 'more') return;
+    const action: Action =
+      kind === 'showLayer' ? { type: 'showLayer', layerId: value }
+        : kind === 'goToSlide' ? { type: 'goToSlide', slideId: value }
+          : kind === 'goToView' ? { type: 'model3d', blockId: block.id, op: 'goToView', viewId: value }
+            : { type: 'showBlock', blockId: value };
+    addHotspotAction(block.id, h.id, action);
+    setKind('');
+  };
+
+  const summary = [h.popup !== false ? 'popup' : '', actionCount ? `${actionCount} action${actionCount > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') || 'does nothing yet';
+
+  return (
+    <div className={`m3d-hs-card ${open ? 'open' : ''}`} data-hotspot-card={h.id}>
+      <button type="button" className="m3d-hs-head" aria-expanded={open} onClick={pick}>
+        <span className="m3d-hs-num">{index + 1}</span>
+        <span className="m3d-hs-title">{h.title || 'Untitled hotspot'}</span>
+        <span className="m3d-hs-sum">{summary}</span>
+      </button>
+      {open && (
+        <div className="m3d-hs-body">
+          <Field label="Name">
+            <TextInput value={h.title} ariaLabel="Hotspot name" onChange={(v) => patch((x) => { x.title = v; })} />
+          </Field>
+          <h5 className="m3d-hs-sub">When the learner clicks it</h5>
+          <CheckboxInput label="Show a popup with the name and this text" checked={h.popup !== false}
+            onChange={(v) => patch((x) => { x.popup = v ? undefined : false; })} />
+          {h.popup !== false && (
+            <TextArea value={h.body} rows={2} placeholder="What the learner reads, e.g. Turn this valve to stop the flow."
+              onChange={(v) => patch((x) => { x.body = v; })} />
+          )}
+          {triggers.map((t) => t.actions.map((a, j) => (
+            <div key={`${t.id}-${j}`} className="m3d-hs-action">
+              <span>{sentence(slide ? describeAction(a, slide, project) : a.type)}</span>
+              <button type="button" className="btn btn-ghost btn-icon" title="Open in Triggers" aria-label="Open in Triggers" onClick={() => openInTriggers(t.id)}>...</button>
+              <button type="button" className="btn btn-ghost btn-icon btn-danger" title="Remove this action" aria-label="Remove this action"
+                onClick={() => removeHotspotAction(block.id, t.id, j)}>x</button>
+            </div>
+          )))}
+          {triggers.some((t) => t.conditions.length) && <p className="hint">Some of these run only when their conditions pass. See the Triggers tab.</p>}
+          <div className="field-row m3d-hs-add">
+            <SelectInput ariaLabel="Add an action" value={kind}
+              options={[{ value: '', label: actionCount ? '+ Add another action...' : '+ Add an action...' }, ...kinds]}
+              onChange={(v) => chooseKind(v as QuickKind | '')} />
+            {kind && kind !== 'more' && (
+              <SelectInput ariaLabel="Action target" value=""
+                options={[{ value: '', label: 'Choose...' }, ...targets]}
+                onChange={chooseTarget} />
+            )}
+          </div>
+          <div className="field-row m3d-hs-foot">
+            <span className="hint">Drag its pin on the slide to move it.</span>
+            <button type="button" className="btn btn-ghost btn-danger" onClick={() => { deleteHotspot(block.id, h.id); useUiStore.getState().setM3dHotspotId(null); }}>Delete hotspot</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

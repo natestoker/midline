@@ -56,6 +56,10 @@ export interface ImageProps {
   // Who made the picture and its license, for the author's credits list.
   // Not shown to the learner.
   credit?: string;
+  // A picture placeholder from a template: the author swaps in a real picture
+  // by double-clicking it or dropping a file on it. Editor hint only; the
+  // player shows the picture like any other image.
+  placeholder?: boolean;
   // Set on a character made in Insert > Image > Character: the generator and
   // the parts picked, so the Character dialog can reopen it. The picture in
   // src is what plays; the player never reads this.
@@ -538,6 +542,9 @@ export interface Model3dHotspot {
   title: string;
   body: string;
   position: [number, number, number];
+  // false: clicking it runs its triggers only, no title and text popup.
+  // Absent = the popup shows.
+  popup?: boolean;
 }
 export interface Model3dView { yaw: number; pitch: number; zoom: number }
 export interface Model3dNamedView extends Model3dView { id: string; name: string }
@@ -685,6 +692,10 @@ export interface MotionPath {
   // curve / freeform: the points after the start, as px offsets from the
   // block's authored position. The last one is also kept in `vector`.
   points?: { x: number; y: number }[];
+  // arc: how far it bows, as a fraction of the chord (start to end). Positive
+  // bows to the right of the direction of travel on screen (clockwise side),
+  // negative to the left. Missing = 0.2, Midline's default arc.
+  depth?: number;
   // Turn the object to follow the path's direction (Orient shape to path).
   orient?: boolean;
   // Travel the path from its end back to its start.
@@ -993,6 +1004,7 @@ export interface Trigger {
   id: string;
   event: TriggerEvent;
   sourceBlockId?: string; // for onClick
+  hotspotId?: string;     // onClick on a 3D model: which of its hotspots
   watchVariableId?: string; // for onVariableChange; undefined = any variable
   watchBlockIds?: string[]; // onStateAll
   watchState?: BlockState;  // onStateAll

@@ -2,9 +2,10 @@ import { copySelectedStyle, pasteStyle } from './formatPainter';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { themeFontVars } from '../shared/fonts';
 import { Scaled } from '../shared/Scaled';
-import type { Block, Layer, ShapeProps } from '../schema/types';
+import type { Block, ImageProps, Layer, ShapeProps } from '../schema/types';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
+import { deleteHotspot } from '../blocks/model3d/edit';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
 import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters';
@@ -15,6 +16,8 @@ import { motionEnd, motionPoints, pathNodes } from '../engine/motionPath';
 import { shadowStyle } from '../shared/shadow';
 
 import { Lucide } from './lucide';
+import { applyPicture, pickPictureInto } from './imageReplace';
+import { readFileAsDataUrl } from './fields';
 const GRID = 8;
 const MIN_SIZE = 40;
 // Pasteboard margin around the slide, in stage units: objects staged here
@@ -145,6 +148,14 @@ export function BlockNode({
                 }
               }
               if (pick) useProjectStore.getState().select({ blockId: pick.id, blockIds: [] });
+            }
+          : block.type === 'image'
+          ? (e) => {
+              // Picture placeholder: double-click opens the file dialog and
+              // the chosen picture fills the block (clip and size kept).
+              e.stopPropagation();
+              useProjectStore.getState().select({ blockId: block.id, blockIds: [] });
+              pickPictureInto(block.id);
             }
           : undefined
       }
@@ -417,13 +428,11 @@ export function EditorCanvas() {
       files.forEach((file, i) => {
         const drop = { x: pt.x + i * 24, y: pt.y + i * 24 };
         const name = file.name.replace(/\.[^.]+$/, '');
-        const reader = new FileReader();
-        reader.onload = () => {
-          const src = String(reader.result);
+        void readFileAsDataUrl(file).then((src) => {
           if (i === 0 && swapTarget && swapTarget.type === kindOf(file)) {
             updateBlock(swapTarget.id, (b) => {
-              (b.props as { src: string }).src = src;
-              if (b.type === 'image') (b.props as { alt?: string }).alt = name;
+              if (b.type === 'image') applyPicture(b.props as ImageProps, src, name);
+              else (b.props as { src: string }).src = src;
             });
             select({ blockId: swapTarget.id });
             return;
@@ -451,8 +460,7 @@ export function EditorCanvas() {
           } else {
             addBlock('audio', (b) => { (b.props as { src: string }).src = src; }, drop);
           }
-        };
-        reader.readAsDataURL(file);
+        });
       });
     };
     el.addEventListener('dragover', onOver);
@@ -647,6 +655,14 @@ export function EditorCanvas() {
         if (e.key === 'v') { e.preventDefault(); store.pasteBlocks(); return; }
         if (e.key === 'd') { e.preventDefault(); store.duplicateBlocks(); return; }
         if (e.key === 'g') { e.preventDefault(); if (e.shiftKey) store.ungroupBlocks(); else store.groupBlocks(); return; }
+      }
+
+      // 3D model hotspots: Escape leaves add-hotspot mode; Delete removes
+      // the picked hotspot rather than the whole model.
+      const ui = useUiStore.getState();
+      if (e.key === 'Escape' && ui.m3dPlacing) { ui.setM3dPlacing(null); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && ui.m3dHotspotId && store.selection.blockId) {
+        if (deleteHotspot(store.selection.blockId, ui.m3dHotspotId)) { e.preventDefault(); ui.setM3dHotspotId(null); return; }
       }
 
       // Arrows/Delete act on the WHOLE selection, not just the primary block.
