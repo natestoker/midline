@@ -77,6 +77,48 @@ async function main() {
     eq('on its third failure the model is told to stop sending it', seen[MAX_SAME_FAILURE].at(-1)?.includes('Do not send it again'), true);
   }
 
+  {
+    // An empty reply (Qwen3 8B thought it through and sent nothing) is asked
+    // again once; a second empty reply ends the turn as empty.
+    const asks: string[] = [];
+    const empty = (replies: { texts: string[]; end: 'done' | 'tools'; calls?: { id: string; name: string; input: unknown }[] }[]) => {
+      let i = 0;
+      const d: Dialect<{ u?: string }> = {
+        user: (text) => { asks.push(text); return { u: text }; },
+        send: async () => { const r = replies[Math.min(i++, replies.length - 1)]; return { texts: r.texts, calls: r.calls ?? [], end: r.end, message: {} }; },
+        results: () => [{}]
+      };
+      return runTurn([], 'Add hotspots', '[ctx]', d, { runTool: async () => ({ result: 'ok', note: 'did it' }), onText: () => {}, onStep: () => {} }, new AbortController().signal);
+    };
+    const twice = await empty([{ texts: [], end: 'done' }]);
+    eq('two empty replies end the turn as empty', twice.status, 'empty');
+    eq('after the first, the model is asked again', asks.some((t) => t.startsWith('Your reply was empty')), true);
+    const then = await empty([{ texts: [], end: 'done' }, { texts: [], end: 'tools', calls: [{ id: 'c1', name: 'get_slide', input: {} }] }, { texts: ['Done.'], end: 'done' }]);
+    eq('an empty reply followed by real work carries on to done', then.status, 'done');
+  }
+
+  {
+    // Steps sent before what they needed existed are named again once a later
+    // step works (Qwen3 8B sent triggers before the hotspots, then stopped).
+    let round = 0;
+    const told: string[] = [];
+    const d: Dialect<{ r?: string[] }> = {
+      user: () => ({}),
+      send: async () => {
+        round++;
+        if (round === 1) return { texts: [], calls: [{ id: 'a', name: 'add_trigger', input: {} }], end: 'tools', message: {} };
+        if (round === 2) return { texts: [], calls: [{ id: 'b', name: 'update_block', input: {} }], end: 'tools', message: {} };
+        return { texts: ['Done.'], calls: [], end: 'done', message: {} };
+      },
+      results: (r) => { told.push(...r.map((x) => x.content)); return [{ r: r.map((x) => x.content) }]; }
+    };
+    await runTurn([], 'Wire it', '[ctx]', d, {
+      runTool: async (name) => { if (name === 'add_trigger') throw new Error('That model has no hotspot "h1". Its hotspots are: none.'); return { result: 'Done.', note: 'ok' }; },
+      onText: () => {}, onStep: () => {}
+    }, new AbortController().signal);
+    eq('after a later step works, the steps that failed before are named so they can be sent again', told[1].includes('Earlier in this request this step failed: add_trigger (That model has no hotspot "h1"') && told[1].includes('send them again now'), true);
+  }
+
   // ---- the engine lists the parts ----------------------------------------------
   const parts = await modelParts({ src, format: 'obj' });
   eq('both named parts are listed', parts.map((x) => x.name).sort(), ['bottom', 'top']);
@@ -146,6 +188,14 @@ async function main() {
     try { runTool(p, 'add_block', { slide_id: p.slides[0].id, type: 'hotspot', x: 640, y: 360, props: { part: 'top', position: [0, 0.9, 0] } }); } catch (e) { message = (e as Error).message; }
     eq('a flat hotspot block given a 3D part, on a slide with a model, is refused with how to add a model hotspot', message.includes('not a hotspot on the 3D model') && message.includes('update_block'), true);
     eq('a plain flat hotspot block still works', !!JSON.parse(runTool(p, 'add_block', { slide_id: p.slides[0].id, type: 'hotspot', x: 10, y: 10 }).result).block_id, true);
+  }
+
+  {
+    const { p, m } = modelProject();
+    const up = runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'hA', title: 'Lid', body: '', position: [0, 0.9, 0] }, { id: 'hB', title: 'Base', body: '', position: [0, -0.9, 0] }], views: [{ id: 'vA', name: 'Lid view', yaw: 0, pitch: 0, zoom: 1 }] } });
+    eq('putting views on a model lists the hotspots with no click trigger', up.result.includes('no click trigger yet: hA (Lid), hB (Base)'), true);
+    const t = runTool(p, 'add_trigger', { slide_id: p.slides[0].id, trigger: { event: 'onClick', sourceBlockId: m, hotspotId: 'hA', actions: [{ type: 'model3d', blockId: m, op: 'goToView', viewId: 'vA' }] } });
+    eq('after one hotspot trigger, the ones still without a trigger are named', t.result.includes('no click trigger yet: hB (Base)') && !t.result.includes('hA (Lid)'), true);
   }
 
   // ---- what the assistant reads ------------------------------------------------

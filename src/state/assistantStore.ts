@@ -192,6 +192,7 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
           result.status === 'refused' ? 'The AI declined this request.'
             : result.status === 'cut' ? 'The reply was cut short before it finished. Try asking for less at once.'
               : result.status === 'limit' ? 'Stopped after a long run of steps. Check the course, then ask for what is left.'
+                : result.status === 'empty' ? 'The AI sent back an empty reply twice. Ask again, perhaps for less at once, or try a larger model.'
                 : result.status === 'stuck' ? 'Stopped: the AI kept trying a step that did not work. Check the course, then ask again in other words or for less at once.'
                   : undefined));
       } catch (e) {

@@ -4353,3 +4353,8 @@ AI assistant on a 3D model with a small model on your own computer: hotspots by 
 - Errors about missing hotspots now show how to add one, with an example.
 - A flat slide hotspot block given a 3D position or a part, on a slide with a 3D model, is refused with how to add a hotspot on the model instead. Qwen3 8B mixed the two up.
 - Part names come from inside the model file, so only letters, digits, spaces, dots, dashes and underscores reach the AI, at most 48 characters.
+- A worked recipe for "hotspots with close-ups that the camera moves to when clicked" is in the assistant's instructions: one update_block with the hotspots and their views, then one trigger per hotspot.
+- An empty reply (no words, no steps) is asked again once. A second empty reply ends the request with a plain message instead of a blank answer. Qwen3 8B sometimes thinks through the whole request and sends nothing.
+- After a step works, the AI hears which steps failed earlier in the same request, so steps sent before what they needed existed get sent again. Qwen3 8B sent triggers before their hotspots and then stopped.
+- After views go on a model or a hotspot trigger is added, the AI hears which of the model's hotspots still have no click trigger.
+- With these, the real Qwen3 8B did the whole three-hotspot request (hotspots on their parts, close-ups, triggers) in 2 of its last 4 runs. Before, it never did.

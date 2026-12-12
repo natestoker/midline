@@ -606,6 +606,18 @@ function slideSummary(project: Project, s: Slide, n: number | null): Record<stri
 
 type Run = (project: Project, input: Input) => ToolOutcome;
 
+// After a hotspot trigger, or after views go onto a model: the model's
+// hotspots that have no click trigger yet. Qwen3 8B added two of three
+// triggers and called the job done; seeing what is left helps it finish.
+function untriggered(slide: Slide, block: Block): string {
+  if (block.type !== 'model3d') return '';
+  const p = block.props as Model3dProps;
+  if (!p.views?.length || !p.hotspots?.length) return '';
+  const wired = new Set(slide.triggers.filter((t) => t.sourceBlockId === block.id && t.hotspotId).map((t) => t.hotspotId));
+  const left = p.hotspots.filter((h) => !wired.has(h.id));
+  return left.length ? ` Hotspots on this model with no click trigger yet: ${left.map((h) => `${h.id} (${h.title})`).join(', ')}. If the author asked for clicks to move the camera, add those triggers too.` : '';
+}
+
 const RUN: Record<string, Run> = {
   ...(RECIPE_RUN as Record<string, Run>),
   get_course: (project) => {
@@ -833,7 +845,8 @@ const RUN: Record<string, Run> = {
       if (!slide.timeline) slide.timeline = { duration: Math.max(5, Math.ceil(needed)), autoAdvance: false };
       else if (slide.timeline.duration < needed && !slide.timeline.narrationSrc) slide.timeline.duration = Math.ceil(needed);
     }
-    return { result: 'Done.', note: `Changed "${label(block)}" on "${slide.name}"`, slideId: slide.id };
+    const left = isObject(input.props) && 'views' in input.props ? untriggered(slide, block) : '';
+    return { result: 'Done.' + left, note: `Changed "${label(block)}" on "${slide.name}"`, slideId: slide.id };
   },
 
   delete_block: (project, input) => {
@@ -889,7 +902,9 @@ const RUN: Record<string, Run> = {
     const t = buildTrigger(project, s, input.trigger, uid('trg'));
     s.triggers.push(t);
     const says = describeTrigger(t, s, project);
-    return { result: JSON.stringify({ trigger_id: t.id, says }), note: `Added a trigger on "${s.name}": ${says}`, slideId: s.id };
+    const src = t.hotspotId ? s.layers.flatMap((l) => l.blocks).find((b) => b.id === t.sourceBlockId) : undefined;
+    const left = src ? untriggered(s, src) : '';
+    return { result: JSON.stringify({ trigger_id: t.id, says }) + left, note: `Added a trigger on "${s.name}": ${says}`, slideId: s.id };
   },
 
   update_trigger: (project, input) => {
