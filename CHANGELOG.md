@@ -4371,3 +4371,12 @@ Turned turn motion paths are checked against Storyline.
 
 - With a 3D model selected on the slide, its edit bar (Turn, + Add hotspot, Large view, Use as start view, Save view) now floats just below the model instead of along its top edge, where the view cube covered its right end while turning or adding hotspots.
 - On a small model the bar wraps to the model's width (240 px at least) instead of being cut off on the left.
+
+# 0.2.131-alpha
+
+Buttons have Hover, Down and Disabled states, in Midline's player and in Storyline. Text color fields show the real color.
+
+- A button with no Hover, Down or Disabled look of its own now gets one: a little darker on hover (lighter for a dark button), darker again while pressed, and faded toward grey when disabled. An outline button changes its border and words. A look you set yourself always wins; check boxes and radio buttons keep theirs.
+- Save as Storyline writes those as the button's own Hover, Down and Disabled states, the states Storyline's own buttons come with. Before, a saved button had only Normal, so it never changed under the mouse and a trigger could not switch it to Disabled. Checked in Storyline: the file opens, publishes, and the button turns to its hover color in the published player.
+- The Format ribbon showed #e8eef7 as the color of text that had no color of its own, while that text is drawn in the default dark #1c211d. The ribbon and the text panel now show the real color, so picking a light color on a dark slide takes effect.
+- New text added to a dark slide starts light (#f2f5f9), so it can be read right away.

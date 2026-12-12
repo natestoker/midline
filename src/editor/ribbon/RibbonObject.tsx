@@ -1,4 +1,5 @@
 import { isThemeFont, themeFontOptions } from '../../shared/theme';
+import { TEXT_DEFAULT_COLOR } from '../../schema/buttonLooks';
 import { useProjectStore, useSelectedBlock } from '../../state/projectStore';
 import { CheckboxInput, ColorInput, Field, NumberInput, SelectInput, TextInput } from '../fields';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../../shared/fonts';
@@ -86,7 +87,7 @@ function TextGroups({ block, setProps, mutate, kind }: { block: Block; setProps:
                 <Lucide name={`align-${a}`} size={14} />
               </button>
             ))}
-            <Field label="Color"><ColorInput ariaLabel="Text color" value={p.color ?? '#e8eef7'} onChange={(v) => setProps<TextProps>((x) => { x.color = v; })} /></Field>
+            <Field label="Color"><ColorInput ariaLabel="Text color" value={p.color ?? TEXT_DEFAULT_COLOR} onChange={(v) => setProps<TextProps>((x) => { x.color = v; })} /></Field>
           </div>
         </div>
         <span className="ribbon-group-title">{kind}</span>
