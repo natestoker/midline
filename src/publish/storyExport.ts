@@ -282,10 +282,28 @@ export function arcBox(vx: number, vy: number, depth = ARC_DEPTH): { rot: number
   const cx = (w / 2) * c - (h / 2) * s, cy = (w / 2) * s + (h / 2) * c;
   return { rot: rot * 180 / Math.PI, l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
 }
+// A circle path (shapePath shapeType="cir") is a w x h box turned rot
+// degrees about its center. Storyline's player starts the object at the top
+// of the ellipse and goes round clockwise, so the center sits h/2 down the
+// turned box from the object (checked on 5 published circles, Dec 2026).
+// Midline's circle starts at the object and its vector is the far side, so
+// the center is half the vector away and rot turns "down" onto the vector.
+export function circleBox(vx: number, vy: number): { rot: number; l: number; t: number; r: number; b: number } {
+  const d = Math.hypot(vx, vy) || 1;
+  let rot = Math.atan2(-vx, vy) * 180 / Math.PI;
+  if (rot < 0) rot += 360;
+  const cx = vx / 2, cy = vy / 2;
+  return { rot, l: cx - d / 2, t: cy - d / 2, r: cx + d / 2, b: cy + d / 2 };
+}
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
   const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y, m.depth ?? ARC_DEPTH) : null;
-  const tag = arc ? 'arcPath' : 'linePath';
+  const cir = m.preset === 'circle' ? circleBox(m.vector.x, m.vector.y) : null;
+  const box = arc ?? cir;
+  const tag = arc ? 'arcPath' : cir ? 'shapePath' : 'linePath';
+  // Storyline writes rot="-1" for an unturned path.
+  const rotAttr = box && Math.abs(box.rot) > 1e-6 && Math.abs(box.rot - 360) > 1e-6 ? n(box.rot) : '-1';
+  const dirAttr = cir ? 'shapeType="cir"' : `dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}"`;
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
@@ -293,10 +311,10 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
-  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${arc ? n(arc.rot) : '-1'}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}">`
+  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : cir ? 'Circle' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${rotAttr}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} ${dirAttr}>`
     + `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="${start}" dur="${Math.max(250, end - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />`
     + `<bG><lineStyle w="0" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`
-    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${arc ? `<loc l="${n(arc.l)}" t="${n(arc.t)}" r="${n(arc.r)}" b="${n(arc.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
+    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${box ? `<loc l="${n(box.l)}" t="${n(box.t)}" r="${n(box.r)}" b="${n(box.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
 }
 
 // ---------- animation ----------
@@ -742,8 +760,11 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
   const dur = Math.max(250, end - start);
   return `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><${kind} ${gv()} start="${start}" dur="${dur}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst>`;
 }
+// A button set is Storyline's grpId: objects with the same grpId take turns
+// being Selected (Storyline's own Pick One answers carry grpId="Pick One").
+const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
 const head = (b: Block, g: string, z: number, state: string, fallbackName: string) =>
-  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"`;
+  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).
@@ -877,7 +898,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const motion = scriptedMotion(b);
   if (motion) {
     trigs += trigXml(g, { name: `Move ${b.name?.trim() || 'object'} along its ${motion.preset ?? 'curved'} path (starts ${n(motion.start)}s)`, event: 'OnStart', action: 'executeJavaScript', js: motionScript(storylineObjectId(partId(g)), motion, Math.max(0, motion.start - (b.timing?.start ?? 0)), b.timing?.start ?? 0, pose) });
-    keep(ctx, 'curved, arc, circle and freeform motion paths');
+    keep(ctx, 'curved and freeform motion paths');
   }
   const trigLst = trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />';
   const anim = !emphXml ? entr : entr === '<animEffect />' ? `<animEffect>${emphXml}</animEffect>` : entr.replace('</animEffect>', `${emphXml}</animEffect>`);
@@ -1050,7 +1071,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     // bigger on that state (a hover that seems to grow), so it is left out.
     const sameAsFill = !line && st.borderColor && hex6(st.borderColor, '') === (st.fill ? hex6(st.fill, '') : fill);
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
-    return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1075,7 +1096,8 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
 interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string }
 function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string): string {
   const copy = (st: StateStyle): string => mk({
-    head: (name, state = '110855') => head({ ...b, rotation: undefined }, guid(), 0, state, name),
+    // A state's copy of the object is not a set member: only the object is.
+    head: (name, state = '110855') => head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, state, name),
     trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />'
   }, st);
   const states = statesXml(b, copy);
@@ -1301,6 +1323,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
   for (const t of slide.triggers) {
+    // 3D models go out as a placeholder, so a click on one of their
+    // hotspots has nothing to attach to.
+    if (t.hotspotId) { warn(ctx, 'a trigger on a 3D model hotspot was left out (3D models are not converted)'); continue; }
     const cond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.
@@ -1434,6 +1459,7 @@ interface BoxOpts {
   fill: string | null; line: string | null; lineW: number; text?: { value: string; size: number; color: string; bold: boolean; align: string; pad: number };
   trigs?: string; states?: string; initState?: string; radius?: number;
   grow?: boolean; // the box grows to fit its text
+  grpId?: string; // the button set it belongs to
 }
 function boxShape(ctx: Ctx, o: BoxOpts): string {
   const timing = `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${o.totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst>`;
@@ -1448,7 +1474,7 @@ function boxShape(ctx: Ctx, o: BoxOpts): string {
     : `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />`;
   const geom = o.tag === 'roundRect' ? `<prstGeom><roundRect vertexSet="true" radius="${n(o.radius ?? 0.16667)}" /></prstGeom>` : '';
   const bg = o.tag === 'textBox' ? BG_DEFAULT : paintBg(o.fill, o.line, o.lineW);
-  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true" autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
+  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true"${grpAttr(o.grpId)} autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
 }
 
 function stateXml(ctx: Ctx, name: string, inner: BoxOpts): string {
@@ -1608,7 +1634,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
         stateXml(ctx, 'Normal', { ...base, fill: 'FFFFFF', line: 'C3CCC5', text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Selected', { ...base, fill: accent, line: accent, text: { ...label, color: 'FFFFFF', bold: true } });
-      shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal' });
+      shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal', grpId: p.allowMultiple ? undefined : 'Pick One' });
       choiceXml.push(choice(cg, ZERO, right.includes(c.id)));
     });
   } else if (b.type === 'fillBlank') {
@@ -2190,16 +2216,19 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of flatBlocks(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc') {
-        // Curves, circles and freeform paths: played by a script on the
+      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc' && b.motion.preset !== 'circle') {
+        // Curves and freeform paths: played by a script on the
         // object (see scriptedMotion), unless a trigger starts them.
         if (b.motion.trigger) warn(ctx, 'a curved motion path that a trigger starts was left out (only straight paths can be started by a trigger in the saved file)');
         continue;
       }
       ctx.pathG.set(b.id, guid());
-      if (b.motion.loop) warn(ctx, 'a looping motion path plays once in Storyline');
-      if (b.motion.trigger) continue;
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
+      // A looping path: Storyline plays it again each time it ends, by a Move
+      // trigger on the object "when the animation completes" that names the
+      // path as the animation it waits for (as Storyline's own files do).
+      if (b.motion.loop) autoBlockMoves.set(b.id, (autoBlockMoves.get(b.id) ?? '') + trigXml(ctx.blockG.get(b.id)!, { name: `Loop ${b.name?.trim() || 'object'}`, event: 'OnAnimationComplete', action: 'Move', sub: 'next', move: `${move}animationG="${ctx.pathG.get(b.id)}" `, cue: '0' }));
+      if (b.motion.trigger) continue;
       // The motion's start is already slide time, not time after the block appears.
       const at = Math.round((b.motion.start ?? 0) * 1000);
       const owner = li === 0 ? g : ctx.layerG.get(layer.id)!;
@@ -2290,43 +2319,45 @@ function withResultSlide(project: Project): Project {
   return { ...project, slides: [...project.slides, slide] };
 }
 
-// Button sets and check box / radio controls have no confirmed Storyline
-// form yet, so they travel as what Storyline builds them from: a Selected
-// state on each object (Storyline toggles it on click) and, for a set, a
-// click trigger per member that returns the other members to Normal.
+// Button sets are Storyline's own: each member is written with the set's
+// name as its grpId, and Storyline's player keeps one member Selected at a
+// time (checked in the published player, Dec 2026). A freeform Pick one
+// question's answers form a set named "Pick One", as Storyline's own do.
+// Members, check boxes, radio buttons and freeform answers all need a
+// Selected state, which Storyline toggles on click and shows once picked.
 export function withButtonSets(project: Project): { project: Project; notes: string[] } {
   const notes: string[] = [];
   let touched = false;
+  const accent = project.theme?.accent ?? '#2f9e6e';
   const slides = project.slides.map((slide) => {
     const all = slide.layers.flatMap((l) => flatBlocks(l.blocks));
-    const sets = new Map<string, string[]>();
-    let controls = 0;
-    for (const b of all) {
-      if (b.buttonSet) sets.set(b.buttonSet, [...(sets.get(b.buttonSet) ?? []), b.id]);
-      if (b.type === 'button' && (b.props as ButtonProps).control) controls++;
-    }
-    if (!sets.size && !controls) return slide;
+    const controls = all.filter((b) => b.type === 'button' && (b.props as ButtonProps).control);
+    const q = slide.question;
+    const pick = q && (q.kind === 'pickOne' || q.kind === 'pickMany') ? new Set(q.choices.map((c) => c.blockId)) : new Set<string>();
+    const pickOne = q?.kind === 'pickOne' ? pick : new Set<string>();
+    const needsSelected = all.filter((b) => !b.stateStyles?.selected && (b.buttonSet || controls.includes(b) || (pick.has(b.id) && (b.type === 'shape' || b.type === 'button'))));
+    const needsSet = all.filter((b) => pickOne.has(b.id) && !b.buttonSet);
+    if (!needsSelected.length && !needsSet.length) return slide;
     touched = true;
-    if (controls) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
-    if (sets.size) notes.push(`"${slide.name}": button sets were saved as click triggers that clear the other members (set them up again in Storyline to get a real button set)`);
-    const needsSelected = new Set(all.filter((b) => b.buttonSet || (b.type === 'button' && (b.props as ButtonProps).control)).map((b) => b.id));
+    if (controls.length) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
+    const lit = new Set(needsSelected.map((b) => b.id));
+    const join = new Set(needsSet.map((b) => b.id));
     const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
       let out = b;
-      if (needsSelected.has(b.id) && !b.stateStyles?.selected) {
+      if (lit.has(b.id)) {
         const p = b.props as ButtonProps;
-        // A visible Selected look: the button's text colour as its fill.
-        const look: StateStyle = b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
+        // A freeform answer fills with the accent once picked: a border colour
+        // alone is too faint in Storyline's player, which draws it thin. A
+        // button takes its text colour as its fill.
+        const look: StateStyle = pick.has(b.id) ? { fill: accent, borderColor: accent, textColor: '#ffffff' }
+          : b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
         out = { ...out, stateStyles: { ...out.stateStyles, selected: look } };
       }
+      if (join.has(b.id)) out = { ...out, buttonSet: 'Pick One' };
       if (b.type === 'group') out = { ...out, props: { ...(out.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
       return out;
     });
-    const triggers: Trigger[] = [...slide.triggers];
-    for (const ids of sets.values()) {
-      if (ids.length < 2) continue;
-      for (const id of ids) triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: id, conditions: [], actions: ids.filter((o) => o !== id).map((o) => ({ type: 'setState', blockId: o, state: 'normal' } as Action)) });
-    }
-    return { ...slide, triggers, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) };
+    return { ...slide, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) };
   });
   return { project: touched ? { ...project, slides } : project, notes };
 }
@@ -2620,6 +2651,6 @@ function exportSceneGroups(project: Project): { name: string | null; slides: Sli
 const MOTION_SCRIPT_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
 function scriptedMotion(b: Block): MotionPath | null {
   const m = b.motion;
-  if (!m || m.preset === 'line' || m.preset === 'arc' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
+  if (!m || m.preset === 'line' || m.preset === 'arc' || m.preset === 'circle' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
   return m;
 }

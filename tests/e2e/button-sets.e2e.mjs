@@ -74,13 +74,16 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 const file = await download.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').textContent();
-check('the report says how sets and controls were saved', report.includes('button sets were saved as click triggers') && report.includes('check boxes and radio buttons were saved as buttons'), report.slice(0, 400));
+check('the report says how controls were saved, and no longer warns about sets', !report.includes('button sets were saved as click triggers') && report.includes('check boxes and radio buttons were saved as buttons'), report.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 const zip = await JSZip.loadAsync(readFileSync(file));
 const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide\w*\.xml$/.test(n)).map((n) => zip.file(n).async('string')))).join('');
 const gOf = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
 check('each member has a Selected state', ['Small', 'Large', 'Tea', 'Coffee', 'Add milk'].every((n) => new RegExp(`name="${n}"[\\s\\S]*?<state [^>]*name="Selected"`).test(xml)));
-check('clicking Large sets Small back to Normal', xml.includes(`setStateG="${gOf('Small')}" setStateName="Normal"`) && xml.includes(`setStateG="${gOf('Large')}" setStateName="Normal"`));
+const headOf = (name) => new RegExp(`<\\w+ g="[^"]+"[^>]*name="${name}"[^>]*>`).exec(xml)?.[0] ?? '';
+const grpOf = (name) => /grpId="([^"]*)"/.exec(headOf(name))?.[1];
+check('set members are a Storyline button set (one grpId per set)', grpOf('Small') && grpOf('Small') === grpOf('Large') && grpOf('Tea') && grpOf('Tea') === grpOf('Coffee') && grpOf('Tea') !== grpOf('Small'), [grpOf('Small'), grpOf('Large'), grpOf('Tea'), grpOf('Coffee')]);
+check('no click triggers stand in for the set any more', !xml.includes(`setStateG="${gOf('Small')}" setStateName="Normal"`));
 
 await browser.close();
 finish();

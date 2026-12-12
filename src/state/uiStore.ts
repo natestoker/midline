@@ -117,6 +117,12 @@ interface UiStore {
   triggerGroup: boolean;
   setTriggerGroup: (on: boolean) => void;
   setFocusTriggerId: (id: string | null) => void;
+  // 3D model hotspots: the model whose canvas is in "add hotspot" mode
+  // (clicks on it drop pins), and the hotspot picked for editing.
+  m3dPlacing: string | null;
+  setM3dPlacing: (blockId: string | null) => void;
+  m3dHotspotId: string | null;
+  setM3dHotspotId: (id: string | null) => void;
 }
 
 export const useUiStore = create<UiStore>((set) => ({
@@ -237,7 +243,11 @@ export const useUiStore = create<UiStore>((set) => ({
   setTriggerScope: (s) => set({ triggerScope: s }),
   triggerGroup: false,
   setTriggerGroup: (on) => set({ triggerGroup: on }),
-  setFocusTriggerId: (id) => set({ focusTriggerId: id })
+  setFocusTriggerId: (id) => set({ focusTriggerId: id }),
+  m3dPlacing: null,
+  setM3dPlacing: (blockId) => set({ m3dPlacing: blockId }),
+  m3dHotspotId: null,
+  setM3dHotspotId: (id) => set({ m3dHotspotId: id })
 }));
 
 // Test hook, like __forgeStore: lets Playwright open Preview on a slide.

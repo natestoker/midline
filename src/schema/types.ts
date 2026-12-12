@@ -542,6 +542,9 @@ export interface Model3dHotspot {
   title: string;
   body: string;
   position: [number, number, number];
+  // false: clicking it runs its triggers only, no title and text popup.
+  // Absent = the popup shows.
+  popup?: boolean;
 }
 export interface Model3dView { yaw: number; pitch: number; zoom: number }
 export interface Model3dNamedView extends Model3dView { id: string; name: string }
@@ -1001,6 +1004,7 @@ export interface Trigger {
   id: string;
   event: TriggerEvent;
   sourceBlockId?: string; // for onClick
+  hotspotId?: string;     // onClick on a 3D model: which of its hotspots
   watchVariableId?: string; // for onVariableChange; undefined = any variable
   watchBlockIds?: string[]; // onStateAll
   watchState?: BlockState;  // onStateAll
