@@ -79,15 +79,16 @@ const lineProject = { ...project, slides: [{ ...project.slides[0], layers: [{ ..
   box('shallow', 'Shallow', 400, 300, { motion: { preset: 'arc', vector: { x: 200, y: 0 }, depth: -0.1, start: 0, duration: 1.5, ease: 'none' } }),
   box('roundy', 'Roundy', 700, 250, { motion: { preset: 'circle', vector: { x: 60, y: 80 }, start: 0, duration: 2, ease: 'none', loop: true } }),
   box('curvy', 'Curvy', 100, 100, { motion: { preset: 'curve', vector: { x: 100, y: 0 }, points: [{ x: 50, y: 40 }, { x: 100, y: 0 }], start: 0, duration: 1, ease: 'none' } }),
+  box('zig', 'Zig', 300, 100, { motion: { preset: 'freeform', vector: { x: 120, y: -40 }, points: [{ x: 40, y: 60 }, { x: 80, y: -20 }, { x: 120, y: -40 }], start: 0, duration: 1, ease: 'none', trigger: true } }),
   btn
-] }] }] };
+] }], triggers: [...project.slides[0].triggers, { id: 't2', event: 'onClick', sourceBlockId: 'go', conditions: [], actions: [{ type: 'playMotion', blockId: 'zig' }] }] }] };
 await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), lineProject);
 await ed.waitForTimeout(200);
 await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
 const rep = await ed.locator('.story-report').innerText();
-check('a curve path is listed as kept as a JavaScript trigger', rep.includes('Kept as JavaScript triggers') && rep.includes('curved and freeform motion paths') && !rep.includes('left out'), rep.slice(0, 400));
+check('curve and freeform paths are not scripts or left out any more', !rep.includes('curved and freeform motion paths') && !rep.includes('left out'), rep.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 const buf = readFileSync(await dl.path());
 const zip = await JSZip.loadAsync(buf);
@@ -128,11 +129,21 @@ const roundBack = await ed.evaluate(() => window.__forgeStore.getState().project
 check('the circle comes back as a looping circle to the same far side', roundBack && roundBack.preset === 'circle' && roundBack.loop === true && Math.abs(roundBack.vector.x - 60) < 0.1 && Math.abs(roundBack.vector.y - 80) < 0.1, JSON.stringify(roundBack));
 const roundTrigs = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const id = s.layers[0].blocks.find((b) => b.name === 'Roundy')?.id; return s.triggers.filter((t) => t.sourceBlockId === id).map((t) => t.event); });
 check('and the loop trigger is not kept as a trigger', !roundTrigs.includes('onAnimationComplete'), JSON.stringify(roundTrigs));
-check('the curve is a script on its object that names the path', xml.includes('// Midline motion: ') && xml.includes('executeJavaScript'));
+const cuP = /<customPath [^>]*pathType="curve"[^>]*>[\s\S]*?<\/customPath>/.exec(xml)?.[0] ?? '';
+check('the curve is a native Storyline curve path', cuP.includes('name="Curve Motion Path"') && !xml.includes('// Midline motion: '), cuP.slice(0, 200));
+const cuLoc = /<loc l="([^"]*)" t="([^"]*)" r="([^"]*)" b="([^"]*)"/.exec(cuP)?.slice(1).map(Number);
+const cuPts = [...cuP.matchAll(/<pt x="([^"]*)" y="([^"]*)" \/>/g)].map((m) => [+m[1], +m[2]]);
+eq('its box goes round the object and every point', cuLoc, [0, 0, 100, 40]);
+eq('its points start at the object, as fractions of the box', cuPts, [[0, 0], [0.5, 1], [1, 0]]);
+const zigP = /<customPath [^>]*pathType="free"[^>]*>/.exec(xml)?.[0] ?? '';
+const zigG = / g="([^"]*)"/.exec(zigP)?.[1];
+check('a triggered freeform path is a native freeform path that a Move trigger plays', Boolean(zigG) && new RegExp(`action="Move"[\\s\\S]{0,800}?motionPathG="${zigG}"`).test(xml), zigP.slice(0, 200));
 const curvyBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Curvy')?.motion);
 eq('the curve comes back as a curve', curvyBack && [curvyBack.preset, curvyBack.points?.length], ['curve', 2]);
 const curvyTrigs = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const id = s.layers[0].blocks.find((b) => b.name === 'Curvy')?.id; return s.triggers.filter((t) => t.sourceBlockId === id).length; });
-eq('and its script trigger is gone again', curvyTrigs, 0);
+eq('and it plays when the slide starts, as arcs and circles do', curvyTrigs, 1);
+const zigBack = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.name === 'Zig')?.motion);
+check('the freeform path comes back with its points and its trigger start', zigBack && zigBack.preset === 'freeform' && zigBack.trigger === true && zigBack.points.length === 3 && Math.abs(zigBack.points[0].x - 40) < 0.01 && Math.abs(zigBack.points[2].y + 40) < 0.01, JSON.stringify(zigBack));
 
 // Circle paths from Storyline (shapePath shapeType="cir"): an ellipse the size
 // of the box, turned rot, starting at its top and going round clockwise.

@@ -4225,3 +4225,15 @@ AI assistant: Google Gemini works with a fresh key again.
 - A saved choice of a retired Gemini model (2.5 Flash, 2.5 Flash-Lite, 2.0 and 1.5) moves to gemini-3.5-flash-lite when the editor opens, and the move is saved. Typing one in Settings shows which model will be used instead.
 - List the models leaves out the retired Gemini models, and the "does not know that model" message points to List the models.
 - Requests still go through Gemini's OpenAI-compatible chat endpoint. Google's newer Interactions API is not used.
+
+# 0.2.115-alpha
+
+- Opening a Storyline file brings in every kind of motion path. Before, only line, arc and circle paths came in, and an object on any other path came in with no movement. Now these come in too, each checked against the points Storyline's own published player uses:
+  - Turn paths, in all four directions.
+  - Square, triangle and trapezoid paths.
+  - Freeform and scribble paths, as straight lines through their points.
+  - Curve paths, as Midline's curve. Storyline draws the same curve.
+- In Storyline, a freeform, scribble or curve path can start away from the object, which jumps to the start when the path plays. Here the path starts at the object, and the import report says how far away Storyline's start was.
+- Save as Storyline writes curve and freeform paths as Storyline's own curve and freeform paths. Before, they played from a script. You can now see and edit them in Storyline, and a trigger can start them. Checked in a course published from Storyline: every point and curve handle lands where Midline puts it, and Turn to follow the path carries over.
+
+Not checked: a turn path that is itself turned at an angle (none of the sample files have one).
