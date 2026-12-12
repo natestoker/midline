@@ -760,8 +760,11 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
   const dur = Math.max(250, end - start);
   return `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><${kind} ${gv()} start="${start}" dur="${dur}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst>`;
 }
+// A button set is Storyline's grpId: objects with the same grpId take turns
+// being Selected (Storyline's own Pick One answers carry grpId="Pick One").
+const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
 const head = (b: Block, g: string, z: number, state: string, fallbackName: string) =>
-  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"`;
+  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).
@@ -1068,7 +1071,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     // bigger on that state (a hover that seems to grow), so it is left out.
     const sameAsFill = !line && st.borderColor && hex6(st.borderColor, '') === (st.fill ? hex6(st.fill, '') : fill);
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
-    return `<${tag} ${head({ ...b, rotation: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1093,7 +1096,8 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
 interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string }
 function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string): string {
   const copy = (st: StateStyle): string => mk({
-    head: (name, state = '110855') => head({ ...b, rotation: undefined }, guid(), 0, state, name),
+    // A state's copy of the object is not a set member: only the object is.
+    head: (name, state = '110855') => head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, state, name),
     trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />'
   }, st);
   const states = statesXml(b, copy);
@@ -1452,6 +1456,7 @@ interface BoxOpts {
   fill: string | null; line: string | null; lineW: number; text?: { value: string; size: number; color: string; bold: boolean; align: string; pad: number };
   trigs?: string; states?: string; initState?: string; radius?: number;
   grow?: boolean; // the box grows to fit its text
+  grpId?: string; // the button set it belongs to
 }
 function boxShape(ctx: Ctx, o: BoxOpts): string {
   const timing = `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${o.totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst>`;
@@ -1466,7 +1471,7 @@ function boxShape(ctx: Ctx, o: BoxOpts): string {
     : `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />`;
   const geom = o.tag === 'roundRect' ? `<prstGeom><roundRect vertexSet="true" radius="${n(o.radius ?? 0.16667)}" /></prstGeom>` : '';
   const bg = o.tag === 'textBox' ? BG_DEFAULT : paintBg(o.fill, o.line, o.lineW);
-  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true" autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
+  return `<${o.tag} g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="-1" name="${xa(o.name)}" state="110855" zOrder="${o.z}" editCtx="Normal" initState="${o.initState ?? ''}" handCur="true" rot="-1" acc="true"${grpAttr(o.grpId)} autoFit="${fits ? 'none' : 'resize'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="${t ? halignAttr(t.align) : 'not'}" vertAlign="${t ? (o.grow ? 't' : 'm') : 'not'}" textDir="not">${timing}<childLst />${o.trigs ? `<trigLst>${o.trigs}</trigLst>` : '<trigLst />'}${o.states ? `<stateLst>${o.states}</stateLst>` : '<stateLst />'}${bg}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(o.x)}" t="${n(o.y)}" r="${n(o.x + o.w)}" b="${n(o.y + o.h)}" /><animEffect />${hLink}${text}${propBag()}${geom}${tail}</${o.tag}>`;
 }
 
 function stateXml(ctx: Ctx, name: string, inner: BoxOpts): string {
@@ -1626,7 +1631,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
         stateXml(ctx, 'Normal', { ...base, fill: 'FFFFFF', line: 'C3CCC5', text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Selected', { ...base, fill: accent, line: accent, text: { ...label, color: 'FFFFFF', bold: true } });
-      shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal' });
+      shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal', grpId: p.allowMultiple ? undefined : 'Pick One' });
       choiceXml.push(choice(cg, ZERO, right.includes(c.id)));
     });
   } else if (b.type === 'fillBlank') {
@@ -2311,43 +2316,45 @@ function withResultSlide(project: Project): Project {
   return { ...project, slides: [...project.slides, slide] };
 }
 
-// Button sets and check box / radio controls have no confirmed Storyline
-// form yet, so they travel as what Storyline builds them from: a Selected
-// state on each object (Storyline toggles it on click) and, for a set, a
-// click trigger per member that returns the other members to Normal.
+// Button sets are Storyline's own: each member is written with the set's
+// name as its grpId, and Storyline's player keeps one member Selected at a
+// time (checked in the published player, Dec 2026). A freeform Pick one
+// question's answers form a set named "Pick One", as Storyline's own do.
+// Members, check boxes, radio buttons and freeform answers all need a
+// Selected state, which Storyline toggles on click and shows once picked.
 export function withButtonSets(project: Project): { project: Project; notes: string[] } {
   const notes: string[] = [];
   let touched = false;
+  const accent = project.theme?.accent ?? '#2f9e6e';
   const slides = project.slides.map((slide) => {
     const all = slide.layers.flatMap((l) => flatBlocks(l.blocks));
-    const sets = new Map<string, string[]>();
-    let controls = 0;
-    for (const b of all) {
-      if (b.buttonSet) sets.set(b.buttonSet, [...(sets.get(b.buttonSet) ?? []), b.id]);
-      if (b.type === 'button' && (b.props as ButtonProps).control) controls++;
-    }
-    if (!sets.size && !controls) return slide;
+    const controls = all.filter((b) => b.type === 'button' && (b.props as ButtonProps).control);
+    const q = slide.question;
+    const pick = q && (q.kind === 'pickOne' || q.kind === 'pickMany') ? new Set(q.choices.map((c) => c.blockId)) : new Set<string>();
+    const pickOne = q?.kind === 'pickOne' ? pick : new Set<string>();
+    const needsSelected = all.filter((b) => !b.stateStyles?.selected && (b.buttonSet || controls.includes(b) || (pick.has(b.id) && (b.type === 'shape' || b.type === 'button'))));
+    const needsSet = all.filter((b) => pickOne.has(b.id) && !b.buttonSet);
+    if (!needsSelected.length && !needsSet.length) return slide;
     touched = true;
-    if (controls) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
-    if (sets.size) notes.push(`"${slide.name}": button sets were saved as click triggers that clear the other members (set them up again in Storyline to get a real button set)`);
-    const needsSelected = new Set(all.filter((b) => b.buttonSet || (b.type === 'button' && (b.props as ButtonProps).control)).map((b) => b.id));
+    if (controls.length) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
+    const lit = new Set(needsSelected.map((b) => b.id));
+    const join = new Set(needsSet.map((b) => b.id));
     const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
       let out = b;
-      if (needsSelected.has(b.id) && !b.stateStyles?.selected) {
+      if (lit.has(b.id)) {
         const p = b.props as ButtonProps;
-        // A visible Selected look: the button's text colour as its fill.
-        const look: StateStyle = b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
+        // A freeform answer fills with the accent once picked: a border colour
+        // alone is too faint in Storyline's player, which draws it thin. A
+        // button takes its text colour as its fill.
+        const look: StateStyle = pick.has(b.id) ? { fill: accent, borderColor: accent, textColor: '#ffffff' }
+          : b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
         out = { ...out, stateStyles: { ...out.stateStyles, selected: look } };
       }
+      if (join.has(b.id)) out = { ...out, buttonSet: 'Pick One' };
       if (b.type === 'group') out = { ...out, props: { ...(out.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
       return out;
     });
-    const triggers: Trigger[] = [...slide.triggers];
-    for (const ids of sets.values()) {
-      if (ids.length < 2) continue;
-      for (const id of ids) triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: id, conditions: [], actions: ids.filter((o) => o !== id).map((o) => ({ type: 'setState', blockId: o, state: 'normal' } as Action)) });
-    }
-    return { ...slide, triggers, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) };
+    return { ...slide, layers: slide.layers.map((l) => ({ ...l, blocks: fix(l.blocks) })) };
   });
   return { project: touched ? { ...project, slides } : project, notes };
 }
