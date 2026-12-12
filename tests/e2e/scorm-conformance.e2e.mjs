@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { check, eq, finish, launch, demoProject, publishedPage, goToSlideWith } from './harness.mjs';
 
-const lib = readFileSync(new URL('../../node_modules/scorm-again/dist/scorm-again.js', import.meta.url).pathname, 'utf8');
+const lib = readFileSync(new URL('../../node_modules/scorm-again/dist/scorm-again.js', import.meta.url), 'utf8');
 
 const browser = await launch();
 
