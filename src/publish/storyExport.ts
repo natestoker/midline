@@ -17,7 +17,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
-import { model3dCmdVariableName, model3dCommand, model3dPage } from './storyModel3d';
+import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
 import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
@@ -598,6 +598,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   const cmdVar = safeVar(model3dCmdVariableName(b.id));
   if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
   ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+  const hsVar = safeVar(model3dHotspotVariableName(b.id));
   if (p.cameraMoves?.length) warn(ctx, 'camera moves on a 3D model\'s timeline were left out; in Storyline, add "when the timeline reaches" triggers that move the camera');
   if (p.allowLargeView) warn(ctx, 'the large view button on a 3D model was left out; Storyline shows the model at the size of its web object');
   // The editor has the engine, so the thumbnail is the model itself.
@@ -606,7 +607,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
     const engine = getEngine();
     if (engine) thumb = (await engine.renderPoster({ src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background }, p.startView, Math.max(40, b.w), Math.max(30, b.h))).url;
   } catch { /* the labelled box will do */ }
-  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar), [file]: bytes, 'three-engine.js': threeEngineJs } };
+  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar, ctx.extraVars.some((v) => v.name === hsVar) || ctx.project.slides.some((s) => s.triggers.some((t) => t.sourceBlockId === b.id && t.hotspotId)) ? hsVar : ''), [file]: bytes, 'three-engine.js': threeEngineJs } };
 }
 const pageShell = (body: string, css: string, js: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${SL_BRIDGE}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
@@ -1383,10 +1384,22 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
   for (const t of slide.triggers) {
-    // 3D models go out as a placeholder, so a click on one of their
-    // hotspots has nothing to attach to.
-    if (t.hotspotId) { warn(ctx, 'a trigger on a 3D model hotspot was left out (3D models are not converted)'); continue; }
-    const cond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    // A click on a 3D model's hotspot: the model is a web object, which
+    // writes the hotspot's id to a text variable on each click (blank first,
+    // so a second click on the same one changes it again). The trigger runs
+    // when that variable changes and holds the id.
+    let hsVarG: string | undefined;
+    if (t.hotspotId) {
+      const id = t.sourceBlockId ?? '';
+      if (t.event !== 'onClick' || !ctx.blockG.get(id) || ((t.conditions?.length ?? 0) > 0 && t.conditionLogic === 'or')) {
+        warn(ctx, 'a trigger on a 3D model hotspot was left out (only a click, with no "or" conditions, can be saved)');
+        continue;
+      }
+      hsVarG = ensureVar(ctx, model3dHotspotVariableName(id), 'text', '');
+    }
+    const ownCond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    const cond = ownCond === null || !hsVarG ? ownCond
+      : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.
     const spread = t.actions.flatMap((a): Action[] => {
@@ -1403,6 +1416,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
       const base = { ...parts, cond, enabled: t.enabled, name: tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
+      if (hsVarG) { slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: hsVarG }); continue; }
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
