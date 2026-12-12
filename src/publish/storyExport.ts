@@ -89,6 +89,8 @@ export function partId(g: string): string {
 const gv = () => `g="${guid()}" verG="${guid()}"`;
 const xa = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v: number) => String(Math.round(v * 1000) / 1000);
+// Fractions of a path's box need more places than pixels do.
+const f6 = (v: number) => String(Math.round(v * 1e6) / 1e6);
 const hex6 = (c: string | undefined, fallback: string): string => {
   const m = /^#?([0-9a-f]{6})$/i.exec((c ?? '').trim()) ?? /^#?([0-9a-f]{3})$/i.exec((c ?? '').trim());
   if (!m) {
@@ -297,15 +299,30 @@ export function circleBox(vx: number, vy: number): { rot: number; l: number; t: 
   const cx = vx / 2, cy = vy / 2;
   return { rot, l: cx - d / 2, t: cy - d / 2, r: cx + d / 2, b: cy + d / 2 };
 }
+// A curve or freeform path (customPath pathType="curve" | "free"): its <loc>
+// is the box round every point, the object's own spot (0, 0) included, and
+// <pts> are the points as fractions of that box. Storyline plays freeform as
+// straight lines through them and curve as the Catmull-Rom curve Midline
+// draws (both checked against published courses, Dec 2026). The first point
+// is the object, so the path starts where the object is.
+export function customPathBox(points: { x: number; y: number }[]): { l: number; t: number; r: number; b: number; pts: { x: number; y: number }[] } {
+  const all = [{ x: 0, y: 0 }, ...points];
+  const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  const l = Math.min(...xs), t = Math.min(...ys);
+  const w = Math.max(...xs) - l || 1, h = Math.max(...ys) - t || 1;
+  return { l, t, r: l + w, b: t + h, pts: all.map((p) => ({ x: (p.x - l) / w, y: (p.y - t) / h })) };
+}
 function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: number): string {
   const m = b.motion!;
+  const custom = m.preset === 'curve' || m.preset === 'freeform' ? customPathBox(m.points && m.points.length ? m.points : [m.vector]) : null;
   const arc = m.preset === 'arc' ? arcBox(m.vector.x, m.vector.y, m.depth ?? ARC_DEPTH) : null;
   const cir = m.preset === 'circle' ? circleBox(m.vector.x, m.vector.y) : null;
-  const box = arc ?? cir;
-  const tag = arc ? 'arcPath' : cir ? 'shapePath' : 'linePath';
+  const box = arc ?? cir ?? custom;
+  const tag = arc ? 'arcPath' : cir ? 'shapePath' : custom ? 'customPath' : 'linePath';
   // Storyline writes rot="-1" for an unturned path.
-  const rotAttr = box && Math.abs(box.rot) > 1e-6 && Math.abs(box.rot - 360) > 1e-6 ? n(box.rot) : '-1';
-  const dirAttr = cir ? 'shapeType="cir"' : `dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}"`;
+  const turn = arc?.rot ?? cir?.rot ?? 0;
+  const rotAttr = Math.abs(turn) > 1e-6 && Math.abs(turn - 360) > 1e-6 ? n(turn) : '-1';
+  const dirAttr = custom ? `pathType="${m.preset === 'curve' ? 'curve' : 'free'}"` : cir ? 'shapeType="cir"' : `dir="${arc ? 'd' : Math.abs(m.vector.y) > Math.abs(m.vector.x) ? (m.vector.y < 0 ? 'u' : 'd') : m.vector.x < 0 ? 'l' : 'r'}"`;
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
@@ -313,10 +330,10 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
-  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : cir ? 'Circle' : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${rotAttr}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} ${dirAttr}>`
+  return `<${tag} g="${pathG}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="1" name="${arc ? 'Arc' : cir ? 'Circle' : custom ? (m.preset === 'curve' ? 'Curve' : 'Freeform') : 'Line'} Motion Path" state="106759" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${rotAttr}" acc="true" autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" shapeG="${ctx.blockG.get(b.id)}" aniDur="PT${n(m.duration || 0.5)}S" reverse="${m.reverse ? 'true' : 'false'}" autoReverse="${m.autoReverse ? 'true' : 'false'}" relativeStart="${m.relativeStart ? 'true' : 'false'}" orientShape="${m.orient ? 'true' : 'false'}" originLocked="false" ${ease} ${dirAttr}>`
     + `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="${start}" dur="${Math.max(250, end - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst><childLst /><trigLst /><stateLst />`
     + `<bG><lineStyle w="0" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`
-    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${box ? `<loc l="${n(box.l)}" t="${n(box.t)}" r="${n(box.r)}" b="${n(box.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst /></${tag}>`;
+    + `<sldSz w="${ctx.w}" h="${ctx.h}" />${box ? `<loc l="${n(box.l)}" t="${n(box.t)}" r="${n(box.r)}" b="${n(box.b)}" />` : `<loc l="0" t="0" r="${n(m.vector.x)}" b="${n(m.vector.y)}" />`}<animEffect />${hLink}${propBag()}${DIAL}<textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />${custom ? `<pts>${custom.pts.map((p) => `<pt x="${f6(p.x)}" y="${f6(p.y)}" />`).join('')}</pts>` : ''}</${tag}>`;
 }
 
 // ---------- animation ----------
@@ -2262,12 +2279,6 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of flatBlocks(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      if (b.motion.preset !== 'line' && b.motion.preset !== 'arc' && b.motion.preset !== 'circle') {
-        // Curves and freeform paths: played by a script on the
-        // object (see scriptedMotion), unless a trigger starts them.
-        if (b.motion.trigger) warn(ctx, 'a curved motion path that a trigger starts was left out (only straight paths can be started by a trigger in the saved file)');
-        continue;
-      }
       ctx.pathG.set(b.id, guid());
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
       // A looping path: Storyline plays it again each time it ends, by a Move
@@ -2697,6 +2708,7 @@ function exportSceneGroups(project: Project): { name: string | null; slides: Sli
 const MOTION_SCRIPT_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
 function scriptedMotion(b: Block): MotionPath | null {
   const m = b.motion;
-  if (!m || m.preset === 'line' || m.preset === 'arc' || m.preset === 'circle' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
+  // Every preset is now a native Storyline path; no motion is scripted.
+  if (!m || m.preset === 'line' || m.preset === 'arc' || m.preset === 'circle' || m.preset === 'curve' || m.preset === 'freeform' || m.trigger || !MOTION_SCRIPT_OK.has(b.type)) return null;
   return m;
 }

@@ -12,6 +12,7 @@ import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 import { ARC_DEPTH } from '../engine/motionPath';
+import { storylinePathShape } from './storyPathShapes';
 import { readAnimationScript, readMotionScript, restoreAnimations } from './storyAnimJs';
 import { gradedBlockIds, quizRefName } from '../engine/scoring';
 
@@ -442,7 +443,7 @@ interface Ctx {
   passScore: number | null;
   droppedLayers: Set<string>;          // feedback layers those blocks replace
   // Line motion paths by their own g: which object moves, how far, how long.
-  motionPaths: Map<string, { preset: 'line' | 'arc' | 'circle' | 'curve'; depth?: number; points?: { x: number; y: number }[]; vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
+  motionPaths: Map<string, { preset: 'line' | 'arc' | 'circle' | 'curve' | 'freeform'; depth?: number; points?: { x: number; y: number }[]; vector: { x: number; y: number }; duration: number; ease: string; reverse?: boolean; autoReverse?: boolean; relativeStart?: boolean; orient?: boolean }>;
   currentSlide: Slide | null;          // the slide whose triggers are being read (pass 3)
   note: (slide: string, msg: string) => void;
 }
@@ -1256,7 +1257,7 @@ async function importShapes(
     } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
-    } else if (tag === 'linePath' || tag === 'arcPath' || (tag === 'shapePath' && shape.getAttribute('shapeType') === 'cir')) {
+    } else if (tag === 'linePath' || tag === 'arcPath' || tag === 'shapePath' || tag === 'turnPath' || tag === 'customPath') {
       // A motion path draws nothing: a Move trigger plays it. A line's <loc>
       // is the move (r - l, b - t). An arc's <loc> is a box w long and h deep,
       // turned by rot about its center; it starts at the box's top-left corner
@@ -1266,10 +1267,19 @@ async function importShapes(
       // one shape (ARC_SHAPE), so any depth comes in as an arc.
       const l = kid(shape, 'loc');
       let vector = { x: num(l, 'r', 0) - num(l, 'l', 0), y: num(l, 'b', 0) - num(l, 't', 0) };
-      let preset: 'line' | 'arc' | 'circle' | 'curve' = 'line';
+      let preset: 'line' | 'arc' | 'circle' | 'curve' | 'freeform' = 'line';
       let depth: number | undefined;
       let points: { x: number; y: number }[] | undefined;
-      if (tag === 'shapePath') {
+      if (tag === 'turnPath' || tag === 'customPath' || (tag === 'shapePath' && shape.getAttribute('shapeType') !== 'cir')) {
+        // Turns, squares, triangles, trapezoids, freeform, scribble and curve
+        // paths: see storyPathShapes.ts.
+        const kind = shape.getAttribute(tag === 'turnPath' ? 'dir' : tag === 'shapePath' ? 'shapeType' : 'pathType') ?? '';
+        const pts = kids(kid(shape, 'pts')).map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) }));
+        const made = storylinePathShape(tag, kind, { l: num(l, 'l', 0), t: num(l, 't', 0), r: num(l, 'r', 0), b: num(l, 'b', 0) }, num(shape, 'rot', 0), pts);
+        if (!made) { ctx.note(slideName, `"${name ?? 'an object'}": a ${kind || tag} motion path is not supported and was left out`); continue; }
+        preset = made.preset; points = made.points; vector = made.vector;
+        if (made.note) ctx.note(slideName, `"${name ?? 'an object'}": ${made.note}`);
+      } else if (tag === 'shapePath') {
         // A circle path (shapeType="cir") is an ellipse the size of its <loc>
         // box, its w axis turned rot degrees. As Storyline's player draws it
         // (published course, Dec 2026) the object starts at the top of the

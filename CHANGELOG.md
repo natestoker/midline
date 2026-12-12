@@ -4237,3 +4237,15 @@ AI assistant: Google Gemini works with a fresh key again.
 - "Make a button" beside each saved view adds a button named after the view, just below the model. Clicking it moves the camera to that view. The trigger is an ordinary one, so it can be changed in Triggers.
 - Camera moves run on the slide timeline only, not on a layer's own timeline.
 - Save as Storyline leaves camera moves out and says so in its report. Buttons made for views are saved, since their triggers already convert.
+
+# 0.2.116-alpha
+
+- Opening a Storyline file brings in every kind of motion path. Before, only line, arc and circle paths came in, and an object on any other path came in with no movement. Now these come in too, each checked against the points Storyline's own published player uses:
+  - Turn paths, in all four directions.
+  - Square, triangle and trapezoid paths.
+  - Freeform and scribble paths, as straight lines through their points.
+  - Curve paths, as Midline's curve. Storyline draws the same curve.
+- In Storyline, a freeform, scribble or curve path can start away from the object, which jumps to the start when the path plays. Here the path starts at the object, and the import report says how far away Storyline's start was.
+- Save as Storyline writes curve and freeform paths as Storyline's own curve and freeform paths. Before, they played from a script. You can now see and edit them in Storyline, and a trigger can start them. Checked in a course published from Storyline: every point and curve handle lands where Midline puts it, and Turn to follow the path carries over.
+
+Not checked: a turn path that is itself turned at an angle (none of the sample files have one).
