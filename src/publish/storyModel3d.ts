@@ -125,7 +125,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     if (C.pinLabel === 'name' || C.pinLabel === 'numberName') { var nm = document.createElement('span'); nm.className = 'name'; nm.textContent = h.title || ('Hotspot ' + (i + 1)); b.appendChild(nm); }
     b.setAttribute('data-hotspot-id', h.id);
     b.setAttribute('aria-label', 'Hotspot ' + (i + 1) + ': ' + h.title);
-    b.setAttribute('aria-expanded', 'false');
+    if (h.popup !== false) b.setAttribute('aria-expanded', 'false');
     b.addEventListener('click', function () { openHs(h.id); });
     b.style.display = 'none';
     pins.appendChild(b);
@@ -136,6 +136,20 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   function openHs(id) {
     var h = C.hotspots.filter(function (x) { return x.id === id; })[0];
     if (!h) return;
+    // Like Midline's player: a hotspot with its popup off only plays its
+    // audio (to the end) and counts as seen; clicking the open pin again
+    // closes its popup.
+    if (h.popup === false || openId === id) {
+      if (openId) closePop(true);
+      stopSound();
+      if (h.popup === false) {
+        pinEl(id).classList.add('seen');
+        seen[id] = true;
+        if (h.audio) { sound = new Audio(h.audio); sound.play().catch(function () {}); }
+        if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
+      }
+      return;
+    }
     if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); }
     openId = id;
     var el = pinEl(id); el.classList.add('open', 'seen'); el.setAttribute('aria-expanded', 'true');
@@ -166,10 +180,10 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   }
   var sound = null;
   function stopSound() { if (sound) { sound.pause(); sound = null; } }
-  function closePop() {
+  function closePop(keepFocus) {
     pop.hidden = true;
     stopSound();
-    if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); pinEl(openId).focus(); }
+    if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); if (keepFocus !== true) pinEl(openId).focus(); }
     openId = null;
   }
   document.getElementById('popClose').addEventListener('click', closePop);
