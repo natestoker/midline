@@ -56,6 +56,10 @@ export interface ImageProps {
   // Who made the picture and its license, for the author's credits list.
   // Not shown to the learner.
   credit?: string;
+  // A picture placeholder from a template: the author swaps in a real picture
+  // by double-clicking it or dropping a file on it. Editor hint only; the
+  // player shows the picture like any other image.
+  placeholder?: boolean;
   // Set on a character made in Insert > Image > Character: the generator and
   // the parts picked, so the Character dialog can reopen it. The picture in
   // src is what plays; the player never reads this.

@@ -4157,3 +4157,14 @@ Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline 
 - An arc of any depth, bowing either way, stays an arc (it used to come in as a curve through three points). Arcs keep their depth and side when saved, from the sign of the box height. The extra flip for dir="u" is gone: no Storyline file uses it.
 - Circle motion paths from Storyline come in: a round one as Midline's circle, an oval one as a closed curve, with a note. They start at the top and go round clockwise, as Storyline's player does (from one published sample).
 - The test runners work on Windows paths.
+
+# 0.2.108-alpha
+
+Pictures work like placeholders: double-click or drop to put in your own.
+
+- Double-click an image on the canvas to pick a picture. It takes the block's place: same size, same spot, same clip shape, so a circle stays a circle. An empty image now says "Double-click or drop an image".
+- Dropping a picture file on an image does the same (it already swapped the picture; it now follows the same rules).
+- A clipped image still on the default "Contain" fit switches to "Cover" when a new picture goes in, so the photo fills the shape with no gaps. "Cover" and "Stretch" are left as they are.
+- The swap is one undo step.
+- New "Picture placeholder" box in the image panel, for template authors. A marked image shows "Double-click or drop to replace" when selected, and reads "Picture placeholder" while empty. The learner sees nothing different.
+- The panel's file picker, canvas drops and placeholders all store the picture the same way (embedded in the course).

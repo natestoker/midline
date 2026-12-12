@@ -133,6 +133,18 @@ export function CheckboxInput(props: {
   );
 }
 
+// The one way an uploaded file becomes a stored asset: embedded in the
+// project as a data URL. The panel picker, canvas drops and picture
+// placeholders all go through here.
+export function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 export function ImagePicker(props: { src: string; onChange: (src: string) => void; accept?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const browse = () => inputRef.current?.click();
@@ -152,9 +164,7 @@ export function ImagePicker(props: { src: string; onChange: (src: string) => voi
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => props.onChange(String(reader.result));
-          reader.readAsDataURL(file);
+          void readFileAsDataUrl(file).then(props.onChange);
           e.target.value = '';
         }}
       />

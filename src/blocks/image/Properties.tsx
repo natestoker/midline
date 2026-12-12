@@ -1,6 +1,6 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { ImageProps, ShapeKind } from '../../schema/types';
-import { Field, ImagePicker, SelectInput, TextInput } from '../../editor/fields';
+import { CheckboxInput, Field, ImagePicker, SelectInput, TextInput } from '../../editor/fields';
 import { SHAPE_LABELS } from '../shape/geometry';
 import { useUiStore } from '../../state/uiStore';
 import { altTextTool } from './altTool';
@@ -18,6 +18,11 @@ export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProp
           onChange={(src) => onUpdateProps((p: ImageProps) => { p.src = src; })}
         />
       </Field>
+      <CheckboxInput
+        label="Picture placeholder (double-click or drop to replace)"
+        checked={Boolean(props.placeholder)}
+        onChange={(v) => onUpdateProps((p: ImageProps) => { p.placeholder = v || undefined; })}
+      />
       <Field label="Fit">
         <SelectInput
           value={props.fit}
