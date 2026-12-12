@@ -447,8 +447,12 @@ interface Ctx {
   note: (slide: string, msg: string) => void;
 }
 
-// Storyline's easing (easingType + easingDir) as a GSAP ease name.
+// Storyline's easing (easingType + easingDir) as a GSAP ease name. A path
+// with easingDir="none" plays at an even speed whatever easingType says:
+// Storyline publishes it as "linear" (36 arc and circle paths checked, Dec
+// 2026), so it comes in as no easing.
 function gsapEase(type: string | null, dir: string | null): string {
+  if (dir === 'none') return 'none';
   const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
   if (base === 'none') return 'none';
   return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;
@@ -1084,8 +1088,12 @@ async function importShapes(
     endMs = Math.max(endMs, end);
     const alt = kid(shape, 'alt')?.textContent?.split('\n')[0]?.trim();
     const shadow = shadowOf(shape, theme);
+    // Storyline's button set: objects sharing a grpId (its Pick One answers
+    // share grpId="Pick One").
+    const grpId = shape.getAttribute('grpId')?.trim();
     const common = {
       ...(name ? { name } : {}),
+      ...(grpId ? { buttonSet: grpId } : {}),
       ...(shadow ? { shadow } : {}),
       ...(rotation ? { rotation } : {}),
       ...(timing ? { timing } : {})
@@ -1135,15 +1143,15 @@ async function importShapes(
     } else if (tag === 'radio' || tag === 'checkBox') {
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the
-      // Normal state's shape. The button set a radio belongs to is not read
-      // yet, so the radio buttons on a slide share one set.
+      // Normal state's shape. A radio with no grpId joins the slide's shared
+      // "Radio buttons" set.
       const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text'))?.textContent, theme, ctx.fonts);
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || name || (tag === 'radio' ? 'Option' : 'Check box');
       made.push({
         id: uid('blk'), type: 'button', ...box, ...common,
-        ...(tag === 'radio' ? { buttonSet: 'Radio buttons' } : {}),
+        ...(tag === 'radio' ? { buttonSet: grpId || 'Radio buttons' } : {}),
         props: { label, variant: 'outline', fontSize: text?.fontSize ?? 16, control: tag === 'radio' ? 'radio' : 'checkbox', ...(text?.color ? { textColor: text.color } : {}) }
       } as Block);
     } else if (tag === 'btn') {
@@ -1520,9 +1528,19 @@ function convertTrigger(
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
       const ids = targets(other?.getAttribute('moveG'));
       if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      // "When the animation completes, move along the same path" on the
+      // moving object itself is how Storyline loops a path: it comes in as a
+      // looping path, not as a trigger.
+      const waitsFor = other?.getAttribute('animationG');
+      if (event === 'OnAnimationComplete' && waitsFor && waitsFor === other?.getAttribute('motionPathG') && ownerBlocks.length && ids.every((id) => ownerBlocks.includes(id))) {
+        for (const b of slideBlocksDeep(ctx.currentSlide)) {
+          if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...b.motion, loop: true };
+        }
+        return [];
+      }
       // The object waits at its start until this trigger plays the path.
       for (const b of slideBlocksDeep(ctx.currentSlide)) {
-        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path };
+        if (ids.includes(b.id)) b.motion = { start: 0, trigger: true, ...path, ...(b.motion?.loop ? { loop: true } : {}) };
       }
       actions = ids.map((blockId) => ({ type: 'playMotion', blockId } as Action));
       break;
