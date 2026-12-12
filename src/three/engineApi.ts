@@ -6,9 +6,12 @@ export type ModelFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'fbx';
 export type ModelLighting = 'studio' | 'soft' | 'dramatic' | 'flat';
 export type Vec3 = [number, number, number];
 
-// A camera position around the model: degrees of turn and tilt, and a zoom
-// multiplier where 1 frames the whole model.
-export interface ModelView { yaw: number; pitch: number; zoom: number }
+// A camera position around the model: degrees of turn and tilt, and a zoom.
+// Zoom is the camera's distance: 1 frames the whole model, 0.5 is twice as
+// close, 2 twice as far (0.45 to 3 round the centre). target is a point the
+// camera looks at and turns round (model space); with one, zoom can go down
+// to 0.08 for a close-up of that part. Absent = the model's centre.
+export interface ModelView { yaw: number; pitch: number; zoom: number; target?: Vec3 }
 
 // A point on the model's surface and the way the surface faces there.
 export interface SurfaceHit { position: Vec3; normal: Vec3 }
@@ -66,7 +69,21 @@ export interface MidlineThreeEngine {
   // Optional: an older engine bundle may not have it.
   pickPoster?(look: ModelLook, view: ModelView, width: number, height: number, xPct: number, yPct: number): Promise<Vec3 | null>;
   snapToSurface?(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]>;
+  // The nearest surface point to each point, how far off it the point was,
+  // and a clear camera angle for a close-up there. Optional, like pickPoster.
+  // parts: per point, a part name (from modelParts) whose surface it goes on.
+  surfaceSpots?(look: ModelLook, points: Vec3[], zoom?: number, parts?: (string | undefined)[]): Promise<(SurfaceSpot | null)[]>;
+  // The model's named parts, biggest first. Optional, like pickPoster.
+  modelParts?(look: ModelLook): Promise<ModelPart[]>;
 }
+
+// A named part of a model, in model space: the centre of its box, half its
+// box's diagonal, and a spot on its own surface facing out from the model.
+export interface ModelPart { name: string; centre: Vec3; size: number; spot: Vec3 }
+
+// gap: how far the point was from the surface, in model units (the model
+// fits a ball of radius 1). aim: yaw and pitch that see the spot unblocked.
+export interface SurfaceSpot { position: Vec3; normal: Vec3; gap: number; aim: { yaw: number; pitch: number } }
 
 declare global {
   interface Window { __midlineThree?: MidlineThreeEngine; __midlineEngineSource?: () => Promise<string> }

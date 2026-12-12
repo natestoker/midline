@@ -82,7 +82,16 @@ export function claudeDialect(apiKey: string, model: string): Dialect<ClaudeMsg>
     };
   }
   return {
-    user: (text, context) => ({ role: 'user', content: [{ type: 'text', text }, { type: 'text', text: context }] }),
+    // Pictures first, then the words: Claude reads them in that order. An
+    // empty text block is refused, so a message of pictures alone has none.
+    user: (text, context, images = []) => ({
+      role: 'user',
+      content: [
+        ...images.map((im) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: im.mediaType, data: im.data } })),
+        ...(text.trim() ? [{ type: 'text' as const, text }] : []),
+        { type: 'text' as const, text: context }
+      ]
+    }),
     send: async (messages, signal) => readClaudeReply(await request(messages, signal)),
     // Claude takes every result in one message.
     results: (results) => [{

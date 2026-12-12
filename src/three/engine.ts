@@ -2,7 +2,7 @@
 // window.__midlineThree. The editor imports it directly; published courses
 // get it as an inline script only when they contain a 3D model.
 import { REVISION } from 'three';
-import { Viewer, pickPoster, renderPoster, snapToSurface } from './viewer';
+import { Viewer, modelParts, pickPoster, renderPoster, snapToSurface, surfaceSpots } from './viewer';
 import type { MidlineThreeEngine } from './engineApi';
 
 const engine: MidlineThreeEngine = {
@@ -10,7 +10,9 @@ const engine: MidlineThreeEngine = {
   createViewer: (container, look, opts) => new Viewer(container, look, opts),
   renderPoster,
   pickPoster,
-  snapToSurface
+  snapToSurface,
+  surfaceSpots,
+  modelParts
 };
 
 if (typeof window !== 'undefined' && !window.__midlineThree) window.__midlineThree = engine;
