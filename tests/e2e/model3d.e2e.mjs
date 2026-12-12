@@ -238,6 +238,8 @@ async function coverage(page, selector) {
   withTools.variables.push({ id: 'vback', name: 'SawBack', type: 'boolean', defaultValue: false });
   withTools.slides[0].triggers.push({ id: 'thb', event: 'onClick', sourceBlockId: wm.id, hotspotId: 'h2', conditions: [], actions: [{ type: 'setVariable', variableId: 'vback', value: true }] });
   wm.props.hotspots[0].audio = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  // The second hotspot has its popup off and audio of its own.
+  Object.assign(wm.props.hotspots[1], { popup: false, audio: wm.props.hotspots[0].audio });
   await page.evaluate((p) => window.__forgeStore.getState().setProject(p), withTools);
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /^File/ }).click();
@@ -333,6 +335,12 @@ async function coverage(page, selector) {
   await frame.locator('.pin').nth(0).click({ force: true });
   await frame.locator('#popClose').click({ force: true });
   eq('a hotspot with audio plays it, and closing its card stops it', await frame.locator('body').evaluate(() => window.__snd), ['new', 'play', 'pause']);
+  await frame.locator('.pin').nth(1).click({ force: true });
+  check('a hotspot with its popup off opens no card', await frame.locator('#pop').evaluate((el) => el.hidden));
+  eq('but plays its audio', await frame.locator('body').evaluate(() => window.__snd), ['new', 'play', 'pause', 'new', 'play']);
+  await frame.locator('.pin').nth(0).click({ force: true });
+  await frame.locator('.pin').nth(0).click({ force: true });
+  check('clicking an open pin again closes its card, as in Midline', await frame.locator('#pop').evaluate((el) => el.hidden));
   check('no errors in the web object page', errors.length === 0, errors.join('; '));
   await host.screenshot({ path: join(tmpdir(), 'm3d-webobject.png') });
   await host.context().close();

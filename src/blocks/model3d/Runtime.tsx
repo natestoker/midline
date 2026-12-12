@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Model3dView } from '../../schema/types';
+import { useFocusTrap } from '../../shared/useFocusTrap';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { Model3dProps } from '../../schema/types';
 import { model3dDoneVariableName } from '../../schema/factory';
 import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
-import { liveModels, lookOf, prefersReducedMotion } from './shared';
+import { liveModels, lookOf, prefersReducedMotion, type ModelController } from './shared';
 import { CameraFollower } from './cameraTrack';
 import { pinClass, pinVars, placeBeside } from './pinLook';
 import { ViewCube } from './ViewCube';
@@ -13,14 +16,71 @@ import { PinFace } from './PinFace';
 // to the start view. Hotspots are real buttons laid over the canvas, so they
 // are in the tab order and read by screen readers. Opening every hotspot once
 // sets m3d_{blockId}_done.
+//
+// With allowLargeView the learner can open the same model in a large window
+// over the player. It is a second viewer: it starts where the small one was
+// looking, takes over the model's trigger actions while open (so a hotspot
+// that moves the camera moves the one the learner is looking at), and hands
+// its view back when it closes.
 export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as Model3dProps;
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [large, setLarge] = useState<Model3dView | null>(null);
+  const inlineRef = useRef<EngineViewer | null>(null);
+  const largeRef = useRef<EngineViewer | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, Boolean(large));
+
+  const onSeen = (id: string) => setSeen((s) => {
+    if (s[id]) return s;
+    const next = { ...s, [id]: true };
+    if (props.hotspots.every((h) => next[h.id])) runtime.setVariableByName(model3dDoneVariableName(block.id), true);
+    return next;
+  });
+  const openLarge = () => setLarge(inlineRef.current?.currentView() ?? props.startView);
+  const closeLarge = () => {
+    const v = largeRef.current?.currentView();
+    if (v) inlineRef.current?.goToView(v, false);
+    setLarge(null);
+  };
+
+  if (!props.src) return null;
+  // Over the player itself, so it keeps the player's font and stays inside
+  // its window; the document body when there is none.
+  const portalTo = (rootRef.current?.closest('.player') as HTMLElement | null) ?? document.body;
+  return (
+    <div ref={rootRef} className="m3d-root">
+      <ModelView block={block} runtime={runtime} seen={seen} onSeen={onSeen} viewerOut={inlineRef}
+        startView={props.startView} onExpand={props.allowLargeView ? openLarge : undefined} />
+      {large && createPortal(
+        <div className="m3d-big-backdrop learner" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) closeLarge(); }}>
+          <div ref={dialogRef} className="m3d-big learner" role="dialog" aria-modal="true" aria-label={`${props.alt || '3D model'}, large view`}>
+            <ModelView block={block} runtime={runtime} seen={seen} onSeen={onSeen} viewerOut={largeRef}
+              startView={large} onClose={closeLarge} />
+          </div>
+        </div>,
+        portalTo
+      )}
+    </div>
+  );
+}
+
+function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpand, onClose }: RuntimeRendererProps & {
+  seen: Record<string, boolean>;
+  onSeen: (id: string) => void;
+  viewerOut: React.MutableRefObject<EngineViewer | null>;
+  startView: Model3dView;
+  onExpand?: () => void;   // the small view: show the button that opens the large one
+  onClose?: () => void;    // the large view: show its close button
+}) {
+  const props = block.props as Model3dProps;
+  const isLarge = Boolean(onClose);
   const hostRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<EngineViewer | null>(null);
+  const viewerRef = viewerOut;
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'unsupported'>('loading');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [seen, setSeen] = useState<Record<string, boolean>>({});
   const [moving, setMoving] = useState(false);
   const [hasClips, setHasClips] = useState(false);
   const reduced = prefersReducedMotion();
@@ -40,7 +100,7 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
       if (!live || !host) return null;
       if (!engine || !webglAvailable()) { setStatus('unsupported'); return null; }
       const v = engine.createViewer(host, lookOf(props), {
-        startView: props.startView,
+        startView,
         allowOrbit: props.allowOrbit,
         allowZoom: props.allowZoom,
         hotspotLayer: layerRef.current ?? undefined
@@ -77,21 +137,29 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
       follower = new CameraFollower((view) => v.goToView(view, false), () => v.currentView());
       if (lastT !== null) follower.tick(propsRef.current, lastT, true, reduced);
     });
-    liveModels.set(block.id, {
+    // The large view stands in for the small one while it is open; the
+    // slide timeline still drives the small one underneath.
+    const before = isLarge ? liveModels.get(block.id) : undefined;
+    const mine: ModelController = {
       goToView: (id) => later((v) => v.goToView(props.views.find((x) => x.id === id) ?? props.startView, !reduced)),
       rotate: (deg) => later((v) => v.rotateModel(deg, !reduced)),
       play: (clip) => later((v) => v.playAnimation(clip || props.animation, props.animationLoop)),
       pause: () => later((v) => v.pauseAnimation()),
       autoRotate: (on) => later((v) => v.setAutoRotate(on, props.autoRotateSpeed ?? 20)),
       reset: () => later((v) => { v.resetModel(); v.goToView(props.startView, !reduced); }),
-      timeline: (t, jumped) => {
+      timeline: (t: number, jumped: boolean) => {
+        if (isLarge) { before?.timeline?.(t, jumped); return; }
         lastT = t;
         follower?.tick(propsRef.current, t, jumped, reduced);
       }
-    });
+    };
+    liveModels.set(block.id, mine);
     return () => {
       live = false;
-      liveModels.delete(block.id);
+      if (liveModels.get(block.id) === mine) {
+        if (before) liveModels.set(block.id, before);
+        else liveModels.delete(block.id);
+      }
       viewer?.dispose();
       viewerRef.current = null;
     };
@@ -149,12 +217,7 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
     if (h?.popup !== false) setOpenId((cur) => (cur === id ? null : id));
     else setOpenId(null);
     runtime.clickHotspot(block.id, id);
-    setSeen((s) => {
-      if (s[id]) return s;
-      const next = { ...s, [id]: true };
-      if (props.hotspots.every((h) => next[h.id])) runtime.setVariableByName(model3dDoneVariableName(block.id), true);
-      return next;
-    });
+    onSeen(id);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -194,7 +257,14 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
   const hasMotion = props.autoRotate || hasClips;
 
   return (
-    <div className="m3d-block live" style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
+    <div className={`m3d-block live ${isLarge ? 'm3d-big-stage' : ''}`} style={{ background: props.background || undefined, ...pinVars(props.pinStyle) } as React.CSSProperties}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={isLarge ? (e) => {
+        // Keys stay in the large view: the slide's key triggers wait.
+        if (e.key === 'Tab') return;
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); if (openId) setOpenId(null); else onClose?.(); }
+      } : undefined}>
       <div
         ref={hostRef}
         className="m3d-stage"
@@ -228,8 +298,17 @@ export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
       {status === 'ready' && props.showNavCube && (props.allowOrbit || props.allowZoom) && (
         <ViewCube viewer={getViewer} turn={props.allowOrbit} zoom={props.allowZoom} animate={!reduced} />
       )}
+      {isLarge && (
+        <button type="button" className="m3d-tool m3d-big-close" onClick={onClose} aria-label="Close large view" title="Close large view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+      )}
+      {onExpand && status === 'ready' && !props.showControls && (
+        <div className="m3d-tools">
+          <button type="button" className="m3d-tool" onClick={onExpand} aria-label="Open large view" title="Open large view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></svg></button>
+        </div>
+      )}
       {status === 'ready' && props.showControls && (
         <div className="m3d-tools">
+          {onExpand && <button type="button" className="m3d-tool" onClick={onExpand} aria-label="Open large view" title="Open large view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></svg></button>}
           <button type="button" className="m3d-tool" onClick={() => { viewerRef.current?.resetModel(); viewerRef.current?.goToView(props.startView, !reduced); }} aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" /></svg></button>
           {hasMotion && (
             <button type="button" className="m3d-tool" onClick={toggleMotion} aria-label={moving ? 'Pause motion' : 'Play motion'} title={moving ? 'Pause motion' : 'Play motion'}><svg viewBox="0 0 24 24" aria-hidden="true">{moving ? <path d="M8 5v14M16 5v14" /> : <path d="M7 5l12 7-12 7z" />}</svg></button>

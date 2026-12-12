@@ -600,6 +600,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
   const hsVar = safeVar(model3dHotspotVariableName(b.id));
   if (p.cameraMoves?.length) warn(ctx, 'camera moves on a 3D model\'s timeline were left out; in Storyline, add "when the timeline reaches" triggers that move the camera');
+  if (p.allowLargeView) warn(ctx, 'the large view button on a 3D model was left out; Storyline shows the model at the size of its web object');
   // The editor has the engine, so the thumbnail is the model itself.
   let thumb: string | undefined;
   try {
@@ -2618,7 +2619,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     const qv = (g: string, name: string, prop: string) => `<var g="${g}" verG="${guid()}" name="Quiz1.${name}" dataType="num" val="0" type="prop" propPath="_player.${path}.$${prop}" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
     quizVars = qv(q.scorePct, 'ScorePercent', 'PercentScore') + qv(q.score, 'ScorePoints', 'Score') + qv(q.pass, 'PassPoints', 'PassScore') + qv(q.passPct, 'PassPercent', 'PassPercent');
     const items = ctx.questionSlides.filter((g) => !mine || mine.has(g)).map((g) => `<item>${g}</item>`).join('');
-    const quizXml = `<quiz g="${q.g}" verG="${guid()}" timed="${limit ? 'true' : 'false'}" name="Quiz1" passScore="${pass}" timeLimit="${iso}" timerMode="course" passPoints="${q.pass}" passPct="${q.passPct}" scorePoints="${q.score}" scorePct="${q.scorePct}" passG="${ZERO}" totalQuizzesG="${ZERO}" passedQuizzesG="${ZERO}" failedQuizzesG="${ZERO}" resultSldG="${q.resultSlideG}" resultMode="qstn" showcorrectincorrectinreview="true" reviewincorrectquestionsonly="false" resetincorrectquestionsonly="false" mustPass="false" onlyScoreViewedQuestions="false" roundUpScorePercent="false">${items ? `<questionIdLst>${items}</questionIdLst>` : '<questionIdLst />'}<dataLst /></quiz>`;
+    const quizXml = `<quiz g="${q.g}" verG="${guid()}" timed="${limit ? 'true' : 'false'}" name="Quiz1" passScore="${pass}" timeLimit="${iso}" timerMode="course" passPoints="${q.pass}" passPct="${q.passPct}" scorePoints="${q.score}" scorePct="${q.scorePct}" passG="${ZERO}" totalQuizzesG="${ZERO}" passedQuizzesG="${ZERO}" failedQuizzesG="${ZERO}" resultSldG="${q.resultSlideG}" resultMode="qstn" showcorrectincorrectinreview="true" reviewincorrectquestionsonly="false" resetincorrectquestionsonly="false" mustPass="false" onlyScoreViewedQuestions="false" roundUpScorePercent="${ctx.project.completion?.exactScore ? 'false' : 'true'}">${items ? `<questionIdLst>${items}</questionIdLst>` : '<questionIdLst />'}<dataLst /></quiz>`;
     if (!story.includes('<quizLst />')) warn(ctx, 'the result slide could not be linked to a quiz in the Storyline file');
     story = story.replace('<quizLst />', `<quizLst>${quizXml}</quizLst>`);
     // Track the course by this result slide: it is what an LMS gets the
