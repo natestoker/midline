@@ -46,7 +46,8 @@ async function modelOnSlide(page) {
   const add = block.getByRole('button', { name: '+ Add hotspot' });
   check('the selected model shows an Add hotspot button on the slide', await add.isVisible());
   await add.click();
-  check('add mode says what to do', await block.getByText('Click the model to add a hotspot').isVisible());
+  await page.waitForSelector(`.stage-block[data-block-id="${id}"] .m3d-live-host.ready`, { timeout: 8000 });
+  check('add mode makes the model live and says what to do', await block.getByText('Drag to turn the model, click to add a hotspot').isVisible());
   eq('add mode is pressed', await block.getByRole('button', { name: 'Done' }).getAttribute('aria-pressed'), 'true');
 
   // Click the model: a pin shows straight away, then lands on the surface.
@@ -132,7 +133,7 @@ async function modelOnSlide(page) {
   await page.waitForTimeout(200);
   const blocksAfter = await page.evaluate(() => window.__forgeStore.getState().project.slides.flatMap((s) => s.layers.flatMap((l) => l.blocks)).length);
   eq('the ribbon Hotspot button adds no flat box over a selected model', blocksAfter, blocksBefore);
-  check('it starts add mode on the model', await block.getByText('Click the model to add a hotspot').isVisible());
+  check('it starts add mode on the model', await block.getByRole('button', { name: 'Done' }).isVisible());
   check('and offers a flat hotspot instead', await page.getByRole('button', { name: 'Add a flat hotspot instead' }).isVisible());
   await page.keyboard.press('Escape');
 
@@ -189,6 +190,40 @@ async function modelOnSlide(page) {
   await page.locator('.m3d-pin[data-hotspot-id="h1"]').click();
   await page.waitForTimeout(200);
   eq('a hotspot with its popup on still opens it', await page.locator('.m3d-popup').count(), 1);
+  await page.context().close();
+}
+
+// ---- Add mode turns the model on the slide: drag to turn, click the side you see.
+{
+  const page = await editorPage(browser);
+  const id = await modelOnSlide(page);
+  const block = page.locator(`.stage-block[data-block-id="${id}"]`);
+  await block.getByRole('button', { name: '+ Add hotspot' }).click();
+  await page.waitForSelector(`.stage-block[data-block-id="${id}"] .m3d-live-host.ready`, { timeout: 8000 });
+  const bb = await block.boundingBox();
+  await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await page.waitForTimeout(400);
+  let hs = await hotspotsOf(page, id);
+  const front = hs[0].position;
+  // Turn the model round by dragging it, then click the side now facing us:
+  // the pin lands on that side, under the pointer.
+  await page.mouse.move(bb.x + bb.width * 0.3, bb.y + bb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bb.x + bb.width * 0.3 + bb.height * 0.5, bb.y + bb.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  eq('dragging turns the model and adds nothing', (await hotspotsOf(page, id)).length, 1);
+  await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await page.waitForTimeout(500);
+  hs = await hotspotsOf(page, id);
+  const back = hs[1]?.position;
+  check('a click after turning lands on the side now facing the author', hs.length === 2 && Math.hypot(...back) > 0.3 && Math.hypot(back[0] - front[0], back[1] - front[1], back[2] - front[2]) > 0.5, JSON.stringify({ front, back }));
+  const pin3 = await block.locator(`.m3d-live-host ~ .m3d-hotspots [data-hotspot-id="${hs[1].id}"]`).boundingBox();
+  check('its pin shows where the author clicked', pin3 && Math.abs(pin3.x + pin3.width / 2 - (bb.x + bb.width / 2)) < 12 && Math.abs(pin3.y + pin3.height / 2 - (bb.y + bb.height / 2)) < 12, JSON.stringify(pin3));
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(300);
+  eq('undo takes the new pin away', (await hotspotsOf(page, id)).length, 1);
+
   await page.context().close();
 }
 

@@ -4202,3 +4202,9 @@ Pictures work like placeholders: double-click or drop to put in your own.
 - The web object talks to Storyline. Opening every hotspot sets m3d_<id>_done to true. A text variable, m3d_<id>_cmd, takes commands: view:<saved view name>, rotate:<degrees>, play, pause, spin:on, spin:off and reset. Midline's own 3D model trigger actions are saved as "set m3d_<id>_cmd" triggers, so they work in Storyline as well. Any trigger in Storyline can set it too.
 
 Not tested: the web object in Storyline itself, or published from Storyline to an LMS. It was tested in a frame with a stand-in Storyline player. Like every web object, it runs in the published course and not in Storyline's slide preview.
+
+# 0.2.113-alpha
+
+- Adding 3D hotspots works from any side of the model. With "+ Add hotspot" on, the model on the slide turns when you drag it, so you can bring the side you want to the front. A click without dragging puts a pin on the model, right under the pointer, on the side you are looking at. A ring shows where the pin will land as you move over the model.
+- Turning the model to place a pin doesn't change the view learners start with. Done puts the slide back to the saved start view.
+- Numbered 0.2.113 so it doesn't clash with 0.2.112 in the open object-names PR.
