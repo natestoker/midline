@@ -434,7 +434,10 @@ const warn = (ctx: Ctx, msg: string) => ctx.warnings.set(msg, (ctx.warnings.get(
 // published): listed apart from the warnings, since nothing needs fixing.
 const keep = (ctx: Ctx, msg: string) => ctx.kept.set(msg, (ctx.kept.get(msg) ?? 0) + 1);
 
-async function toPng(src: string): Promise<Uint8Array | null> {
+// `shown`: the size the picture is shown at. An SVG with only a viewBox
+// loads tiny (Chrome gives an 850 x 1200 character 106 x 150), so an SVG is
+// drawn at twice the shown size instead; a photo keeps its own pixels.
+async function toPng(src: string, shown?: { w: number; h: number }): Promise<Uint8Array | null> {
   try {
     if (/^data:image\/png;base64,/.test(src)) {
       const bin = atob(src.split(',')[1]);
@@ -446,7 +449,10 @@ async function toPng(src: string): Promise<Uint8Array | null> {
     img.crossOrigin = 'anonymous';
     await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error('image')); img.src = src; });
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth || 300; c.height = img.naturalHeight || 150;
+    const nw = img.naturalWidth || 300, nh = img.naturalHeight || 150;
+    const svg = /^data:image\/svg\+xml/i.test(src) || /\.svg(\?|#|$)/i.test(src);
+    const k = svg && shown ? Math.min(4096 / Math.max(nw, nh), Math.max(1, (2 * shown.w) / nw, (2 * shown.h) / nh)) : 1;
+    c.width = Math.round(nw * k); c.height = Math.round(nh * k);
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
     const bin = atob(c.toDataURL('image/png').split(',')[1]);
     return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
@@ -496,8 +502,8 @@ async function backgroundPng(bg: SlideBackground, w: number, h: number): Promise
   }
 }
 
-async function mediaFor(ctx: Ctx, src: string, name: string): Promise<string | null> {
-  const bytes = await toPng(src);
+async function mediaFor(ctx: Ctx, src: string, name: string, shown?: { w: number; h: number }): Promise<string | null> {
+  const bytes = await toPng(src, shown);
   if (!bytes) return null;
   const hash = md5(bytes);
   let m = ctx.media.get(hash);
@@ -984,7 +990,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   }
 
   if (b.type === 'image') {
-    const assetG = await mediaFor(ctx, String(p.src ?? ''), b.name || 'Picture');
+    const assetG = await mediaFor(ctx, String(p.src ?? ''), b.name || 'Picture', { w: b.w, h: b.h });
     if (assetG) {
       // A picture's states show the same picture (Midline's state looks are
       // colours, which a picture has none of), so a trigger can still set them.

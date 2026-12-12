@@ -4380,3 +4380,9 @@ Buttons have Hover, Down and Disabled states, in Midline's player and in Storyli
 - Save as Storyline writes those as the button's own Hover, Down and Disabled states, the states Storyline's own buttons come with. Before, a saved button had only Normal, so it never changed under the mouse and a trigger could not switch it to Disabled. Checked in Storyline: the file opens, publishes, and the button turns to its hover color in the published player.
 - The Format ribbon showed #e8eef7 as the color of text that had no color of its own, while that text is drawn in the default dark #1c211d. The ribbon and the text panel now show the real color, so picking a light color on a dark slide takes effect.
 - New text added to a dark slide starts light (#f2f5f9), so it can be read right away.
+
+# 0.2.132-alpha
+
+Save as Storyline: characters and other SVG pictures come out sharp.
+
+- An SVG with only a viewBox, which is how characters are stored, loads tiny in the browser: an 850 x 1200 character reads as 106 x 150 pixels. Save as Storyline turned it into a PNG that size, so in Storyline a character shown at 300 x 424 was a small picture stretched up and looked blurry. SVG pictures are now drawn at twice the size they are shown, keeping their shape (up to 4096 pixels on the long side). Photos keep their own pixels.
