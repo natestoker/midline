@@ -4157,3 +4157,10 @@ Save as Storyline: scrubbing no longer drifts, arcs are drawn the way Storyline 
 - An arc of any depth, bowing either way, stays an arc (it used to come in as a curve through three points). Arcs keep their depth and side when saved, from the sign of the box height. The extra flip for dir="u" is gone: no Storyline file uses it.
 - Circle motion paths from Storyline come in: a round one as Midline's circle, an oval one as a closed curve, with a note. They start at the top and go round clockwise, as Storyline's player does (from one published sample).
 - The test runners work on Windows paths.
+
+# 0.2.108-alpha
+
+Opening a Storyline file: motion paths with no easing direction keep their even speed.
+
+- A Storyline motion path whose easing direction is "none" plays at an even speed, whatever easing type it shows. Storyline publishes it as linear (checked on 36 arc and circle paths in two published courses). Midline used to read it as an ease-in-out of that type, so the object slowed down at both ends. It now comes in with no easing.
+- Checked in Storyline's published player: an object on an oval path moves at a steady speed along the oval (9.6 to 10 px/s against 9.79 for an even speed, over two 30-second laps). Midline plays an imported oval with no easing the same way.

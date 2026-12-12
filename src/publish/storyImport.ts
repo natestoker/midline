@@ -447,8 +447,12 @@ interface Ctx {
   note: (slide: string, msg: string) => void;
 }
 
-// Storyline's easing (easingType + easingDir) as a GSAP ease name.
+// Storyline's easing (easingType + easingDir) as a GSAP ease name. A path
+// with easingDir="none" plays at an even speed whatever easingType says:
+// Storyline publishes it as "linear" (36 arc and circle paths checked, Dec
+// 2026), so it comes in as no easing.
 function gsapEase(type: string | null, dir: string | null): string {
+  if (dir === 'none') return 'none';
   const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
   if (base === 'none') return 'none';
   return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;

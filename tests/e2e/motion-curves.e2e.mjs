@@ -127,7 +127,7 @@ let circledDone = 0;
 const circled = xml.replace(/<arcPath ([^>]*?) dir="d">([\s\S]*?)<\/arcPath>/g, (all, attrs, body, off) => {
   const round = !circledDone++;
   const loc = round ? '<loc l="0" t="0" r="100" b="100" />' : '<loc l="0" t="0" r="120" b="60" />';
-  return `<shapePath ${attrs.replace(/ rot="[^"]*"/, ' rot="-1"')} shapeType="cir">${body.replace(/<loc [^>]*\/>/, loc)}</shapePath>`;
+  return `<shapePath ${attrs.replace(/ rot="[^"]*"/, ' rot="-1"').replace(/easingDir="[^"]*"/, 'easingDir="none"').replace(/easingType="[^"]*"/, 'easingType="quad"')} shapeType="cir">${body.replace(/<loc [^>]*\/>/, loc)}</shapePath>`;
 });
 const zip2 = await JSZip.loadAsync(buf);
 zip2.file('story/slides/slide.xml', circled);
@@ -143,6 +143,9 @@ check('a round circle path comes in as a circle whose far side is straight down'
 const oval = circ.find(([n]) => n === 'Shallow')?.[1];
 check('an oval one comes in as a closed curve round the oval', oval && oval.preset === 'curve' && oval.points.length === 24 && Math.abs(oval.points[5].x - 60) < 1 && Math.abs(oval.points[5].y - 30) < 1 && Math.hypot(oval.points[23].x, oval.points[23].y) < 1e-6, JSON.stringify(oval));
 check('and the report says so', rep2.includes('oval motion path was kept as a closed curve'), rep2.slice(0, 400));
+// easingDir="none" plays at an even speed in Storyline whatever easingType says
+// (published as "linear"), so it comes in with no easing.
+check('a path with easing direction none comes in with no easing', roundOne && roundOne.ease === 'none', roundOne && roundOne.ease);
 
 await browser.close();
 finish();
