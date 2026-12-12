@@ -4304,6 +4304,32 @@ Quiz scores match Storyline's to the decimal.
 - Checked by opening the web object from a saved .story in a browser: the view cube turns the camera, the zoom buttons zoom, and hotspot audio plays when a card opens and stops when it closes.
 
 
+# 0.2.123-alpha
+
+Save as Storyline keeps triggers on 3D model hotspots.
+
+- A trigger on a click of one of a 3D model's hotspots (show a layer, jump to a slide, set a variable) was left out with a warning that 3D models are not converted, which stopped being true when 3D models became web objects.
+- The web object now writes the id of each hotspot clicked to a text variable, m3d_<model>_hotspot (blank first, so a second click on the same hotspot counts too). Each hotspot trigger is saved as a slide trigger that runs when that variable changes and holds that hotspot's id, with the trigger's own conditions added.
+- A hotspot trigger with "or" conditions is still left out, with a warning, since Storyline can't combine it with the hotspot test.
+
+
+# 0.2.124-alpha
+
+Save as Storyline keeps camera moves on a 3D model's timeline.
+
+- Camera moves were left out with a warning to rebuild them by hand. Each one is now a "when the timeline reaches" trigger at the move's time, which sends view:<name> to the model's web object through its command variable, the same way a button's camera trigger already did.
+- The web object turns at its own speed, so a move's length isn't kept.
+- Camera moves on a model on a layer are still left out, with a warning.
+
+
+# 0.2.125-alpha
+
+Numeric entry fields save to Storyline as numeric entry fields.
+
+- A text entry field set to numbers only was saved as a plain text field on a new text variable, with a warning to replace it by hand.
+- A numeric entry question in one of your own Storyline files shows Storyline's form: the same field with numeric="true", on a number variable that starts blank (val="", defaultEmptyIfZero="true"). Save as Storyline now writes that, on the field's own number variable, so Storyline triggers can compare the number.
+- Opening a Storyline file reads numeric="true" back, so the field stays numbers only.
+
 # 0.2.127-alpha
 
 AI assistant and 3D models: close-ups that really close in, hotspots that sit on the model, and pictures in the chat.

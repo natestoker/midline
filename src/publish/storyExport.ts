@@ -17,7 +17,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
-import { model3dCmdVariableName, model3dCommand, model3dPage } from './storyModel3d';
+import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
 import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
@@ -400,7 +400,8 @@ interface Ctx {
   questionSlides: string[];     // slide ids (ours) that hold a question, in order
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
-  extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string }[]; // text variables that text-entry fields write to
+  extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
+  numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
   onResultSlide: boolean;      // the slide being written holds the results block
   needsScore: boolean;   // something shows the score, so a Score variable is kept
   scoreG: string;        // that variable's id
@@ -598,7 +599,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   const cmdVar = safeVar(model3dCmdVariableName(b.id));
   if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
   ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
-  if (p.cameraMoves?.length) warn(ctx, 'camera moves on a 3D model\'s timeline were left out; in Storyline, add "when the timeline reaches" triggers that move the camera');
+  const hsVar = safeVar(model3dHotspotVariableName(b.id));
   if (p.allowLargeView) warn(ctx, 'the large view button on a 3D model was left out; Storyline shows the model at the size of its web object');
   // The editor has the engine, so the thumbnail is the model itself.
   let thumb: string | undefined;
@@ -606,7 +607,7 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
     const engine = getEngine();
     if (engine) thumb = (await engine.renderPoster({ src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background }, p.startView, Math.max(40, b.w), Math.max(30, b.h))).url;
   } catch { /* the labelled box will do */ }
-  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar), [file]: bytes, 'three-engine.js': threeEngineJs } };
+  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar, ctx.extraVars.some((v) => v.name === hsVar) || ctx.project.slides.some((s) => s.triggers.some((t) => t.sourceBlockId === b.id && t.hotspotId)) ? hsVar : ''), [file]: bytes, 'three-engine.js': threeEngineJs } };
 }
 const pageShell = (body: string, css: string, js: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${SL_BRIDGE}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
@@ -1383,10 +1384,22 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
   for (const t of slide.triggers) {
-    // 3D models go out as a placeholder, so a click on one of their
-    // hotspots has nothing to attach to.
-    if (t.hotspotId) { warn(ctx, 'a trigger on a 3D model hotspot was left out (3D models are not converted)'); continue; }
-    const cond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    // A click on a 3D model's hotspot: the model is a web object, which
+    // writes the hotspot's id to a text variable on each click (blank first,
+    // so a second click on the same one changes it again). The trigger runs
+    // when that variable changes and holds the id.
+    let hsVarG: string | undefined;
+    if (t.hotspotId) {
+      const id = t.sourceBlockId ?? '';
+      if (t.event !== 'onClick' || !ctx.blockG.get(id) || ((t.conditions?.length ?? 0) > 0 && t.conditionLogic === 'or')) {
+        warn(ctx, 'a trigger on a 3D model hotspot was left out (only a click, with no "or" conditions, can be saved)');
+        continue;
+      }
+      hsVarG = ensureVar(ctx, model3dHotspotVariableName(id), 'text', '');
+    }
+    const ownCond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    const cond = ownCond === null || !hsVarG ? ownCond
+      : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.
     const spread = t.actions.flatMap((a): Action[] => {
@@ -1403,6 +1416,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
       const base = { ...parts, cond, enabled: t.enabled, name: tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
+      if (hsVarG) { slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: hsVarG }); continue; }
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
@@ -1769,7 +1783,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
 
 // A text-entry field. Storyline gives it a built-in trigger that copies what
 // is typed into a text variable when the field loses focus.
-function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
+function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; numeric?: boolean; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
   return TEXT_ENTRY_FIELD
     .replace(/ verG="[0-9a-f-]{36}"/g, () => ` verG="${guid()}"`)
     .replace(/<(tmProps|txtTmCtx|textEntryTrig) g="[0-9a-f-]{36}"/g, (_m, tag) => `<${tag} g="${guid()}"`)
@@ -1781,7 +1795,8 @@ function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: 
     .replace('@@ALT@@', xa(o.name)).replace('@@PLAIN@@', xa(o.placeholder))
     .replace('r="@@PAD@@" b="@@PADY@@"', `r="${Math.round(o.padR ?? o.padX)}" b="${Math.round(o.padB ?? o.padY)}"`)
     .replace(/@@PAD@@/g, String(Math.round(o.padX))).replace(/@@PADY@@/g, String(Math.round(o.padY))).replace('@@BR@@', n(o.w - (o.padR ?? o.padX))).replace('@@BB@@', n(o.h - (o.padB ?? o.padY)))
-    .replace('multi="false"', `multi="${o.multi ? 'true' : 'false'}"`)
+    .replace('multi="false"', `multi="${o.multi && !o.numeric ? 'true' : 'false'}"`)
+    .replace('numeric="false"', `numeric="${o.numeric ? 'true' : 'false'}"`)
     .replace(/txtTmCtx ([^>]*)dur="\d+"/, `txtTmCtx $1dur="${o.totalMs}"`);
 }
 
@@ -2189,19 +2204,21 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'textEntry') {
       // Bound to the block's own text variable when the project has it.
       const tp0 = b.props as unknown as { variableId?: string; numeric?: boolean };
-      // Storyline's numeric entry is a different object whose form isn't
-      // confirmed; save a text field on a text variable of its own instead.
-      if (tp0.numeric) warn(ctx, `"${b.name || 'a numeric entry field'}" was saved as a text entry field; replace it with a numeric entry in Storyline`);
-      const own = tp0.numeric ? undefined : tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
+      // Storyline's numeric entry is the same field with numeric="true", on a
+      // number variable that starts blank (val="", defaultEmptyIfZero), as in
+      // a Storyline-made numeric question (Dec 2026).
+      const own = tp0.variableId ? ctx.project.variables.find((v) => v.id === tp0.variableId) : ctx.project.variables.find((v) => v.name === textEntryVariableName(b.id));
       let varG = own ? ctx.varG.get(own.id) : undefined;
-      if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `TextEntry${ctx.extraVars.length + 1}` }); }
+      if (tp0.numeric && own && own.type !== 'number') varG = undefined;
+      if (!varG) { varG = guid(); ctx.extraVars.push({ g: varG, name: `${tp0.numeric ? 'NumericEntry' : 'TextEntry'}${ctx.extraVars.length + 1}`, ...(tp0.numeric ? { dataType: 'num' as const, val: '', emptyIfZero: true } : {}) }); }
+      else if (tp0.numeric && own) ctx.numericVarIds.add(own.id);
       const tp = b.props as unknown as { placeholder?: string; fontSize?: number; multiline?: boolean; fill?: string; textColor?: string; fontFamily?: string; borderColor?: string; inset?: { top: number; right: number; bottom: number; left: number } };
       const kk = scaleOf(ctx);
       // An imported field keeps its own colours, font and margins.
       const noLine = tp.borderColor === 'transparent';
       out += entryFieldXml(ctx, {
         g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
-        padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
+        padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, numeric: !!tp0.numeric, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
         ...(tp.fill ? { fill: tp.fill === 'transparent' ? null : hex6(tp.fill, 'FFFFFF') } : {}),
         ...(tp.borderColor ? { line: noLine ? null : hex6(tp.borderColor, 'A9B5AC') } : {}),
         ...(tp.textColor ? { color: hex6(tp.textColor, '5B6660') } : {}),
@@ -2270,11 +2287,28 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   ctx.cueNum = new Map(); ctx.pathG = new Map(); ctx.emphG = new Map();
   const markers: { id: number; ms: number; name: string }[] = [];
   const marker = (ms: number, name: string) => { const mk = { id: markers.length + 1, ms, name }; markers.push(mk); return mk; };
+  let autoMoves = '';
   for (const c of slide.timeline?.cues ?? []) ctx.cueNum.set(c.id, marker(Math.max(0, Math.round(c.time * 1000)), c.name || `Cue Point ${markers.length + 1}`));
   // Motion: a straight path is an object next to its shape. One that runs on
   // the clock (not on a trigger) gets a trigger at its start time.
-  let autoMoves = '';
   const autoBlockMoves = new Map<string, string>();
+  // Camera moves on a 3D model's timeline (base layer only): a "when the
+  // timeline reaches" trigger writes view:<name> to the model's command
+  // variable, which its web object runs. The web object turns at its own
+  // speed, so a move's length is not kept.
+  for (const b of flatBlocks(slide.layers[0]?.blocks ?? [])) {
+    if (b.type !== 'model3d' || !ctx.blockG.get(b.id)) continue;
+    const mp = b.props as Model3dProps;
+    if (!mp.cameraMoves?.length) continue;
+    const cmdG = ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+    for (const mv of [...mp.cameraMoves].sort((x, y) => x.at - y.at)) {
+      const view = mp.views.find((v) => v.id === mv.viewId);
+      const at = Math.max(0, Math.round(mv.at * 1000));
+      const mk = markers.find((k) => k.ms === at) ?? marker(at, `Camera ${n(at / 1000)} s`);
+      autoMoves += trigXml(g, { name: `Turn ${b.name?.trim() || '3D model'} to ${view?.name ?? 'the start view'}`, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="${xa(view ? `view:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`, time: mk.ms / 1000, cue: String(mk.id) });
+    }
+  }
+  for (const l of slide.layers.slice(1)) if (flatBlocks(l.blocks).some((b) => b.type === 'model3d' && (b.props as Model3dProps).cameraMoves?.length)) warn(ctx, 'camera moves on a 3D model on a layer were left out; in Storyline, add "when the timeline reaches" triggers on the layer');
   const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
   slide.layers.forEach((layer, li) => {
     for (const b of flatBlocks(layer.blocks)) {
@@ -2434,7 +2468,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
@@ -2563,8 +2597,9 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   let story = await read('story/story.xml');
   const vars = project.variables.map((v) => {
     const dt = v.type === 'boolean' ? 'bool' : v.type === 'number' ? 'num' : 'text';
-    const val = v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : String(v.defaultValue ?? '');
-    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
+    const blank = ctx.numericVarIds.has(v.id) && !Number(v.defaultValue);
+    const val = v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : blank ? '' : String(v.defaultValue ?? '');
+    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="${blank ? 'true' : 'false'}" />`;
   }).join('');
   // Score: a number that each question's Correct layer adds to, so a
   // "%Score%" readout shows a real percentage in Storyline.
@@ -2577,7 +2612,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     let name = v.name;
     while (taken.has(name)) name += '_';
     taken.add(name);
-    return `<var g="${v.g}" verG="${guid()}" name="${name}" dataType="${v.dataType ?? 'text'}" val="${v.val ?? ''}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
+    return `<var g="${v.g}" verG="${guid()}" name="${name}" dataType="${v.dataType ?? 'text'}" val="${v.val ?? ''}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="${v.emptyIfZero ? 'true' : 'false'}" />`;
   }).join('');
   // The quiz: Storyline reads its score through four variables whose path is
   // the quiz's own part id.
