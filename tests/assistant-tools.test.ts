@@ -27,7 +27,7 @@ const json = (p: Project, name: string, input: unknown) => JSON.parse(runTool(p,
 // ---- the tool list -----------------------------------------------------------
 eq('every tool has a description and an object schema', TOOLS.filter((t) => !t.description || t.input_schema.type !== 'object').map((t) => t.name), []);
 eq('tool names are unique', new Set(TOOLS.map((t) => t.name)).size, TOOLS.length);
-eq('the three look-up tools are read-only', TOOLS.filter((t) => t.readOnly).map((t) => t.name), ['get_course', 'find', 'get_slide', 'get_block_defaults']);
+eq('the look-up tools are read-only', TOOLS.filter((t) => t.readOnly).map((t) => t.name), ['get_course', 'find', 'get_slide', 'get_block_defaults']);
 eq('a changing tool is not read-only', isReadOnly('add_block'), false);
 yes('the prompt lists every event and action', Object.keys(EVENT_HELP).concat(Object.keys(ACTION_HELP)).every((k) => SYSTEM_PROMPT.includes(`- ${k}`)));
 throws('an unknown tool is refused', () => runTool(createProject(), 'format_disk', {}), 'no tool named');
@@ -308,7 +308,7 @@ async function loop() {
   // A view facing a hotspot, and a trigger for that one hotspot.
   runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Inlet valve', body: '', position: [1, 0, 0] }], views: [{ id: 'v1', name: 'Valve view', facing: 'h1', zoom: 0.5 }] } });
   const views = (p.slides[0].layers[0].blocks.find((b) => b.id === m)!.props as { views: unknown[] }).views;
-  eq('a view facing a hotspot gets the angles that look at it', views[0], { id: 'v1', name: 'Valve view', zoom: 0.5, yaw: 90, pitch: 0 });
+  eq('a view facing a hotspot looks at it: angles, a focus point, and a mark for the editor to aim it', views[0], { id: 'v1', name: 'Valve view', zoom: 0.5, yaw: 90, pitch: 0, target: [1, 0, 0], aim: 'h1' });
   throws('facing a hotspot that is not there is refused', () => runTool(p, 'update_block', { block_id: m, props: { views: [{ id: 'v2', name: 'X', facing: 'nope' }] } }), 'facing names no hotspot');
   const r = json(p, 'add_trigger', { slide_id: sid, trigger: { event: 'onClick', sourceBlockId: m, hotspotId: 'h1', actions: [{ type: 'model3d', blockId: m, op: 'goToView', viewId: 'v1' }] } });
   eq('a trigger can be for one hotspot', p.slides[0].triggers.find((t) => t.id === r.trigger_id)?.hotspotId, 'h1');

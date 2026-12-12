@@ -1,4 +1,5 @@
 import type { ToolOutcome } from './tools';
+import type { ChatImage } from './vision';
 
 // One turn of the assistant: send the author's message, run the tools the
 // model asks for, send the results back, and repeat until it has finished.
@@ -32,8 +33,9 @@ export interface ModelReply<M> {
 }
 
 export interface Dialect<M> {
-  // The author's message, with what they are looking at.
-  user(text: string, context: string): M;
+  // The author's message, with what they are looking at, and any pictures
+  // they attached to it.
+  user(text: string, context: string, images?: ChatImage[]): M;
   // One request with the whole conversation so far.
   send(messages: M[], signal: AbortSignal): Promise<ModelReply<M>>;
   // The answers to a reply's tool calls, as the messages that carry them.
@@ -42,7 +44,8 @@ export interface Dialect<M> {
 
 export interface TurnHost {
   // Runs a tool on the course. Throws when it cannot do what was asked.
-  runTool(name: string, input: unknown): ToolOutcome;
+  // May be async: the editor measures 3D models between calls.
+  runTool(name: string, input: unknown): ToolOutcome | Promise<ToolOutcome>;
   // The model said something to the author.
   onText(text: string): void;
   // A tool ran (or could not).
@@ -74,8 +77,8 @@ export function asksToContinue(text: string): boolean {
 // A turn that needs more rounds than this has gone wrong somewhere.
 export const MAX_ROUNDS = 40;
 
-export async function runTurn<M>(history: M[], userText: string, context: string, dialect: Dialect<M>, host: TurnHost, signal: AbortSignal): Promise<TurnResult<M>> {
-  const messages: M[] = [...history, dialect.user(userText, context)];
+export async function runTurn<M>(history: M[], userText: string, context: string, dialect: Dialect<M>, host: TurnHost, signal: AbortSignal, images: ChatImage[] = []): Promise<TurnResult<M>> {
+  const messages: M[] = [...history, dialect.user(userText, context, images)];
 
   let ranTool = false;
   let nudges = 0;
@@ -106,7 +109,7 @@ export async function runTurn<M>(history: M[], userText: string, context: string
       try {
         if (call.error) throw new Error(call.error);
         if (isDelete(call.name) && !asksToDelete(userText)) throw new Error(`Not done: ${call.name} deletes, and the author's message did not ask for anything to be deleted or removed. Do not delete what you just made; finish the request and stop.`);
-        const out = host.runTool(call.name, call.input);
+        const out = await host.runTool(call.name, call.input);
         ranTool = true;
         host.onStep(out.note, true);
         results.push({ id: call.id, name: call.name, content: out.result, isError: false });

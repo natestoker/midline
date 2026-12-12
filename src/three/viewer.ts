@@ -16,13 +16,22 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelView, PosterResult, SurfaceHit, Vec3 } from './engineApi';
+import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelView, PosterResult, SurfaceHit, SurfaceSpot, Vec3 } from './engineApi';
 
 const FOV = 35;
 // Camera distance that frames a radius-1 sphere, with a little margin.
 const BASE_DIST = 1.02 / Math.sin(THREE.MathUtils.degToRad(FOV / 2));
-const MIN_ZOOM = 0.45;
-const MAX_ZOOM = 3;
+// Zoom is the camera's distance as a share of BASE_DIST: 1 frames the whole
+// model, smaller is closer. Looking at the centre, the camera stops at 0.45
+// (closer would put it inside most models). A view with a focus point (a
+// spot on the surface it looks at) can close in much further.
+export const MIN_ZOOM = 0.45;
+export const MIN_FOCUS_ZOOM = 0.08;
+export const MAX_ZOOM = 3;
+const hasTarget = (v: { target?: Vec3 }) => Array.isArray(v.target) && v.target.some((n) => Math.abs(n) > 1e-4);
+export function clampZoom(v: { zoom: number; target?: Vec3 }): number {
+  return THREE.MathUtils.clamp(v.zoom || 1, hasTarget(v) ? MIN_FOCUS_ZOOM : MIN_ZOOM, MAX_ZOOM);
+}
 
 // ---------------------------------------------------------------------------
 // Loading
@@ -181,22 +190,36 @@ function envFor(renderer: THREE.WebGLRenderer): THREE.Texture {
   return tex;
 }
 
-function placeCamera(cam: THREE.PerspectiveCamera, v: ModelView) {
+// Puts the camera for a view and returns the point it looks at (world).
+// toWorld turns the view's focus point (model space) into world space; the
+// still renders leave the model unturned, so model space is world space.
+function placeCamera(cam: THREE.PerspectiveCamera, v: ModelView, toWorld?: (p: THREE.Vector3) => THREE.Vector3): THREE.Vector3 {
   const yaw = THREE.MathUtils.degToRad(v.yaw);
   const pitch = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(v.pitch, -85, 85));
-  const d = BASE_DIST * THREE.MathUtils.clamp(v.zoom || 1, MIN_ZOOM, MAX_ZOOM);
-  cam.position.set(d * Math.cos(pitch) * Math.sin(yaw), d * Math.sin(pitch), d * Math.cos(pitch) * Math.cos(yaw));
-  cam.lookAt(0, 0, 0);
+  const d = BASE_DIST * clampZoom(v);
+  const t = hasTarget(v) ? new THREE.Vector3(...v.target!) : new THREE.Vector3();
+  if (toWorld && hasTarget(v)) toWorld(t);
+  cam.position.set(t.x + d * Math.cos(pitch) * Math.sin(yaw), t.y + d * Math.sin(pitch), t.z + d * Math.cos(pitch) * Math.cos(yaw));
+  cam.lookAt(t);
+  return t;
 }
 
-function viewOf(cam: THREE.PerspectiveCamera): ModelView {
-  const p = cam.position;
-  const d = p.length();
-  return {
+// The view the camera is at, looking at `target` (world). toLocal turns that
+// point back into model space for the saved view.
+function viewOf(cam: THREE.PerspectiveCamera, target?: THREE.Vector3, toLocal?: (p: THREE.Vector3) => THREE.Vector3): ModelView {
+  const t = target ?? new THREE.Vector3();
+  const p = cam.position.clone().sub(t);
+  const d = p.length() || 1e-6;
+  const view: ModelView = {
     yaw: round1(THREE.MathUtils.radToDeg(Math.atan2(p.x, p.z))),
     pitch: round1(THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(p.y / d, -1, 1)))),
     zoom: Math.round((d / BASE_DIST) * 100) / 100
   };
+  if (t.lengthSq() > 1e-8) {
+    const local = toLocal ? toLocal(t.clone()) : t.clone();
+    view.target = [r3(local.x), r3(local.y), r3(local.z)];
+  }
+  return view;
 }
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -274,42 +297,153 @@ export function pickPoster(look: ModelLook, view: ModelView, width: number, heig
   return job;
 }
 
-// Puts points that may float off the model (an AI assistant guessing
-// positions) onto its surface. Each point is moved along the line from the
-// model's centre through it to the nearest surface on that line; a point
-// already on the surface stays put, so pins in hollows (an ear canal) keep
-// their place. A line that meets no surface leaves the point as it is (null).
-export function snapToSurface(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]> {
+// Every triangle of the model in world space (the pivot unturned, so world
+// is model space), with a bounding sphere each for a quick reject.
+interface TriSoup { tri: Float32Array; ball: Float32Array; count: number }
+function triangles(pivot: THREE.Object3D): TriSoup {
+  const out: number[] = [];
+  const v = new THREE.Vector3();
+  pivot.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.visible) return;
+    const geo = m.geometry as THREE.BufferGeometry;
+    const pos = geo.getAttribute('position');
+    if (!pos) return;
+    const index = geo.getIndex();
+    const n = index ? index.count : pos.count;
+    const at = (i: number) => {
+      // getVertexPosition follows bones and morphs, as the raycaster does.
+      m.getVertexPosition(index ? index.getX(i) : i, v);
+      v.applyMatrix4(m.matrixWorld);
+      out.push(v.x, v.y, v.z);
+    };
+    for (let i = 0; i + 2 < n; i += 3) { at(i); at(i + 1); at(i + 2); }
+  });
+  const tri = new Float32Array(out);
+  const count = tri.length / 9;
+  const ball = new Float32Array(count * 4);
+  for (let t = 0; t < count; t++) {
+    const o = t * 9;
+    const cx = (tri[o] + tri[o + 3] + tri[o + 6]) / 3;
+    const cy = (tri[o + 1] + tri[o + 4] + tri[o + 7]) / 3;
+    const cz = (tri[o + 2] + tri[o + 5] + tri[o + 8]) / 3;
+    let r = 0;
+    for (let k = 0; k < 9; k += 3) r = Math.max(r, Math.hypot(tri[o + k] - cx, tri[o + k + 1] - cy, tri[o + k + 2] - cz));
+    ball.set([cx, cy, cz, r], t * 4);
+  }
+  return { tri, ball, count };
+}
+
+// The nearest point of the model's surface to p, and that face's normal.
+function nearestOnSurface(soup: TriSoup, p: THREE.Vector3): { point: THREE.Vector3; normal: THREE.Vector3; gap: number } | null {
+  const { tri, ball, count } = soup;
+  const T = new THREE.Triangle();
+  const q = new THREE.Vector3();
+  let best = Infinity;
+  let bestT = -1;
+  const point = new THREE.Vector3();
+  for (let t = 0; t < count; t++) {
+    const b = t * 4;
+    const dc = Math.hypot(p.x - ball[b], p.y - ball[b + 1], p.z - ball[b + 2]) - ball[b + 3];
+    if (dc > best) continue;
+    const o = t * 9;
+    T.a.set(tri[o], tri[o + 1], tri[o + 2]);
+    T.b.set(tri[o + 3], tri[o + 4], tri[o + 5]);
+    T.c.set(tri[o + 6], tri[o + 7], tri[o + 8]);
+    T.closestPointToPoint(p, q);
+    const d = q.distanceTo(p);
+    if (d < best) { best = d; bestT = t; point.copy(q); }
+  }
+  if (bestT < 0) return null;
+  const o = bestT * 9;
+  T.a.set(tri[o], tri[o + 1], tri[o + 2]);
+  T.b.set(tri[o + 3], tri[o + 4], tri[o + 5]);
+  T.c.set(tri[o + 6], tri[o + 7], tri[o + 8]);
+  return { point, normal: T.getNormal(new THREE.Vector3()), gap: best };
+}
+
+// A way to look at a surface point from `zoom` away that nothing of the
+// model blocks: off the surface, out from the centre, or a blend, tilted
+// round if those are hidden. Yaw and pitch as views use them.
+function clearAim(pivot: THREE.Object3D, point: THREE.Vector3, normal: THREE.Vector3, zoom: number): { yaw: number; pitch: number } {
+  const out = point.lengthSq() > 1e-8 ? point.clone().normalize() : new THREE.Vector3(0, 0, 1);
+  const n = normal.lengthSq() > 1e-8 ? normal.clone().normalize() : out.clone();
+  const blend = out.clone().add(n);
+  if (blend.lengthSq() < 1e-6) blend.copy(out);
+  blend.normalize();
+  const tries = [blend, n, out];
+  // Then rings round the blend, 30 and 60 degrees off it.
+  const side = new THREE.Vector3(0, 1, 0).cross(blend);
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize();
+  for (const tilt of [30, 60]) {
+    for (let k = 0; k < 8; k++) {
+      const d = blend.clone().applyAxisAngle(side, THREE.MathUtils.degToRad(tilt)).applyAxisAngle(blend, (k * Math.PI) / 4);
+      tries.push(d);
+    }
+  }
+  const dist = BASE_DIST * THREE.MathUtils.clamp(zoom, MIN_FOCUS_ZOOM, MAX_ZOOM);
+  const ray = new THREE.Raycaster();
+  const angles = (d: THREE.Vector3) => ({
+    yaw: round1(THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z))),
+    pitch: round1(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))), -80, 80))
+  });
+  for (const d of tries) {
+    if (Math.abs(d.y) > 0.985) continue; // straight up or down: the camera cannot pitch past 85
+    const cam = point.clone().addScaledVector(d, dist);
+    ray.set(cam, d.clone().negate());
+    ray.far = dist - 0.015;
+    // Blocked if any face (from either side) lies between the camera and the point.
+    let blocked = false;
+    pivot.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (blocked || !m.isMesh) return;
+      const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[];
+      const sides = mats.map((x) => x.side);
+      mats.forEach((x) => { x.side = THREE.DoubleSide; });
+      if (ray.intersectObject(m, false).length) blocked = true;
+      mats.forEach((x, i) => { x.side = sides[i]; });
+    });
+    if (!blocked) return angles(d);
+  }
+  return angles(blend);
+}
+
+// For each point: the nearest point on the model's surface, the normal
+// there, how far off the surface the point was (gap, in model units: the
+// model fits a ball of radius 1), and a clear camera angle for a close-up
+// of that spot at `zoom`. Null when the model has no surface at all.
+export function surfaceSpots(look: ModelLook, points: Vec3[], zoom = 0.3): Promise<(SurfaceSpot | null)[]> {
   const job = posterQueue.then(async () => {
     const loaded = cloneLoaded(await loadCached(look.src, look.format, look.color ?? '#b8c4cc'));
     const scene = new THREE.Scene();
     const pivot = normalise(loaded.root);
     scene.add(pivot);
     scene.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster();
-    const origin = pivot.localToWorld(new THREE.Vector3(0, 0, 0));
+    const soup = triangles(pivot);
     return points.map((pt) => {
-      const world = pivot.localToWorld(new THREE.Vector3(...pt));
-      const dir = world.clone().sub(origin);
-      const len = dir.length();
-      if (len < 1e-4) dir.set(0, 0, 1); else dir.normalize();
-      // Every surface on the line that faces outward, looking in from far
-      // away on both sides (faces are hit from the front only).
-      const ds: number[] = [];
-      const R = 10;
-      ray.set(origin.clone().addScaledVector(dir, R), dir.clone().negate());
-      for (const h of ray.intersectObject(pivot, true)) ds.push(R - h.distance);
-      ray.set(origin.clone().addScaledVector(dir, -R), dir);
-      for (const h of ray.intersectObject(pivot, true)) ds.push(h.distance - R);
-      if (!ds.length) return null;
-      const best = ds.reduce((a, b) => (Math.abs(b - len) < Math.abs(a - len) ? b : a));
-      if (Math.abs(best - len) < 0.01) return pt;
-      const local = pivot.worldToLocal(origin.clone().addScaledVector(dir, best));
-      return [r3(local.x), r3(local.y), r3(local.z)] as Vec3;
+      const near = nearestOnSurface(soup, new THREE.Vector3(...pt));
+      if (!near) return null;
+      const local = pivot.worldToLocal(near.point.clone());
+      return {
+        position: [r3(local.x), r3(local.y), r3(local.z)] as Vec3,
+        normal: [r3(near.normal.x), r3(near.normal.y), r3(near.normal.z)] as Vec3,
+        gap: r3(near.gap),
+        aim: clearAim(pivot, near.point, near.normal, zoom)
+      };
     });
   });
   posterQueue = job.catch(() => undefined);
   return job;
+}
+
+// Puts points that may float off the model (an AI assistant guessing
+// positions) onto its surface: each moves to the nearest point of the
+// surface. A point already on the surface stays put, so pins in hollows
+// (an ear canal) keep their place. Null where the model has no surface.
+export async function snapToSurface(look: ModelLook, points: Vec3[]): Promise<(Vec3 | null)[]> {
+  const spots = await surfaceSpots(look, points);
+  return spots.map((s, i) => (s ? (s.gap < 0.005 ? points[i] : s.position) : null));
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +494,7 @@ export class Viewer implements EngineViewer {
     this.setInteraction(opts.allowOrbit ?? true, opts.allowZoom ?? true);
     // Any drag or wheel cancels a running view tween.
     this.controls.addEventListener('start', () => { this.tween = null; });
-    placeCamera(this.camera, opts.startView);
+    this.place(opts.startView);
     this.controls.update();
 
     this.resizeObs = new ResizeObserver(() => this.resize());
@@ -416,17 +550,30 @@ export class Viewer implements EngineViewer {
   get animating() { return Boolean(this.action && this.action.isRunning() && !this.action.paused); }
 
   goToView(v: ModelView, animate = true) {
-    if (!animate) { this.tween = null; placeCamera(this.camera, v); this.controls.update(); return; }
-    this.tween = { from: viewOf(this.camera), to: v, t0: performance.now(), dur: 800 };
+    if (!animate) { this.tween = null; this.place(v); this.controls.update(); return; }
+    this.tween = { from: this.currentView(), to: v, t0: performance.now(), dur: 800 };
   }
-  currentView(): ModelView { return viewOf(this.camera); }
+  currentView(): ModelView { return viewOf(this.camera, this.controls.target, this.toLocal); }
+
+  // Model space (where views and hotspots live) to world and back. The
+  // pivot only turns (trigger "rotate"); before the model loads they match.
+  private toWorld = (p: THREE.Vector3) => (this.pivot ? this.pivot.localToWorld(p) : p);
+  private toLocal = (p: THREE.Vector3) => (this.pivot ? this.pivot.worldToLocal(p) : p);
+
+  // Puts the camera at a view: it orbits and zooms round the view's focus
+  // point, or the model's centre when it has none.
+  private place(v: ModelView) {
+    const t = placeCamera(this.camera, v, this.toWorld);
+    this.controls.target.copy(t);
+    this.controls.minDistance = BASE_DIST * (hasTarget(v) ? MIN_FOCUS_ZOOM : MIN_ZOOM);
+  }
 
   // Turn the camera by a step (keyboard access).
   nudge(dYaw: number, dPitch: number, zoomFactor = 1) {
-    const v = viewOf(this.camera);
+    const v = this.currentView();
     if (!this.controls.enableRotate) { dYaw = 0; dPitch = 0; }
     if (!this.controls.enableZoom) zoomFactor = 1;
-    this.goToView({ yaw: v.yaw + dYaw, pitch: v.pitch + dPitch, zoom: v.zoom * zoomFactor }, true);
+    this.goToView({ ...v, yaw: v.yaw + dYaw, pitch: v.pitch + dPitch, zoom: v.zoom * zoomFactor }, true);
     this.tween!.dur = 220;
   }
 
@@ -495,7 +642,7 @@ export class Viewer implements EngineViewer {
     const world = this.pivot.localToWorld(new THREE.Vector3(...position));
     if (world.lengthSq() < 1e-6) return;
     world.normalize();
-    const cur = viewOf(this.camera);
+    const cur = this.currentView();
     const target: ModelView = {
       yaw: round1(THREE.MathUtils.radToDeg(Math.atan2(world.x, world.z))),
       pitch: round1(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(world.y)), -80, 80)),
@@ -541,10 +688,14 @@ export class Viewer implements EngineViewer {
       const e = 1 - Math.pow(1 - k, 3);
       const { from, to } = this.tween;
       const dy = ((to.yaw - from.yaw) % 360 + 540) % 360 - 180; // shortest way round
-      placeCamera(this.camera, {
+      const a = from.target ?? [0, 0, 0];
+      const b = to.target ?? [0, 0, 0];
+      const target: Vec3 = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+      this.place({
         yaw: from.yaw + dy * e,
         pitch: from.pitch + (to.pitch - from.pitch) * e,
-        zoom: from.zoom + (to.zoom - from.zoom) * e
+        zoom: from.zoom + (to.zoom - from.zoom) * e,
+        target
       });
       if (k >= 1) this.tween = null;
     }

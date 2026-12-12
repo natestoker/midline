@@ -7,9 +7,10 @@ import { AskError, type AskRequest } from './askTypes';
 // Gemini, OpenRouter, and local models served by Ollama or LM Studio. Plain
 // fetch, so nothing more is bundled into the editor for it.
 
+export type ChatPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 export interface ChatMsg {
   role: 'system' | 'user' | 'assistant' | 'tool';
-  content?: string | null;
+  content?: string | ChatPart[] | null;
   tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
   tool_call_id?: string;
   // Services add fields of their own (a model's reasoning, say); they are
@@ -60,7 +61,11 @@ export function readChatReply(body: unknown): ModelReply<ChatMsg> {
 
 export function chatDialect(baseUrl: string, apiKey: string, model: string): Dialect<ChatMsg> {
   return {
-    user: (text, context) => ({ role: 'user', content: `${text}\n\n${context}` }),
+    // With pictures the content becomes a list of parts, the way the chat
+    // format carries them (OpenAI, Gemini, OpenRouter and Ollama all read it).
+    user: (text, context, images = []) => images.length
+      ? { role: 'user', content: [{ type: 'text' as const, text: `${text}\n\n${context}`.trim() }, ...images.map((im) => ({ type: 'image_url' as const, image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] }
+      : { role: 'user', content: `${text}\n\n${context}` },
     send: async (messages, signal) => {
       const res = await fetch(join(baseUrl, 'chat/completions'), {
         method: 'POST',

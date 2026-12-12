@@ -74,10 +74,12 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
 
   // Hotspots placed without seeing the model (by the AI assistant) are moved
   // onto its surface here, once, then saved without the mark.
-  const snapKey = props.hotspots.filter((h) => h.snap).map((h) => h.id + JSON.stringify(h.position)).join('|');
+  // (The assistant normally does this itself between its steps; this is for
+  // marks it could not settle.) Views aimed at a hotspot follow it.
+  const snapKey = [...props.hotspots.filter((h) => h.snap).map((h) => h.id + JSON.stringify(h.position)), ...props.views.filter((v) => v.aim).map((v) => v.id)].join('|');
   useEffect(() => {
     const engine = getEngine();
-    if (!snapKey || !props.src || !engine?.snapToSurface || !webglAvailable()) return;
+    if (!snapKey || !props.src || !engine?.snapToSurface) return;
     const todo = props.hotspots.filter((h) => h.snap);
     let live = true;
     engine.snapToSurface(lookOf(props), todo.map((h) => h.position)).then((pts) => {
@@ -89,6 +91,12 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
           if (pts[i]) h.position = pts[i]!;
           delete h.snap;
         });
+        for (const v of p.views) {
+          if (!v.aim) continue;
+          const h = p.hotspots.find((x) => x.id === v.aim);
+          if (h) v.target = [...h.position];
+          delete v.aim;
+        }
       });
     }).catch(() => undefined);
     return () => { live = false; };
