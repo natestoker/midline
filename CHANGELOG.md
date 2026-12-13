@@ -4576,3 +4576,7 @@ Characters: save a character to your library and use it again on any slide, in a
 - **Vector EMF pictures now draw.** Office icons and shapes pasted into Storyline are stored as Windows EMF drawings, which browsers can't show, so opening a Storyline file put an orange placeholder box in their place. Midline now draws them itself: brushes, pens, lines, curves, polygons, paths and transforms, plus the small bitmaps among them. Office's dithered stand-in for a soft shadow is blurred back into a shade. All 9 map pins in a sample client course came in as pictures, and checked against Windows' own drawing of the same file they match apart from a slightly lighter shadow. A drawing that still can't be drawn keeps the placeholder.
 - **EMF bitmap with a mask the same size as its picture.** The mask was taken for the picture, so a shaded button came in as a black box with a white oval. The picture now wins.
 - **Check mark shape.** Storyline's check mark (used on results slides) comes in as a check of the same thickness instead of a rectangle. Its exact outline isn't known, and the import report says so.
+
+# 0.2.152-alpha
+
+- **"Enters the slide" now matches Storyline's player.** Checked in a course published from Storyline: an object already on the slide counts as entering it when the slide starts, and one moving in from off the slide counts when it crosses the edge. Midline had skipped the first case, so a trigger on an object that starts on the slide never fired.

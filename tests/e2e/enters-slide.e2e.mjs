@@ -1,6 +1,8 @@
 // "When an object enters the slide" (Storyline's OnEntersSlide): fires when
 // a block moves onto the slide's visible area. One already on the slide when
-// it starts doesn't count as entering. Saves to Storyline and back.
+// it starts enters it then, as in Storyline's published player (checked: the
+// object on the slide fired at the start, the one moving in as it crossed
+// the edge). Saves to Storyline and back.
 import { check, eq, finish, launch, editorPage, playerPage } from './harness.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -22,9 +24,9 @@ const project = {
 const pg = await playerPage(browser, project);
 const shows = async () => (await pg.locator('[data-block-id="tx"]').innerText()).trim();
 await pg.waitForTimeout(250);
-eq('an object already on the slide has not entered it', await shows(), 'OnA 0 InB 0');
+eq('an object already on the slide enters it when the slide starts', await shows(), 'OnA 1 InB 0');
 await pg.waitForTimeout(2600);
-eq('the object that moves in from off the slide entered it once', await shows(), 'OnA 0 InB 1');
+eq('the object that moves in from off the slide entered it once', await shows(), 'OnA 1 InB 1');
 
 const ed = await editorPage(browser);
 await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
