@@ -6,7 +6,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -18,7 +18,7 @@ import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, 
 import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
 import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
-import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
+import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
 import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
 import { getEngine } from '../three/engineApi';
@@ -488,6 +488,7 @@ interface Ctx {
   needsScore: boolean;   // something shows the score, so a Score variable is kept
   scoreG: string;        // that variable's id
   questionCount: number;
+  hotspotAreas: Map<string, string>; // hotspot block id -> its shape, for the slide's hotspot question
   groupKids: Map<string, string[]>; // a group's id -> the blocks written in its place
   slideIntrG: Map<string, string>;  // slide id -> the id of its freeform question object (Slide.question)
   currentSlideId: string;           // the slide whose triggers are being written
@@ -1946,13 +1947,23 @@ const QUESTION_TYPES = new Set(['multipleChoice', 'dragDrop', 'matching', 'seque
 // quiz block on the slide already takes the one question a slide can hold.
 function savesAsQuestion(slide: Slide): boolean {
   const q = questionOf(slide);
-  if (!q || slide.lightbox || q.kind === 'shortcutKey' || q.kind === 'hotspot') return false;
+  if (!q || slide.lightbox || q.kind === 'shortcutKey') return false;
+  if (q.kind === 'hotspot' && !hotspotAreasOk(slide, q)) return false;
   if (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type))) return false;
   if (q.kind === 'textEntry') return flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.id === q.entryBlockId && b.type === 'textEntry');
   return q.choices.length > 0;
 }
 const slideHasQuestion = (s: Slide) => !s.lightbox && (flatBlocks(s.layers[0]?.blocks ?? []).some((b) => QUESTION_TYPES.has(b.type)) || savesAsQuestion(s));
-const ATTEMPTS_OUT = (n: number | undefined) => (n === 1 ? 'one' : n === 2 ? 'two' : n === 3 ? 'three' : n === undefined ? 'one' : 'unlimited');
+// Storyline takes one through ten, or unlimited (its own AI tool's help text:
+// "Attempts must be one through ten, or unlimited"). 0 means unlimited here.
+const ATTEMPT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const ATTEMPTS_OUT = (n: number | undefined) => (n === undefined ? 'one' : ATTEMPT_WORDS[n - 1] ?? 'unlimited');
+// A hotspot question saves as Storyline's own: its areas go inside the
+// question object, so every choice must be a hotspot on the base layer.
+function hotspotAreasOk(slide: Slide, q: SlideQuestion): boolean {
+  const base = flatBlocks(slide.layers[0]?.blocks ?? []);
+  return q.choices.length > 0 && q.choices.every((c) => base.some((b) => b.id === c.blockId && b.type === 'hotspot'));
+}
 
 // The question object for Slide.question: the slide's own shapes are the
 // choices, and its own layers the feedback. Layers the author did not name
@@ -1969,7 +1980,7 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
   };
   const choice = (drag: string, target: string, correct: boolean) =>
     `<intrFreeChoice ${gv()} shpG="${drag}" matchShpG="${target}" shpMainGrpG="${ZERO}" matchShpMainGrpG="${ZERO}" compType="none" numA="0" numB="0"><scoringData correct="${correct}" pts="0" feedBkG="${ZERO}" showFeedBk="false" shuffle="true" /><text></text><localizedText /></intrFreeChoice>`;
-  let template = q.kind === 'pickMany' ? PICK_MANY_INTR : q.kind === 'dragDrop' ? DRAG_DROP_INTR : q.kind === 'textEntry' ? FREE_TEXT_INTR : PICK_ONE_INTR;
+  let template = q.kind === 'pickMany' ? PICK_MANY_INTR : q.kind === 'dragDrop' ? DRAG_DROP_INTR : q.kind === 'textEntry' ? FREE_TEXT_INTR : q.kind === 'hotspot' ? HOTSPOT_INTR : PICK_ONE_INTR;
   const choiceXml: string[] = [];
   const order: string[] = [];
   if (q.kind === 'textEntry') {
@@ -1977,6 +1988,12 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
     if (!answers.length) warn(ctx, `slide "${slide.name}": the text entry question has no accepted answers; add them in Storyline`);
     template = template.replace('@@ENTRY@@', gOf(q.entryBlockId)).replace('case="false"', `case="${q.caseSensitive ? 'true' : 'false'}"`);
     answers.forEach((a) => choiceXml.push(FREE_TEXT_CHOICE.replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`).replace('@@TEXT@@', xa(a))));
+  } else if (q.kind === 'hotspot') {
+    // Each area again, as written in the slide's own list (with its mark).
+    for (const c of q.choices) {
+      const xml = ctx.hotspotAreas.get(c.blockId);
+      if (xml) choiceXml.push(xml);
+    }
   } else {
     for (const c of q.choices) {
       const g = gOf(c.blockId);
@@ -2606,6 +2623,20 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       if (t.onStart) ctx.showOnStart.push(t.onStart);
       continue;
     }
+    // An area of the slide's hotspot question: Storyline writes it twice with
+    // the same g, here (where it is drawn and clicked) and inside the question
+    // object, both with its right / wrong mark (Arcade quiz template, Storyline
+    // made; the copies differ only in zOrder).
+    const hq = asQuestion?.slide && ctx.slideIntrG.has(asQuestion.slide.id) ? questionOf(asQuestion.slide) : null;
+    const area = hq?.kind === 'hotspot' ? hq.choices.find((c) => c.blockId === b.id) : undefined;
+    if (area) {
+      const xml = await shapeXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+      const at = xml.lastIndexOf('<dialData');
+      const marked = xml.slice(0, at) + `<scoreData correct="${!!area.correct}" pts="0" feedBkG="${ZERO}" showFeedBk="false" shuffle="true" />` + xml.slice(at);
+      ctx.hotspotAreas.set(b.id, marked);
+      out += marked;
+      continue;
+    }
     out += await shapeXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
@@ -2735,7 +2766,9 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const question = ctx.question as { layers: string } | null;
   if (slide.question && !ctx.slideIntrG.has(slide.id)) {
     warn(ctx, slide.question.kind === 'shortcutKey' || slide.question.kind === 'hotspot'
-      ? `slide "${slide.name}": the ${slide.question.kind === 'hotspot' ? 'hotspot' : 'shortcut key'} question was not saved (no confirmed Storyline form); use Convert to Freeform there`
+      ? (slide.question.kind === 'hotspot'
+        ? `slide "${slide.name}": the hotspot question was not saved as a question: Storyline keeps its areas inside the question, so every answer must be a hotspot on the base layer`
+        : `slide "${slide.name}": the shortcut key question was not saved (no confirmed Storyline form); use Convert to Freeform there`)
       : `slide "${slide.name}": its question was not saved (a quiz block already takes the slide's one question, or the question has no answers)`);
   }
   // The player's Submit grades the slide's own question, unless the author
@@ -2868,7 +2901,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
