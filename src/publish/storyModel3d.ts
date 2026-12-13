@@ -7,8 +7,9 @@
 // - m3d_<id>_done (true/false) turns true once every hotspot was opened.
 // - m3d_<id>_cmd (text) is a command box. Set it from any trigger and the
 //   model acts, then the page empties it again so the same command can be
-//   sent twice. Commands: view:<saved view name>, rotate:<degrees>,
-//   play, play:<animation>, pause, spin:on, spin:off, reset.
+//   sent twice. Commands: view:<saved view name>, move:<ms>:<saved view
+//   name> (a turn that takes ms milliseconds, for timeline camera moves),
+//   rotate:<degrees>, play, play:<animation>, pause, spin:on, spin:off, reset.
 
 import { pinClass, pinVars } from '../blocks/model3d/pinLook';
 import type { Action, Model3dProps } from '../schema/types';
@@ -257,9 +258,11 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   function run(cmd) {
     var i = cmd.indexOf(':'), op = i < 0 ? cmd : cmd.slice(0, i), arg = i < 0 ? '' : cmd.slice(i + 1);
     op = op.trim().toLowerCase(); arg = arg.trim();
-    if (op === 'view') {
+    if (op === 'view' || op === 'move') {
+      var ms = 800;
+      if (op === 'move') { var j = arg.indexOf(':'); ms = Number(arg.slice(0, j)); if (!(ms >= 0)) ms = 800; arg = arg.slice(j + 1).trim(); }
       var view = C.views.filter(function (x) { return x.name === arg || x.id === arg; })[0];
-      v.goToView(view || C.startView, !reduced);
+      v.goToView(view || C.startView, !reduced, ms);
     } else if (op === 'rotate') v.rotateModel(Number(arg) || 45, !reduced);
     else if (op === 'play') v.playAnimation(arg || C.animation, C.animationLoop);
     else if (op === 'pause') v.pauseAnimation();

@@ -4380,3 +4380,11 @@ Buttons have Hover, Down and Disabled states, in Midline's player and in Storyli
 - Save as Storyline writes those as the button's own Hover, Down and Disabled states, the states Storyline's own buttons come with. Before, a saved button had only Normal, so it never changed under the mouse and a trigger could not switch it to Disabled. Checked in Storyline: the file opens, publishes, and the button turns to its hover color in the published player.
 - The Format ribbon showed #e8eef7 as the color of text that had no color of its own, while that text is drawn in the default dark #1c211d. The ribbon and the text panel now show the real color, so picking a light color on a dark slide takes effect.
 - New text added to a dark slide starts light (#f2f5f9), so it can be read right away.
+
+# 0.2.134-alpha
+
+Save as Storyline: 3D camera moves on the timeline keep their length, and Replay starts the camera over.
+
+- A camera move set to 1.5 s turned in about 0.9 s in Storyline, because the web object always turned in 0.8 s. The timeline trigger now sends move:<ms>:<view>, and the web object turns over that time. The plain view:<name> command still works.
+- Storyline keeps a web object loaded through Replay, so after a replay the camera stayed where the last move left it. A "timeline starts" trigger now puts it back to the start view first. It's left out when a move starts at 0 s, since that move sets the view itself.
+- Checked in Storyline 360: the file opens and publishes. In the published player, Replay brings the camera back to the start view, and the Top move set to 1.5 s runs from 2.1 s to about 3.5 s.
