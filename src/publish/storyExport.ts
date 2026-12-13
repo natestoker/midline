@@ -128,7 +128,9 @@ function paintBg(fill: string | null, line: string | null, lineW: number, shadow
   const fillXml = fill ? `<solidFill><clr><srgbClr val="${fill}" />${fillAlpha < 1 ? `<alpha val="${Math.round(fillAlpha * 100000)}" />` : ''}</clr></solidFill>` : '<noFill />';
   const lineXml = line && lineW > 0 ? `<solidLine><clr><srgbClr val="${line}" /></clr></solidLine>` : '<noLine />';
   const style = line && lineW > 0
-    ? `<lineStyle w="${n(lineW * PX_TO_PT)}" scale="0.75" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="0.75"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>`
+    // Storyline draws a line w x scale slide pixels wide (w 5 scale 1
+    // published at 5 px), so the width goes in as pixels at scale 1.
+    ? `<lineStyle w="${n(lineW)}" scale="1" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>`
     : LINE_STYLE_NONE;
   return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${shadowXml(shadow)}</bG>`;
 }
@@ -824,14 +826,16 @@ const head = (b: Block, g: string, z: number, state: string, fallbackName: strin
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).
-function mergedGeom(nodes: PathNode[], w: number, h: number, rings: PathNode[][] = []): string {
+function mergedGeom(nodes: PathNode[], w: number, h: number, rings: PathNode[][] = [], open = false): string {
   const pts: string[] = [];
   const types: number[] = [];
   // A merged shape's other outlines (holes, separate pieces) follow as more
   // figures in the same path: each starts with a type 0 point.
-  const figure = (ns: PathNode[]) => {
+  // An open line (openPath) leaves its figure unclosed: no 0x80 flag.
+  const figure = (ns: PathNode[], shut = true) => {
     put(ns[0], 0);
     for (let i = 1; i < ns.length; i++) seg(ns[i - 1], ns[i]);
+    if (!shut) return;
     const end = ns[ns.length - 1];
     if (end.h2 || ns[0].h1) seg(end, ns[0]);
     types[types.length - 1] |= 0x80;
@@ -843,7 +847,7 @@ function mergedGeom(nodes: PathNode[], w: number, h: number, rings: PathNode[][]
   const seg = (a: PathNode, b: PathNode) => {
     if (a.h2 || b.h1) { put(a.h2 ?? a, 3); put(b.h1 ?? b, 3); put(b, 3); } else put(b, 1);
   };
-  figure(nodes);
+  figure(nodes, !open);
   for (const r of rings) if (r.length >= 3) figure(r);
   return `<prstGeom><mergedShape vertexSet="false"><pathPoints>${pts.join('')}</pathPoints><pathTypes>${btoa(String.fromCharCode(...types))}</pathTypes></mergedShape></prstGeom>`;
 }
@@ -1063,7 +1067,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
       // Everything else keeps its outline as a freeform shape: holes (the
       // eyes and mouth of a smiley) go in as more outlines in the same path.
       const shape = outlineShape(p);
-      if (shape) { tag = 'mergedShape'; geom = mergedGeom(shape.nodes, b.w, b.h, shape.rings); extra = ' mergeAction="exclude" fromFreeformImport="true"'; }
+      if (shape) { tag = 'mergedShape'; geom = mergedGeom(shape.nodes, b.w, b.h, shape.rings, !!p.openPath); extra = ' mergeAction="exclude" fromFreeformImport="true"'; }
       else warn(ctx, `shape "${kind}" has no Storyline form and was saved as a rectangle`);
     }
     fill = p.noFill || p.fill === 'transparent' ? null : hex6(p.fill as string, 'FFFFFF');

@@ -58,8 +58,12 @@ export interface StoryImportResult {
 const kids = (el: Element | null | undefined, tag?: string): Element[] =>
   el ? Array.from(el.children).filter((c) => !tag || c.localName === tag) : [];
 const kid = (el: Element | null | undefined, tag: string): Element | undefined => kids(el, tag)[0];
+// A missing or empty attribute gives the fallback (Number(null) is 0, which
+// used to hide every fallback but 0).
 const num = (el: Element | null | undefined, attr: string, fallback = 0): number => {
-  const v = Number(el?.getAttribute(attr));
+  const raw = el?.getAttribute(attr);
+  if (raw == null || raw.trim() === '') return fallback;
+  const v = Number(raw);
   return Number.isFinite(v) ? v : fallback;
 };
 function parseXml(text: string): Document {
@@ -215,8 +219,11 @@ function paintOf(shape: Element, theme: Theme): Paint {
   const line = kid(bG, 'solidLine') ?? kid(bG, 'gradLine');
   if (line && !kid(bG, 'noLine')) {
     out.border = colorOf(kid(line, 'clr'), theme) ?? colorOf(kid(kids(kid(line, 'stops'), 'stop')[0], 'clr'), theme);
-    const w = num(kid(bG, 'lineStyle'), 'w', 0);
-    out.borderWidth = out.border ? Math.max(1, Math.round((w || 0.75) * PT_TO_PX)) : 0;
+    // Storyline's player draws the line w x scale slide pixels wide (a
+    // client course's w 5 and w 11 lines published at 5 and 11 px).
+    const ls = kid(bG, 'lineStyle');
+    const w = num(ls, 'w', 0) * num(ls, 'scale', 1);
+    out.borderWidth = out.border ? Math.max(1, Math.round(w || 1)) : 0;
   }
   return out;
 }
@@ -557,12 +564,57 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // - callouts: <v x y> is the tail tip as a fraction of the size, measured
 //   from the centre. A tip inside the body hides the tail entirely, so the
 //   shape draws as its plain body.
-function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
+function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
+  // Shapes Midline has no preset for, drawn from the settings Storyline keeps
+  // in <prstGeom>. Multiply, equal, half frame and the hexagon were matched
+  // against the outlines in Storyline's published output.
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  if (tag === 'multiply' && size && size.w > 0 && size.h > 0) {
+    // A square X at 45 degrees, centered and sized from the shorter side
+    // (published: arm 0.7 x cy of that side thick, reaching 0.35 of it
+    // from the center along each diagonal).
+    const ss = Math.min(size.w, size.h), t = 0.7 * num(geom, 'cy', 0.3) * ss, L = 0.35 * ss;
+    const a = L / Math.SQRT2, b = t / (2 * Math.SQRT2), e = t / Math.SQRT2;
+    const u: Array<[number, number]> = [[a - b, -a - b], [0, -e], [-(a - b), -a - b], [-a - b, -(a - b)], [-e, 0], [-a - b, a - b], [-(a - b), a + b], [0, e], [a - b, a + b], [a + b, a - b], [e, 0], [a + b, -(a - b)]];
+    return { nodes: u.map(([x, y]) => ({ x: r(((size.w / 2 + x) / size.w) * 100), y: r(((size.h / 2 + y) / size.h) * 100) })) };
+  }
+  if (tag === 'equal') {
+    // Two bars, centered: each is half of equalH tall and spaceH apart (both
+    // fractions of the height), spanning 14.5% to 85.5% of the width.
+    const bar = num(geom, 'equalH', 0.5) / 2, gap = num(geom, 'spaceH', 0.125);
+    const top = Math.max(0, (1 - 2 * bar - gap) / 2);
+    const rect = (y0: number, y1: number) => [{ x: 14.5, y: r(y0 * 100) }, { x: 85.5, y: r(y0 * 100) }, { x: 85.5, y: r(y1 * 100) }, { x: 14.5, y: r(y1 * 100) }];
+    return { nodes: rect(top, top + bar), rings: [rect(top + bar + gap, Math.min(1, top + 2 * bar + gap))] };
+  }
+  if (tag === 'halfFrame' && size && size.w > 0 && size.h > 0) {
+    // An L, as PowerPoint draws it: the top leg is cy and the left leg cx
+    // times the shorter side thick, and both open ends are cut along the
+    // box's diagonal.
+    const ss = Math.min(size.w, size.h);
+    const x1 = Math.min(size.w, num(geom, 'cx', 0.33) * ss), y1 = Math.min(size.h, num(geom, 'cy', 0.33) * ss);
+    const x2 = size.w - (y1 * size.w) / size.h, y2 = size.h - (x1 * size.h) / size.w;
+    const px = (x: number) => r((x / size.w) * 100), py = (y: number) => r((y / size.h) * 100);
+    return { nodes: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: px(x2), y: py(y1) }, { x: px(x1), y: py(y1) }, { x: px(x1), y: py(y2) }, { x: 0, y: 100 }] };
+  }
+  if (tag === 'polygon') {
+    const n = Math.round(num(geom, 'sides', 6));
+    if (n === 6 && size && size.w > 0 && size.h > 0) {
+      // A hexagon with flat top and bottom; its slanted sides start offset
+      // times the height in from each end (offset 0.25 on 232 x 167
+      // published 41.75).
+      const o = Math.min(50, ((num(geom, 'offset', 0.25) * size.h) / size.w) * 100);
+      return { nodes: [{ x: 0, y: 50 }, { x: r(o), y: 0 }, { x: r(100 - o), y: 0 }, { x: 100, y: 50 }, { x: r(100 - o), y: 100 }, { x: r(o), y: 100 }] };
+    }
+    const kind = ({ 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon', 10: 'decagon', 12: 'dodecagon' } as Record<number, ShapeKind>)[n];
+    if (kind) return { kind };
+    if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
+  }
+  if (tag === 'cloudCallout') return { kind: 'cloud', note: 'a cloud callout came in as a cloud without its tail' };
   if (tag === 'pentagonArrow' && size && size.w > 0 && size.h > 0) {
-    // Storyline's Pentagon arrow (PowerPoint's homePlate): the point is half
-    // the shorter side deep, as its default.
-    const tip = Math.min(100, (Math.min(size.w, size.h) * 0.5 / size.w) * 100);
+    // Storyline's Pentagon arrow: the point is cx times the height deep
+    // (cx 0.25 on a 246 x 121 shape published a 30.25 deep point).
+    const tip = Math.min(100, ((num(geom, 'cx', 0.5) * size.h) / size.w) * 100);
     return { nodes: [{ x: 0, y: 0 }, { x: 100 - tip, y: 0 }, { x: 100, y: 50 }, { x: 100 - tip, y: 100 }, { x: 0, y: 100 }] };
   }
   if ((tag === 'roundSameSideCorner' || tag === 'roundSameCorner') && size && size.w > 0 && size.h > 0) {
@@ -585,6 +637,12 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     let types: number[] = [];
     try { types = Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { types = []; }
     if (pts.length < 2 || types.length !== pts.length) return null;
+    // One open figure of straight segments (no point closes it): an open
+    // line, as Midline saves one.
+    if (types[0] === 0 && types.slice(1).every((t) => t === 1)) {
+      const b = boundsOf(pts.map((q) => ({ x: q.x, y: q.y })));
+      return { kind: 'rectangle', nodes: normalizeNodes(pts.map((q) => ({ x: q.x, y: q.y })), b), open: true };
+    }
     let d = '';
     for (let i = 0; i < pts.length; i++) {
       const t = types[i] & 0x07;
@@ -612,7 +670,7 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
   if (tag === 'star' && geom) {
     return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
   }
-  const callout = ({ roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
+  const callout = ({ origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
   if (callout) {
     const v = geom ? kid(geom, 'v') : null;
     // The tip, as a fraction of the body's width and height from its top
@@ -630,15 +688,17 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
 // A freeform drawn in Storyline: <pts> holds its outline as points from 0
 // to 1 across its box, straight segments only (all 2,098 freeforms in
 // Nathan's files). A closed outline (last point back on the first) becomes a
-// custom shape; an open line stays a placeholder, since a custom shape is
-// always closed.
-function freeformNodes(tag: string, shape: Element): PathNode[] | null {
+// custom shape; an open one (49 in his files, none filled) becomes an open
+// line through the same points.
+function freeformNodes(tag: string, shape: Element): { nodes: PathNode[]; open: boolean } | null {
   if (tag !== 'freeForm') return null;
   const pts = kids(kid(shape, 'pts'), 'pt').map((pt) => ({ x: Number(pt.getAttribute('x')), y: Number(pt.getAttribute('y')) }));
-  if (pts.length < 4 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
+  if (pts.length < 2 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
   const first = pts[0], last = pts[pts.length - 1];
-  if (Math.abs(first.x - last.x) > 1e-6 || Math.abs(first.y - last.y) > 1e-6) return null;
-  return pts.slice(0, -1).map((p) => ({ x: Math.round(p.x * 100000) / 1000, y: Math.round(p.y * 100000) / 1000 }));
+  const closed = Math.abs(first.x - last.x) <= 1e-6 && Math.abs(first.y - last.y) <= 1e-6;
+  if (closed && pts.length < 4) return null;
+  const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ x: Math.round(p.x * 100000) / 1000, y: Math.round(p.y * 100000) / 1000 }));
+  return { nodes, open: !closed };
 }
 
 const SHAPE_TAGS: Record<string, string> = {
@@ -647,7 +707,7 @@ const SHAPE_TAGS: Record<string, string> = {
   upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid',
   heart: 'heart', cloud: 'cloud', plus: 'plus',
   // Storyline's own element names for shapes Midline has (seen in client courses).
-  smileyFace: 'smiley', rightTriangle: 'rtTriangle', moon: 'moon', stripedRightArrow: 'stripedRightArrow', notchedRightArrow: 'notchedRightArrow',
+  smileyFace: 'smiley', rightTriangle: 'rtTriangle', moon: 'moon', cloudCallout: 'cloud', stripedRightArrow: 'stripedRightArrow', notchedRightArrow: 'notchedRightArrow',
   // Corner variants with no exact match land as their nearest shape.
   snipSingleCorner: 'rect', snipSameSideCorner: 'rect', snipDiagonalCorner: 'rect',
   roundSingleCorner: 'roundRect', roundSameSideCorner: 'roundRect', roundDiagonalCorner: 'roundRect',
@@ -1235,9 +1295,10 @@ async function importShapes(
       const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
       const isBox = tag === 'textBox';
       const free = freeformNodes(tag, shape);
-      const geo = free ? { nodes: free } : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const geo = free ? { nodes: free.nodes } : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
-      const visible = (paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
+      const open = !!free?.open || !!geo?.open;
+      const visible = (!open && paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
       if (!isBox && !SHAPE_TAGS[tag] && !geo) ctx.note(slideName, `shape type "${tag}" imported as a rectangle`);
       if (geo?.note) ctx.note(slideName, geo.note);
       if (paint.fillImageG) {
@@ -1251,7 +1312,8 @@ async function importShapes(
           id: uid('blk'), type: 'shape', ...box, ...(geo?.calloutBody ? { h: Math.round(box.h / 0.7) } : {}), ...common,
           props: {
             kind, fill: paint.fill && paint.fill !== 'transparent' ? paint.fill : '#ffffff',
-            ...(paint.fill === 'transparent' || !paint.fill ? { noFill: true } : {}),
+            ...(paint.fill === 'transparent' || !paint.fill || open ? { noFill: true } : {}),
+            ...(open ? { openPath: true } : {}),
             borderColor: paint.border ?? 'transparent', borderWidth: paint.borderWidth, cornerRadius: radius,
             ...(geo?.nodes ? { nodes: geo.nodes } : {}), ...(geo?.rings ? { rings: geo.rings } : {}), ...(geo?.tail ? { tail: geo.tail } : {})
           }

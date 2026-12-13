@@ -186,6 +186,7 @@ export interface ShapeProps {
   tail?: { x: number; y: number };
   kind: ShapeKind;
   fill: string;
+  openPath?: boolean;  // `nodes` are an open line (Storyline's open freeform): no closing segment, no fill
   noFill?: boolean;    // render with no fill (transparent) while keeping `fill`
   borderColor: string;
   borderWidth: number; // 0 = no border

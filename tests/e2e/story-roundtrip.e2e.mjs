@@ -67,6 +67,11 @@ const project = {
         shape('b-shadow', 'Shadowed', 740, 150, 120, 60, {}, { shadow: { color: '#AA5533', opacity: 0.5, blur: 4, distance: 6, angle: 45 } }),
         shape('b-rbubble', 'Square bubble', 880, 20, 120, 80, { kind: 'calloutRectangle', tail: { x: 20, y: 120 }, fill: '#FFFFFF' }),
         shape('b-smile', 'Smiley', 880, 150, 80, 80, { kind: 'smileyFace', fill: '#FFCC00' }),
+        shape('b-xsign', 'X sign', 900, 300, 319, 138, {}),
+        shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
+        shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
+        shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
+        shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -225,10 +230,19 @@ const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*
 // closed triangle in <pts> (points 0 to 1), the way Storyline draws one.
 const withFree = withKey.replace(/<rect (g="[^"]+"[^>]*name="Shadowed"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="1" /><pt x="1" y="1" /><pt x="0.5" y="0" /><pt x="0" y="1" /></pts></freeForm>`);
 check('the test file now has a freeform', withFree.includes('<freeForm ') && withFree !== withKey);
+// Storyline presets Midline draws as outlines, with the settings and box
+// (319 x 138) of a test file published from Storyline.
+const asPreset = (xml, name, tag, geom) => xml.replace(new RegExp(`<rect (g="[^"]+"[^>]*name="${name}"[^>]*>)([\\s\\S]*?)<\\/rect>`), (_, head, body) => `<${tag} ${head}<prstGeom>${geom}</prstGeom>${body}</${tag}>`);
+const withShapes0 = asPreset(asPreset(asPreset(withFree, 'X sign', 'multiply', '<multiply vertexSet="false" cy="0.3" />'), 'Equals', 'equal', '<equal vertexSet="false" equalH="0.5" spaceH="0.125" />'), 'Half frame', 'halfFrame', '<halfFrame vertexSet="false" cx="0.34" cy="0.34" />');
+// An open Storyline freeform: three points, not back on the first.
+const withShapes = withShapes0.replace(/<rect (g="[^"]+"[^>]*name="Pen line"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="0.5" /><pt x="0.5" y="0" /><pt x="1" y="1" /></pts></freeForm>`);
+check('a 3 px outline is saved 3 wide at scale 1, as Storyline draws it', /name="Zigzag"[\s\S]*?<lineStyle w="3" scale="1" [^>]*><arrow scale="1">/.test(withShapes0));
+check('an open line is saved as a figure Storyline leaves open', (() => { const m = /name="Zigzag"[\s\S]*?<pathTypes>([^<]+)<\/pathTypes>/.exec(withShapes0); return !!m && [...atob(m[1])].map((c) => c.charCodeAt(0)).join(',') === '0,1,1'; })());
+check('the test file now has multiply, equal and half frame', ['<multiply g=', '<equal g=', '<halfFrame g='].every((t) => withShapes.includes(t)));
 check('the test hide trigger now names a layer that is not in the file', withKey.includes('actSubType="me"') && withKey.includes('hideG="0f0f0f0f-'));
 check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
-zip.file(slideFile, withFree);
+zip.file(slideFile, withShapes);
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -296,6 +310,23 @@ check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId
   eq('the conditions come back unchanged', conds.map((c) => [c.operator, c.value, c.value2, c.compareVariableId === amt ? 'Amount' : c.compareVariableId]), [['ne', 3, undefined, undefined], ['lte', 9, undefined, undefined], ['between', 2, 8, undefined], ['gte', undefined, undefined, 'Amount']]);
 }
 eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) => t.sourceBlockId === s.layers.find((l) => l.name === 'Popup')?.blocks.find((b) => b.name === 'Pop')?.id).flatMap((t) => t.actions).map((a) => [a.type, s.layers.find((l) => l.id === a.layerId)?.name]), [['hideLayer', 'Popup']]);
+{
+  // Every corner Storyline published for these shapes, in pixels.
+  const published = {
+    'X sign': [[183.41, 24.6], [159.5, 48.51], [135.59, 24.6], [115.1, 45.09], [139.01, 69], [115.1, 92.91], [135.59, 113.4], [159.5, 89.49], [183.41, 113.4], [203.9, 92.91], [179.99, 69], [203.9, 45.09]],
+    Equals: [[272.74, 25.88], [46.25, 25.88], [46.25, 60.38], [272.74, 60.38], [272.74, 112.13], [46.25, 112.13], [46.25, 77.63], [272.74, 77.63]],
+    'Half frame': [[46.92, 117.7], [46.92, 46.92], [210.54, 46.92], [319, 0], [0, 0], [0, 138]]
+  };
+  for (const [name, corners] of Object.entries(published)) {
+    const b = by(name);
+    const pts = [b?.props.nodes ?? [], ...(b?.props.rings ?? [])].flat().map((n) => [(n.x * b.w) / 100, (n.y * b.h) / 100]);
+    const worst = Math.max(...corners.map(([x, y]) => Math.min(...pts.map(([px, py]) => Math.hypot(px - x, py - y)))));
+    check(`a Storyline ${name.toLowerCase()} comes back with Storyline's corners (worst ${worst.toFixed(2)} px)`, pts.length === corners.length && worst < 0.1);
+  }
+}
+eq('the outline comes back 3 px wide', by('Zigzag')?.props.borderWidth, 3);
+eq('an open line comes back open, through the same points', [by('Zigzag')?.props.openPath, by('Zigzag')?.props.nodes?.map((n) => [Math.round(n.x), Math.round(n.y)])], [true, [[0, 100], [50, 0], [100, 100]]]);
+eq('an open Storyline freeform comes back as an open line', [by('Pen line')?.props.openPath, by('Pen line')?.props.noFill, by('Pen line')?.props.nodes], [true, true, [{ x: 0, y: 50 }, { x: 50, y: 0 }, { x: 100, y: 100 }]]);
 eq('a closed Storyline freeform comes back as its outline', by('Shadowed')?.props.nodes, [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 50, y: 0 }]);
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
