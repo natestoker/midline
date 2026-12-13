@@ -1,8 +1,11 @@
+import { SymbolBanner } from './SymbolBanner';
+import { openSymbol } from './symbolNav';
+import { isSymbolSlide } from '../engine/symbols';
 import { copySelectedStyle, pasteStyle } from './formatPainter';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { themeFontVars } from '../shared/fonts';
 import { Scaled } from '../shared/Scaled';
-import type { Block, ImageProps, Layer, ShapeProps } from '../schema/types';
+import type { Block, ImageProps, Layer, ShapeProps, SymbolProps } from '../schema/types';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { deleteHotspot } from '../blocks/model3d/edit';
@@ -127,6 +130,8 @@ export function BlockNode({
       onDoubleClick={
         locked
           ? () => useProjectStore.getState().select({ blockId: block.id, blockIds: [] })
+          : block.type === 'symbol'
+          ? () => openSymbol((block.props as SymbolProps).symbolId)
           : block.type === 'group'
           ? (e) => {
               // Drill into the group: select the top-most child under the
@@ -925,6 +930,7 @@ export function EditorCanvas() {
     // the pasteboard - which is exactly how the overlays ended up floating
     // over the slide before.
     <div className={`canvas-wrap${painting ? ' painting' : ''}`}>
+    {isSymbolSlide(slide) && <SymbolBanner />}
     <div
       className={`canvas-area ${dropActive ? 'drop-active' : ''}`}
       ref={containerRef}

@@ -36,6 +36,8 @@ import { MatchingProperties } from './matching/Properties';
 import { MatchingRuntime } from './matching/Runtime';
 import { CodeProperties } from './code/Properties';
 import { CodeRuntime } from './code/Runtime';
+import { SymbolCanvas, SymbolRuntime } from './symbol/Canvas';
+import { SymbolProperties } from './symbol/Properties';
 import { GroupCanvas } from './group/Canvas';
 import { GroupProperties } from './group/Properties';
 import { GroupRuntime } from './group/Runtime';
@@ -155,7 +157,8 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   marker: { type: 'marker', label: 'Marker', glyph: 'MK', Canvas: MarkerCanvas, Properties: MarkerProperties, Runtime: MarkerRuntime },
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
   scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime },
-  model3d: { type: 'model3d', label: '3D model', glyph: '3D', Canvas: Model3dCanvas, Properties: Model3dProperties, Runtime: Model3dRuntime }
+  model3d: { type: 'model3d', label: '3D model', glyph: '3D', Canvas: Model3dCanvas, Properties: Model3dProperties, Runtime: Model3dRuntime },
+  symbol: { type: 'symbol', label: 'Symbol copy', glyph: 'SYM', Canvas: SymbolCanvas, Properties: SymbolProperties, Runtime: SymbolRuntime }
 };
 
 export const BLOCK_TYPES = Object.keys(BLOCKS) as BlockType[];

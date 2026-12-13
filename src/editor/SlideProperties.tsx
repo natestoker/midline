@@ -1,3 +1,4 @@
+import { isSymbolSlide, symbolInstances } from '../engine/symbols';
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { useState } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
@@ -74,7 +75,12 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.name = v; })}
               />
             </Field>
-            {isFeedbackMaster(slide) ? (
+            {isSymbolSlide(slide) ? (
+              <p className="hint" data-master-note>
+                This is a symbol. Its base-layer objects, their states and their triggers show in every copy, and changing them here changes every copy. A copy can have its own words, position and size.
+                {' '}{(() => { const n = symbolInstances(project, slide.id).length; return n ? `${n} cop${n === 1 ? 'y' : 'ies'} placed.` : 'No copies placed yet: place one from Insert, Symbol.'; })()}
+              </p>
+            ) : isFeedbackMaster(slide) ? (
               <p className="hint" data-master-note>
                 This is a feedback master: the shared look of feedback layers. A layer that uses it shows these objects under its own. The text box named "Feedback text" only marks where each layer's words go and is not shown. "Hide layer: Base layer" on a button here closes whichever layer is showing it.
                 {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No layer uses it yet: pick it in a layer\'s options, or add feedback layers to a question.'; })()}
@@ -85,7 +91,7 @@ export function SlideProperties() {
                 {' '}{(() => { const n = masterUseCount(project, slide.id); return n ? `${n} slide${n === 1 ? ' uses' : 's use'} it.` : 'No slide uses it yet: open a slide and pick it under Master.'; })()}
               </p>
             ) : null}
-            {slide.master && masterUseCount(project, slide.id) > 0 && (
+            {slide.master && !isSymbolSlide(slide) && masterUseCount(project, slide.id) > 0 && (
               <div className="master-users" aria-label="Slides that use this master" role="group">
                 {realSlides(project).map((x, i) => masterUsers(project, slide.id).includes(x) && (
                   <button key={x.id} type="button" className="btn btn-ghost" title="Go to this slide"

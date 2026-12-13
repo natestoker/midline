@@ -76,6 +76,9 @@ interface UiStore {
   // A text box that was just added from Insert: its canvas opens it for typing.
   editNewTextId: string | null;
   setEditNewTextId: (id: string | null) => void;
+  // Where "Back to slide" goes after editing a symbol (editor/symbolNav.ts).
+  symbolReturn: { slideId: string; layerId: string; blockId: string | null } | null;
+  setSymbolReturn: (r: { slideId: string; layerId: string; blockId: string | null } | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.
@@ -229,6 +232,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setStoryImportReport: (r) => set({ storyImportReport: r }),
   editNewTextId: null,
   setEditNewTextId: (id) => set({ editNewTextId: id }),
+  symbolReturn: null,
+  setSymbolReturn: (r) => set({ symbolReturn: r }),
   toast: null,
   setToast: (t) => set({ toast: t }),
   timelinePopped: false,

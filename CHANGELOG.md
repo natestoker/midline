@@ -4542,3 +4542,15 @@ Storyline files, continued.
 - **Characters and web objects come in.** These were the last two Storyline objects that came in as orange placeholder boxes in the test files. A Storyline character is a picture of its pose, stored in the file as an ordinary picture, so it now comes in as that picture (10 in a demo course). A web object comes in as a Midline web object: an address as a web page, and a folder Storyline packed into the file as the same folder with all its files. A folder web object saved from Midline now opens back as the same web object.
 - **Sliders keep their hover and disabled looks, and a disabled slider stays put.** A Storyline slider's Hover and Disabled states come in as the slider's hover and disabled colors, and the hover color carries into Save as Storyline. A slider that is disabled, by a trigger or as its starting state, could still be dragged in Midline's player; it now can't be moved, as in Storyline (about 130 sliders in the test files start Disabled).
 
+# 0.2.147-alpha
+
+Symbols: build something once and reuse it across the course.
+
+- **Save as symbol.** Select a button, a picture, a group or several objects, and pick Save as symbol on the Arrange tab (or in Ctrl+K). They become a symbol, and a linked copy takes their place. Their click triggers, and state triggers that watch only them, go into the symbol with them. A trigger on the slide that named one of them now names the copy.
+- **Place copies anywhere.** Insert > Symbol (in Widgets) lists the course's symbols. Each copy can sit anywhere on any slide, layer or master, at its own size. The Slides panel has a Symbols list that says how many copies each symbol has.
+- **Edit once, every copy changes.** Double-click a copy, or click the symbol in the Symbols list, to open it on its own stage with the full editor: states, triggers and timing. A banner says how many copies will change, and Back returns to the slide. When the symbol grows or shrinks, every copy keeps its scale.
+- **Each copy is its own.** A copy has its own state, visibility and answers. A trigger in the symbol acts on the objects of the copy it's in. A copy can also have its own words: the inspector lists each text and button label in the symbol, and new words keep the symbol's text style. "Use the symbol's words" puts them back.
+- **Detach** turns a copy into plain objects that later changes don't reach, with its triggers moved onto the slide. Deleting a symbol detaches all its copies, so nothing on the slides is lost.
+- Only a symbol's base layer is part of it; triggers that show its other layers are left out. A symbol can hold copies of other symbols, and one that contains itself stops instead of looping.
+- Preview, the published course, the checks, Test course and Save as Storyline see each copy as a plain group of objects, the same way slide masters are folded into slides. Storyline has no symbols, so a saved file has the objects of each copy, with its own words. Not yet opened in Storyline: "Symbols - two copies.story" is waiting on that test.
+- To make room on the Insert tab at 1280 px, Score moved into the Results menu (Results, Score or value).

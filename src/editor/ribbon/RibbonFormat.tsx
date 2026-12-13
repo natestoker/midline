@@ -1,3 +1,5 @@
+import { isSymbolSlide } from '../../engine/symbols';
+import { saveSelectionAsSymbol } from '../symbolNav';
 import { RibbonEmpty } from './RibbonEmpty';
 import { useEffect, useRef, useState } from 'react';
 import { MERGE_OPS } from '../mergeShapes';
@@ -267,10 +269,12 @@ function GroupControls() {
   const selBlocks = all.filter((b) => ids.includes(b.id));
   const anyGrouped = selBlocks.some((b) => b.groupId);
   const canGroup = ids.length >= 2;
+  const here = project.slides.find((s) => s.id === selection.slideId);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <button className="btn" onClick={groupBlocks} disabled={!canGroup}>Group</button>
       <button className="btn" onClick={ungroupBlocks} disabled={!anyGrouped}>Ungroup</button>
+      <button className="btn" onClick={saveSelectionAsSymbol} disabled={!ids.length || isSymbolSlide(here)} title="Reuse these objects anywhere: change the symbol and every copy changes">Save as symbol</button>
     </div>
   );
 }

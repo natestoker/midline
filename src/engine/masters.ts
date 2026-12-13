@@ -1,4 +1,5 @@
 import type { Block, Layer, Project, Slide } from '../schema/types';
+import { resolveSymbols } from './symbols';
 
 // Slide masters.
 //
@@ -20,8 +21,9 @@ export function realSlides(project: Project): Slide[] {
   return project.slides.some((s) => s.master) ? project.slides.filter((s) => !s.master) : project.slides;
 }
 
+// Slide and feedback masters (symbols are masters too, listed on their own).
 export function masterSlides(project: Project): Slide[] {
-  return project.slides.filter((s) => s.master);
+  return project.slides.filter((s) => s.master && s.masterKind !== 'symbol');
 }
 
 // Feedback masters.
@@ -40,7 +42,7 @@ export function isFeedbackMaster(slide: Slide | undefined): boolean {
 }
 
 export function slideMasters(project: Project): Slide[] {
-  return project.slides.filter((s) => s.master && s.masterKind !== 'feedback');
+  return project.slides.filter((s) => s.master && !s.masterKind);
 }
 
 export function feedbackMasters(project: Project): Slide[] {
@@ -68,7 +70,7 @@ export function feedbackSlot(master: Slide): Block | undefined {
 export function masterOf(project: Project, slide: Slide | undefined): Slide | undefined {
   if (!slide || slide.master || !slide.masterId) return undefined;
   const m = project.slides.find((s) => s.id === slide.masterId);
-  return m?.master && m.masterKind !== 'feedback' ? m : undefined;
+  return m?.master && !m.masterKind ? m : undefined;
 }
 
 // The slides that use a master: as their slide master, or on a layer.
@@ -219,7 +221,10 @@ const resolved = new WeakMap<Project, Project>();
 
 // The course as it plays: masters folded into the slides that use them and
 // removed from the slide list. A project without masters comes back as is.
-export function resolveMasters(project: Project): Project {
+export function resolveMasters(authored: Project): Project {
+  // Symbol copies become plain objects first, so a copy on a master is
+  // folded into each slide like the master's other objects.
+  const project = resolveSymbols(authored);
   if (!project.slides.some((s) => s.master || s.masterId || s.layers.some((l) => l.masterId))) return project;
   const hit = resolved.get(project);
   if (hit) return hit;

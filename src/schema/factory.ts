@@ -101,6 +101,7 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   textEntry: { w: 360, h: 56 },
   code: { w: 480, h: 320 },
   group: { w: 400, h: 400 },
+  symbol: { w: 200, h: 100 },
   fillBlank: { w: 480, h: 200 },
   progress: { w: 360, h: 48 },
   timer: { w: 200, h: 80 },
@@ -164,6 +165,8 @@ export function defaultProps(type: BlockType): BlockProps {
         css: '.demo { font: 600 20px system-ui; color: #1fa871; }',
         js: "// forge and gsap are in scope.\n// forge.setVariable('name', value); forge.getVariable('name');\n// forge.complete(); forge.onVariableChange(function (name, value) {});\ngsap.from(root.querySelector('.demo'), { y: 24, opacity: 0, duration: 0.6, ease: 'power2.out' });"
       };
+    case 'symbol':
+      return { symbolId: '', baseW: 200, baseH: 100 };
     case 'group':
       return { blocks: [] };
     case 'multipleChoice': {
