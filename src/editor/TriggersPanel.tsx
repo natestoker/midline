@@ -165,6 +165,7 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
   onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },
   onRightClick: { label: 'is right-clicked', short: 'right-clicked', icon: 'mouse-pointer-2', scope: 'block' },
+  onClickOutside: { label: 'has a click outside it', short: 'clicked outside', icon: 'mouse-pointer-click', scope: 'block' },
   onDragOver: { label: 'is dragged over', short: 'dragged over', icon: 'move', scope: 'block' },
   onDropOn: { label: 'is dropped on', short: 'dropped on', icon: 'move', scope: 'block' },
   onIntersect: { label: 'starts to overlap', short: 'overlaps', icon: 'copy', scope: 'block' },
@@ -251,6 +252,8 @@ const ACTIONS: Record<ActionType, ActionDef> = {
 const ACTION_ORDER = Object.keys(ACTIONS) as ActionType[];
 
 const MATH_OPS: { value: VariableMathOp; label: string }[] = [
+  { value: 'add', label: 'Add' },
+  { value: 'subtract', label: 'Subtract' },
   { value: 'multiply', label: 'Multiply by' },
   { value: 'divide', label: 'Divide by' },
   { value: 'modulus', label: 'Remainder after dividing by' },
@@ -547,10 +550,13 @@ export function TriggersPanel() {
       case 'math': {
         const m = a as Extract<Action, { type: 'mathVariable' }>;
         const from = variables.find((x) => x.id === m.fromVariableId);
+        const by = m.fromVariableId ? (from ? variableLabel(project, from) : 'deleted variable') : String(m.value ?? 0);
         switch (m.op) {
-          case 'multiply': return { text: `times ${m.value ?? 0}` };
-          case 'divide': return { text: `divided by ${m.value ?? 0}` };
-          case 'modulus': return { text: `remainder after dividing by ${m.value ?? 0}` };
+          case 'add': return { text: `plus ${by}`, deleted: !!m.fromVariableId && !from };
+          case 'subtract': return { text: `minus ${by}`, deleted: !!m.fromVariableId && !from };
+          case 'multiply': return { text: `times ${by}`, deleted: !!m.fromVariableId && !from };
+          case 'divide': return { text: `divided by ${by}`, deleted: !!m.fromVariableId && !from };
+          case 'modulus': return { text: `remainder after dividing by ${by}`, deleted: !!m.fromVariableId && !from };
           case 'random': return { text: `random ${m.value ?? 0} to ${m.max ?? m.value ?? 0}` };
           case 'toggle': return { text: 'toggle true/false' };
           case 'copy': return from ? { text: `= ${variableLabel(project, from)}` } : { text: m.fromVariableId ? 'deleted variable' : 'choose variable…', empty: !m.fromVariableId, deleted: !!m.fromVariableId };
@@ -1001,12 +1007,18 @@ export function TriggersPanel() {
               <div className="tp-form">
                 <select className="input" aria-label="Operation" value={m.op} onChange={(e) => {
                   const op = e.target.value as VariableMathOp;
-                  setAction(t.id, ai, op === 'random' ? { op, value: 1, max: 10 } : op === 'copy' ? { op, fromVariableId: others[0]?.id ?? '' } : { op });
+                  setAction(t.id, ai, op === 'random' ? { op, value: 1, max: 10, fromVariableId: undefined } : op === 'copy' ? { op, fromVariableId: others[0]?.id ?? '' } : op === 'toggle' ? { op, fromVariableId: undefined } : { op, fromVariableId: m.op === 'copy' ? undefined : m.fromVariableId });
                 }}>
                   {ops.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-                {(m.op === 'multiply' || m.op === 'divide' || m.op === 'modulus') && (
-                  <input className="input" type="number" aria-label="By" value={Number(m.value ?? 0)} onChange={(e) => setAction(t.id, ai, { value: Number(e.target.value) || 0 }, false)} />
+                {(m.op === 'add' || m.op === 'subtract' || m.op === 'multiply' || m.op === 'divide' || m.op === 'modulus') && (
+                  <>
+                    <select className="input" aria-label="By what" value={m.fromVariableId ?? ''} onChange={(e) => setAction(t.id, ai, { fromVariableId: e.target.value || undefined })}>
+                      <option value="">a number</option>
+                      {others.filter((v) => v.type === 'number').map((v) => <option key={v.id} value={v.id}>{variableLabel(project, v)}</option>)}
+                    </select>
+                    {!m.fromVariableId && <input className="input" type="number" aria-label="By" value={Number(m.value ?? 0)} onChange={(e) => setAction(t.id, ai, { value: Number(e.target.value) || 0 }, false)} />}
+                  </>
                 )}
                 {m.op === 'random' && (
                   <>

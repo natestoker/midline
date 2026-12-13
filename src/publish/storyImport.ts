@@ -1627,6 +1627,13 @@ function convertTrigger(
       else if (field && data.parentElement?.localName === 'textEntryTrig') { (field.props as { variableId?: string }).variableId = v.id; actions = []; }
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
       // Storyline writes Subtract as "minus" (seen in a client course); "sub" kept too.
+      // Add, subtract, multiply or divide by another variable: useVar with
+      // the other variable in var1G (seen in client game courses).
+      else if (v.type === 'number' && ['add', 'sub', 'minus', 'mult', 'div'].includes(op) && other?.getAttribute('useVar') === 'true') {
+        const from = ctx.varByG.get(other.getAttribute('var1G') ?? '');
+        const mop = op === 'add' ? 'add' : op === 'mult' ? 'multiply' : op === 'div' ? 'divide' : 'subtract';
+        actions = from ? [{ type: 'mathVariable', variableId: v.id, op: mop, fromVariableId: from.id }] : unsupported(`it changes ${v.name} by a variable that was not found`);
+      }
       else if (v.type === 'number' && (op === 'add' || op === 'sub' || op === 'minus') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'add' ? 1 : -1) }];
       else if (v.type === 'number' && (op === 'mult' || op === 'div') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'mathVariable', variableId: v.id, op: op === 'mult' ? 'multiply' : 'divide', value: num(other, 'dblVal') }];
       else if (v.type === 'boolean' && (op === 'not' || op === 'tog')) actions = [{ type: 'mathVariable', variableId: v.id, op: 'toggle' }];
@@ -1826,7 +1833,14 @@ function convertTrigger(
     }
     case 'OnMouseOver': case 'OnHover': case 'OnMouseHover': return perSource('onHover', ownerBlocks);
     case 'OnDoubleClick': return perSource('onDoubleClick', ownerBlocks);
+    case 'OnRightClick': return perSource('onRightClick', ownerBlocks);
     case 'OnLostFocus': case 'OnLoseFocus': return perSource('onLoseFocus', ownerBlocks);
+    // "When the user clicks outside" an object: the trigger sits on the slide
+    // or layer and names the object in clickLst.
+    case 'OnClicksOutSide': {
+      const ids = kids(kid(data, 'clickLst'), 'g').flatMap((c) => targets(c.textContent));
+      return ids.length ? perSource('onClickOutside', ids) : [];
+    }
     case 'OnMediaComplete': return perSource('onMediaEnd', ownerBlocks);
     case 'OnDrop': case 'OnDragOver': {
       // The owner is the dragged object; shape > dropLst names the targets.

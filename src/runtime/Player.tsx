@@ -427,10 +427,24 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-block-id]')?.getAttribute('data-block-id');
       if (to !== id) runtime.blockLostFocus(id);
     };
+    // "Clicks outside": every block the click landed in, caught on the way
+    // down so it runs before the click's own triggers.
+    const onClickAny = (e: MouseEvent) => {
+      const ids: string[] = [];
+      for (let el = (e.target as HTMLElement | null)?.closest?.('[data-block-id]') as HTMLElement | null; el; el = el.parentElement?.closest?.('[data-block-id]') as HTMLElement | null) {
+        const id = el.getAttribute('data-block-id'); if (id) ids.push(id);
+      }
+      // Where on the slide, for objects that let clicks through (no
+      // triggers of their own). Keyboard clicks (detail 0) have no point.
+      const r = stage.getBoundingClientRect();
+      const sc = r.width / (slide.width || 1);
+      runtime.clickedOnSlide(ids, e.detail && !stage.classList.contains('reflow') && sc ? { x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc } : undefined);
+    };
     stage.addEventListener('ended', onEnded, true);
     stage.addEventListener('focusout', onFocusOut);
-    return () => { stage.removeEventListener('ended', onEnded, true); stage.removeEventListener('focusout', onFocusOut); };
-  }, [runtime, slide.id]);
+    stage.addEventListener('click', onClickAny, true);
+    return () => { stage.removeEventListener('ended', onEnded, true); stage.removeEventListener('focusout', onFocusOut); stage.removeEventListener('click', onClickAny, true); };
+  }, [runtime, slide.id, slide.width]);
   const [playing, setPlaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [downId, setDownId] = useState<string | null>(null);

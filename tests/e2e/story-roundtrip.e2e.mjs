@@ -53,6 +53,10 @@ const project = {
       { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
       { id: 't11', event: 'onClick', sourceBlockId: 'b-leaf', conditions: [], actions: [{ type: 'openUrl', url: 'https://example.com/plan.pdf' }] },
       { id: 't14', event: 'onLoseFocus', sourceBlockId: 'b-name', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-shown', op: 'copy', fromVariableId: 'v-typed' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't16', event: 'onClickOutside', sourceBlockId: 'b-pop', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't17', event: 'onClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'add', fromVariableId: 'v-amt' }, { type: 'mathVariable', variableId: 'v-n', op: 'subtract', fromVariableId: 'v-amt' }, { type: 'mathVariable', variableId: 'v-n', op: 'multiply', fromVariableId: 'v-amt' }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', fromVariableId: 'v-amt' }, { type: 'mathVariable', variableId: 'v-n', op: 'add', value: 5 }] },
+      { id: 't18', event: 'onDoubleClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't19', event: 'onRightClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't15', event: 'onClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'sendEmail', to: 'team@example.com' }, { type: 'sendEmail', to: 'help@example.com', subject: 'A question & more', body: 'Hi there' }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
@@ -77,6 +81,7 @@ const project = {
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
         shape('b-mail', 'Mailer', 360, 600, 120, 40, {}),
+        shape('b-math', 'Mather', 500, 600, 120, 40, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -215,6 +220,8 @@ check('the text field keeps its fill, no line, font, colour and margins', field.
   const shownG = /<var g="([^"]+)"[^>]*name="Shown"/.exec(st)?.[1];
   const field = /<textEntry [^>]*name="NameField"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
   check('the field\'s lose-focus trigger is saved after its built-in one', /<\/textEntryTrig><trig [^>]*><data enabled="true" event="OnLostFocus"/.test(field), field.slice(0, 200));
+  check('clicks outside is saved on the object\'s layer, naming the object in clickLst', /<sldLayer [^>]*>[\s\S]*event="OnClicksOutSide"[^>]*>[\s\S]*?<clickLst><g>[0-9a-f-]{36}<\/g><\/clickLst>/.test(xml), (xml.match(/event="OnClicksOutSide"/g) || []).length);
+  check('math by another variable is Storyline\'s own form', ['add', 'minus', 'mult', 'div'].every((op) => new RegExp(`var1G="[0-9a-f-]{36}" op="${op}" varVal1="" useVar="true"`).test(xml)) && /op="add" varVal1="" useVar="false" dblVal="5"/.test(xml), '');
   check('send email is Storyline\'s own action: a plain address, or a mailto link with its subject and body', xml.includes('action="sendEmail"') && xml.includes('email="team@example.com"') && xml.includes('email="mailto:help@example.com?subject=A%20question%20%26%20more&amp;body=Hi%20there"'), (xml.match(/email="[^"]+"/g) || []).join(' '));
   check('copying a variable is saved as Storyline\'s own assignment', !!typedG && !!shownG && field.includes(`varG="${shownG}" var1G="${typedG}" op="ass" varVal1="" useVar="true"`), field.slice(field.indexOf('</textEntryTrig>'), field.indexOf('</textEntryTrig>') + 900));
 }
@@ -280,6 +287,12 @@ const blocks = s.layers[0].blocks;
 const by = (name) => blocks.find((b) => b.name === name);
 {
   const vn = (id) => back.variables.find((v) => v.id === id)?.name;
+  const outside = s.triggers.filter((t) => t.event === 'onClickOutside');
+  const pop = s.layers.flatMap((l) => l.blocks).find((b) => b.name === 'Pop');
+  eq('clicks outside comes back on the pop-up', outside.map((t) => [t.sourceBlockId === pop?.id, t.actions[0]?.type]), [[true, 'setVariable']]);
+  const maths = s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Mather')?.id).flatMap((t) => t.actions);
+  eq('math by a variable comes back', maths.map((a) => a.type === 'mathVariable' ? [a.op, !!a.fromVariableId] : [a.type, a.delta]), [['add', true], ['subtract', true], ['multiply', true], ['divide', true], ['adjustVariable', 5]]);
+  eq('double-click and right-click come back', s.triggers.filter((t) => t.sourceBlockId === by('Mather')?.id && t.event !== 'onClick').map((t) => t.event).sort(), ['onDoubleClick', 'onRightClick']);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   const sl = by('Slide me');
@@ -345,7 +358,7 @@ check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId
   const amt = back.variables.find((v) => v.name === 'Amount')?.id;
   eq('the conditions come back unchanged', conds.map((c) => [c.operator, c.value, c.value2, c.compareVariableId === amt ? 'Amount' : c.compareVariableId]), [['ne', 3, undefined, undefined], ['lte', 9, undefined, undefined], ['between', 2, 8, undefined], ['gte', undefined, undefined, 'Amount']]);
 }
-eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) => t.sourceBlockId === s.layers.find((l) => l.name === 'Popup')?.blocks.find((b) => b.name === 'Pop')?.id).flatMap((t) => t.actions).map((a) => [a.type, s.layers.find((l) => l.id === a.layerId)?.name]), [['hideLayer', 'Popup']]);
+eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === s.layers.find((l) => l.name === 'Popup')?.blocks.find((b) => b.name === 'Pop')?.id).flatMap((t) => t.actions).map((a) => [a.type, s.layers.find((l) => l.id === a.layerId)?.name]), [['hideLayer', 'Popup']]);
 {
   // Every corner Storyline published for these shapes, in pixels.
   const published = {

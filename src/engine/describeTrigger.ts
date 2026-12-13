@@ -141,10 +141,13 @@ export function describeAction(a: Action, slide: Slide, project: Project): strin
       case 'resetVariable': return `reset ${varName(a.variableId)}`;
       case 'mathVariable': {
         const v = varName(a.variableId);
+        const by = a.fromVariableId ? varName(a.fromVariableId) : String(a.value ?? 0);
         switch (a.op) {
-          case 'multiply': return `multiply ${v} by ${a.value ?? 0}`;
-          case 'divide': return `divide ${v} by ${a.value ?? 0}`;
-          case 'modulus': return `set ${v} to the remainder after dividing it by ${a.value ?? 0}`;
+          case 'add': return `add ${by} to ${v}`;
+          case 'subtract': return `subtract ${by} from ${v}`;
+          case 'multiply': return `multiply ${v} by ${by}`;
+          case 'divide': return `divide ${v} by ${by}`;
+          case 'modulus': return `set ${v} to the remainder after dividing it by ${by}`;
           case 'random': return `set ${v} to a random whole number from ${a.value ?? 0} to ${a.max ?? a.value ?? 0}`;
           case 'toggle': return `switch ${v} between true and false`;
           case 'copy': return `set ${v} to the value of ${varName(a.fromVariableId)}`;
@@ -217,6 +220,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onMediaEnd': return `when ${src} finishes playing`;
       case 'onLoseFocus': return `when ${src} loses focus`;
       case 'onRightClick': return `when ${src} is right-clicked`;
+      case 'onClickOutside': return `when the learner clicks outside ${src}`;
       case 'onMouseLeaveSlide': return 'when the pointer leaves the slide';
       case 'onSwipe': return `when the learner swipes ${t.swipeDir ?? 'left'}`;
       case 'onTimelineTime': return `when the timeline reaches ${Number((t.time ?? 0).toFixed(2))}s`;

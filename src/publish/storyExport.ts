@@ -1187,14 +1187,14 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
   const shape = (t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""').replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1316,6 +1316,16 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       // Multiply and divide by a number: op="mult" and op="div", both opened
       // in Storyline from ladder files (2026-12-09). The other operations'
       // XML is not confirmed yet, so they travel as working JavaScript.
+      const SLOP: Partial<Record<string, string>> = { add: 'add', subtract: 'minus', multiply: 'mult', divide: 'div' };
+      const fromV = a.fromVariableId ? variable(a.fromVariableId) : undefined;
+      // Add, subtract, multiply or divide by another number variable:
+      // useVar with it in var1G, as in client game courses.
+      if (SLOP[a.op] && fromV && fromV.type === 'number' && v.type === 'number' && ctx.varG.get(fromV.id)) {
+        return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" var1G="${ctx.varG.get(fromV.id)}" op="${SLOP[a.op]}" varVal1="" useVar="true" dblVal="0" boolVal="True"` };
+      }
+      if ((a.op === 'add' || a.op === 'subtract') && !a.fromVariableId && v.type === 'number') {
+        return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" op="${a.op === 'add' ? 'add' : 'minus'}" varVal1="" useVar="false" dblVal="${n(Number(a.value ?? 0))}" boolVal="True"` };
+      }
       if ((a.op === 'multiply' || a.op === 'divide') && !a.fromVariableId && v.type === 'number' && (a.op === 'multiply' || Number(a.value ?? 0) !== 0)) {
         return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" op="${a.op === 'multiply' ? 'mult' : 'div'}" varVal1="" useVar="false" dblVal="${n(Number(a.value ?? 0))}" boolVal="True"` };
       }
@@ -1327,12 +1337,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (a.op === 'copy' && from && ctx.varG.get(from.id) && from.type === v.type) {
         return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" var1G="${ctx.varG.get(from.id)}" op="ass" varVal1="" useVar="true" dblVal="0" boolVal="True"` };
       }
-      const by = Number(a.value ?? 0);
-      const expr = a.op === 'multiply' ? `${cur} * ${by}`
-        : a.op === 'divide' ? (by ? `${cur} / ${by}` : '')
-        : a.op === 'modulus' ? (by ? `${cur} % ${by}` : '')
+      const by = from && a.op !== 'copy' ? `Number(p.GetVar(${nm(from)}))` : String(Number(a.value ?? 0));
+      const expr = a.op === 'add' ? `${cur} + ${by}`
+        : a.op === 'subtract' ? `${cur} - ${by}`
+        : a.op === 'multiply' ? `${cur} * ${by}`
+        : a.op === 'divide' ? (by !== '0' ? `${cur} / ${by}` : '')
+        : a.op === 'modulus' ? (by !== '0' ? `${cur} % ${by}` : '')
         : a.op === 'toggle' ? `!${cur}`
-        : a.op === 'random' ? randomExpr(by, Number(a.max ?? by))
+        : a.op === 'random' ? randomExpr(Number(a.value ?? 0), Number(a.max ?? a.value ?? 0))
         : a.op === 'copy' && from ? `p.GetVar(${nm(from)})` : '';
       if (!expr) return 'a variable change with nothing to do';
       return { action: 'executeJavaScript', js: `var p = GetPlayer();\np.SetVar(${nm(v)}, ${expr});` };
@@ -1466,8 +1478,23 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
+        // Double-click and right-click: no sample in 5,000 real files, but
+        // Storyline opened and published both (2026-12-12) and they fired in
+        // its player.
+        case 'onDoubleClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnDoubleClick' })); break;
+        case 'onRightClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnRightClick' })); break;
         // "When the control loses focus": Storyline's own event for text entry fields.
         case 'onLoseFocus': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnLostFocus' })); break;
+        // "When the user clicks outside" the object: on the slide or the
+        // object's layer, with the object in clickLst (as in client courses).
+        case 'onClickOutside': {
+          if (!src) break;
+          const home = slide.layers.find((l) => flatBlocks(l.blocks).some((b) => b.id === t.sourceBlockId));
+          const lg = home && home !== slide.layers[0] ? ctx.layerG.get(home.id) : undefined;
+          if (lg) push(layerTrigs, home!.id, trigXml(lg, { ...base, event: 'OnClicksOutSide', click: [src] }));
+          else slideTrigs += trigXml(slideG, { ...base, event: 'OnClicksOutSide', click: [src] });
+          break;
+        }
         // "When media completes", on the audio or video object itself.
         case 'onMediaEnd': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMediaComplete' })); break;
         case 'onDragOver':

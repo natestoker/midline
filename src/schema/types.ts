@@ -904,6 +904,7 @@ export type TriggerEvent =
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
   | 'onRightClick'         // source block right-clicked (or long-pressed on touch)
+  | 'onClickOutside'       // a click lands anywhere on the slide outside the source block
   | 'onMouseLeaveSlide'    // the pointer leaves the slide
   | 'onSwipe'              // a touch swipe on the slide (Trigger.swipeDir); replaces swipe navigation
   | 'onTimelineTime';      // the slide timeline reaches Trigger.time seconds
@@ -1039,7 +1040,9 @@ export type ActionType = Action['type'];
 
 export type SwipeDir = 'left' | 'right' | 'up' | 'down';
 
-export type VariableMathOp = 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
+// add, subtract, multiply, divide and modulus use `value`, or the value of
+// fromVariableId when it is set ("add Bonus to Score").
+export type VariableMathOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
 
 export interface Trigger {
   id: string;
