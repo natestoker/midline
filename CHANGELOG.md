@@ -4648,3 +4648,7 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 - Opening Storyline files: a show/hide toggle that Midline saved as five triggers (with the MidlineToggle variable, 0.2.160) folds back into one toggle trigger, and the helper variable is dropped when nothing else uses it. A toggle now survives a full trip to Storyline and back.
 
+# 0.2.164-alpha
+
+- Opening Storyline files: text tests Midline saved to Storyline (contains, does not contain, starts with, ends with, is empty, is not empty, 0.2.157) fold back into the original conditions. The Execute JavaScript trigger and the MidlineTest variables are dropped. The compared text comes back in lower case, which means the same thing, since Midline's text tests ignore case.
+

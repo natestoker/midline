@@ -1,7 +1,7 @@
 // Text tests Storyline has no condition for (contains, starts with, ends with,
 // is empty) save as a script trigger plus a MidlineTest variable. Checked in
 // Storyline's published player 2026-12-13: all six gave the right result.
-import { launch, editorPage, finish, check, factory } from './harness.mjs';
+import { launch, editorPage, finish, check, eq, factory } from './harness.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const JSZip = createRequire(import.meta.url)('jszip');
@@ -39,4 +39,16 @@ check('on the object, the script comes first, then the trigger', order[0] === 'e
 check('the script has no conditions of its own', /action="executeJavaScript"[\s\S]*?<condLst \/>/.test(contains));
 check('the script tests the text, ignoring case', /indexOf\(&quot;world&quot;\) !== -1/.test(contains), contains.slice(0, 200));
 check('the trigger checks the MidlineTest variable is true', /<trigCond [^>]*op="eq"[^>]*boolVal="True"/.test(contains));
+// Opening the saved file folds the scripts back into the text conditions.
+await ed.locator('.story-report .btn-accent').click().catch(() => {});
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(await dl.path());
+await ed.waitForSelector('.story-report', { timeout: 60000 }); await ed.locator('.story-report .btn-accent').click();
+const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const s = p.slides[0]; const vn = (id) => p.variables.find((v) => v.id === id)?.name; return { vars: p.variables.map((v) => v.name), trigs: s.triggers.filter((t) => t.event === 'onClick').map((t) => [t.actions.map((a) => a.type).join(','), (t.conditions ?? []).map((c) => [vn(c.variableId), c.operator, c.value ?? ''])]) }; });
+eq('each trigger comes back with its text tests and no script', back.trigs, [
+  ['setVariable', [['Typed', 'contains', 'world']]],
+  ['setVariable', [['Typed', 'notContains', 'world']]],
+  ['setVariable', [['Typed', 'startsWith', 'hello']]],
+  ['setVariable', [['Typed', 'endsWith', 'world'], ['Blank', 'isEmpty', '']]],
+  ['setVariable', [['Blank', 'notEmpty', '']]]]);
+check('the MidlineTest helper variables are gone', !back.vars.some((n) => /^MidlineTest/.test(n)), back.vars.join(','));
 check('saved', true); await browser.close(); finish();

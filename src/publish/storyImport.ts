@@ -2324,6 +2324,65 @@ function collapseMidlineToggles(slides: Slide[], variables: Variable[]): void {
   if (!left) variables.splice(variables.indexOf(tv), 1);
 }
 
+// Text tests Midline saved to Storyline (0.2.157): an Execute JavaScript
+// trigger that sets MidlineTestN variables, then the real trigger checking
+// MidlineTestN is true. Folded back into the original contains / starts
+// with / ends with / empty conditions, and the script and helper variables
+// are dropped.
+function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void {
+  const byName = (n: string) => variables.find((v) => v.name === n || v.name.replace(/[^A-Za-z0-9_]/g, '_') === n);
+  const str = /"(?:[^"\\]|\\.)*"/.source;
+  const getv = `low\\(p\\.GetVar\\((${str})\\)\\)`;
+  const operand = `(${str}|${getv})`;
+  const rules: Array<[RegExp, Condition['operator']]> = [
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) !== -1$`), 'contains'],
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) === -1$`), 'notContains'],
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) === 0$`), 'startsWith'],
+    [new RegExp(`^ends\\(${getv}, ${operand}\\)$`), 'endsWith'],
+  ];
+  const used = new Set<string>();
+  for (const slide of slides) {
+    const drop = new Set<Trigger>();
+    slide.triggers.forEach((t, i) => {
+      const code = t.actions.length === 1 && t.actions[0].type === 'executeJs' ? (t.actions[0] as { code: string }).code : '';
+      if (!code.startsWith('// From Midline: works out a text test')) return;
+      const tests = new Map<string, Condition>();
+      for (const m of code.matchAll(/^p\.SetVar\(("MidlineTest\d+"), (.+)\);$/gm)) {
+        const name = JSON.parse(m[1]) as string, expr = m[2];
+        let cond: Condition | null = null;
+        const em = /^(!?)empty\(p\.GetVar\(("(?:[^"\\]|\\.)*")\)\)$/.exec(expr);
+        if (em) { const v = byName(JSON.parse(em[2])); if (v) cond = { variableId: v.id, operator: em[1] ? 'notEmpty' : 'isEmpty', value: '' }; }
+        for (const [re, op] of rules) {
+          const r = re.exec(expr);
+          if (!r || cond) continue;
+          const v = byName(JSON.parse(r[1]));
+          const otherName = r[3];
+          const other = otherName ? byName(JSON.parse(otherName)) : undefined;
+          if (v && (!otherName || other)) cond = other ? { variableId: v.id, operator: op, compareVariableId: other.id } : { variableId: v.id, operator: op, value: JSON.parse(r[2]) as string };
+        }
+        if (!cond) return;
+        tests.set(name, cond);
+      }
+      const next = slide.triggers[i + 1];
+      const ids = new Map([...tests.keys()].map((n) => [byName(n)?.id ?? '', n]));
+      if (!next || !tests.size || ids.has('') || next.event !== t.event || next.sourceBlockId !== t.sourceBlockId || next.key !== t.key) return;
+      const conds = next.conditions ?? [];
+      if (!conds.some((c) => ids.has(c.variableId))) return;
+      next.conditions = conds.map((c) => (ids.has(c.variableId) ? tests.get(ids.get(c.variableId)!)! : c));
+      drop.add(t);
+      for (const id of ids.keys()) used.add(id);
+    });
+    if (drop.size) slide.triggers = slide.triggers.filter((t) => !drop.has(t));
+  }
+  // Drop a helper variable only when nothing is left pointing at it.
+  const json = JSON.stringify(slides);
+  for (const id of used) {
+    if (json.includes(`"${id}"`)) continue;
+    const at = variables.findIndex((v) => v.id === id);
+    if (at >= 0) variables.splice(at, 1);
+  }
+}
+
 export async function importStory(file: File | Blob, fileName = 'course.story'): Promise<StoryImportResult> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
@@ -2730,6 +2789,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const lmsQuiz = quizzes.length === 1 ? quizzes[0] : quizzes.find((q) => lmsSlide && q.resultSlideId === lmsSlide);
 
   collapseMidlineToggles(slides, variables);
+  collapseMidlineTextTests(slides, variables);
   return {
     project: {
       id: uid('prj'),
