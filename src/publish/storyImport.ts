@@ -1963,6 +1963,9 @@ function convertTrigger(
       // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
       // and so on), so the script comes in as it is. Only object ids differ:
       // Storyline's ids are not in the file, so object() needs names.
+      // Midline's own set score (0.2.166) comes back as set score.
+      const ms = js.startsWith('// From Midline: set score.') ? /api\.SetScore\((\d+(?:\.\d+)?), 100, 0\)/.exec(js) : null;
+      if (ms) { actions = [{ type: 'setScore', score: Number(ms[1]) }]; break; }
       actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }

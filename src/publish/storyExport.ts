@@ -1,6 +1,6 @@
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
-import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
+import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
 import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
@@ -1264,7 +1264,9 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     // bigger on that state (a hover that seems to grow), so it is left out.
     const sameAsFill = !line && st.borderColor && hex6(st.borderColor, '') === (st.fill ? hex6(st.fill, '') : fill);
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, st.fill ? alphaOf(st.fill) : fillA)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    // A state's opacity (a faded Disabled look) has no whole-object form in
+    // Storyline, so it fades the fill: the shape shows see-through.
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1450,6 +1452,23 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     // Everything below has no Storyline action, so it travels as an Execute
     // JavaScript trigger: working script where one exists, otherwise a comment
     // that says what the trigger did, so the logic is not lost.
+    // Set score: Storyline has no action for it, so a script hands the score
+    // to the LMS through the functions Storyline's own published SCORM/AICC
+    // files define (SetScore, SetPassed, SetFailed in lms/API.js and
+    // scormdriver.js, reached from the player as lms.js does: lmsAPI = parent).
+    // Passed/failed is written only when finishing needs a pass, as Midline's
+    // own SCORM tracking does.
+    case 'setScore': {
+      const score = Math.max(0, Math.min(100, Number(a.score) || 0));
+      const gated = completionNeedsPass(ctx.project);
+      const pass = passingScoreOf(ctx.project);
+      return { action: 'executeJavaScript', js: [
+        '// From Midline: set score. Reports the score to the LMS (published for LMS only).',
+        'var w = window, api = null;',
+        'for (var i = 0; i < 4 && w; i++) { if (typeof w.SetScore === "function") { api = w; break; } if (w === w.parent) break; w = w.parent; }',
+        `if (api) { api.SetScore(${score}, 100, 0);${gated ? ` if (${score} >= ${pass}) { api.SetPassed(); } else { api.SetFailed(); }` : ''} }`,
+      ].join('\n') };
+    }
     case 'executeJs':
       // Scripts that use Storyline's own API travel as they are; only Midline's
       // forge object needs a note.
