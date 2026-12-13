@@ -2449,23 +2449,37 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   // Storyline keeps the web object loaded through Replay, so a "timeline
   // starts" trigger puts the camera back first (left out when a move starts
   // at 0, which sets the view itself).
-  for (const b of flatBlocks(slide.layers[0]?.blocks ?? [])) {
-    if (b.type !== 'model3d' || !ctx.blockG.get(b.id)) continue;
-    const mp = b.props as Model3dProps;
-    if (!mp.cameraMoves?.length) continue;
-    const cmdG = ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
-    const label = b.name?.trim() || '3D model';
-    if (!mp.cameraMoves.some((mv) => Math.round(mv.at * 1000) <= 0)) {
-      autoMoves += trigXml(g, { name: `Put the camera on ${label} back to the start view`, event: 'OnStart', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="reset" useVar="false" dblVal="0" boolVal="True"` });
+  // On a layer, the triggers sit on the layer and use its own timeline (a
+  // plain time, no cue point), so the moves play when the layer shows.
+  slide.layers.forEach((layer, li) => {
+    const owner = li === 0 ? g : ctx.layerG.get(layer.id);
+    if (!owner) return;
+    let trigs = '';
+    for (const b of flatBlocks(layer.blocks)) {
+      if (b.type !== 'model3d' || !ctx.blockG.get(b.id)) continue;
+      const mp = b.props as Model3dProps;
+      if (!mp.cameraMoves?.length) continue;
+      const cmdG = ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+      const label = b.name?.trim() || '3D model';
+      if (!mp.cameraMoves.some((mv) => Math.round(mv.at * 1000) <= 0)) {
+        trigs += trigXml(owner, { name: `Put the camera on ${label} back to the start view`, event: 'OnStart', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="reset" useVar="false" dblVal="0" boolVal="True"` });
+      }
+      for (const mv of [...mp.cameraMoves].sort((x, y) => x.at - y.at)) {
+        const view = mp.views.find((v) => v.id === mv.viewId);
+        const at = Math.max(0, Math.round(mv.at * 1000));
+        const other = `varG="${cmdG}" op="ass" varVal1="${xa(view ? `move:${Math.max(0, Math.round((mv.duration ?? 0.8) * 1000))}:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`;
+        const name = `Turn ${label} to ${view?.name ?? 'the start view'}`;
+        if (li === 0) {
+          const mk = markers.find((k) => k.ms === at) ?? marker(at, `Camera ${n(at / 1000)} s`);
+          trigs += trigXml(owner, { name, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other, time: mk.ms / 1000, cue: String(mk.id) });
+        } else {
+          trigs += trigXml(owner, { name, event: at > 0 ? 'OnTimelineEvent' : 'OnStart', action: 'adjustVar', sub: 'spec', other, time: at / 1000 });
+        }
+      }
     }
-    for (const mv of [...mp.cameraMoves].sort((x, y) => x.at - y.at)) {
-      const view = mp.views.find((v) => v.id === mv.viewId);
-      const at = Math.max(0, Math.round(mv.at * 1000));
-      const mk = markers.find((k) => k.ms === at) ?? marker(at, `Camera ${n(at / 1000)} s`);
-      autoMoves += trigXml(g, { name: `Turn ${label} to ${view?.name ?? 'the start view'}`, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="${xa(view ? `move:${Math.max(0, Math.round((mv.duration ?? 0.8) * 1000))}:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`, time: mk.ms / 1000, cue: String(mk.id) });
-    }
-  }
-  for (const l of slide.layers.slice(1)) if (flatBlocks(l.blocks).some((b) => b.type === 'model3d' && (b.props as Model3dProps).cameraMoves?.length)) warn(ctx, 'camera moves on a 3D model on a layer were left out; in Storyline, add "when the timeline reaches" triggers on the layer');
+    if (li === 0) autoMoves += trigs;
+    else if (trigs) autoLayerMoves.set(layer.id, (autoLayerMoves.get(layer.id) ?? '') + trigs);
+  });
   const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
   slide.layers.forEach((layer, li) => {
     for (const b of flatBlocks(layer.blocks)) {
@@ -2524,7 +2538,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const lg = ctx.layerG.get(layer.id)!;
     // Storyline has both settings; where its file keeps them isn't confirmed yet.
     if (layer.hideBase) warn(ctx, `layer "${layer.name}": "hide base objects" was not saved; set it in Storyline's layer properties`);
-    const lMs = Math.max(5000, Math.round((layer.timeline?.duration ?? 5) * 1000), await prepareAudio(ctx, layer, null));
+    const camEnd = Math.max(0, ...flatBlocks(layer.blocks).flatMap((b) => b.type === 'model3d' ? ((b.props as Model3dProps).cameraMoves ?? []).map((mv) => Math.round((mv.at + (mv.duration ?? 0.8)) * 1000) + 500) : []));
+    const lMs = Math.max(5000, Math.round((layer.timeline?.duration ?? 5) * 1000), await prepareAudio(ctx, layer, null), camEnd);
     const shapes = await shapeList(ctx, layer, lMs, blockTrigs);
     const lt = layerTrigs.get(layer.id);
     // A layer the slide's question names as feedback is written the way

@@ -236,6 +236,11 @@ async function coverage(page, selector) {
   wm.props.showNavCube = true;
   // A camera move to the Top view, two seconds into the slide.
   wm.props.cameraMoves = [{ id: 'cm1', at: 2, viewId: 'vTop', duration: 1.5 }];
+  // A second model on a layer, with a camera move 6 s into the layer.
+  const lm = JSON.parse(JSON.stringify(wm));
+  Object.assign(lm, { id: 'layerModel', name: 'Layer model' });
+  lm.props.cameraMoves = [{ id: 'cm2', at: 6, viewId: 'vTop', duration: 2 }];
+  withTools.slides[0].layers.push({ id: 'lcam', name: 'Close look', visibleByDefault: false, blocks: [lm] });
   // A click on the second hotspot turns on a variable.
   withTools.variables.push({ id: 'vback', name: 'SawBack', type: 'boolean', defaultValue: false });
   withTools.slides[0].triggers.push({ id: 'thb', event: 'onClick', sourceBlockId: wm.id, hotspotId: 'h2', conditions: [], actions: [{ type: 'setVariable', variableId: 'vback', value: true }] });
@@ -255,7 +260,7 @@ async function coverage(page, selector) {
   const slides = (await Promise.all(slideFiles.map((n) => zip.file(n).async('string')))).join('');
   check('the slide holds a web object, not a box', /<web g=/.test(slides) && !slides.includes('not converted'));
   const bins = Object.keys(zip.files).filter((n) => n.endsWith('.bin'));
-  check('one web object zip', bins.length === 1, bins.join());
+  check('a web object zip for each 3D model (one on the slide, one on the layer)', bins.length === 2, bins.join());
   const inner = await JSZip.loadAsync(await zip.file(bins[0]).async('uint8array'));
   const names = Object.keys(inner.files).sort();
   eq('the zip holds the page, the model and the 3D engine', names, ['index.html', 'model.glb', 'three-engine.js']);
@@ -274,6 +279,10 @@ async function coverage(page, selector) {
   check('a "timeline starts" trigger resets the camera, so Replay starts from the start view', startTrig.includes(`varG="${cmdG}"`), startTrig.slice(0, 300));
   check('a camera move becomes a "timeline reaches" trigger that sends move:1500:Top (its 1.5 s length)', camTrig.includes(`varG="${cmdG}"`) && /time="PT2S"/.test(camTrig), camTrig.slice(0, 500));
   check('and the report no longer says camera moves were left out', !/camera moves/.test(report), report);
+  const layerXmlTxt = /<sldLayer [^>]*name="Close look"[\s\S]*?<\/sldLayer>/.exec(slides)?.[0] ?? '';
+  const layerCam = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnTimelineEvent"(?:(?!<\/trig>).)*m3d_layerModel_cmd|varVal1="move:2000:Top"(?:(?!<\/trig>).)*<\/trig>/s.exec(layerXmlTxt)?.[0] ?? '';
+  check('a camera move on a layer becomes a trigger on the layer at 6 s, with no cue point', /varVal1="move:2000:Top"/.test(layerXmlTxt) && /time="PT6S" cuePoint="-2147483648"/.test(layerXmlTxt), layerCam.slice(0, 400) || layerXmlTxt.slice(0, 300));
+  check('and the layer\'s timeline is long enough to reach it', Number(/<tmProps [^>]*min="(\d+)"/.exec(layerXmlTxt)?.[1] ?? 0) >= 8000, /<tmProps [^>]*>/.exec(layerXmlTxt)?.[0]);
   const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
   let thumbs = [];
   for (const n of Object.keys(zip.files).filter((f) => /story\/slides\/_rels\/.*\.rels$/.test(f))) {

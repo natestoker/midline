@@ -4489,3 +4489,11 @@ Save as Storyline: 3D camera moves on the timeline keep their length, and Replay
 - Storyline keeps a web object loaded through Replay, so after a replay the camera stayed where the last move left it. A "timeline starts" trigger now puts it back to the start view first. It's left out when a move starts at 0 s, since that move sets the view itself.
 - Checked in Storyline 360: the file opens and publishes. In the published player, Replay brings the camera back to the start view, and the Top move set to 1.5 s runs from 2.1 s to about 3.5 s.
 
+
+# 0.2.142-alpha
+
+Save as Storyline: camera moves on a 3D model on a layer are kept.
+
+- Before, a camera move on a 3D model placed on a layer was dropped, and the report said so. Each move now becomes a trigger on the layer, set to its time on the layer's own timeline. That's a plain time with no cue point, so it runs counted from when the layer shows. A move at 0 s runs when the layer starts. The layer's timeline is stretched to cover the last move, and a "timeline starts" trigger on the layer puts the camera back first, so reopening the layer starts over.
+- Checked in Storyline 360: the file opens and publishes. In the published data, the layer runs move:2000:Top at 6000 ms and its timeline is 8.5 s long. In the player, a button that opens the layer starts it: the model holds still, then turns to Top from about 6 s to 8 s.
+
