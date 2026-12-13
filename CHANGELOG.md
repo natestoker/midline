@@ -4480,3 +4480,12 @@ Slides panel: a hidden layers panel is easy to bring back, and Masters stay out 
 - Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
 - The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
 
+
+# 0.2.141-alpha
+
+Save as Storyline: 3D camera moves on the timeline keep their length, and Replay starts the camera over.
+
+- A camera move set to 1.5 s turned in about 0.9 s in Storyline, because the web object always turned in 0.8 s. The timeline trigger now sends move:<ms>:<view>, and the web object turns over that time. The plain view:<name> command still works.
+- Storyline keeps a web object loaded through Replay, so after a replay the camera stayed where the last move left it. A "timeline starts" trigger now puts it back to the start view first. It's left out when a move starts at 0 s, since that move sets the view itself.
+- Checked in Storyline 360: the file opens and publishes. In the published player, Replay brings the camera back to the start view, and the Top move set to 1.5 s runs from 2.1 s to about 3.5 s.
+

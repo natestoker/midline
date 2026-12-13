@@ -269,8 +269,10 @@ async function coverage(page, selector) {
   check('and no warning says it was left out', !/hotspot was left out/.test(report), report);
   const cmdG = new RegExp(`<var g="([^"]+)"[^>]*name="${cmdVar}"`).exec(story)?.[1];
   check('the Show top button\'s trigger sets the command to view:Top', !!cmdG && new RegExp(`varG="${cmdG}" op="ass" varVal1="view:Top"`).test(slides));
-  const camTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnTimelineEvent"(?:(?!<\/trig>).)*varVal1="view:Top"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
-  check('a camera move becomes a "timeline reaches" trigger that sends view:Top', camTrig.includes(`varG="${cmdG}"`) && /time="PT2S"/.test(camTrig), camTrig.slice(0, 500));
+  const camTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnTimelineEvent"(?:(?!<\/trig>).)*varVal1="move:1500:Top"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
+  const startTrig = /<trig [^>]*>(?:(?!<\/trig>).)*event="OnStart"(?:(?!<\/trig>).)*varVal1="reset"(?:(?!<\/trig>).)*<\/trig>/s.exec(slides)?.[0] ?? '';
+  check('a "timeline starts" trigger resets the camera, so Replay starts from the start view', startTrig.includes(`varG="${cmdG}"`), startTrig.slice(0, 300));
+  check('a camera move becomes a "timeline reaches" trigger that sends move:1500:Top (its 1.5 s length)', camTrig.includes(`varG="${cmdG}"`) && /time="PT2S"/.test(camTrig), camTrig.slice(0, 500));
   check('and the report no longer says camera moves were left out', !/camera moves/.test(report), report);
   const relId = /<embedRefThumb>([^<]+)<\/embedRefThumb>/.exec(slides)?.[1];
   let thumbs = [];
@@ -329,6 +331,16 @@ async function coverage(page, selector) {
   const shotB = await frame.locator('.pin').first().boundingBox();
   check('setting the command variable moves the camera', Math.abs(shotB.y - shotA.y) > 25, JSON.stringify({ shotA, shotB }));
   check('and the page empties it again', (await host.evaluate((n) => window.vars[n], cmdVar)) === '');
+  // move:<ms>:<view> turns over that many milliseconds, not the default 0.8 s.
+  await host.evaluate((n) => { window.vars[n] = 'reset'; }, cmdVar);
+  await host.waitForTimeout(1300);
+  const shotR = await frame.locator('.pin').first().boundingBox();
+  await host.evaluate((n) => { window.vars[n] = 'move:2400:Top'; }, cmdVar);
+  await host.waitForTimeout(1000);
+  const shotM = await frame.locator('.pin').first().boundingBox();
+  await host.waitForTimeout(2000);
+  const shotE = await frame.locator('.pin').first().boundingBox();
+  check('move:2400:Top is still turning after a second, and ends at the Top view', Math.abs(shotM.y - shotR.y) > 3 && Math.abs(shotE.y - shotM.y) > 3 && Math.abs(shotE.y - shotB.y) < 3, JSON.stringify({ shotR, shotM, shotE, shotB }));
   check('the reset button is there', (await frame.getByRole('button', { name: 'Reset view' }).count()) === 1);
   check('the view cube and zoom buttons are there', (await frame.getByRole('button', { name: 'Look from the right' }).count()) === 1 && (await frame.getByRole('button', { name: 'Zoom in' }).count()) === 1);
   await frame.getByRole('button', { name: 'Look from the right' }).evaluate((el) => el.click()); // edge-on here: as the keyboard would

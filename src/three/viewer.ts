@@ -618,9 +618,10 @@ export class Viewer implements EngineViewer {
   pauseAnimation() { if (this.action) this.action.paused = true; }
   get animating() { return Boolean(this.action && this.action.isRunning() && !this.action.paused); }
 
-  goToView(v: ModelView, animate = true) {
-    if (!animate) { this.tween = null; this.place(v); this.controls.update(); return; }
-    this.tween = { from: this.currentView(), to: v, t0: performance.now(), dur: 800 };
+  // ms: how long the turn takes (a timeline camera move keeps its own length).
+  goToView(v: ModelView, animate = true, ms = 800) {
+    if (!animate || ms <= 0) { this.tween = null; this.place(v); this.controls.update(); return; }
+    this.tween = { from: this.currentView(), to: v, t0: performance.now(), dur: ms };
   }
   currentView(): ModelView { return viewOf(this.camera, this.controls.target, this.toLocal); }
 

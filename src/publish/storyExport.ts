@@ -2444,19 +2444,25 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   // the clock (not on a trigger) gets a trigger at its start time.
   const autoBlockMoves = new Map<string, string>();
   // Camera moves on a 3D model's timeline (base layer only): a "when the
-  // timeline reaches" trigger writes view:<name> to the model's command
-  // variable, which its web object runs. The web object turns at its own
-  // speed, so a move's length is not kept.
+  // timeline reaches" trigger writes move:<ms>:<name> to the model's command
+  // variable, which its web object runs, turning over the move's own length.
+  // Storyline keeps the web object loaded through Replay, so a "timeline
+  // starts" trigger puts the camera back first (left out when a move starts
+  // at 0, which sets the view itself).
   for (const b of flatBlocks(slide.layers[0]?.blocks ?? [])) {
     if (b.type !== 'model3d' || !ctx.blockG.get(b.id)) continue;
     const mp = b.props as Model3dProps;
     if (!mp.cameraMoves?.length) continue;
     const cmdG = ensureVar(ctx, model3dCmdVariableName(b.id), 'text', '');
+    const label = b.name?.trim() || '3D model';
+    if (!mp.cameraMoves.some((mv) => Math.round(mv.at * 1000) <= 0)) {
+      autoMoves += trigXml(g, { name: `Put the camera on ${label} back to the start view`, event: 'OnStart', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="reset" useVar="false" dblVal="0" boolVal="True"` });
+    }
     for (const mv of [...mp.cameraMoves].sort((x, y) => x.at - y.at)) {
       const view = mp.views.find((v) => v.id === mv.viewId);
       const at = Math.max(0, Math.round(mv.at * 1000));
       const mk = markers.find((k) => k.ms === at) ?? marker(at, `Camera ${n(at / 1000)} s`);
-      autoMoves += trigXml(g, { name: `Turn ${b.name?.trim() || '3D model'} to ${view?.name ?? 'the start view'}`, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="${xa(view ? `view:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`, time: mk.ms / 1000, cue: String(mk.id) });
+      autoMoves += trigXml(g, { name: `Turn ${label} to ${view?.name ?? 'the start view'}`, event: 'OnTimelineEvent', action: 'adjustVar', sub: 'spec', other: `varG="${cmdG}" op="ass" varVal1="${xa(view ? `move:${Math.max(0, Math.round((mv.duration ?? 0.8) * 1000))}:${view.name}` : 'reset')}" useVar="false" dblVal="0" boolVal="True"`, time: mk.ms / 1000, cue: String(mk.id) });
     }
   }
   for (const l of slide.layers.slice(1)) if (flatBlocks(l.blocks).some((b) => b.type === 'model3d' && (b.props as Model3dProps).cameraMoves?.length)) warn(ctx, 'camera moves on a 3D model on a layer were left out; in Storyline, add "when the timeline reaches" triggers on the layer');
