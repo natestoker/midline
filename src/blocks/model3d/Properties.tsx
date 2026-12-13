@@ -191,7 +191,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
         <Field label="Background"><ColorInput value={props.background} onChange={(v) => set((p) => { p.background = v; })} /></Field>
       )}
       {(props.format === 'obj' || props.format === 'stl') && (
-        <Field label="Model colour"><ColorInput value={props.color ?? '#b8c4cc'} onChange={(v) => set((p) => { p.color = v; })} /></Field>
+        <Field label="Model color"><ColorInput value={props.color ?? '#b8c4cc'} onChange={(v) => set((p) => { p.color = v; })} /></Field>
       )}
 
       <div className="divider" />
@@ -411,7 +411,7 @@ function PinLook({ props, set }: { props: Model3dProps; set: (fn: (p: Model3dPro
   return (
     <div className="m3d-pin-look">
       <h4 className="panel-subtitle">Hotspot look</h4>
-      <Field label="Pin colour"><ColorInput value={st.color ?? DEFAULT_PIN_COLOR} onChange={(v) => put('color', v.toLowerCase() === DEFAULT_PIN_COLOR ? undefined : v)} /></Field>
+      <Field label="Pin color"><ColorInput value={st.color ?? DEFAULT_PIN_COLOR} onChange={(v) => put('color', v.toLowerCase() === DEFAULT_PIN_COLOR ? undefined : v)} /></Field>
       <Field label="Size"><SelectInput value={st.size ?? 'medium'} options={PIN_SIZES} ariaLabel="Pin size" onChange={(v) => put('size', v === 'medium' ? undefined : v as 'small' | 'large')} /></Field>
       <Field label="Shape"><SelectInput value={st.shape ?? 'circle'} options={PIN_SHAPES} ariaLabel="Pin shape" onChange={(v) => put('shape', v === 'circle' ? undefined : v as 'square' | 'diamond')} /></Field>
       <Field label="Popup opens"><SelectInput value={st.popup ?? 'beside'} options={[{ value: 'beside', label: 'Beside the hotspot' }, { value: 'corner', label: 'In the bottom corner' }]} ariaLabel="Popup opens" onChange={(v) => put('popup', v === 'beside' ? undefined : 'corner')} /></Field>
