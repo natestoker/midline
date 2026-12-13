@@ -515,6 +515,7 @@ interface Ctx {
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: HotspotQuestion[];
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
+  resultBlocks: { block: Block; okG: string; failG: string }[]; // result objects, their layers named once the slide's layers exist
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
   quizOfVar: Map<string, string>;      // a quiz variable's g -> our quiz id, when the file has several quizzes
   quizPass: Map<string, number>;       // our quiz id -> its pass mark
@@ -1195,8 +1196,13 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
 
   if (tag === 'rsltsIntr') {
     // The result object is invisible; the slide around it does the showing.
+    // It comes in as a quiet results block, so this stays the quiz's result
+    // slide (Save as Storyline used to add a second Results slide at the end,
+    // which then did the reporting).
     ctx.hasResults = true;
-    return { block: null, consumed, layers: [] };
+    const block = { id: uid('blk'), type: 'results', name: 'Storyline results', x: 0, y: 0, w: 260, h: 40, props: { heading: '', passMessage: '', failMessage: '', noScoreMessage: '', showPassMark: false, fontSize: 24, align: 'center', quiet: true } } as unknown as Block;
+    ctx.resultBlocks.push({ block, okG: kid(intr, 'success')?.getAttribute('g') ?? '', failG: kid(intr, 'failure')?.getAttribute('g') ?? '' });
+    return { block, consumed, layers: [] };
   }
 
   if (tag === 'hotSpotIntr' || tag === 'freeHotSpotIntr') {
@@ -2463,7 +2469,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2734,6 +2740,13 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     // Every block that is part of a choice needs a Selected state to toggle.
     const choiceIds = new Set([...ctx.picks.entries()].filter(([g]) => !seenPicks.has(g)).flatMap(([, q]) => q.choices.flatMap((c) => ctx.blocksByG.get(c.g) ?? [])));
     for (const layer of slide.layers) for (const b of layer.blocks) if (choiceIds.has(b.id)) b.stateStyles = { ...(b.stateStyles ?? {}), selected: b.stateStyles?.selected ?? {} };
+    for (const rb of ctx.resultBlocks.splice(0)) {
+      const p = rb.block.props as unknown as Record<string, unknown>;
+      const ok = rb.okG && rb.okG !== ZERO_G ? ctx.layerByG.get(rb.okG) : undefined;
+      const fail = rb.failG && rb.failG !== ZERO_G ? ctx.layerByG.get(rb.failG) : undefined;
+      if (ok) p.passLayerId = ok;
+      if (fail) p.failLayerId = fail;
+    }
     for (const hq of ctx.hotspotQuestions.splice(0)) {
       const lid = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
       const areas = hq.spots.map((sp) => ({ blockId: (ctx.blocksByG.get(sp.g) ?? [])[0], correct: sp.correct })).filter((a) => a.blockId);
