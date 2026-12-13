@@ -15,6 +15,7 @@ import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 import { emfToPng } from './emfPicture';
+import { videoEmbed } from '../blocks/video/embed';
 import { mimeOf } from '../shared/webFolder';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { storylinePathShape } from './storyPathShapes';
@@ -575,6 +576,15 @@ async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promis
   const url = `data:${MIME[ext] ?? 'application/octet-stream'};base64,${await f.async('base64')}`;
   ctx.dataUrls.set(path, url);
   return url;
+}
+// The address an embed code's first iframe opens (https only), with its
+// HTML entities undone (Storyline sometimes escapes them twice).
+function iframeSrc(code: string): string | null {
+  const m = /<iframe\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i.exec(code);
+  if (!m) return null;
+  let u = m[1];
+  for (let i = 0; i < 3 && /&(amp|quot|#39|lt|gt);/.test(u); i++) u = u.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 }
 const mediaIsEmf = (ctx: Ctx, assetG: string | null | undefined) => Boolean(assetG && /\.emf$/i.test(ctx.mediaByAsset.get(assetG) ?? ''));
 
@@ -1294,7 +1304,15 @@ async function importShapes(
       else ctx.note(slideName, `picture "${name ?? ''}" has no media file in the package`);
     } else if (tag === 'video' || tag === 'audio' || tag === 'sound') {
       const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
-      if (!src) ctx.note(slideName, `${tag} "${name ?? ''}" has no media file in the package`);
+      // A video from a website: Storyline keeps the site's embed code.
+      // YouTube and Vimeo play in Midline's video block; any other site
+      // comes in as a web object showing that address.
+      const embedSrc = tag === 'video' && !src ? iframeSrc(kid(shape, 'embed')?.textContent ?? kid(shape, 'url')?.textContent ?? '') : null;
+      if (embedSrc) {
+        if (videoEmbed(embedSrc)) made.push({ id: uid('blk'), type: 'video', ...box, ...common, props: { src: embedSrc, controls: shape.getAttribute('showCtrls') !== 'false', autoplay: /[?&]autoplay=1\b/.test(embedSrc), loop: shape.getAttribute('loop') === 'true' || /[?&]loop=1\b/.test(embedSrc) } } as Block);
+        else made.push({ id: uid('blk'), type: 'code', ...box, ...common, name: name ?? 'Web video', props: { html: '', css: '', js: '', web: { kind: 'url', url: embedSrc } } } as Block);
+      }
+      else if (!src) ctx.note(slideName, `${tag} "${name ?? ''}" has no media file in the package`);
       else if (tag === 'video') {
         const vcPath = ctx.mediaByAsset.get(shape.getAttribute('ccG') ?? '');
         const vc = vcPath ? await ctx.zip.file(vcPath)?.async('string') : null;
