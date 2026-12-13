@@ -1,4 +1,5 @@
 import { isDarkHex, TEXT_ON_DARK } from '../schema/buttonLooks';
+import { resolveColor } from '../shared/theme';
 import { create } from 'zustand';
 import type { Block, BlockType, Project, TextProps, TextStyle } from '../schema/types';
 import {
@@ -593,7 +594,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       // not show (Nathan's ear course, Dec 2026).
       const bg = slide?.background;
       const bgColor = bg?.type === 'color' ? bg.color : bg?.type === 'gradient' ? bg.from : undefined;
-      if (type === 'text' && bgColor && isDarkHex(bgColor)) (block.props as { color?: string }).color = TEXT_ON_DARK;
+      if (type === 'text' && bgColor && isDarkHex(String(resolveColor(bgColor, p.theme)))) (block.props as { color?: string }).color = TEXT_ON_DARK;
       init?.(block);
       // Center on the drop point using the FINAL size (init may have resized
       // the block, e.g. an image to its natural dimensions), clamped so it

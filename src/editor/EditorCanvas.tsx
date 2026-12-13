@@ -8,6 +8,7 @@ import { useUiStore } from '../state/uiStore';
 import { deleteHotspot } from '../blocks/model3d/edit';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
+import { resolveThemeRefs } from '../shared/theme';
 import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters';
 import { PreviewBlock } from './SlidePreview';
 import { CALLOUT_BODY, DEFAULT_TAIL } from '../blocks/shape/geometry';
@@ -106,6 +107,9 @@ export function BlockNode({
   previewStyle?: React.CSSProperties;
 }) {
   const openPen = useUiStore((s) => s.openPenEditor);
+  // Drawn with theme color references turned into the theme's colors.
+  const theme = useProjectStore((s) => s.project.theme);
+  const shown = resolveThemeRefs(block, theme);
   if (block.editorHidden) return null;
   const def = BLOCKS[block.type];
   const isSelected = selection.blockId === block.id;
@@ -176,10 +180,10 @@ export function BlockNode({
           follow the real silhouette (SVG geometry, callout tails, clipped
           images); inner shadows on non-shape blocks approximate with an
           inset box-shadow. Shape blocks draw inner shadows themselves. */}
-      <div style={{ width: '100%', height: '100%', ...shadowStyle(block) }}>
+      <div style={{ width: '100%', height: '100%', ...shadowStyle(shown) }}>
         <Scaled scale={block.scale}>
         <def.Canvas
-          block={block}
+          block={shown}
           selected={isSelected}
           onUpdateProps={(fn, history = true) =>
             updateBlock(block.id, (b) => fn(b.props), history)
@@ -286,6 +290,7 @@ export function EditorCanvas() {
   const slide = useCurrentSlide();
   const selection = useProjectStore((s) => s.selection);
   const themeFonts = useProjectStore((s) => s.project.theme?.fonts);
+  const theme = useProjectStore((s) => s.project.theme);
   // The slide's master, drawn under the slide's own objects. It is changed
   // on the master itself, so here it can't be selected.
   const master = useProjectStore((s) => masterOf(s.project, s.project.slides.find((x) => x.id === s.selection.slideId)));
@@ -954,7 +959,7 @@ export function EditorCanvas() {
             position: 'absolute',
             top: PASTEBOARD * activeScale,
             left: PASTEBOARD * activeScale,
-            ...slideBackgroundStyle(slide.background ?? master?.background)
+            ...slideBackgroundStyle(resolveThemeRefs(slide.background ?? master?.background, theme))
           }}
           onPointerDown={startMarquee}
           onContextMenu={onStageContextMenu}
