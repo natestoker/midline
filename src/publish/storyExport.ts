@@ -482,6 +482,7 @@ interface Ctx {
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
   extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
+  textTests?: number;                  // MidlineTest variables made for text conditions
   numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
   onResultSlide: boolean;      // the slide being written holds the results block
   needsScore: boolean;   // something shows the score, so a Score variable is kept
@@ -1521,14 +1522,62 @@ export function randomExpr(a: number, b: number): string {
   return hi < lo ? '' : `${lo} + Math.floor(Math.random() * ${hi - lo + 1})`;
 }
 
+// Text tests Storyline has no saved form for (contains, starts with, ends
+// with, is empty; 18 likely op names all made it call the file corrupt,
+// 2026-12-13). Each becomes a MidlineTest variable that an Execute
+// JavaScript trigger, placed just before on the same event, sets to the
+// test's result; the trigger itself then checks that variable. Case is
+// ignored, as in Midline's player.
+const TEXT_TEST_OPS = new Set(['contains', 'notContains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty']);
+function textTests(ctx: Ctx, conds: Condition[]): { js: string; conds: Condition[]; extra: Variable[] } | null {
+  if (!conds.some((c) => !c.blockId && !c.builtIn && !c.score && TEXT_TEST_OPS.has(c.operator ?? ''))) return null;
+  const lines: string[] = [];
+  const out: Condition[] = [];
+  const extra: Variable[] = [];
+  const get = (v: Variable) => `low(p.GetVar(${JSON.stringify(safeVar(v.name))}))`;
+  for (const c of conds) {
+    if (c.blockId || c.builtIn || c.score || !TEXT_TEST_OPS.has(c.operator ?? '')) { out.push(c); continue; }
+    const v = ctx.project.variables.find((x) => x.id === c.variableId);
+    const other = c.compareVariableId ? ctx.project.variables.find((x) => x.id === c.compareVariableId) : undefined;
+    if (!v || (c.compareVariableId && !other)) return null;
+    ctx.textTests = (ctx.textTests ?? 0) + 1;
+    const name = `MidlineTest${ctx.textTests}`;
+    const g = ensureVar(ctx, name, 'bool', 'False');
+    if (!g) return null;
+    const id = `__midline_test_${ctx.textTests}`;
+    ctx.varG.set(id, g);
+    extra.push({ id, name, type: 'boolean', defaultValue: false });
+    const a = get(v);
+    const b = other ? get(other) : JSON.stringify(String(c.value ?? c.equals ?? '').toLowerCase());
+    const raw = `p.GetVar(${JSON.stringify(safeVar(v.name))})`;
+    const test = c.operator === 'contains' ? `${a}.indexOf(${b}) !== -1`
+      : c.operator === 'notContains' ? `${a}.indexOf(${b}) === -1`
+      : c.operator === 'startsWith' ? `${a}.indexOf(${b}) === 0`
+      : c.operator === 'endsWith' ? `ends(${a}, ${b})`
+      : c.operator === 'isEmpty' ? `empty(${raw})` : `!empty(${raw})`;
+    lines.push(`p.SetVar(${JSON.stringify(name)}, ${test});`);
+    out.push({ variableId: id, operator: 'eq', value: true });
+  }
+  const js = [
+    '// From Midline: works out a text test Storyline has no condition for, for the trigger after this one.',
+    'var p = GetPlayer();',
+    'function low(x) { return x === null || x === undefined ? "" : String(x).toLowerCase(); }',
+    'function ends(a, b) { return b.length === 0 || a.slice(-b.length) === b; }',
+    'function empty(x) { return x === null || x === undefined || x === "" || x === false; }',
+    ...lines,
+  ].join('\n');
+  return { js, conds: out, extra };
+}
+
 // Storyline's own names (see storyImport OPS): noteq, lte, btw, eqIgnore and
 // noteqIgnore are as it writes them (about 1,000 ignore-case text tests in
 // local Storyline files).
 const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw', eqIgnoreCase: 'eqIgnore', neIgnoreCase: 'noteqIgnore' };
-function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | null {
+function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or', extra: Variable[] = []): string | null {
   let out = '';
+  const vars = extra.length ? [...ctx.project.variables, ...extra] : ctx.project.variables;
   for (const c of conds) {
-    const v = ctx.project.variables.find((x) => x.id === c.variableId);
+    const v = vars.find((x) => x.id === c.variableId);
     const op = COND_OPS[c.operator ?? 'eq'];
     if (c.blockId) {
       // "This object is (not) in a state": the test sits in <shapeState>.
@@ -1550,7 +1599,7 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
       continue;
     }
     if (!v || !op) return null;
-    const other = c.compareVariableId ? ctx.project.variables.find((x) => x.id === c.compareVariableId) : undefined;
+    const other = c.compareVariableId ? vars.find((x) => x.id === c.compareVariableId) : undefined;
     if (c.compareVariableId && (!other || op === 'btw')) return null;
     const value = c.value ?? c.equals;
     const num = v.type === 'number' ? Number(value) || 0 : 0;
@@ -1587,7 +1636,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       }
       hsVarG = ensureVar(ctx, model3dHotspotVariableName(id), 'text', '');
     }
-    const ownCond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    const tests = textTests(ctx, t.conditions ?? []);
+    if (tests) warn(ctx, 'a text test (contains, starts with, ends with or is empty) was saved as an Execute JavaScript trigger that sets a MidlineTest variable just before the trigger that checks it; it works in the published course, not in Storyline\'s preview');
+    const ownCond = condXml(ctx, tests ? tests.conds : t.conditions, t.conditionLogic ?? 'and', tests?.extra);
     const cond = ownCond === null || !hsVarG ? ownCond
       : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or a text comparison such as contains) was left out'); continue; }
@@ -1597,6 +1648,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       const kids = ctx.groupKids.get(a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId);
       return kids ? kids.map((blockId) => ({ ...a, blockId })) : [a];
     });
+    // The text tests' script runs first, with no conditions of its own.
+    const testAction: Action | null = tests ? { type: 'executeJs', code: tests.js } : null;
+    if (testAction) spread.unshift(testAction);
     for (const a of spread) {
       const parts = actionParts(ctx, a, t.sourceBlockId);
       if (parts === 'skip') { warn(ctx, 'a "mark the answer right or wrong" action was left out: Storyline scores through its question objects (the trigger\'s other actions were kept)'); continue; }
@@ -1604,7 +1658,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       // Every trigger gets a name an author can read in Storyline's list.
       const said = describeTrigger(t, slide, ctx.project).replace(/\s+/g, ' ').trim();
       const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
-      const base = { ...parts, cond, enabled: t.enabled, name: tname } as TrigParts;
+      const base = { ...parts, cond: a === testAction ? '' : cond, enabled: t.enabled, name: a === testAction ? `Midline text test for: ${tname}` : tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
       if (hsVarG) { slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: hsVarG }); continue; }
       switch (t.event) {

@@ -4602,3 +4602,8 @@ Characters: save a character to your library and use it again on any slide, in a
 
 - **"Jump to next scene" and "previous scene" open from Storyline.** Storyline writes these with no target, so opening the file kept them as JavaScript notes saying the scene was not found. They now come in as Go to scene, naming the scene after (or before) the one the slide is in. From the last scene, "next scene" is still noted, since there is nowhere to go.
 - Found by importing 30 sample courses again: their reports now list only things deleted in the original files (variables, slides and scenes the triggers still name), plus one slider state look and one check mark outline.
+
+# 0.2.157-alpha
+
+- **Text tests now work in Storyline.** Conditions such as "contains", "doesn't contain", "starts with", "ends with", "is empty" and "is not empty" have no saved form in Storyline that we could find (18 likely names all made Storyline call the file corrupt), so Save as Storyline used to leave those triggers out. Now each test gets a true/false MidlineTest variable, set by an Execute JavaScript trigger placed just before on the same event, and the trigger checks that variable. Case is ignored, as in Midline's player. The save report says so; like any script trigger, it runs in the published course, not in Storyline's preview.
+- Checked in Storyline's published player: all six tests gave the right result, including "ends with" with different case and "is empty" on a blank variable.
