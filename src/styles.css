@@ -4017,6 +4017,11 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   box-sizing: border-box; width: var(--thumb-size); height: var(--thumb-size); border-radius: 50%;
   background: var(--thumb); border: var(--thumb-lw) solid var(--thumb-line);
 }
+.slider-block input.looked:hover:not(:disabled)::-webkit-slider-thumb { background: var(--thumb-hover); border-color: var(--thumb-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-moz-range-thumb { background: var(--thumb-hover); border-color: var(--thumb-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background: var(--track-hover); border-color: var(--track-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-moz-range-track { background: var(--track-hover); border-color: var(--track-line-hover); }
+.slider-block input:disabled { cursor: default; }
 .slider-block input.looked:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 4px; }
 /* Dial: the slider's knob form. The face keeps its aspect and fills what the
    label and value leave. */

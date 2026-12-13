@@ -33,7 +33,10 @@ export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
   const look = { color: props.labelStyle?.color, fontFamily: labelStyleCss(props.labelStyle).fontFamily };
   if (props.kind === 'dial') return <DialRuntime props={props} value={value} onChange={onChange} look={look} />;
 
-  const bar = barLook(props);
+  // Disabled (by a trigger, or as its starting state) it can't be moved, as
+  // in Storyline, and takes its Disabled look.
+  const off = runtime.getBlockState(block.id) === 'disabled';
+  const bar = barLook(props, off);
   return (
     <div className={`slider-block live${props.bare ? ' bare' : ''}`} onClick={(e) => e.stopPropagation()} style={look}>
       {!props.bare && (
@@ -51,6 +54,7 @@ export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
         step={props.step}
         value={value}
         aria-label={props.label || block.name || 'Slider'}
+        disabled={off}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       {!props.bare && (

@@ -322,7 +322,7 @@ const by = (name) => blocks.find((b) => b.name === name);
   eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
   {
     const sl = by('Slide me');
-    eq('a Storyline slider keeps its thumb and track colors and comes in bare', [sl?.props.bare, sl?.props.look], [true, { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent' }]);
+    eq('a Storyline slider keeps its thumb and track colors, and its hover color, and comes in bare', [sl?.props.bare, sl?.props.look], [true, { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent', hover: { thumb: '#A0FFC8' } }]);
   }
   {
     // Storyline's player draws a cloud callout as the cloud alone (no tail

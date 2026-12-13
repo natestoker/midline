@@ -491,6 +491,7 @@ export interface LabelStyle {
   color?: string;
 }
 
+export interface SliderLook { thumb?: string; thumbLine?: string; thumbLineWidth?: number; track?: string; trackLine?: string; trackLineWidth?: number }
 export interface SliderProps {
   labelStyle?: LabelStyle;
   label: string;
@@ -512,7 +513,9 @@ export interface SliderProps {
   // Bar only: its own artwork, as a Storyline slider has. The thumb is the
   // knob the learner drags; line widths are slide pixels. Absent = the
   // browser's slider in Midline's colors.
-  look?: { thumb?: string; thumbLine?: string; thumbLineWidth?: number; track?: string; trackLine?: string; trackLineWidth?: number };
+  // hover and disabled hold what changes in those states (Storyline's
+  // Hover and Disabled states of a slider).
+  look?: SliderLook & { hover?: SliderLook; disabled?: SliderLook };
   // Bar only: just the track and thumb, with no label row or min and max
   // under it (how Storyline draws a slider).
   bare?: boolean;

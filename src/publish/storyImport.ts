@@ -2,7 +2,7 @@ import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { SliderProps, CodeProps,
+import type { SliderProps, SliderLook, CodeProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -1585,7 +1585,7 @@ async function importShapes(
         const { look, picture, perState } = sliderLookOf(shape, theme);
         if (look) sl.look = look;
         if (picture) ctx.note(slideName, `"${name ?? 'Slider'}": its picture artwork was not kept; it came in with plain colors`);
-        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its hover and disabled looks were not kept; it keeps its normal look`);
+        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
       }
     } else if (tag === 'marker') {
       // A marker: a round icon that opens a label. Comes in as Midline's own
@@ -2167,27 +2167,38 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
   const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
   const states = kids(kid(shape, 'stateLst'), 'state');
   const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
-  const normal = innerOf(states.find((s) => s.getAttribute('name') === 'Normal') ?? states[0]);
+  const named = (n: string) => innerOf(states.find((s) => s.getAttribute('name') === n));
+  const normal = named('Normal') ?? innerOf(states[0]);
   const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
-  const thumb = paintFrom(kid(src, 'bG'), theme);
-  const track = paintFrom(kid(kid(src, 'track'), 'bg'), theme);
-  const look: NonNullable<SliderProps['look']> = {};
-  if (thumb.fill) look.thumb = thumb.fill;
-  if (thumb.border) { look.thumbLine = thumb.border; look.thumbLineWidth = thumb.borderWidth; }
-  if (track.fill) look.track = track.fill;
-  if (track.border) { look.trackLine = track.border; look.trackLineWidth = track.borderWidth; }
-  const key = (el?: Element) => {
-    if (!el) return '';
-    const a = paintFrom(kid(el, 'bG'), theme), b = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
-    return JSON.stringify([a.fill, a.border, a.borderWidth, b.fill, b.border, b.borderWidth]);
+  let picture = false;
+  const lookOf = (el: Element): SliderLook => {
+    const thumb = paintFrom(kid(el, 'bG'), theme);
+    const track = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
+    if (thumb.fillImageG || track.fillImageG) picture = true;
+    const l: SliderLook = {};
+    if (thumb.fill) l.thumb = thumb.fill;
+    if (thumb.border) { l.thumbLine = thumb.border; l.thumbLineWidth = thumb.borderWidth; }
+    if (track.fill) l.track = track.fill;
+    if (track.border) { l.trackLine = track.border; l.trackLineWidth = track.borderWidth; }
+    return l;
   };
-  const perState = src !== shape && states.some((s) => s.getAttribute('name') !== 'Normal' && innerOf(s) && key(innerOf(s)) !== key(normal));
-  return { look: Object.keys(look).length ? look : undefined, picture: Boolean(thumb.fillImageG || track.fillImageG), perState };
+  const look: NonNullable<SliderProps['look']> = lookOf(src);
+  // Hover and Disabled: only what differs from Normal (colors; the outline
+  // widths stay the Normal ones, since the thumb keeps its size).
+  if (src !== shape) {
+    for (const [st, key] of [['Hover', 'hover'], ['Disabled', 'disabled']] as const) {
+      const el = named(st);
+      if (!el) continue;
+      const l = lookOf(el), diff: SliderLook = {};
+      for (const k of ['thumb', 'thumbLine', 'track', 'trackLine'] as const) if (l[k] && l[k] !== look[k]) diff[k] = l[k];
+      if (Object.keys(diff).length) look[key] = diff;
+    }
+  }
+  // States other than these three have no slider form in Midline.
+  const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
+  return { look: Object.keys(look).length ? look : undefined, picture, perState };
 }
 
-// The outline Storyline's player drew for a 1432 x 602 cloud callout (a
-// client portfolio, published from Storyline 360). It is the cloud body
-// only; the player draws no tail bubbles.
 const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
 let cloudNodesMemo: PathNode[] | null | undefined;
 function cloudCalloutNodes(): PathNode[] | null {
