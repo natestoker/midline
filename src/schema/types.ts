@@ -1215,6 +1215,9 @@ export interface SlideQuestion {
   correctLayerId?: string;
   incorrectLayerId?: string;
   tryAgainLayerId?: string;
+  // No feedback (Storyline's Feedback: None): Submit grades the answer and
+  // goes to the next slide; no layer shows.
+  noFeedback?: boolean;
 }
 
 export interface SlideBackground {

@@ -483,6 +483,7 @@ interface PickQuestion {
   choices: { g: string; mainG: string; correct: boolean }[];
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string; thanksLayerG: string;
   attempts?: number;   // intrProps attempts: "one" = 1, a number, "unl" = unlimited (0)
+  noFeedback?: boolean; // intrProps feedbk="none"
 }
 
 interface Ctx {
@@ -1319,7 +1320,8 @@ async function importShapes(
         })),
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
         tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
-        attempts: attemptsOf(props?.getAttribute('attempts'))
+        attempts: attemptsOf(props?.getAttribute('attempts')),
+        ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {})
       });
       ctx.blocksByG.set(g, []);
       continue;
@@ -2215,17 +2217,21 @@ function convertTrigger(
     // slide's own freeform question: Midline grades it on Submit, and Save as
     // Storyline writes Storyline's question object back, so the quiz still
     // scores there (plain "mark right/wrong" triggers have no Storyline form).
+    // Feedback set to None, or no feedback layers left in the file: the
+    // question is graded on Submit and the course moves on (noFeedback).
     const slide = ctx.currentSlide;
-    if (!none && slide && (!slide.question || ctx.pickSlides.get(slide.id) === q)) {
+    if (slide && (!slide.question || ctx.pickSlides.get(slide.id) === q)) {
       if (!slide.question) {
         const lid = (g: string) => layer(g);
+        const quiet = none || !!q.noFeedback;
         slide.question = {
           kind: q.many ? 'pickMany' : 'pickOne',
           choices: picked.map((c) => ({ blockId: c.id!, ...(c.correct ? { correct: true } : {}) })),
-          ...(lid(q.correctLayerG) ? { correctLayerId: lid(q.correctLayerG) } : {}),
-          ...(lid(q.incorrectLayerG) ? { incorrectLayerId: lid(q.incorrectLayerG) } : {}),
-          ...(lid(q.tryLayerG) ? { tryAgainLayerId: lid(q.tryLayerG) } : {}),
+          ...(!quiet && lid(q.correctLayerG) ? { correctLayerId: lid(q.correctLayerG) } : {}),
+          ...(!quiet && lid(q.incorrectLayerG) ? { incorrectLayerId: lid(q.incorrectLayerG) } : {}),
+          ...(!quiet && lid(q.tryLayerG) ? { tryAgainLayerId: lid(q.tryLayerG) } : {}),
           ...(q.attempts !== undefined ? { maxAttempts: q.attempts } : {}),
+          ...(quiet ? { noFeedback: true } : {}),
         };
         ctx.pickSlides.set(slide.id, q);
       }

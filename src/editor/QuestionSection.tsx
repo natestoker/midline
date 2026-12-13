@@ -311,6 +311,8 @@ export function QuestionSection({ slide }: { slide: Slide }) {
             <Field label="Attempts">
               <SelectInput ariaLabel="Attempts" value={typeof q.maxAttempts === 'number' ? String(q.maxAttempts) : ''} options={ATTEMPT_OPTIONS} onChange={(v) => edit((x) => { if (v === '') delete x.maxAttempts; else x.maxAttempts = Number(v); })} />
             </Field>
+            <CheckboxInput label="No feedback: Submit goes to the next slide" checked={Boolean(q.noFeedback)} onChange={(v) => edit((x) => { if (v) x.noFeedback = true; else delete x.noFeedback; })} />
+            {!q.noFeedback && <>
             <Field label="Correct layer">
               <SelectInput ariaLabel="Correct layer" value={q.correctLayerId ?? ''} options={layerOptions} onChange={(v) => edit((x) => { if (v) x.correctLayerId = v; else delete x.correctLayerId; })} />
             </Field>
@@ -320,8 +322,9 @@ export function QuestionSection({ slide }: { slide: Slide }) {
             <Field label="Try again layer">
               <SelectInput ariaLabel="Try again layer" value={q.tryAgainLayerId ?? ''} options={layerOptions} onChange={(v) => edit((x) => { if (v) x.tryAgainLayerId = v; else delete x.tryAgainLayerId; })} />
             </Field>
+            </>}
           </div>
-          {!haveBoth && <button type="button" className="btn" onClick={addFeedback}>Add feedback layers</button>}
+          {!haveBoth && !q.noFeedback && <button type="button" className="btn" onClick={addFeedback}>Add feedback layers</button>}
           <p className="hint">The try again layer shows after a wrong answer while attempts are left. To use your own Submit button, give it the trigger action "submit this slide's question".</p>
           {problems.length > 0 && (
             <ul className="question-problems" aria-label="Question problems">

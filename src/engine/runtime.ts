@@ -1630,6 +1630,8 @@ export class Runtime {
     this.questionAnswers[slide.id] = { selected, dropped: { ...this.droppedOn }, offsets, point: this.hotspotPoint ? { ...this.hotspotPoint } : null };
     if (q.kind === 'dragDrop') this.showDropStates();
     this.reportInteraction(id, response, correct, undefined, pts?.earned);
+    // No feedback: graded, then on to the next slide, as in Storyline.
+    if (q.noFeedback) { this.applyAction({ type: 'nextSlide' }, depth); return; }
     const layers = new Set(slide.layers.slice(1).map((l) => l.id));
     const more = !this.attemptsExhausted(id);
     const layerId = correct ? q.correctLayerId : (more && q.tryAgainLayerId && layers.has(q.tryAgainLayerId) ? q.tryAgainLayerId : q.incorrectLayerId);
