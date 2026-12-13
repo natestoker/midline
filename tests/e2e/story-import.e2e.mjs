@@ -189,11 +189,13 @@ if (project) {
   check('choices can be selected', Boolean(b('Choice A').stateStyles.selected) && b('Choice B').stateStyles.selected.fill === '#FFCC00');
   const pickA = s2.triggers.find((t) => t.event === 'onClick' && t.sourceBlockId === b('Choice A').id);
   eq('choosing one clears the other', pickA.actions.map((a) => [a.blockId === b('Choice A').id ? 'A' : 'B', a.state]), [['A', 'selected'], ['B', 'normal']]);
-  const shown = (t) => t.actions.find((x) => x.type === 'showLayer');
-  const submits = s2.triggers.filter((t) => t.sourceBlockId === b('Submit').id && shown(t));
-  eq('Submit has a right and a wrong trigger', submits.map((t) => [s2.layers.find((l) => l.id === shown(t).layerId).name, t.conditionLogic, t.conditions.map((c) => c.operator).join(',')]), [['Correct', 'and', 'ne,eq'], ['Incorrect', 'or', 'eq,ne']]);
-  // The answer feeds the course score, so a result slide counts it.
-  eq('each also grades the question', submits.map((t) => t.actions[0].type), ['markCorrect', 'markIncorrect']);
+  // The question becomes the slide's own freeform question, so Save as
+  // Storyline writes a real question object back and the quiz still scores.
+  const q = s2.question;
+  const lname = (id) => s2.layers.find((l) => l.id === id)?.name;
+  eq('the pick question becomes the slide\'s own question', q && [q.kind, q.choices.map((c) => [s2.layers[0].blocks.find((x) => x.id === c.blockId)?.name, !!c.correct]), lname(q.correctLayerId), lname(q.incorrectLayerId)], ['pickOne', [['Choice A', false], ['Choice B', true]], 'Correct', 'Incorrect']);
+  const submits = s2.triggers.filter((t) => t.sourceBlockId === b('Submit').id && t.actions.some((x) => x.type === 'submitQuestion'));
+  eq('Submit submits the question', submits.length, 1);
 }
 
 // ---- it plays: layer shown -> variable set; custom Back; hidden layers on the canvas
