@@ -4652,3 +4652,9 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 - Opening Storyline files: text tests Midline saved to Storyline (contains, does not contain, starts with, ends with, is empty, is not empty, 0.2.157) fold back into the original conditions. The Execute JavaScript trigger and the MidlineTest variables are dropped. The compared text comes back in lower case, which means the same thing, since Midline's text tests ignore case.
 
+# 0.2.165-alpha
+
+- Save as Storyline: set focus, close lightbox and reset object are now Storyline's own actions instead of notes. Set focus is Storyline's SetFocus action and close lightbox its CloseWindow action (the names and their English labels, "Set focus" and "Close lightbox", come from Storyline's own program files; none of the 5,248 Storyline files on this computer used either). Reset object changes the object back to its starting state (Normal, Disabled, Selected, Visited or a state of its own). A file using all three opened in real Storyline; the published player was not checked.
+- Opening Storyline files: CloseWindow came in as "exit course". It is Storyline's "Close lightbox" and now comes in as close lightbox. SetFocus now comes in as set focus on its object.
+- Set score still has no Storyline action: Storyline's list of trigger actions has none.
+

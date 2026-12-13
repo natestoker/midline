@@ -1371,6 +1371,24 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (ctx.project.slides.find((x) => x.id === ctx.currentSlideId)?.revisit === 'resume') warn(ctx, 'a "restart this slide" action saved as a jump to the same slide, which keeps its saved state because the slide is set to resume when revisited');
       return { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${sg}" ` };
     }
+    // Close lightbox: Storyline's CloseWindow action ("Close lightbox" in its
+    // own English text), as in a client course; no target.
+    case 'closeLightbox': return { action: 'CloseWindow', sub: 'next' };
+    // Set focus: Storyline's SetFocus action, the object in the shape's
+    // setFocusShapeGuid (names from Storyline's own program files).
+    case 'setFocus': {
+      const id = self(a.blockId);
+      return ctx.blockG.has(id) ? { action: 'SetFocus', sub: 'next', shape: `setFocusShapeGuid="${ctx.blockG.get(id)}" setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` } : 'set focus on a deleted object';
+    }
+    // Reset an object: back to the state it starts in (a state of its own,
+    // or Normal), with Storyline's change of state.
+    case 'resetBlock': {
+      const id = self(a.blockId);
+      const blk = ctx.project.slides.flatMap((sl) => sl.layers.flatMap((l) => flatBlocks(l.blocks))).find((x) => x.id === id);
+      if (!blk || !ctx.blockG.has(id)) return 'a reset of a deleted object';
+      const start = initStateOut(blk) || 'Normal';
+      return { action: 'changeShapeState', shape: `setStateG="${ctx.blockG.get(id)}" setStateName="${start}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` };
+    }
     case 'openLightbox': return ctx.slideG.has(a.slideId) ? { action: 'LightboxSlide', sub: 'spec', slide: `lightBoxG="${ctx.slideG.get(a.slideId)}" ` } : 'a lightbox of a deleted slide';
     case 'completeCourse': return { action: 'CompleteCourse' };
     case 'setVariable': {

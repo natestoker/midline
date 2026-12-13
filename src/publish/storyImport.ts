@@ -1914,7 +1914,16 @@ function convertTrigger(
       break;
     }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
-    case 'ExitCourse': case 'closeWindow': case 'CloseWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    case 'ExitCourse': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    // CloseWindow is Storyline's "Close lightbox" (its own English text for
+    // the action, in its program files), not an exit.
+    case 'closeWindow': case 'CloseWindow': actions = [{ type: 'closeLightbox' }]; break;
+    // Set focus: the object is the shape's setFocusShapeGuid.
+    case 'SetFocus': case 'setFocus': {
+      const ids = targets(kid(data, 'shape')?.getAttribute('setFocusShapeGuid'));
+      actions = ids.length ? [{ type: 'setFocus', blockId: ids[0] }] : unsupported('the object it sets focus on was not found');
+      break;
+    }
     // "Send email to": an address, or a whole mailto: link with a subject and
     // body (both seen in client courses).
     case 'sendEmail': {
