@@ -1057,6 +1057,10 @@ export interface Trigger {
   watchVariableId?: string; // for onVariableChange; undefined = any variable
   watchBlockIds?: string[]; // onStateAll
   watchState?: BlockState;  // onStateAll
+  // onStateAll: 'all' (absent) fires when every watched block is in
+  // watchState; 'any' when one of them changes into it; 'none' when, after
+  // one of them changes, none is in it (Storyline's all / any / none).
+  watchMode?: 'any' | 'none';
   cueId?: string;           // onCuePoint
   layerId?: string;         // onLayerShown, or onTimelineEnd on a layer: which layer
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')

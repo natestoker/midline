@@ -234,7 +234,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onStateAll': {
         const ids = t.watchBlockIds ?? [];
         const names = ids.length ? list(ids.map(blockName), 'and') : '(no blocks chosen)';
-        return `when ${names} ${ids.length === 1 ? 'is' : 'are all'} ${t.watchState ?? 'selected'}`;
+        const st = t.watchState ?? 'selected';
+        if (t.watchMode === 'any') return ids.length === 1 ? `when ${names} becomes ${st}` : `when any of ${list(ids.map(blockName), 'or')} becomes ${st}`;
+        if (t.watchMode === 'none') return ids.length === 1 ? `when ${names} is no longer ${st}` : `when none of ${list(ids.map(blockName), 'or')} is ${st}`;
+        return `when ${names} ${ids.length === 1 ? 'is' : 'are all'} ${st}`;
       }
       default: return `on ${String(t.event)}`;
     }

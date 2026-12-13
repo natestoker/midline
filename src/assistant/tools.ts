@@ -65,7 +65,7 @@ export const EVENT_HELP: Record<TriggerEvent, string> = {
   onMouseLeaveSlide: 'the pointer leaves the slide',
   onLayerShown: 'the layer layerId is shown',
   onVariableChange: 'watchVariableId changes (any variable when left out)',
-  onStateAll: 'every block in watchBlockIds is in watchState'
+  onStateAll: 'every block in watchBlockIds is in watchState (watchMode any: one of them becomes it; none: none of them is in it)'
 };
 
 export const ACTION_HELP: Record<ActionType, string> = {
@@ -138,6 +138,7 @@ const TRIGGER_SCHEMA = {
     watchVariableId: str('onVariableChange: which variable.'),
     watchBlockIds: { type: 'array', items: { type: 'string' }, description: 'onStateAll: the blocks to watch.' },
     watchState: str('onStateAll: the state they must all be in, such as visited.'),
+    watchMode: { type: 'string', enum: ['any', 'none'], description: 'onStateAll: leave out for all; any = when one of them becomes watchState; none = when none of them is in it.' },
     key: str('onKeyPress: the key.'),
     time: num('onTimelineTime: seconds.'),
     swipeDir: { type: 'string', enum: ['left', 'right', 'up', 'down'] },

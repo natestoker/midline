@@ -1922,7 +1922,9 @@ function convertTrigger(
     case 'OnStateChange': {
       const watch = kids(kid(shapeEl, 'stateLst'), 'g').flatMap((c) => targets(c.textContent).slice(0, 1));
       const state = stateOf(shapeEl?.getAttribute('stateName'));
-      if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state })];
+      const inc = shapeEl?.getAttribute('stateInclude');
+      const mode = inc === 'any' ? 'any' as const : inc === 'none' ? 'none' as const : undefined;
+      if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state, ...(mode ? { watchMode: mode } : {}) })];
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
     }

@@ -45,6 +45,8 @@ const project = {
     triggers: [
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't2b', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'any', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't2c', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'none', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't13', event: 'onClick', sourceBlockId: 'b-pop', conditions: [], actions: [{ type: 'hideLayer', layerId: 'l2' }] },
@@ -322,7 +324,8 @@ const mm = by('Mover')?.motion;
 check('the mover keeps its path', Boolean(mm) && near(mm.vector.x, 104.4) && mm.duration === 2 && mm.ease === 'power2.inOut', JSON.stringify(mm));
 const am = by('Auto mover')?.motion;
 check('the clock-driven path keeps its move and easing', Boolean(am) && near(am.vector.x, -60) && near(am.vector.y, 20) && am.ease === 'none', JSON.stringify(am));
-const all = s.triggers.find((t) => t.event === 'onStateAll');
+const all = s.triggers.find((t) => t.event === 'onStateAll' && !t.watchMode);
+eq('the any and none state triggers come back with their modes', s.triggers.filter((t) => t.event === 'onStateAll' && t.watchMode).map((t) => [t.watchMode, t.watchState, t.watchBlockIds?.length]).sort(), [['any', 'visited', 2], ['none', 'visited', 2]]);
 eq('the state trigger watches both cards for Selected', [all?.watchBlockIds?.map((id) => blocks.find((b) => b.id === id)?.name).sort(), all?.watchState], [['Card one', 'Card two'], 'selected']);
 const gated = s.triggers.find((t) => t.event === 'onClick' && t.conditions.length === 2);
 eq('the state conditions come back', gated?.conditions.map((c) => [blocks.find((b) => b.id === c.blockId)?.name, c.blockState, c.operator]), [['Card one', 'selected', 'eq'], ['Card two', 'selected', 'ne']]);

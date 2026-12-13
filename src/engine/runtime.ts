@@ -1877,6 +1877,8 @@ export class Runtime {
     // block is in the watched state.
     const matches = this.liveTriggers().filter((t) => {
       if (t.event !== 'onStateAll' || !t.watchBlockIds?.length || !t.watchState) return false;
+      if (t.watchMode === 'any') return t.watchBlockIds.includes(blockId) && state === t.watchState;
+      if (t.watchMode === 'none') return t.watchBlockIds.includes(blockId) && t.watchBlockIds.every((id) => this.getBlockState(id) !== t.watchState);
       return t.watchBlockIds.every((id) => this.getBlockState(id) === t.watchState);
     });
     this.runTriggers(matches, depth + 1);

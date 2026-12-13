@@ -1259,10 +1259,10 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
-  const shape = (t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""').replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
+  const shape = (t.shape ?? `setStateName="" setstateop="ass" stateInclude="${t.watch?.include ?? 'all'}" statesNot="are" stateName=""`).replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
@@ -1658,7 +1658,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           const state = t.watchState ? (t.watchState.startsWith('custom:') ? xa(t.watchState.slice(7)) : STATE_OUT[t.watchState]) : '';
           if (gs.length && state) {
             const first = (t.watchBlockIds ?? []).flatMap((id) => ctx.groupKids.get(id) ?? [id]).find((id) => ctx.blockG.has(id))!;
-            push(blockTrigs, first, trigXml(gs[0], { ...base, event: 'OnStateChange', watch: { gs, state } }));
+            push(blockTrigs, first, trigXml(gs[0], { ...base, event: 'OnStateChange', watch: { gs, state, include: t.watchMode ?? 'all' } }));
           } else warn(ctx, 'a "when these blocks are all in a state" trigger was left out: its blocks or state were not found');
           break;
         }
