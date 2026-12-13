@@ -1690,7 +1690,21 @@ function convertTrigger(
       break;
     }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
-    case 'ExitCourse': case 'closeWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    case 'ExitCourse': case 'closeWindow': case 'CloseWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    // "Send email to": an address, or a whole mailto: link with a subject and
+    // body (both seen in client courses).
+    case 'sendEmail': {
+      const raw = other?.getAttribute('email')?.trim() ?? '';
+      if (!raw) { actions = unsupported('an email action with no address'); break; }
+      const [addr, query = ''] = raw.replace(/^mailto:/i, '').split('?');
+      const q = new URLSearchParams(query);
+      const dec = (x: string | null) => { if (!x) return undefined; try { return decodeURIComponent(x); } catch { return x; } };
+      actions = [{ type: 'sendEmail', to: dec(addr) ?? addr, ...(q.get('subject') ? { subject: q.get('subject')! } : {}), ...(q.get('body') ? { body: q.get('body')! } : {}) }];
+      break;
+    }
+    case 'PrintQuizResultsSL': actions = [{ type: 'printResults' }]; break;
+    // A Storyline placeholder that does nothing.
+    case 'noAction': return [];
     case 'Emphasize': {
       const ids = targets(kid(data, 'emphasisAnimationData')?.getAttribute('ShapeGuid'));
       actions = ids.length ? ids.slice(0, 1).map((blockId) => ({ type: 'pulseBlock', blockId, emphasis: 'pulse' } as Action)) : [];
@@ -1851,7 +1865,7 @@ function convertTrigger(
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
     }
-    case 'OnSliderMoves': {
+    case 'OnSliderMoves': case 'OnDialTurns': {
       // "When the slider moves": the slider writes its variable as it moves,
       // so this is a "variable changes" trigger on that variable.
       const slider = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'slider');

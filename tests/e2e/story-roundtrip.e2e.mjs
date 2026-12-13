@@ -53,6 +53,7 @@ const project = {
       { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
       { id: 't11', event: 'onClick', sourceBlockId: 'b-leaf', conditions: [], actions: [{ type: 'openUrl', url: 'https://example.com/plan.pdf' }] },
       { id: 't14', event: 'onLoseFocus', sourceBlockId: 'b-name', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-shown', op: 'copy', fromVariableId: 'v-typed' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't15', event: 'onClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'sendEmail', to: 'team@example.com' }, { type: 'sendEmail', to: 'help@example.com', subject: 'A question & more', body: 'Hi there' }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -75,6 +76,7 @@ const project = {
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
+        shape('b-mail', 'Mailer', 360, 600, 120, 40, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -213,6 +215,7 @@ check('the text field keeps its fill, no line, font, colour and margins', field.
   const shownG = /<var g="([^"]+)"[^>]*name="Shown"/.exec(st)?.[1];
   const field = /<textEntry [^>]*name="NameField"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
   check('the field\'s lose-focus trigger is saved after its built-in one', /<\/textEntryTrig><trig [^>]*><data enabled="true" event="OnLostFocus"/.test(field), field.slice(0, 200));
+  check('send email is Storyline\'s own action: a plain address, or a mailto link with its subject and body', xml.includes('action="sendEmail"') && xml.includes('email="team@example.com"') && xml.includes('email="mailto:help@example.com?subject=A%20question%20%26%20more&amp;body=Hi%20there"'), (xml.match(/email="[^"]+"/g) || []).join(' '));
   check('copying a variable is saved as Storyline\'s own assignment', !!typedG && !!shownG && field.includes(`varG="${shownG}" var1G="${typedG}" op="ass" varVal1="" useVar="true"`), field.slice(field.indexOf('</textEntryTrig>'), field.indexOf('</textEntryTrig>') + 900));
 }
 // Resources.
@@ -277,6 +280,8 @@ const blocks = s.layers[0].blocks;
 const by = (name) => blocks.find((b) => b.name === name);
 {
   const vn = (id) => back.variables.find((v) => v.id === id)?.name;
+  const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
+  eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   const sl = by('Slide me');
   eq('a Storyline slider comes back as a slider on its variable, with its range', [sl?.type, vn(sl?.props.variableId), sl?.props.min, sl?.props.max], ['slider', 'Count', 2, 9]);
   check('its "slider moves" trigger is a "Count changes" trigger', s.triggers.some((t) => t.event === 'onVariableChange' && t.watchVariableId === sl?.props.variableId && t.enabled !== false && t.actions.some((a) => a.type === 'setVariable' && vn(a.variableId) === 'AllDone')), JSON.stringify(s.triggers.filter((t) => t.event === 'onVariableChange')));
