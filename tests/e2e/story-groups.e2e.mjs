@@ -31,6 +31,10 @@ const project = {
       { id: 'b2', name: 'Base layer', visibleByDefault: true, blocks: [box('r1', 'Sure', 40, 100, '#ffffff'), box('r2', 'Unsure', 40, 200, '#ffffff')] },
       { id: 'thx', name: 'Thanks', visibleByDefault: false, blocks: [label('tht', 'Thanks', 500, 120)] }],
       question: { kind: 'pickOne', choices: [{ blockId: 'r1', correct: true }, { blockId: 'r2', correct: true }], correctLayerId: 'thx', incorrectLayerId: 'thx', points: 0 },
+      triggers: [] },
+    { id: 's3', name: 'Moving card', width: 960, height: 540, layers: [
+      { id: 'b3', name: 'Base layer', visibleByDefault: true, blocks: [
+        { ...group('gM', 'Card Group', 60, 200, '', [box('mBox', 'Card', 0, 0, '#9fd3ff'), label('mT', 'Moves as one', 20, 10)]), buttonSet: undefined, accLabel: undefined, motion: { preset: 'line', vector: { x: 500, y: 0 }, duration: 2, start: 0 } }] }],
       triggers: [] }
   ]
 };
@@ -70,6 +74,11 @@ check('its objects follow it in order', one.indexOf(ga) < at(kids[0]) && at(kids
 eq('their zOrder starts again at 0', [zOf(kids[0]), zOf(kids[1])], ['0', '1']);
 const gaG = ga.match(/<group g="([^"]+)"/)[1];
 check('the grouped answer is the question\'s choice', new RegExp(`<intrFreeChoice [^>]*shpG="${gaG}"`).test(one));
+const three = slides.find((x) => x.includes('typeName="Card Group"'));
+const gm = three.match(/<group g="([^"]+)"/)[1];
+const paths = [...three.matchAll(/<linePath [^>]*shapeG="([^"]+)"/g)].map((m) => m[1]);
+eq('one motion path on the moving card, aimed at its group', paths, [gm]);
+check('the path comes after the group\'s objects', three.search(/<linePath /) > three.indexOf('Moves as one'));
 const two = slides.find((x) => x.includes('typeName="Sure"'));
 check('the rating question is worth 0 points', /corPts="0"/.test(two));
 check('the graded question is worth the course\'s 10', /corPts="10"/.test(one));
@@ -86,6 +95,8 @@ const gs = s1.layers[0].blocks.filter((b) => b.type === 'group');
 eq('the groups come back as groups', gs.map((g) => [g.name, g.buttonSet, g.accLabel, g.props.blocks.length]), [['Answer A Group', 'Pick One', 'Answer A: Mars', 2], ['Answer B Group', 'Pick One', 'Answer B: Venus', 2]]);
 eq('the question\'s choices are the groups', s1.question?.choices.map((c) => gs.find((g) => g.id === c.blockId)?.name), ['Answer A Group', 'Answer B Group']);
 check('the click trigger comes back on the group', s1.triggers.some((t) => t.event === 'onClick' && t.sourceBlockId === gs[0].id && t.actions.some((a) => a.type === 'adjustVariable')));
+const s3 = back.slides[2].layers[0].blocks;
+eq('the moving group comes back as one group with its path', s3.map((b) => [b.type, b.motion?.preset, Math.round(b.motion?.vector?.x ?? 0), b.type === 'group' ? b.props.blocks.filter((c) => c.motion).length : -1]), [['group', 'line', 500, 0]]);
 eq('the rating question keeps its 0 points', back.slides[1].question?.points, 0);
 check('the graded question uses the course points', back.slides[0].question?.points === undefined);
 await browser.close(); finish();
