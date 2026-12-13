@@ -4542,3 +4542,13 @@ Storyline files, continued.
 - **Characters and web objects come in.** These were the last two Storyline objects that came in as orange placeholder boxes in the test files. A Storyline character is a picture of its pose, stored in the file as an ordinary picture, so it now comes in as that picture (10 in a demo course). A web object comes in as a Midline web object: an address as a web page, and a folder Storyline packed into the file as the same folder with all its files. A folder web object saved from Midline now opens back as the same web object.
 - **Sliders keep their hover and disabled looks, and a disabled slider stays put.** A Storyline slider's Hover and Disabled states come in as the slider's hover and disabled colors, and the hover color carries into Save as Storyline. A slider that is disabled, by a trigger or as its starting state, could still be dragged in Midline's player; it now can't be moved, as in Storyline (about 130 sliders in the test files start Disabled).
 
+# 0.2.146-alpha
+
+Characters: save a character to your library and use it again on any slide, in any course.
+
+- Nathan asked for a way to build characters once and reuse them. The Character builder has a "Save to your library" box under Random and Mirror: give the character a name and choose Save to library. It keeps the body, face, hair, facial hair, glasses, mirror and every part color.
+- A new Saved tab in the builder shows your saved characters. Click one to load it, change it if you like, then Add to this slide. Each one has Rename and Delete (deleting asks first, and pictures already on slides stay).
+- A character already on a slide can be saved from its Character section in the inspector, colors and all. "Save", "library" and "reuse" in Find a setting open that section.
+- Insert > Image > Saved characters opens the Saved tab. In command search, "Saved characters" does the same, and each saved character is listed as "Saved character: name", which adds it to the current slide in one step.
+- Where it lives: the library is an editor setting kept in this browser, like the theme, so it is there in every course you open here. It is not saved in the project file. Export writes `midline-characters.json`, and Import adds the characters from one, for another computer or a team. Up to 200 are kept.
+- A saved file is treated as untrusted. Loading keeps only plain #rrggbb colors and simple part names, and the builder then keeps only parts and colors Open Peeps really has. A part that no longer exists takes its default.

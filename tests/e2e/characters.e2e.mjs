@@ -27,11 +27,11 @@ const svgOf = (src) => Buffer.from(src.split(',')[1], 'base64').toString('utf8')
 // ---- opening it ------------------------------------------------------------------
 await ed.locator('.ribbon-tab', { hasText: 'Insert' }).click();
 await ed.locator('.rbn-mbtn', { hasText: 'Image' }).click();
-await ed.getByRole('menuitem', { name: 'Character' }).click();
+await ed.getByRole('menuitem', { name: 'Character', exact: true }).click();
 await dialog.locator('.char-preview svg').waitFor({ timeout: 8000 });
 check('Insert > Image > Character opens the builder', await dialog.isVisible());
 check('the preview draws a person', (await dialog.locator('.char-preview path').count()) > 3);
-eq('the parts are Body, Face, Hair, Facial hair and Glasses', await dialog.getByRole('tab').allInnerTexts(), ['Body', 'Face', 'Hair', 'Facial hair', 'Glasses']);
+eq('the parts are Body, Face, Hair, Facial hair and Glasses, then Saved', await dialog.getByRole('tab').allInnerTexts(), ['Body', 'Face', 'Hair', 'Facial hair', 'Glasses', 'Saved']);
 check('bodies are grouped standing, sitting, head and shoulders', /Standing[\s\S]*Sitting[\s\S]*Head and shoulders/.test(await dialog.locator('.char-grid').innerText()));
 check('there are 65 bodies to choose from', (await dialog.locator('.char-opt').count()) === 65);
 eq('the dialog passes axe', await axeViolations(ed, '[role="dialog"]'), []);

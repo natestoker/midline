@@ -5679,6 +5679,18 @@ label.cs-line { cursor: default; }
 .char-opt span, .char-opt svg { display: block; width: 100%; height: 100%; }
 .char-opt:hover, .char-opt:focus-visible { border-color: var(--accent); }
 .char-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.char-save { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; }
+.char-save-label { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.char-save .input { flex: 1; min-width: 0; }
+.char-saved-panel { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 200px; }
+.char-saved-grid { list-style: none; margin: 0; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+.char-saved { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.char-saved .char-opt { height: 120px; }
+.char-saved-thumb, .char-saved-thumb svg { display: block; width: 100%; height: 100%; }
+.char-saved-name { font-size: var(--fs-sm); color: var(--text); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input.char-saved-name { text-align: left; }
+.char-saved-actions { display: flex; gap: var(--sp-1); justify-content: center; }
+.char-mini { padding: 2px var(--sp-2); font-size: var(--fs-micro); }
 
 /* Animate tab: three rows of compact tiles (icon beside its name) so the
    gallery and its title fit the 96px shelf without clipping. */
