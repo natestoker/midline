@@ -4562,3 +4562,7 @@ Characters: save a character to your library and use it again on any slide, in a
 # 0.2.148-alpha
 
 - **Videos from websites, both ways.** A Storyline "video from website" (an embed code) came in missing. It now comes in as a Midline video when it is YouTube or Vimeo, and as a web object showing the site's player for any other site (checked on a template with YouTube and Vidcast videos). Save as Storyline used to leave a YouTube or Vimeo video as an outlined box; it now writes Storyline's own web video. Checked in real Storyline: the saved file opened, published, and the YouTube video showed in Storyline's player. Storyline calls the file corrupt when such a video is set to play "when clicked", so it is always written as automatic; whether it starts on its own travels in the video's address (autoplay), both ways.
+
+# 0.2.149-alpha
+
+- **Print slide.** A new trigger action, "print slide", prints the page as it is, like Storyline's Print slide. Storyline's own Print slide action now comes in as it (it used to be kept as a JavaScript trigger), and Save as Storyline writes Storyline's own action. Checked with the real-open test: a saved file with a Print slide button opened in Storyline.

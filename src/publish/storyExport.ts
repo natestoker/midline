@@ -1396,6 +1396,8 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     }
     case 'printResults':
       return { action: 'executeJavaScript', js: 'window.print();' };
+    // Storyline's own Print slide (action="PrintSlide", from a course made in Storyline).
+    case 'printSlide': return { action: 'PrintSlide', sub: 'me' };
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
