@@ -4517,3 +4517,12 @@ AI assistant and 3D models: a hotspot with no place no longer stops the model fr
 
 - Right-drag or Shift-drag slides the model side to side and up and down. So do two fingers on a touch screen, and Ctrl and the arrow keys. It doesn't turn or zoom. Home puts it back.
 - "Learner can move it side to side" is on for new models and off for models you already have. Authors can always slide the model in the editor, and a view saved after sliding keeps where it was looking.
+
+# 0.2.144-alpha
+
+Characters: hands, bare skin and shoes take their own colors.
+
+- In the Open Peeps art, hands, feet, shoes and bare arms or legs were outlines with nothing inside. They couldn't be colored, and on a dark slide they showed the slide through them. Midline now adds filled shapes for them under the lines on 48 of the 65 bodies. Skin colors the hands and bare skin along with the face, and a new Shoes color colors the shoes.
+- Shoes appears only on bodies that have shoes. Unset, shoes are white and hands follow Skin, which follows Clothes as before. The "Clothes and hands" color is now just "Clothes".
+- What's left out, and why: the doctor bodies keep their shoe covers on "Coat and mask". Boots and shoes drawn solid black only get their soles colored. Some head-and-shoulders bodies (Killer, Pocket shirt, Selena and others) draw arms with an open outline, so those arms still follow Clothes.
+- The shapes were found by a script that fills each closed outline. The hands and shoes among them were picked by eye, and every body was checked on a dark background. The script and the picks are in `scripts/build-open-peeps-fills.mjs` and `scripts/open-peeps-fill-labels.json`.

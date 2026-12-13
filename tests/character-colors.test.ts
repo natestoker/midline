@@ -32,14 +32,18 @@ eq('skin follows Fill when unset', characterColor(openPeeps, old, 'skin'), '#d9a
 eq('hair follows Lines when unset', characterColor(openPeeps, old, 'hair'), '#3b2a20');
 eq('facial hair follows hair', characterColor(openPeeps, old, 'facialHair'), '#3b2a20');
 eq('glasses follow Lines', characterColor(openPeeps, old, 'glasses'), '#3b2a20');
-eq('so the whole figure uses only the two old colors', fills(o), ['#3b2a20', '#d9a273']);
+eq('so the figure uses the two old colors, plus white shoes', fills(o), ['#3b2a20', '#d9a273', '#ffffff']);
+eq('shoes follow white when unset', characterColor(openPeeps, old, 'shoes'), '#ffffff');
 yes('no placeholder is left in the markup', !/\{[SB]\}/.test(o));
 eq('an empty choice falls back to ink and white', [characterColor(openPeeps, { parts: {}, colors: {} }, 'line'), characterColor(openPeeps, { parts: {}, colors: {} }, 'fill')], ['#1b1b1b', '#ffffff']);
 
 // ---- each part takes its own color ----------------------------------------------------
-const c: CharacterChoice = { ...old, colors: { line: '#111111', fill: '#bfdbfe', skin: '#8d5a3b', hair: '#d4a24c', facialHair: '#b91c1c', glasses: '#1f2f5c' } };
+const c: CharacterChoice = { ...old, colors: { line: '#111111', fill: '#bfdbfe', skin: '#8d5a3b', hair: '#d4a24c', facialHair: '#b91c1c', glasses: '#1f2f5c', shoes: '#b91c1c' } };
 const r = openPeeps.render(c);
-eq('body: Lines and Clothes and hands', fills(part(r, 'body')), ['#111111', '#bfdbfe']);
+eq('body: Lines, Clothes, Skin (hands) and Shoes', fills(part(r, 'body')), ['#111111', '#8d5a3b', '#b91c1c', '#bfdbfe']);
+const body = part(r, 'body');
+yes('hands and shoes sit under the lines', body.indexOf('fill="#8d5a3b"') < body.lastIndexOf('fill="#111111"') && body.indexOf('fill="#b91c1c"') < body.lastIndexOf('fill="#111111"'));
+yes('and over the clothes color', body.indexOf('fill="#bfdbfe"') < body.indexOf('fill="#8d5a3b"'));
 eq('hair: hair color over skin', fills(part(r, 'hair')), ['#8d5a3b', '#d4a24c']);
 eq('face lines stay Lines', fills(part(r, 'face')), ['#111111']);
 eq('facial hair has its own color', fills(part(r, 'facialHair')), ['#b91c1c']);
@@ -47,9 +51,11 @@ eq('glasses have their own color', fills(part(r, 'glasses')), ['#1f2f5c']);
 
 // ---- which colors are offered -----------------------------------------------------------
 const ids = (ch: CharacterChoice) => characterColorsFor(openPeeps, ch).map((x) => x.id);
-eq('a beard and glasses offer their colors', ids(old), ['line', 'fill', 'skin', 'hair', 'facialHair', 'glasses']);
+eq('a beard and glasses offer their colors', ids(old), ['line', 'fill', 'skin', 'shoes', 'hair', 'facialHair', 'glasses']);
 const plain = { ...old, parts: { ...old.parts, facialHair: 'None', accessory: 'None' } };
-eq('no beard, no glasses: those colors are hidden', ids(plain), ['line', 'fill', 'skin', 'hair']);
+eq('no beard, no glasses: those colors are hidden', ids(plain), ['line', 'fill', 'skin', 'shoes', 'hair']);
+eq('a head-and-shoulders body has no Shoes color', ids({ ...plain, parts: { ...plain.parts, pose: 'bust/Shirt' } }), ['line', 'fill', 'skin', 'hair']);
+yes('a body with hands but no shoes draws the hands', fills(part(openPeeps.render({ ...c, parts: { ...c.parts, pose: 'bust/Coffee' } }), 'body')).includes('#8d5a3b'));
 
 // ---- medical outfits ---------------------------------------------------------------------
 const doc: CharacterChoice = { parts: { pose: 'standing/Doc', face: 'Smile', hair: 'DocSurgery', facialHair: 'None', accessory: 'None' }, colors: { line: '#1b1b1b', fill: '#ffffff' } };
@@ -67,6 +73,20 @@ const e = openPeeps.render(evil);
 yes('a color that is not #rrggbb never reaches the markup', !/script|onload|#12345"/.test(e), e.slice(0, 200));
 eq('it falls back instead', [characterColor(openPeeps, evil, 'line'), characterColor(openPeeps, evil, 'fill'), characterColor(openPeeps, evil, 'hair')], ['#1b1b1b', '#ffffff', '#1b1b1b']);
 yes('unknown parts draw nothing', !openPeeps.render({ ...old, parts: { pose: '<img src=x onerror=alert(1)>', hair: '__proto__' } }).includes('onerror'));
+
+// ---- the added shapes line up with their bodies ----------------------------------------
+import fillData from '../src/editor/characters/openPeepsFills.json';
+import partData from '../src/editor/characters/openPeepsParts.json';
+const poses = partData.pose as Record<string, Record<string, string>>;
+let lined = 0;
+for (const [id, f] of Object.entries(fillData as Record<string, { transform?: string; skin?: string; shoes?: string }>)) {
+  const [kind, name] = id.split('/');
+  const svg = poses[kind]?.[name];
+  const ink = svg?.match(/<path d="[^"]*"(?: transform="([^"]*)")? fill="\{S\}"/);
+  if (ink && (ink[1] ?? '') === (f.transform ?? '') && /^(M[-\d. L]+Z)+$/.test((f.skin ?? '') + (f.shoes ?? ''))) lined++;
+  else yes(`${id} has a matching ink path and plain path data`, false);
+}
+yes('every added shape uses its body ink transform and plain path data', lined === Object.keys(fillData).length && lined > 40, lined);
 
 // ---- random -------------------------------------------------------------------------------
 let seed = 7;

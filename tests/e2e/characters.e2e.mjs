@@ -37,7 +37,7 @@ check('there are 65 bodies to choose from', (await dialog.locator('.char-opt').c
 eq('the dialog passes axe', await axeViolations(ed, '[role="dialog"]'), []);
 const link = dialog.getByRole('link', { name: /Visit Open Peeps to support the artist/ });
 eq('the builder credits Open Peeps with a link', [await link.getAttribute('href'), await link.getAttribute('target')], ['https://www.openpeeps.com', '_blank']);
-eq('it offers a color per part', await dialog.locator('.char-colors legend').allInnerTexts(), ['Lines', 'Clothes and hands', 'Skin', 'Hair']);
+eq('it offers a color per part', await dialog.locator('.char-colors legend').allInnerTexts(), ['Lines', 'Clothes', 'Skin', 'Shoes', 'Hair']);
 
 // ---- picking parts -----------------------------------------------------------------
 await dialog.getByRole('button', { name: 'Wheelchair' }).click();
@@ -49,8 +49,8 @@ await dialog.getByRole('button', { name: 'Next face' }).click();
 check('Next face moves to another face', (await dialog.locator('.char-current').innerText()) !== faceBefore);
 await dialog.getByRole('tab', { name: 'Glasses' }).click();
 await dialog.getByRole('button', { name: 'Glass round', exact: true }).click();
-await dialog.getByRole('button', { name: 'Clothes and hands #fde68a' }).click();
-eq('a fill swatch is marked', await dialog.getByRole('button', { name: 'Clothes and hands #fde68a' }).getAttribute('aria-pressed'), 'true');
+await dialog.getByRole('button', { name: 'Clothes #fde68a' }).click();
+eq('a fill swatch is marked', await dialog.getByRole('button', { name: 'Clothes #fde68a' }).getAttribute('aria-pressed'), 'true');
 check('the preview uses the fill color', (await dialog.locator('.char-preview').innerHTML()).includes('#fde68a'));
 if (process.env.CHAR_SHOT) await ed.screenshot({ path: process.env.CHAR_SHOT });
 const box = await dialog.locator('.char-preview svg').getAttribute('viewBox');
@@ -99,7 +99,7 @@ await ed.waitForTimeout(200);
 const section = ed.locator('[data-section="character"]');
 await section.getByLabel('Hair color', { exact: true }).waitFor({ timeout: 8000 });
 check('selecting a character shows its Character section, open', await section.isVisible());
-for (const name of ['Lines color', 'Clothes and hands color', 'Skin color', 'Hair color', 'Glasses color']) check(`the section has ${name}`, (await section.getByLabel(name, { exact: true }).count()) === 1);
+for (const name of ['Lines color', 'Clothes color', 'Skin color', 'Shoes color', 'Hair color', 'Glasses color']) check(`the section has ${name}`, (await section.getByLabel(name, { exact: true }).count()) === 1);
 check('no facial hair color without a beard', (await section.getByLabel('Facial hair color', { exact: true }).count()) === 0);
 const sLink = section.getByRole('link', { name: /Visit Open Peeps to support the artist/ });
 eq('the section credits Open Peeps with a link', await sLink.getAttribute('href'), 'https://www.openpeeps.com');
@@ -112,8 +112,12 @@ const setHex = async (label, hex) => {
 };
 await setHex('Hair color', '#a0522d');
 await setHex('Skin color', '#8d5a3b');
-await setHex('Clothes and hands color', '#86efac');
+await setHex('Clothes color', '#86efac');
+await setHex('Shoes color', '#1f2f5c');
 list = await blocks();
+eq('the shoe color is saved', list[0].character.colors.shoes, '#1f2f5c');
+const bodyPart = /data-part="body">([^]*?)<\/g><g transform/.exec(svgOf(list[0].src))?.[1] ?? '';
+check('hands take Skin and shoes take Shoes, under the lines', bodyPart.includes('fill="#8d5a3b"') && bodyPart.includes('fill="#1f2f5c"') && bodyPart.indexOf('fill="#1f2f5c"') < bodyPart.lastIndexOf('fill="#'), bodyPart.length);
 eq('the colors are saved on the character', [list[0].character.colors.hair, list[0].character.colors.skin, list[0].character.colors.fill], ['#a0522d', '#8d5a3b', '#86efac']);
 const recolored = svgOf(list[0].src);
 check('the picture is redrawn with each color', ['#a0522d', '#8d5a3b', '#86efac'].every((h) => recolored.includes(`fill="${h}"`)));
@@ -159,7 +163,7 @@ const pl = await playerPage(browser, project);
 const pimg = pl.locator('img').first();
 await pimg.waitFor();
 check('the player shows the character', await pimg.evaluate((i) => i.complete && i.naturalWidth > 0));
-check('with its part colors', await pimg.evaluate((i) => atob(i.src.split(',')[1]).includes('#b91c1c') && atob(i.src.split(',')[1]).includes('#86efac')));
+check('with its part colors', await pimg.evaluate((i) => ['#b91c1c', '#86efac', '#1f2f5c'].every((h) => atob(i.src.split(',')[1]).includes(h))));
 
 // ---- Save as Storyline ---------------------------------------------------------------------
 await ed.getByRole('button', { name: /^File/ }).click();
@@ -168,21 +172,22 @@ const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
 const pngs = Object.keys(zip.files).filter((n) => /^story\/media\/.*\.png$/.test(n));
 check('the .story holds the character as a PNG picture', pngs.length >= 1, pngs.join(','));
 // The PNG is drawn from the recolored SVG: look for the clothes color.
-const greenish = await ed.evaluate(async (b64s) => {
-  let best = 0;
+const [greenish, shoeish] = await ed.evaluate(async (b64s) => {
+  let best = 0, shoes = 0;
   for (const b64 of b64s) {
     const img = new Image();
     await new Promise((res) => { img.onload = res; img.onerror = res; img.src = `data:image/png;base64,${b64}`; });
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x86) < 12 && Math.abs(d[i + 1] - 0xef) < 12 && Math.abs(d[i + 2] - 0xac) < 12 && d[i + 3] > 200) n++;
-    best = Math.max(best, n);
+    const near = (r, g, b) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) < 12 && Math.abs(d[i + 1] - g) < 12 && Math.abs(d[i + 2] - b) < 12 && d[i + 3] > 200) n++; return n; };
+    best = Math.max(best, near(0x86, 0xef, 0xac));
+    shoes = Math.max(shoes, near(0x1f, 0x2f, 0x5c));
   }
-  return best;
+  return [best, shoes];
 }, await Promise.all(pngs.map((n) => zip.file(n).async('base64'))));
 check('the Storyline picture carries the part colors', greenish > 50, greenish);
+check('including the shoes', shoeish > 20, shoeish);
 const report = await ed.locator('[role="dialog"]').innerText().catch(() => '');
 check('the report does not complain about the picture', !/picture|image/i.test(report.split('\n').filter((l) => /could not|left out|not saved/i.test(l)).join(' ')), report.slice(0, 400));
 
