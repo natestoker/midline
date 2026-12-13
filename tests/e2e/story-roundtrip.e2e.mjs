@@ -45,6 +45,8 @@ const project = {
     triggers: [
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't2b', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'any', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't2c', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'none', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't13', event: 'onClick', sourceBlockId: 'b-pop', conditions: [], actions: [{ type: 'hideLayer', layerId: 'l2' }] },
@@ -76,10 +78,15 @@ const project = {
         shape('b-xsign', 'X sign', 900, 300, 319, 138, {}),
         shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
+        shape('b-cloud', 'Thought', 1300, 600, 358, 150, {}),
+        { id: 'b-web', type: 'code', name: 'Mini site', x: 1300, y: 780, w: 320, h: 200, props: { html: '', css: '', js: '', web: { kind: 'folder', name: 'mini', entry: 'index.html', files: { 'index.html': 'data:text/html;base64,' + Buffer.from('<p>Hi from the folder</p><script src="app.js"></script>').toString('base64'), 'app.js': 'data:text/javascript;base64,' + Buffer.from('document.title = "mini";').toString('base64') } } } },
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
+        shape('b-table', 'Table me', 400, 600, 300, 120, {}),
+        shape('b-gauge', 'Gauge', 720, 600, 100, 30, {}, { initialState: 'disabled', stateStyles: { disabled: { fill: '#888888' } } }),
+        shape('b-light', 'Light', 840, 600, 60, 30, {}, { initialState: 'custom:Fill 35', customStates: { 'Fill 35': { fill: '#ff3300' } } }),
         shape('b-mail', 'Mailer', 360, 600, 120, 40, {}),
         shape('b-math', 'Mather', 500, 600, 120, 40, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
@@ -154,6 +161,7 @@ check('a path that runs on the clock gets a trigger at its start time', new RegE
 check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 // State change and emphasis.
 const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] ?? '';
+check('starting states are written as Storyline\'s initState', /name="Gauge"[^>]*initState="Disabled"/.test(xml) && /name="Light"[^>]*initState="Fill 35"/.test(xml));
 check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));
 const emph = /<emphasisAnimationData ShapeGuid="([^"]+)" EmphasisAnimationGuid="([^"]+)" \/><frame/.exec(xml);
 check('the emphasis trigger names the star and an animation the star owns', Boolean(emph) && emph[1] === g('Star') && new RegExp(`<star g="${emph[1]}"[\\s\\S]*?<animEffect><emphAnims><teeterEmphasisAnimation g="${emph[2]}"`).test(xml));
@@ -232,7 +240,8 @@ const story = await text('story/story.xml');
 const rels = await text('story/_rels/story.xml.rels');
 const bin = item ? /<media g="([^"]+)"[^>]*type="Unknown" displayName="Handout\.unknown"/.exec(story)?.[1] : null;
 check('a packed resource is an item with an asset', Boolean(item) && bin === item[1]);
-const binFile = names.find((f) => /^story\/media\/R\w+\.bin$/.test(f));
+// (a web object's zip is a .bin too, but the slide lists it, not story.xml)
+const binFile = names.find((f) => /^story\/media\/R\w+\.bin$/.test(f) && rels.includes(`Target="/${f}"`));
 check('its file is in the package and story.xml points at it', Boolean(binFile) && rels.includes(`Target="/${binFile}"`) && (await text('[Content_Types].xml')).includes('Extension="bin"'), binFile);
 check('a web link is an item with only a url', /<item guid="[^"]+" url="https:\/\/example\.com\/midline"[^>]*title="Midline">/.test(props));
 check('every GUID a trigger points at exists', [...xml.matchAll(/(?:setStateG|moveG|motionPathG|ShapeGuid)="([^"]+)"/g)].every((m) => xml.includes(` g="${m[1]}"`)));
@@ -254,7 +263,7 @@ check('the test file now has a freeform', withFree.includes('<freeForm ') && wit
 // Storyline presets Midline draws as outlines, with the settings and box
 // (319 x 138) of a test file published from Storyline.
 const asPreset = (xml, name, tag, geom) => xml.replace(new RegExp(`<rect (g="[^"]+"[^>]*name="${name}"[^>]*>)([\\s\\S]*?)<\\/rect>`), (_, head, body) => `<${tag} ${head}<prstGeom>${geom}</prstGeom>${body}</${tag}>`);
-const withShapes0 = asPreset(asPreset(asPreset(withFree, 'X sign', 'multiply', '<multiply vertexSet="false" cy="0.3" />'), 'Equals', 'equal', '<equal vertexSet="false" equalH="0.5" spaceH="0.125" />'), 'Half frame', 'halfFrame', '<halfFrame vertexSet="false" cx="0.34" cy="0.34" />');
+const withShapes0 = asPreset(asPreset(asPreset(asPreset(withFree, 'Thought', 'cloudCallout', '<cloudCallout vertexSet="false"><v x="0.9" y="1.15" /></cloudCallout>'), 'X sign', 'multiply', '<multiply vertexSet="false" cy="0.3" />'), 'Equals', 'equal', '<equal vertexSet="false" equalH="0.5" spaceH="0.125" />'), 'Half frame', 'halfFrame', '<halfFrame vertexSet="false" cx="0.34" cy="0.34" />');
 // An open Storyline freeform: three points, not back on the first.
 const withShapes = withShapes0.replace(/<rect (g="[^"]+"[^>]*name="Pen line"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="0.5" /><pt x="0.5" y="0" /><pt x="1" y="1" /></pts></freeForm>`);
 check('a 3 px outline is saved 3 wide at scale 1, as Storyline draws it', /name="Zigzag"[\s\S]*?<lineStyle w="3" scale="1" [^>]*><arrow scale="1">/.test(withShapes0));
@@ -271,11 +280,21 @@ check('the test picture took the transparent colour', withKey.includes('clrKey="
 // with a "when the slider moves" trigger that sets AllDone.
 const storyVars = await zip.file('story/story.xml').async('string');
 const gOf = (name) => new RegExp(`<var g="([^"]+)"[^>]*name="${name}"`).exec(storyVars)?.[1];
-const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
+// Its look sits on each state's inner slider, as Storyline writes a styled
+// slider: green thumb with a 12 px dark outline, no track; Hover is lighter.
+const innerSlider = (thumb) => `<slider g="00000000-0000-4000-8000-00000000b00${thumb.length}" name="Slider" style="def" action="drag"><bG><solidFill><clr><srgbClr val="${thumb}" /></clr></solidFill><solidLine><clr><srgbClr val="020B06" /></clr></solidLine><lineStyle w="12" scale="1" /></bG><loc l="0" t="0" r="291" b="36" /><prstGeom><slider vertexSet="false" /></prstGeom><track start="0" end="100"><bg><noFill /><noLine /><lineStyle w="1" scale="1" /></bg></track><ticks step="1" style="none" /></slider>`;
+const sliderStates = `<stateLst><state name="Normal"><shapeLst>${innerSlider('3DFF8A')}</shapeLst></state><state name="Hover"><shapeLst>${innerSlider('A0FFC8')}</shapeLst></state></stateLst>`;
+const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<bG[\s>][\s\S]*?<\/bG>/, '<bG />').replace(/<stateLst \/>|<stateLst>[\s\S]*?<\/stateLst>/, sliderStates).replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
 // A "when variable changes" trigger on a variable the file no longer lists
 // (deleted in Storyline): it must not come back watching every variable.
 const withDeadVar = (xml) => xml.replace(/(<rect g="[^"]+"[^>]*name="Mather"[\s\S]*?<trigLst>)/, `$1<trig g="00000000-0000-4000-8000-00000000a002" type="user"><data enabled="true" event="OnVariableValueChange" action="adjustVar" actSubType="next"><other varChangeG="73e4c9cf-43f4-4fd3-80f0-27a01fd1ef23" varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig>`);
-zip.file(slideFile, withDeadVar(withSlider(withVector(withShapes))));
+// A Storyline table (as Storyline writes one): two columns, a header row,
+// cells with their own fill and text.
+const cellDoc = (t, bold, color) => `<Document><Content><Block><Style Justification="${bold ? 'Center' : 'Left'}" /><Span Text="${t}"><Style FontSize="12" FontIsBold="${bold ? 'True' : 'False'}" ForegroundColor="${color}" /></Span></Block></Content></Document>`.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cellXml = (t, bold, color, fill) => `<tableCell rowSpan="1" columnSpan="1" text="${cellDoc(t, bold, color)}"><style verticalAlign="Middle"><background><fillColor><srgbClr val="${fill}" /></fillColor></background><topBorder dashType="Solid" weight="2"><themeColor><srgbClr val="AABBCC" /></themeColor></topBorder><margins l="8" t="5" r="8" b="5" /></style></tableCell>`;
+const tableXmlOf = `<table bandedRows="true" headerRow="true"><columns><tableColumn width="200" /><tableColumn width="100" /></columns><rows><tableRow height="40"><cells>${cellXml('Phase', true, '#FFFFFF', '235280')}${cellXml('Size', true, '#FFFFFF', '235280')}</cells></tableRow><tableRow height="40"><cells>${cellXml('Early', false, '#235280', 'FFFFFF')}${cellXml('2 mm', false, '#235280', 'FFFFFF')}</cells></tableRow><tableRow height="40"><cells>${cellXml('Late', false, '#235280', 'EEF2FA')}${cellXml('5 mm', false, '#235280', 'EEF2FA')}</cells></tableRow></rows></table>`;
+const withTable = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Table me"[^>]*?)>([\s\S]*?)<\/rect>/, (_, head, body) => `<table ${head}>${body.replace(/<prstGeom>[\s\S]*?<\/prstGeom>/, '')}<prstGeom><tableShapeRenderer vertexSet="false" /></prstGeom>${tableXmlOf}</table>`);
+zip.file(slideFile, withTable(withDeadVar(withSlider(withVector(withShapes)))));
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -300,6 +319,29 @@ const by = (name) => blocks.find((b) => b.name === name);
   eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
+  eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
+  {
+    const sl = by('Slide me');
+    eq('a Storyline slider keeps its thumb and track colors, and its hover color, and comes in bare', [sl?.props.bare, sl?.props.look], [true, { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent', hover: { thumb: '#A0FFC8' } }]);
+  }
+  {
+    // Storyline's player draws a cloud callout as the cloud alone (no tail
+    // bubbles): its outline starts at the top bump, 60.2% across and 1.6% down.
+    const cl = by('Thought');
+    const n0 = cl?.props.nodes?.[0];
+    check('a cloud callout comes in as Storyline\'s cloud outline, with no tail', cl?.props.kind === 'cloud' && cl.props.nodes?.length > 20 && Math.abs(n0.x - 60.2) < 0.1 && Math.abs(n0.y - 1.6) < 0.1 && !cl.props.tail, JSON.stringify(cl?.props).slice(0, 300));
+  }
+  {
+    // A folder web object goes out as Storyline's <web> with the folder
+    // zipped inside, and comes back as the same web object.
+    const w = by('Mini site');
+    const back = w?.props.web;
+    eq('a folder web object comes back as a web object with its files', [w?.type, back?.kind, back?.entry, Object.keys(back?.files ?? {}).sort(), back?.files?.['app.js'] ? Buffer.from(back.files['app.js'].split(',')[1], 'base64').toString() : ''], ['code', 'folder', 'index.html', ['app.js', 'index.html'], 'document.title = "mini";']);
+  }
+  const tbl = by('Table me');
+  eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],
+    ['table', true, true, [200, 100], [[['Phase', true, '#235280', '#FFFFFF'], ['Size', true, '#235280', '#FFFFFF']], [['Early', false, '#FFFFFF', '#235280'], ['2 mm', false, '#FFFFFF', '#235280']], [['Late', false, '#EEF2FA', '#235280'], ['5 mm', false, '#EEF2FA', '#235280']]]]);
+  eq('the table takes its colors and border from the cells', [tbl?.props.headerFill, tbl?.props.fill, tbl?.props.bandFill, tbl?.props.borderColor], ['#235280', '#FFFFFF', '#EEF2FA', '#AABBCC']);
   const sl = by('Slide me');
   eq('a Storyline slider comes back as a slider on its variable, with its range', [sl?.type, vn(sl?.props.variableId), sl?.props.min, sl?.props.max], ['slider', 'Count', 2, 9]);
   check('its "slider moves" trigger is a "Count changes" trigger', s.triggers.some((t) => t.event === 'onVariableChange' && t.watchVariableId === sl?.props.variableId && t.enabled !== false && t.actions.some((a) => a.type === 'setVariable' && vn(a.variableId) === 'AllDone')), JSON.stringify(s.triggers.filter((t) => t.event === 'onVariableChange')));
@@ -322,7 +364,8 @@ const mm = by('Mover')?.motion;
 check('the mover keeps its path', Boolean(mm) && near(mm.vector.x, 104.4) && mm.duration === 2 && mm.ease === 'power2.inOut', JSON.stringify(mm));
 const am = by('Auto mover')?.motion;
 check('the clock-driven path keeps its move and easing', Boolean(am) && near(am.vector.x, -60) && near(am.vector.y, 20) && am.ease === 'none', JSON.stringify(am));
-const all = s.triggers.find((t) => t.event === 'onStateAll');
+const all = s.triggers.find((t) => t.event === 'onStateAll' && !t.watchMode);
+eq('the any and none state triggers come back with their modes', s.triggers.filter((t) => t.event === 'onStateAll' && t.watchMode).map((t) => [t.watchMode, t.watchState, t.watchBlockIds?.length]).sort(), [['any', 'visited', 2], ['none', 'visited', 2]]);
 eq('the state trigger watches both cards for Selected', [all?.watchBlockIds?.map((id) => blocks.find((b) => b.id === id)?.name).sort(), all?.watchState], [['Card one', 'Card two'], 'selected']);
 const gated = s.triggers.find((t) => t.event === 'onClick' && t.conditions.length === 2);
 eq('the state conditions come back', gated?.conditions.map((c) => [blocks.find((b) => b.id === c.blockId)?.name, c.blockState, c.operator]), [['Card one', 'selected', 'eq'], ['Card two', 'selected', 'ne']]);

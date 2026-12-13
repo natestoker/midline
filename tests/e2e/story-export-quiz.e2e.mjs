@@ -24,7 +24,7 @@ const project = {
       { id: 'ck1', type: 'checklist', name: 'Checklist', x: 60, y: 60, w: 520, h: 300, props: { title: 'Before you click', items: [{ id: 'a', text: 'Check the sender' }, { id: 'b', text: 'Hover over the link' }] } },
       { id: 'te1', type: 'textEntry', name: 'Notes field', x: 60, y: 420, w: 520, h: 60, props: { placeholder: 'Your notes', fontSize: 18, multiline: false } },
       { id: 'lg1', type: 'labeledGraphic', name: 'Inbox', x: 640, y: 60, w: 580, h: 560, props: { src: '', fit: 'cover', markers: [{ id: 'm1', x: 20, y: 30, title: 'Sender', body: 'Look at the address.' }, { id: 'm2', x: 70, y: 60, title: 'Link', body: 'Hover before you click.' }] } },
-      { id: 'sl1', type: 'slider', name: 'Confidence', x: 60, y: 520, w: 520, h: 90, props: { label: 'How sure are you?', min: 0, max: 10, step: 1, defaultValue: 5, showValue: true } },
+      { id: 'sl1', type: 'slider', name: 'Confidence', x: 60, y: 520, w: 520, h: 90, props: { label: 'How sure are you?', min: 0, max: 10, step: 1, defaultValue: 5, showValue: true, look: { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent', hover: { thumb: '#A0FFC8' } } } },
       { id: 'tm1', type: 'timer', name: 'Countdown', x: 60, y: 620, w: 200, h: 70, props: { mode: 'countdown', seconds: 30, fontSize: 28, autoStart: true } },
       { id: 'cd1', type: 'code', name: 'Custom', x: 300, y: 620, w: 280, h: 70, props: { html: '<b id="x">hi</b>', css: 'b{color:#0a7}', js: 'document.getElementById("x").textContent = "ran";' } }]),
     slide('s5', 'Results', [
@@ -83,6 +83,8 @@ const pages = await Promise.all(bins.map(async (n) => (await JSZip.loadAsync(awa
 check('each zip holds one index.html', bins.length === 3 && pages.every((h) => h.startsWith('<!doctype html>')));
 const sliderPage = pages.find((h) => h.includes('type="range"')) ?? '';
 check('the slider writes its value to a Storyline number variable that exists', /sl\.set\("slider_sl1_value"/.test(sliderPage) && /<var [^>]*name="slider_sl1_value" dataType="num" val="5"/.test(story), sliderPage.slice(-200));
+check('the slider page takes its hover color under the pointer', sliderPage.includes('input:hover::-webkit-slider-thumb{background:#A0FFC8;}'));
+check('the slider page draws its own thumb and track', sliderPage.includes('background:#3DFF8A;border:12px solid #020B06') && sliderPage.includes('background:transparent;border:0px solid transparent'), sliderPage.slice(0, 600));
 check('the timer sets its done variable at zero', pages.some((h) => h.includes('sl.set("timer_tm1_done", true)')) && /<var [^>]*name="timer_tm1_done" dataType="bool"/.test(story));
 check('the code block page carries the author\'s code', pages.some((h) => h.includes('textContent = "ran"') && h.includes('b{color:#0a7}')));
 const thumbRels = [...widgets.matchAll(/<embedRefThumb>([^<]+)<\/embedRefThumb>/g)].map((m) => m[1]);

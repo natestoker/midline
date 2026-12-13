@@ -639,10 +639,13 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         if (tt > prev) {
           const entered: string[] = [];
           const animDone: string[] = [];
+          const exited: string[] = [];
           for (const bl of allBlocks) {
             if (!bl.timing) continue;
             const s = bl.timing.start;
             if (prev < s && tt >= s) entered.push(bl.id);
+            const e = bl.timing.end;
+            if (e !== undefined && prev < e && tt >= e) exited.push(bl.id);
             const aIn = bl.timing.animIn;
             if (aIn && aIn.type !== 'none') {
               const done = s + aIn.duration;
@@ -652,7 +655,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           // A cue at 0 s is never crossed from below, so it fires on the
           // first forward tick from the start instead.
           const cues = (slide.timeline?.cues ?? []).filter((c) => (prev < c.time || (c.time <= 0 && prev <= 0)) && tt >= c.time).map((c) => c.id);
-          runtime.timelineCrossings(entered, animDone, cues, [prev, tt]);
+          runtime.timelineCrossings(entered, animDone, cues, [prev, tt], exited);
         }
       },
       onPlayState: (pl) => {
@@ -660,7 +663,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         timedMediaRef.current.sync(clockRef.current?.time ?? 0, pl);
       },
       onEnd: () => {
-        runtime.timelineEnded();
+        runtime.timelineEnded(allBlocks.filter((bl) => bl.timing?.end === undefined).map((bl) => bl.id));
         setTimelineEnded(true);
         if (slide.timeline?.autoAdvance) {
           const next = runtime.neighborSlideId(slide.id, 1);

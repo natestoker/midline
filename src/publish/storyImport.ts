@@ -2,7 +2,8 @@ import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type {
+import type { SliderProps, SliderLook, CodeProps,
+  TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
@@ -13,6 +14,7 @@ import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOT
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { mimeOf } from '../shared/webFolder';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { storylinePathShape } from './storyPathShapes';
 import { readAnimationScript, readMotionScript, restoreAnimations } from './storyAnimJs';
@@ -244,7 +246,11 @@ const plainFamily = (family: string, theme: Theme) => realFont(family, { accent:
 
 interface Paint { fill: string | null; fillImageG: string | null; border: string | null; borderWidth: number }
 function paintOf(shape: Element, theme: Theme): Paint {
-  const bG = kid(shape, 'bG');
+  return paintFrom(kid(shape, 'bG'), theme);
+}
+
+// The same, from a paint element itself (a shape's bG, a slider track's bg).
+function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
   const out: Paint = { fill: null, fillImageG: null, border: null, borderWidth: 0 };
   if (!bG) return out;
   const solid = kid(bG, 'solidFill');
@@ -651,7 +657,13 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
   }
-  if (tag === 'cloudCallout') return { kind: 'cloud', note: 'a cloud callout came in as a cloud without its tail' };
+  if (tag === 'cloudCallout') {
+    // Storyline's published player draws a cloud callout as the cloud alone,
+    // with no thought bubbles toward its tip, so Midline does the same with
+    // the outline the player drew (scaled to the box).
+    const nodes = cloudCalloutNodes();
+    return nodes ? { kind: 'cloud', nodes } : { kind: 'cloud' };
+  }
   if (tag === 'pentagonArrow' && size && size.w > 0 && size.h > 0) {
     // Storyline's Pentagon arrow: the point is cx times the height deep
     // (cx 0.25 on a 246 x 121 shape published a 30.25 deep point).
@@ -1255,7 +1267,10 @@ async function importShapes(
       ctx.blocksByG.set(g, []);
       continue;
     }
-    if (tag === 'pic' || tag === 'svgimage') {
+    // A Storyline character is a picture of its pose: the pose image is an
+    // ordinary picture in the package (photoConfig names the character and
+    // pose), so it comes in as one.
+    if (tag === 'pic' || tag === 'svgimage' || tag === 'char') {
       const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
       // "Set Transparent Color": one colour of the picture is see-through.
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
@@ -1338,6 +1353,52 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
+    // A table: Storyline keeps rows of cells, each with its own formatted
+    // text and fill. Comes in as Midline's table block, cell by cell.
+    } else if (tableOf(shape)) {
+      const tb = tableOf(shape)!;
+      const cols = kids(kid(tb, 'columns'), 'tableColumn').map((c) => Math.max(1, num(c, 'width', 1)));
+      let merged = false;
+      let size = 0, pad = 10;
+      const edge: { v?: { color: string; width: number } } = {};
+      const rows: TableCell[][] = kids(kid(tb, 'rows'), 'tableRow').map((r) => kids(kid(r, 'cells'), 'tableCell').map((c) => {
+        if (num(c, 'rowSpan', 1) > 1 || num(c, 'columnSpan', 1) > 1 || c.getAttribute('horizontalMerge') === 'true' || c.getAttribute('verticalMerge') === 'true') merged = true;
+        const doc = c.getAttribute('text') ? parseXml(c.getAttribute('text')!) : null;
+        const blocks = doc ? Array.from(doc.getElementsByTagName('Block')) : [];
+        // Storyline ends every paragraph but the last with a line feed in its
+        // last span, so that one is dropped before the paragraphs are joined.
+        const text = blocks.map((b) => kids(b, 'Span').map((sp) => sp.getAttribute('Text') ?? '').join('').replace(/\r?\n$/, '')).join('\n').replace(/\s+$/, '');
+        const firstSt = blocks.flatMap((b) => kids(b, 'Span')).map((sp) => kid(sp, 'Style')).find(Boolean);
+        const just = kid(blocks[0], 'Style')?.getAttribute('Justification');
+        if (!size && firstSt) size = num(firstSt, 'FontSize', 0);
+        const st = kid(c, 'style');
+        const m = kid(st, 'margins'); if (m) pad = num(m, 'l', pad);
+        const tbd = kid(st, 'topBorder');
+        if (!edge.v && tbd) edge.v = { color: colorOf(kid(tbd, 'themeColor') ?? kid(tbd, 'color'), theme) ?? '#c3ccc5', width: num(tbd, 'weight', 1) };
+        const fill = colorOf(kid(kid(st, 'background'), 'fillColor'), theme);
+        const color = textColor(firstSt?.getAttribute('ForegroundColor') ?? null, theme);
+        return {
+          text,
+          ...(firstSt?.getAttribute('FontIsBold') === 'True' ? { bold: true } : {}),
+          ...(just === 'Center' ? { align: 'center' as const } : just === 'Right' ? { align: 'right' as const } : {}),
+          ...(fill ? { fill } : {}),
+          ...(color ? { color } : {})
+        };
+      }));
+      const headerRow = tb.getAttribute('headerRow') === 'true';
+      const body = rows[headerRow ? 1 : 0]?.[0];
+      made.push({
+        id: uid('blk'), type: 'table', ...box, ...common, name: name ?? 'Table',
+        props: {
+          rows, cols: cols.length ? cols : [1], headerRow, headerCol: tb.getAttribute('firstColumn') === 'true', banded: tb.getAttribute('bandedRows') === 'true',
+          fontSize: size ? Math.round(size * PT_TO_PX * fontScale) : 18, cellPad: Math.round(pad * fontScale),
+          textColor: body?.color ?? '#1c211d', fill: body?.fill ?? '#ffffff',
+          headerFill: (headerRow && rows[0]?.[0]?.fill) || '#1f3a2c', headerText: (headerRow && rows[0]?.[0]?.color) || '#ffffff',
+          bandFill: rows[headerRow ? 2 : 1]?.[0]?.fill ?? body?.fill ?? '#f1f5f2',
+          borderColor: edge.v?.color ?? '#c3ccc5', borderWidth: edge.v ? Math.round(edge.v.width * fontScale * 10) / 10 : 1
+        }
+      } as Block);
+      if (merged) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
     } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = paintOf(shape, theme);
@@ -1513,7 +1574,19 @@ async function importShapes(
       } as Block);
       ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
-      ctx.note(slideName, `"${name ?? tag}" came in as Midline's ${tag === 'dial' ? 'dial' : 'slider'}; its custom artwork was not kept`);
+      if (tag === 'dial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
+      else {
+        // A slider draws just its track and thumb. Its own colors are on the
+        // slider itself or, when it has states, on each state's inner slider:
+        // the slider's fill and line paint the thumb, its track's bg paints
+        // the track (checked in Storyline's published player).
+        const sl = made[made.length - 1].props as SliderProps;
+        sl.bare = true;
+        const { look, picture, perState } = sliderLookOf(shape, theme);
+        if (look) sl.look = look;
+        if (picture) ctx.note(slideName, `"${name ?? 'Slider'}": its picture artwork was not kept; it came in with plain colors`);
+        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
+      }
     } else if (tag === 'marker') {
       // A marker: a round icon that opens a label. Comes in as Midline's own
       // marker block, so it plays and edits as a marker.
@@ -1542,6 +1615,35 @@ async function importShapes(
         ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {})
       };
       made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
+    } else if (tag === 'web') {
+      // A web object: an address, or a folder Storyline packed into the file
+      // as a zip (the asset). Comes in as a code block that is a web object.
+      const url = kid(shape, 'url')?.textContent?.trim() ?? '';
+      let web: CodeProps['web'] | undefined;
+      if (/^https?:\/\//i.test(url)) web = { kind: 'url', url };
+      else {
+        const path = ctx.mediaByAsset.get(shape.getAttribute('assetG') ?? '');
+        const bytes = path ? await ctx.zip.file(path)?.async('uint8array') : undefined;
+        if (bytes) {
+          try {
+            const inner = await JSZip.loadAsync(bytes);
+            const files: Record<string, string> = {};
+            for (const f of Object.values(inner.files)) {
+              if (f.dir) continue;
+              files[f.name] = `data:${mimeOf(f.name)};base64,${await f.async('base64')}`;
+            }
+            const segs = url.split(/[\\/]/).filter(Boolean);
+            const page = segs.length ? segs[segs.length - 1] : '';
+            const entry = page && files[page] ? page : files['index.html'] ? 'index.html' : Object.keys(files).find((f) => /\.html?$/i.test(f)) ?? '';
+            if (entry) web = { kind: 'folder', name: segs.length > 1 ? segs[segs.length - 2] : (name ?? 'Web object'), entry, files };
+          } catch { /* not a zip: falls through to the note */ }
+        }
+      }
+      if (web) made.push({ id: uid('blk'), type: 'code', ...box, ...common, name: name ?? 'Web object', props: { html: '', css: '', js: '', web } } as Block);
+      else {
+        ctx.note(slideName, `"${name ?? 'Web object'}": its page was not in the file, so a placeholder marks its position`);
+        made.push({ id: uid('blk'), type: 'shape', ...box, ...common, name: `${name ?? tag} (not converted)`, props: { kind: 'rectangle', fill: '#ffffff', noFill: true, borderColor: '#c2410c', borderWidth: 1, cornerRadius: 4 } } as Block);
+      }
     } else {
       // Web objects, sliders, dials, quiz widgets: keep a labelled
       // placeholder where the object was, so nothing silently disappears.
@@ -1556,7 +1658,13 @@ async function importShapes(
     if (styles) made.forEach((b) => { b.stateStyles = styles; });
     const custom = customStatesOf(shape, theme, ctx.fonts);
     if (custom) made.forEach((b) => { b.customStates = custom; });
-    if (shape.getAttribute('initState') === 'Hidden') made.forEach((b) => hidden.push(b.id));
+    const init = shape.getAttribute('initState');
+    if (init === 'Hidden') made.forEach((b) => hidden.push(b.id));
+    else {
+      // Starts in another of its states (Disabled, Selected, or its own).
+      const st = stateOf(init);
+      if (st && st !== 'normal' && st !== 'hidden' && st !== 'hover' && st !== 'down') made.forEach((b) => { b.initialState = st; });
+    }
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }
@@ -1916,12 +2024,15 @@ function convertTrigger(
     case 'OnEnd':
       if (owner.kind === 'slide') return [one({ event: 'onTimelineEnd' })];
       if (owner.kind === 'layer' && ctx.layerByG.get(owner.g)) return [one({ event: 'onTimelineEnd', layerId: ctx.layerByG.get(owner.g) })];
+      if (owner.kind === 'shape') return perSource('onBlockExits', ownerBlocks.slice(0, 1));
       ctx.note(slideName, 'a "when the timeline ends" trigger on an object was switched off');
       return [one({ event: 'onTimelineEnd', enabled: false })];
     case 'OnStateChange': {
       const watch = kids(kid(shapeEl, 'stateLst'), 'g').flatMap((c) => targets(c.textContent).slice(0, 1));
       const state = stateOf(shapeEl?.getAttribute('stateName'));
-      if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state })];
+      const inc = shapeEl?.getAttribute('stateInclude');
+      const mode = inc === 'any' ? 'any' as const : inc === 'none' ? 'none' as const : undefined;
+      if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state, ...(mode ? { watchMode: mode } : {}) })];
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
     }
@@ -2040,6 +2151,63 @@ function backgroundOf(bg: Element | undefined, theme: Theme): SlideBackground | 
     if (from && to) return { type: 'gradient', from, to, angle: num(grad, 'angle', 90) + 90 };
   }
   return undefined;
+}
+
+// A Storyline table's <table> (bandedRows, columns, rows), on a shape whose
+// prstGeom is the table renderer.
+function tableOf(shape: Element): Element | undefined {
+  if (!kid(kid(shape, 'prstGeom'), 'tableShapeRenderer')) return undefined;
+  return kids(shape, 'table').find((t) => kid(t, 'rows'));
+}
+
+// A slider's thumb and track colors: from the slider itself when it sets
+// them, else from its Normal state's inner slider. Says too when a picture
+// fill was dropped and when its states have looks of their own.
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; picture: boolean; perState: boolean } {
+  const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
+  const states = kids(kid(shape, 'stateLst'), 'state');
+  const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
+  const named = (n: string) => innerOf(states.find((s) => s.getAttribute('name') === n));
+  const normal = named('Normal') ?? innerOf(states[0]);
+  const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
+  let picture = false;
+  const lookOf = (el: Element): SliderLook => {
+    const thumb = paintFrom(kid(el, 'bG'), theme);
+    const track = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
+    if (thumb.fillImageG || track.fillImageG) picture = true;
+    const l: SliderLook = {};
+    if (thumb.fill) l.thumb = thumb.fill;
+    if (thumb.border) { l.thumbLine = thumb.border; l.thumbLineWidth = thumb.borderWidth; }
+    if (track.fill) l.track = track.fill;
+    if (track.border) { l.trackLine = track.border; l.trackLineWidth = track.borderWidth; }
+    return l;
+  };
+  const look: NonNullable<SliderProps['look']> = lookOf(src);
+  // Hover and Disabled: only what differs from Normal (colors; the outline
+  // widths stay the Normal ones, since the thumb keeps its size).
+  if (src !== shape) {
+    for (const [st, key] of [['Hover', 'hover'], ['Disabled', 'disabled']] as const) {
+      const el = named(st);
+      if (!el) continue;
+      const l = lookOf(el), diff: SliderLook = {};
+      for (const k of ['thumb', 'thumbLine', 'track', 'trackLine'] as const) if (l[k] && l[k] !== look[k]) diff[k] = l[k];
+      if (Object.keys(diff).length) look[key] = diff;
+    }
+  }
+  // States other than these three have no slider form in Midline.
+  const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
+  return { look: Object.keys(look).length ? look : undefined, picture, perState };
+}
+
+const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
+let cloudNodesMemo: PathNode[] | null | undefined;
+function cloudCalloutNodes(): PathNode[] | null {
+  if (cloudNodesMemo !== undefined) return cloudNodesMemo;
+  try {
+    const sub = parsePathData(CLOUD_CALLOUT_D)[0];
+    cloudNodesMemo = sub ? normalizeNodes(sub.nodes, { minX: 0, minY: 0, maxX: 1432, maxY: 602 }) : null;
+  } catch { cloudNodesMemo = null; }
+  return cloudNodesMemo;
 }
 
 function notesOf(sld: Element): string {

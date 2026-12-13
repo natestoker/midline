@@ -68,8 +68,25 @@ export function StatesSection({ block, onUpdate }: {
 }) {
   const styles = block.stateStyles ?? {};
   const base = baseFillOf(block);
+  // The states it can start in: Normal, the built-in ones it has a look
+  // for, and its own named states.
+  const starts = [
+    { value: 'normal', label: 'Normal' },
+    ...(['selected', 'visited', 'disabled'] as const).filter((k) => styles[k] || block.initialState === k).map((k) => ({ value: k, label: k[0].toUpperCase() + k.slice(1) })),
+    ...Object.keys(block.customStates ?? {}).map((n) => ({ value: `custom:${n}`, label: n }))
+  ];
   return (
     <div className="states-section">
+      {starts.length > 1 && (
+        <Field label="Starts in">
+          <SelectInput
+            ariaLabel="Starts in"
+            value={block.initialState ?? 'normal'}
+            options={starts}
+            onChange={(v) => onUpdate((b) => { b.initialState = v === 'normal' ? undefined : (v as Block['initialState']); })}
+          />
+        </Field>
+      )}
       {STATES.map(({ key, label, blurb }) => {
         const st = styles[key];
         return (

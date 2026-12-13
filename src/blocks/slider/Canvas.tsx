@@ -2,6 +2,7 @@ import type { CanvasRendererProps } from '../blockApi';
 import type { SliderProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
 import { DialFace } from './dial';
+import { barLook } from './bar';
 
 export function SliderCanvas({ block }: CanvasRendererProps) {
   const props = block.props as SliderProps;
@@ -15,13 +16,16 @@ export function SliderCanvas({ block }: CanvasRendererProps) {
       </div>
     );
   }
+  const bar = barLook(props);
   return (
-    <div className="slider-block" style={look}>
-      <div className="slider-head">
-        <span className="slider-label" style={labelStyleCss(props.labelStyle)}>{props.label}</span>
-        {props.showValue && <span className="slider-value">{props.defaultValue}</span>}
-      </div>
-      <input type="range" min={props.min} max={props.max} step={props.step} value={props.defaultValue} readOnly />
+    <div className={`slider-block${props.bare ? ' bare' : ''}`} style={look}>
+      {!props.bare && (
+        <div className="slider-head">
+          <span className="slider-label" style={labelStyleCss(props.labelStyle)}>{props.label}</span>
+          {props.showValue && <span className="slider-value">{props.defaultValue}</span>}
+        </div>
+      )}
+      <input type="range" className={bar.className} style={bar.style} min={props.min} max={props.max} step={props.step} value={props.defaultValue} readOnly />
     </div>
   );
 }

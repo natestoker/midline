@@ -161,6 +161,7 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onMouseLeave: { label: 'is un-hovered', short: 'un-hovered', icon: 'pointer', scope: 'block' },
   onDoubleClick: { label: 'is double-clicked', short: 'double-clicked', icon: 'mouse-pointer-2', scope: 'block' },
   onBlockEnters: { label: 'enters the frame', short: 'enters the frame', icon: 'play', scope: 'block' },
+  onBlockExits: { label: 'leaves the frame (its timeline ends)', short: 'leaves the frame', icon: 'square', scope: 'block' },
   onAnimationComplete: { label: 'finishes animating in', short: 'finishes animating', icon: 'activity', scope: 'block' },
   onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
   onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },
@@ -748,8 +749,12 @@ export function TriggersPanel() {
             x.watchBlockIds = [...set];
           })
         })), { keepOpen: true });
+      case 'watchMode':
+        return list('Which of the blocks', ([[undefined, 'all of them are in the state'], ['any', 'any of them changes to it'], ['none', 'none of them is in it']] as const).map(([m, label]) => ({
+          label, selected: t.watchMode === m, pick: () => edit(t.id, (x) => { x.watchMode = m; })
+        })));
       case 'watchState':
-        return list('When all reach state', (['selected', 'visited', 'disabled', 'hidden', 'normal'] as BlockState[]).map((s) => ({
+        return list('When they reach state', (['selected', 'visited', 'disabled', 'hidden', 'normal'] as BlockState[]).map((s) => ({
           label: s, selected: (t.watchState ?? 'selected') === s, pick: () => edit(t.id, (x) => { x.watchState = s; })
         })));
       case 'cond': {
@@ -1209,6 +1214,7 @@ export function TriggersPanel() {
                       <Chip icon="list-checks" chevron error={!(t.watchBlockIds?.length)} active={isOpen(t.id, 'watchBlocks')} onClick={() => toggleOpen(t.id, 'watchBlocks')}>
                         {t.watchBlockIds?.length ? `${t.watchBlockIds.length} block${t.watchBlockIds.length === 1 ? '' : 's'}` : 'choose blocks…'}
                       </Chip>
+                      <Chip chevron active={isOpen(t.id, 'watchMode')} onClick={() => toggleOpen(t.id, 'watchMode')}>{t.watchMode === 'any' ? 'any of them' : t.watchMode === 'none' ? 'none of them' : 'all of them'}</Chip>
                       <Chip chevron active={isOpen(t.id, 'watchState')} onClick={() => toggleOpen(t.id, 'watchState')}>→ {t.watchState ?? 'selected'}</Chip>
                     </>
                   )}

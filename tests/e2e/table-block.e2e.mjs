@@ -86,22 +86,30 @@ await ed.evaluate(() => window.__forgeStore.getState().undo?.());
 t = await table();
 eq('undo reverses the last table change', t.props.headerCol, false);
 
-// ---- Save as Storyline: a text box per cell -------------------------------
+// ---- Save as Storyline: a Storyline table, and back -----------------------
 await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
-check('the save report says how tables were saved', (await ed.locator('.story-report').innerText()).includes('tables were saved as one text box per cell'));
+check('the save report has no note about tables', !(await ed.locator('.story-report').innerText()).includes('table'));
 await ed.locator('.story-report .btn-accent').click();
-const out = await JSZip.loadAsync(readFileSync(await dl.path()));
+const saved = readFileSync(await dl.path());
+const out = await JSZip.loadAsync(saved);
 const slideFiles = Object.keys(out.files).filter((n) => /^story\/slides\/[^/]+\.xml$/.test(n));
-let cells = 0, north = false;
+let cells = 0, tables = 0, ids = true;
 for (const n of slideFiles) {
   const sx = await out.file(n).async('string');
-  cells += (sx.match(/<rect [^>]*name="Row \d+, column \d+"/g) ?? []).length;
-  north = north || /name="Row 2, column 1"(?:(?!<\/rect>).)*<plain>North<\/plain>/s.test(sx);
+  tables += (sx.match(/<tableShapeRenderer /g) ?? []).length;
+  cells += (sx.match(/<tableCell /g) ?? []).length;
+  // Storyline calls a table corrupt when its columns, rows or cells lack ids.
+  ids = ids && !/<(tableCell|tableRow|tableColumn) (?!g=")/.test(sx);
 }
-eq('every cell is written as a box', cells, 16);
-check('with its words', north);
+eq('the table is written as one Storyline table with every cell', [tables, cells], [1, 16]);
+check('every column, row and cell has its ids', ids);
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Tables.story', mimeType: 'application/octet-stream', buffer: saved });
+await ed.waitForSelector('.story-report');
+await ed.locator('.story-report .btn-accent').click();
+const backT = await ed.evaluate(() => window.__forgeStore.getState().project.slides.flatMap((s) => s.layers.flatMap((l) => l.blocks)).find((b) => b.type === 'table'));
+eq('it opens again as a table with the same words', backT?.props.rows.map((r) => r.map((c) => c.text)), t.props.rows.map((r) => r.map((c) => c.text)));
 await ed.context().close();
 
 // ---- light theme: the cell editor ------------------------------------------

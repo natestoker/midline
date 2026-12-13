@@ -491,6 +491,7 @@ export interface LabelStyle {
   color?: string;
 }
 
+export interface SliderLook { thumb?: string; thumbLine?: string; thumbLineWidth?: number; track?: string; trackLine?: string; trackLineWidth?: number }
 export interface SliderProps {
   labelStyle?: LabelStyle;
   label: string;
@@ -509,6 +510,15 @@ export interface SliderProps {
   // Writes this course variable instead of slider_{blockId}_value, and
   // starts from its value (Storyline binds sliders and dials this way).
   variableId?: string;
+  // Bar only: its own artwork, as a Storyline slider has. The thumb is the
+  // knob the learner drags; line widths are slide pixels. Absent = the
+  // browser's slider in Midline's colors.
+  // hover and disabled hold what changes in those states (Storyline's
+  // Hover and Disabled states of a slider).
+  look?: SliderLook & { hover?: SliderLook; disabled?: SliderLook };
+  // Bar only: just the track and thumb, with no label row or min and max
+  // under it (how Storyline draws a slider).
+  bare?: boolean;
 }
 
 // Checklist: tick items off; all checked sets cl_{blockId}_done (and
@@ -807,6 +817,10 @@ export interface Block {
   // The author's own states by name, each with its look. A trigger sets one
   // as `custom:<name>`.
   customStates?: Record<string, StateStyle>;
+  // The state it starts in each time its slide starts (Storyline's initial
+  // state): a gauge that starts Disabled, a light that starts at "Fill 35".
+  // Absent = normal. Hidden starts are blockVisible, not this.
+  initialState?: Exclude<BlockState, 'hidden' | 'hover' | 'down'>;
   // Freeform drag (Storyline's drop triggers): when a trigger drags this
   // block over or drops it on another object, the learner can drag it.
   // returnIfMissed sends it back when dropped anywhere but a named target;
@@ -891,6 +905,7 @@ export type TriggerEvent =
   | 'onClick' | 'onSlideLoad' | 'onVariableChange' | 'onTimelineEnd' | 'onTimelineStart'
   | 'onBlockEnters'        // the block's timeline bar starts (enters the frame)
   | 'onAnimationComplete'  // the block's animate-in finishes
+  | 'onBlockExits'         // the block's timeline bar ends (it leaves, or the slide timeline ends)
   | 'onStateAll'           // every watched block reached the watched state
   | 'onHover'              // pointer enters the source block
   | 'onMouseLeave'         // pointer leaves the source block
@@ -1056,6 +1071,10 @@ export interface Trigger {
   watchVariableId?: string; // for onVariableChange; undefined = any variable
   watchBlockIds?: string[]; // onStateAll
   watchState?: BlockState;  // onStateAll
+  // onStateAll: 'all' (absent) fires when every watched block is in
+  // watchState; 'any' when one of them changes into it; 'none' when, after
+  // one of them changes, none is in it (Storyline's all / any / none).
+  watchMode?: 'any' | 'none';
   cueId?: string;           // onCuePoint
   layerId?: string;         // onLayerShown, or onTimelineEnd on a layer: which layer
   key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
