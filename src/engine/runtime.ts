@@ -567,7 +567,10 @@ export class Runtime {
     const layerVisible = { ...this.snapshot.layerVisible };
     for (const layer of lb.layers) {
       layerVisible[layer.id] = layer.visibleByDefault;
-      for (const b of walk(layer.blocks)) delete this.blockStates[b.id];
+      for (const b of walk(layer.blocks)) {
+        if (b.initialState && b.initialState !== 'normal') this.blockStates[b.id] = b.initialState;
+        else delete this.blockStates[b.id];
+      }
     }
     const blockVisible = { ...this.snapshot.blockVisible };
     for (const layer of lb.layers) for (const b of walk(layer.blocks)) delete blockVisible[b.id];
@@ -1055,6 +1058,7 @@ export class Runtime {
     for (const layer of slide.layers) {
       for (const b of walk(layer.blocks)) {
         if (saved?.blockStates[b.id]) this.blockStates[b.id] = saved.blockStates[b.id];
+        else if (b.initialState && b.initialState !== 'normal') this.blockStates[b.id] = b.initialState;
         else delete this.blockStates[b.id];
         if (!saved) {
           if (this.kept[b.id] && b.id in this.answers) this.answerKept[b.id] = this.kept[b.id];
@@ -1841,8 +1845,13 @@ export class Runtime {
 
   // The player's clock calls this once when a slide's timeline reaches its
   // end; onTimelineEnd triggers on the current slide fire.
-  timelineEnded(): void {
+  // `exited` are the blocks that stay to the end, whose own timeline ends
+  // with the slide's (Storyline's OnEnd on an object).
+  timelineEnded(exited: string[] = []): void {
     const slide = this.currentSlide();
+    const epoch = this.leaveEpoch;
+    if (exited.length) this.runTriggers(slide.triggers.filter((t) => t.event === 'onBlockExits' && t.sourceBlockId && exited.includes(t.sourceBlockId)), 0);
+    if (this.leaveEpoch !== epoch) { this.emit(); return; }
     this.runTriggers(slide.triggers.filter((t) => t.event === 'onTimelineEnd' && !t.layerId), 0);
     this.emit();
   }
@@ -1868,11 +1877,14 @@ export class Runtime {
         if (other.id !== blockId && other.buttonSet === set && this.getBlockState(other.id) === 'selected') this.setBlockState(other.id, 'normal', depth);
       }
     }
-    // onStateAll triggers on the current slide: fire when every watched
-    // block is in the watched state.
+    // onStateAll triggers on the current slide. As in Storyline's published
+    // player, every state change of a watched block checks the trigger again:
+    // all of them in the state, any of them, or none of them.
     const matches = this.liveTriggers().filter((t) => {
       if (t.event !== 'onStateAll' || !t.watchBlockIds?.length || !t.watchState) return false;
-      return t.watchBlockIds.every((id) => this.getBlockState(id) === t.watchState);
+      if (t.watchMode === 'any') return t.watchBlockIds.includes(blockId) && t.watchBlockIds.some((id) => this.getBlockState(id) === t.watchState);
+      if (t.watchMode === 'none') return t.watchBlockIds.includes(blockId) && t.watchBlockIds.every((id) => this.getBlockState(id) !== t.watchState);
+      return t.watchBlockIds.includes(blockId) && t.watchBlockIds.every((id) => this.getBlockState(id) === t.watchState);
     });
     this.runTriggers(matches, depth + 1);
     this.emit();
@@ -1955,15 +1967,16 @@ export class Runtime {
   // `span` is the [previous, current] playhead of a forward tick; a
   // "timeline reaches N seconds" trigger fires when N falls inside it (0 s
   // fires on the first tick from the start, like a cue at 0).
-  timelineCrossings(entered: string[], animDone: string[], cues: string[] = [], span?: [number, number]): void {
+  timelineCrossings(entered: string[], animDone: string[], cues: string[] = [], span?: [number, number], exited: string[] = []): void {
     const slide = this.currentSlide();
     const crossed = (at: number) => !!span && (span[0] < at || (at <= 0 && span[0] <= 0)) && span[1] >= at;
     const timed = span ? slide.triggers.some((t) => t.event === 'onTimelineTime') : false;
-    if (!entered.length && !animDone.length && !cues.length && !timed) return;
+    if (!entered.length && !animDone.length && !cues.length && !exited.length && !timed) return;
     const fired = slide.triggers.filter(
       (t) =>
         (t.event === 'onTimelineTime' && crossed(t.time ?? 0)) ||
         (t.event === 'onBlockEnters' && t.sourceBlockId && entered.includes(t.sourceBlockId)) ||
+        (t.event === 'onBlockExits' && t.sourceBlockId && exited.includes(t.sourceBlockId)) ||
         (t.event === 'onAnimationComplete' && t.sourceBlockId && animDone.includes(t.sourceBlockId)) ||
         (t.event === 'onCuePoint' && t.cueId && cues.includes(t.cueId))
     );

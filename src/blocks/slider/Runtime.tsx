@@ -5,6 +5,7 @@ import type { SliderProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
 import { sliderVariableName } from '../../schema/factory';
 import { DialFace, snapValue, valueAtPoint } from './dial';
+import { barLook } from './bar';
 
 // Every change writes slider_{blockId}_value (or the course variable the
 // slider is bound to), so triggers can react with gt / lt / between
@@ -32,25 +33,36 @@ export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
   const look = { color: props.labelStyle?.color, fontFamily: labelStyleCss(props.labelStyle).fontFamily };
   if (props.kind === 'dial') return <DialRuntime props={props} value={value} onChange={onChange} look={look} />;
 
+  // Disabled (by a trigger, or as its starting state) it can't be moved, as
+  // in Storyline, and takes its Disabled look.
+  const off = runtime.getBlockState(block.id) === 'disabled';
+  const bar = barLook(props, off);
   return (
-    <div className="slider-block live" onClick={(e) => e.stopPropagation()} style={look}>
-      <div className="slider-head">
-        <span className="slider-label" style={labelStyleCss(props.labelStyle)}>{props.label}</span>
-        {props.showValue && <span className="slider-value">{value}</span>}
-      </div>
+    <div className={`slider-block live${props.bare ? ' bare' : ''}`} onClick={(e) => e.stopPropagation()} style={look}>
+      {!props.bare && (
+        <div className="slider-head">
+          <span className="slider-label" style={labelStyleCss(props.labelStyle)}>{props.label}</span>
+          {props.showValue && <span className="slider-value">{value}</span>}
+        </div>
+      )}
       <input
         type="range"
+        className={bar.className}
+        style={bar.style}
         min={props.min}
         max={props.max}
         step={props.step}
         value={value}
-        aria-label={props.label}
+        aria-label={props.label || block.name || 'Slider'}
+        disabled={off}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <div className="slider-scale">
-        <span>{props.min}</span>
-        <span>{props.max}</span>
-      </div>
+      {!props.bare && (
+        <div className="slider-scale">
+          <span>{props.min}</span>
+          <span>{props.max}</span>
+        </div>
+      )}
     </div>
   );
 }

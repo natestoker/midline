@@ -6,7 +6,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -705,11 +705,24 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
     // A dial is written as a slider bar in its web object (Storyline's own
     // dial XML is not confirmed).
     if (p.kind === 'dial') warn(ctx, 'dials were saved as a slider bar inside a web object');
+    // A slider's own artwork (thumb and track colors) and bare form carry
+    // into the web object's page, drawn as in Midline's player.
+    const look = p.kind === 'dial' ? undefined : (p.look as SliderProps['look']);
+    const bare = p.kind !== 'dial' && p.bare === true;
+    const hex = (c: unknown, d: string) => (typeof c === 'string' && /^(#[0-9a-f]{3,8}|transparent)$/i.test(c) ? c : d);
+    const lw = (w: unknown) => Math.max(0, Math.min(40, Number(w) || 0));
+    const lookCss = look ? `input{-webkit-appearance:none;appearance:none;background:transparent;height:${22 + lw(look.thumbLineWidth)}px;margin:0}` +
+      `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
+      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
+      // The Hover look, under the pointer (the Disabled look needs Storyline
+      // to disable the web object, which it can't, so it stays in Midline).
+      (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
+        `input:hover::-webkit-slider-runnable-track{${look.hover.track ? `background:${hex(look.hover.track, '#d9ddd9')};` : ''}${look.hover.trackLine ? `border-color:${hex(look.hover.trackLine, 'transparent')};` : ''}}` : '') : '';
     return {
       label: p.kind === 'dial' ? 'Dial' : 'Slider',
       html: pageShell(
-        `<div class="w"><label for="r">${esc(String(p.label ?? ''))}</label><div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}">${p.showValue === false ? '' : `<output id="o">${start}</output>`}</div></div>`,
-        `.w{box-sizing:border-box;height:100%;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}`,
+        `<div class="w">${bare ? '' : `<label for="r">${esc(String(p.label ?? ''))}</label>`}<div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}"${bare ? ` aria-label="${esc(b.name || 'Slider').replace(/"/g, '&quot;')}"` : ''}>${p.showValue === false || bare ? '' : `<output id="o">${start}</output>`}</div></div>`,
+        `.w{box-sizing:border-box;height:100%;padding:${bare ? '0' : '8px 12px'};display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}${lookCss}`,
         `var r = document.getElementById('r'), o = document.getElementById('o');\nfunction push() { var v = Number(r.value); if (o) o.textContent = v; sl.set(${JSON.stringify(name)}, v); }\nr.addEventListener('input', push); push();`)
     };
   }
@@ -897,8 +910,16 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
 // A button set is Storyline's grpId: objects with the same grpId take turns
 // being Selected (Storyline's own Pick One answers carry grpId="Pick One").
 const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
+// Storyline's initState for a block that starts in one of its own states
+// (only one it has a look for, so the state exists in the file).
+const initStateOut = (b: Block): string => {
+  const s = b.initialState;
+  if (!s || s === 'normal') return '';
+  if (s.startsWith('custom:')) return b.customStates?.[s.slice(7)] ? xa(s.slice(7)) : '';
+  return b.stateStyles?.[s as 'selected' | 'visited' | 'disabled'] ? STATE_OUT[s] : '';
+};
 const head = (b: Block, g: string, z: number, state: string, fallbackName: string) =>
-  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name?.trim() ?? '')}" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
+  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name?.trim() ?? '')}" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="${initStateOut(b)}" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).
@@ -1259,10 +1280,10 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
-  const shape = (t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""').replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
+  const shape = (t.shape ?? `setStateName="" setstateop="ass" stateInclude="${t.watch?.include ?? 'all'}" statesNot="are" stateName=""`).replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
@@ -1606,6 +1627,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         }
         case 'onAnimationComplete': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnAnimationComplete' })); break;
         case 'onBlockEnters': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnStart' })); break;
+        case 'onBlockExits': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnEnd', cue: '0' })); break;
         case 'onSlideLoad': case 'onTimelineStart': {
           // Storyline keeps "play this object's motion path" on the object that
           // moves (a slide-level one ran, but the object showed and vanished).
@@ -1657,7 +1679,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           const state = t.watchState ? (t.watchState.startsWith('custom:') ? xa(t.watchState.slice(7)) : STATE_OUT[t.watchState]) : '';
           if (gs.length && state) {
             const first = (t.watchBlockIds ?? []).flatMap((id) => ctx.groupKids.get(id) ?? [id]).find((id) => ctx.blockG.has(id))!;
-            push(blockTrigs, first, trigXml(gs[0], { ...base, event: 'OnStateChange', watch: { gs, state } }));
+            push(blockTrigs, first, trigXml(gs[0], { ...base, event: 'OnStateChange', watch: { gs, state, include: t.watchMode ?? 'all' } }));
           } else warn(ctx, 'a "when these blocks are all in a state" trigger was left out: its blocks or state were not found');
           break;
         }
@@ -1982,10 +2004,14 @@ function checklistXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { sh
   return { shapes, count: z - zStart };
 }
 
-// A table: one text box per cell, laid out on the table's grid. Storyline
-// has no table object in this form, so the cells stay editable text but the
-// result is not a table to a screen reader.
-function tableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
+// A table as Storyline's own table object: a <table> shape drawn by its
+// tableShapeRenderer, holding columns, rows and cells (each cell's words as
+// a Document, its fill, borders and margins; every column, row and cell has
+// its own g and verG, without which Storyline calls the file corrupt).
+// Written in the form a table
+// made in Storyline 360 has (a client anatomy course). A caption shown above
+// the table is a text box over it.
+function nativeTableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
   const p = b.props as unknown as TableProps;
   let z = zStart;
   let shapes = '';
@@ -1996,34 +2022,33 @@ function tableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes
     shapes += boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Table caption', z: z++, x: b.x, y: top, w: b.w, h: ch, totalMs, fill: null, line: null, lineW: 0, text: { value: caption, size: p.fontSize, color: hex6(p.textColor, '1C211D'), bold: true, align: 'left', pad: 0 } });
     top += ch;
   }
+  const box = { ...b, y: top, h: Math.max(1, b.y + b.h - top) };
   const total = p.cols.reduce((a, w) => a + Math.max(0.1, w), 0) || 1;
-  const widths = p.cols.map((w) => (Math.max(0.1, w) / total) * b.w);
-  const pad = Math.max(2, Math.round(p.cellPad));
-  const need = p.rows.map((row) => Math.max(...p.cols.map((_, c) =>
-    Math.ceil(textHeight(xa(row[c]?.text || ' '), Math.max(8, widths[c] - pad * 2), p.fontSize, DEFAULT_FONT, false) * 1.12) + 12 + pad)));
-  const space = Math.max(1, b.y + b.h - top);
-  const sum = need.reduce((a, h) => a + h, 0);
-  const heights = need.map((h) => (sum < space ? h + (space - sum) / need.length : h));
-  const line = p.borderWidth > 0 ? hex6(p.borderColor, 'C3CCC5') : null;
-  let y = top;
-  p.rows.forEach((row, r) => {
+  const widths = p.cols.map((w) => (Math.max(0.1, w) / total) * box.w);
+  const rowH = box.h / Math.max(1, p.rows.length);
+  const pad = Math.max(0, Math.round(p.cellPad));
+  const lineClr = hex6(p.borderColor, 'C3CCC5');
+  const lw = Math.max(0, Math.round(p.borderWidth));
+  const edge = (side: string) => `<${side} dashType="Solid" weight="${lw}"><themeColor><srgbClr val="${lineClr}" /></themeColor></${side}>`;
+  const rows = p.rows.map((row, r) => {
     const headRow = p.headerRow && r === 0;
     const band = p.banded && !headRow && (r - (p.headerRow ? 1 : 0)) % 2 === 1;
-    let x = b.x;
-    p.cols.forEach((_, c) => {
+    const cells = p.cols.map((_, c) => {
       const cell = row[c] ?? { text: '' };
       const head = headRow || (p.headerCol && c === 0);
       const fill = hex6(cell.fill ?? (head ? p.headerFill : band ? p.bandFill : p.fill), 'FFFFFF');
       const color = hex6(cell.color ?? (head ? p.headerText : p.textColor), '1C211D');
-      shapes += boxShape(ctx, {
-        tag: 'rect', g: guid(), name: `Row ${r + 1}, column ${c + 1}`, z: z++, x, y, w: widths[c], h: heights[r], totalMs,
-        fill, line, lineW: p.borderWidth,
-        text: { value: cell.text, size: p.fontSize, color, bold: !!cell.bold || head, align: cell.align ?? 'left', pad }
-      });
-      x += widths[c];
-    });
-    y += heights[r];
-  });
+      const paras: Para[] = (cell.text || '').split('\n').map((line) => ({
+        align: cell.align ?? 'left', list: '',
+        runs: [{ text: line, bold: !!cell.bold || head, italic: false, underline: false, strike: false, sup: false, color, size: p.fontSize, font: DEFAULT_FONT }]
+      } as Para));
+      return `<tableCell ${gv()} rowSpan="1" columnSpan="1" verticalMerge="false" horizontalMerge="false" isAccessible="true" text="${xa(documentXml(paras))}" textShadow="false"><style verticalAlign="Middle"><background isUserAppliedStyle="false"><fillColor><srgbClr val="${fill}" /></fillColor></background>${edge('bottomBorder')}${edge('leftBorder')}<margins l="${pad}" t="${Math.round(pad / 2)}" r="${pad}" b="${Math.round(pad / 2)}" />${edge('rightBorder')}${edge('topBorder')}</style><localizedText /><localizedAltText /></tableCell>`;
+    }).join('');
+    return `<tableRow ${gv()} height="${n(rowH)}"><cells>${cells}</cells></tableRow>`;
+  }).join('');
+  const data = `<table bandedRows="${p.banded ? 'true' : 'false'}" headerRow="${p.headerRow ? 'true' : 'false'}"${p.headerCol ? ' firstColumn="true"' : ''}><columns>${widths.map((w) => `<tableColumn ${gv()} width="${n(w)}" />`).join('')}</columns><rows>${rows}</rows><localizedAltText /></table>`;
+  const g = ctx.blockG.get(b.id) ?? guid();
+  shapes += `<table ${head(box, g, z++, '107271', 'Table')} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst /><bG>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw><foreClr><srgbClr val="000000" /></foreClr></bG>${locXml(ctx, box)}<animEffect /><hLink enabled="false" trigG="${ZERO}" />${propBag()}<prstGeom><tableShapeRenderer vertexSet="false" /></prstGeom>${DIAL}<langText /><langAltText /><textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><localizedPlainText />${data}</table>`;
   return { shapes, count: z - zStart };
 }
 
@@ -2332,9 +2357,8 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       continue;
     }
     if (b.type === 'table') {
-      const tb = tableXml(ctx, b, z, totalMs);
+      const tb = nativeTableXml(ctx, b, z, totalMs);
       out += tb.shapes; z += tb.count;
-      warn(ctx, 'tables were saved as one text box per cell; Storyline gets the look and the words, not a table object');
       continue;
     }
     if (b.type === 'marker' && asQuestion) {

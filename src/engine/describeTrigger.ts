@@ -208,6 +208,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onHover': return `when the pointer moves over ${src}`;
       case 'onMouseLeave': return `when the pointer leaves ${src}`;
       case 'onBlockEnters': return `when ${src} enters on the timeline`;
+      case 'onBlockExits': return `when ${src}'s timeline ends`;
       case 'onAnimationComplete': return `when ${src} finishes animating in`;
       case 'onSlideLoad': return 'when the slide loads';
       case 'onTimelineStart': return 'when the timeline starts';
@@ -233,7 +234,10 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onStateAll': {
         const ids = t.watchBlockIds ?? [];
         const names = ids.length ? list(ids.map(blockName), 'and') : '(no blocks chosen)';
-        return `when ${names} ${ids.length === 1 ? 'is' : 'are all'} ${t.watchState ?? 'selected'}`;
+        const st = t.watchState ?? 'selected';
+        if (t.watchMode === 'any') return ids.length === 1 ? `when ${names} becomes ${st}` : `when any of ${list(ids.map(blockName), 'or')} becomes ${st}`;
+        if (t.watchMode === 'none') return ids.length === 1 ? `when ${names} is no longer ${st}` : `when none of ${list(ids.map(blockName), 'or')} is ${st}`;
+        return `when ${names} ${ids.length === 1 ? 'is' : 'are all'} ${st}`;
       }
       default: return `on ${String(t.event)}`;
     }
