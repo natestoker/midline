@@ -724,12 +724,12 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
     const hex = (c: unknown, d: string) => (typeof c === 'string' && /^(#[0-9a-f]{3,8}|transparent)$/i.test(c) ? c : d);
     const lw = (w: unknown) => Math.max(0, Math.min(40, Number(w) || 0));
     const lookCss = look ? `input{-webkit-appearance:none;appearance:none;background:transparent;height:${22 + lw(look.thumbLineWidth)}px;margin:0}` +
-      `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
+      `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${look.trackImage && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(look.trackImage) ? `url("${look.trackImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}") center/100% 100% no-repeat,` : ''}${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
       `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${look.thumbImage && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(look.thumbImage) ? `url("${look.thumbImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}") center/cover no-repeat,` : ''}${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
       // The Hover look, under the pointer (the Disabled look needs Storyline
       // to disable the web object, which it can't, so it stays in Midline).
       (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background-color:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
-        `input:hover::-webkit-slider-runnable-track{${look.hover.track ? `background:${hex(look.hover.track, '#d9ddd9')};` : ''}${look.hover.trackLine ? `border-color:${hex(look.hover.trackLine, 'transparent')};` : ''}}` : '') : '';
+        `input:hover::-webkit-slider-runnable-track{${look.hover.track ? `background-color:${hex(look.hover.track, '#d9ddd9')};` : ''}${look.hover.trackLine ? `border-color:${hex(look.hover.trackLine, 'transparent')};` : ''}}` : '') : '';
     return {
       label: p.kind === 'dial' ? 'Dial' : 'Slider',
       html: pageShell(
@@ -1370,6 +1370,24 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (!sg) return 'a restart off any slide';
       if (ctx.project.slides.find((x) => x.id === ctx.currentSlideId)?.revisit === 'resume') warn(ctx, 'a "restart this slide" action saved as a jump to the same slide, which keeps its saved state because the slide is set to resume when revisited');
       return { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${sg}" ` };
+    }
+    // Close lightbox: Storyline's CloseWindow action ("Close lightbox" in its
+    // own English text), as in a client course; no target.
+    case 'closeLightbox': return { action: 'CloseWindow', sub: 'next' };
+    // Set focus: Storyline's SetFocus action, the object in the shape's
+    // setFocusShapeGuid (names from Storyline's own program files).
+    case 'setFocus': {
+      const id = self(a.blockId);
+      return ctx.blockG.has(id) ? { action: 'SetFocus', sub: 'next', shape: `setFocusShapeGuid="${ctx.blockG.get(id)}" setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` } : 'set focus on a deleted object';
+    }
+    // Reset an object: back to the state it starts in (a state of its own,
+    // or Normal), with Storyline's change of state.
+    case 'resetBlock': {
+      const id = self(a.blockId);
+      const blk = ctx.project.slides.flatMap((sl) => sl.layers.flatMap((l) => flatBlocks(l.blocks))).find((x) => x.id === id);
+      if (!blk || !ctx.blockG.has(id)) return 'a reset of a deleted object';
+      const start = initStateOut(blk) || 'Normal';
+      return { action: 'changeShapeState', shape: `setStateG="${ctx.blockG.get(id)}" setStateName="${start}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` };
     }
     case 'openLightbox': return ctx.slideG.has(a.slideId) ? { action: 'LightboxSlide', sub: 'spec', slide: `lightBoxG="${ctx.slideG.get(a.slideId)}" ` } : 'a lightbox of a deleted slide';
     case 'completeCourse': return { action: 'CompleteCourse' };

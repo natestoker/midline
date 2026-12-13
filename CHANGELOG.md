@@ -4635,6 +4635,31 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 # 0.2.161-alpha
 
+- Opening Storyline files: Storyline's check mark shape (the result-slide icon) now comes in with the outline Storyline's published player draws, read from a published copy of a client course, instead of an approximate check and an import note. Matched to one sample (cx = cy = 0.25).
+- Checked in Storyline's published player (scratch copies): 0.2.159's restart the timeline and restart this slide, and 0.2.160's show/hide toggle, all work as in Midline.
+
+# 0.2.162-alpha
+
+- Sliders: a slider's look can hold a track picture (trackImage), stretched over the track, as Storyline draws a picture fill on a slider's track (tile="false" in Nathan's files). Midline's player draws it, and Save as Storyline carries it into the slider's web object page.
+- Opening Storyline files: a slider's track picture now comes in instead of being dropped. When the picture's bytes are missing from the package (as in one client template, saved with an empty image), the report says so and the track keeps its colors.
+- A hover color on a slider's track now changes only the color, so a track picture stays under the pointer.
+
+# 0.2.163-alpha
+
+- Opening Storyline files: a show/hide toggle that Midline saved as five triggers (with the MidlineToggle variable, 0.2.160) folds back into one toggle trigger, and the helper variable is dropped when nothing else uses it. A toggle now survives a full trip to Storyline and back.
+
+# 0.2.164-alpha
+
+- Opening Storyline files: text tests Midline saved to Storyline (contains, does not contain, starts with, ends with, is empty, is not empty, 0.2.157) fold back into the original conditions. The Execute JavaScript trigger and the MidlineTest variables are dropped. The compared text comes back in lower case, which means the same thing, since Midline's text tests ignore case.
+
+# 0.2.165-alpha
+
+- Save as Storyline: set focus, close lightbox and reset object are now Storyline's own actions instead of notes. Set focus is Storyline's SetFocus action and close lightbox its CloseWindow action (the names and their English labels, "Set focus" and "Close lightbox", come from Storyline's own program files; none of the 5,248 Storyline files on this computer used either). Reset object changes the object back to its starting state (Normal, Disabled, Selected, Visited or a state of its own). A file using all three opened in real Storyline; the published player was not checked.
+- Opening Storyline files: CloseWindow came in as "exit course". It is Storyline's "Close lightbox" and now comes in as close lightbox. SetFocus now comes in as set focus on its object.
+- Set score still has no Storyline action: Storyline's list of trigger actions has none.
+
+# 0.2.166-alpha
+
 Symbols: build something once and reuse it across the course.
 
 - **Save as symbol.** Select a button, a picture, a group or several objects, and pick Save as symbol on the Arrange tab (or in Ctrl+K). They become a symbol, and a linked copy takes their place. Their click triggers, and state triggers that watch only them, go into the symbol with them. A trigger on the slide that named one of them now names the copy.

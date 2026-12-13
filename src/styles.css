@@ -4002,11 +4002,11 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .slider-block input.looked { appearance: none; -webkit-appearance: none; background: transparent; height: var(--thumb-size); margin: 0; }
 .slider-block input.looked::-webkit-slider-runnable-track {
   box-sizing: border-box; height: var(--track-h); border-radius: 999px;
-  background: var(--track); border: var(--track-lw) solid var(--track-line);
+  background: var(--track-img, none) center / 100% 100% no-repeat, var(--track); border: var(--track-lw) solid var(--track-line);
 }
 .slider-block input.looked::-moz-range-track {
   box-sizing: border-box; height: var(--track-h); border-radius: 999px;
-  background: var(--track); border: var(--track-lw) solid var(--track-line);
+  background: var(--track-img, none) center / 100% 100% no-repeat, var(--track); border: var(--track-lw) solid var(--track-line);
 }
 .slider-block input.looked::-webkit-slider-thumb {
   -webkit-appearance: none; box-sizing: border-box; width: var(--thumb-size); height: var(--thumb-size); border-radius: 50%;
@@ -4019,8 +4019,8 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 }
 .slider-block input.looked:hover:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-hover); border-color: var(--thumb-line-hover); }
 .slider-block input.looked:hover:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-hover); border-color: var(--thumb-line-hover); }
-.slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background: var(--track-hover); border-color: var(--track-line-hover); }
-.slider-block input.looked:hover:not(:disabled)::-moz-range-track { background: var(--track-hover); border-color: var(--track-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-moz-range-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
 .slider-block input:disabled { cursor: default; }
 .slider-block input.looked:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 4px; }
 /* Dial: the slider's knob form. The face keeps its aspect and fills what the

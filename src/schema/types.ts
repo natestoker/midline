@@ -533,8 +533,9 @@ export interface SliderProps {
   // hover and disabled hold what changes in those states (Storyline's
   // Hover and Disabled states of a slider).
   // thumbImage: a picture (data URL) drawn on the thumb, as Storyline does
-  // with a picture fill on a slider.
-  look?: SliderLook & { thumbImage?: string; hover?: SliderLook; disabled?: SliderLook };
+  // with a picture fill on a slider. trackImage: the same on the track (a
+  // picture fill on the slider's track).
+  look?: SliderLook & { thumbImage?: string; trackImage?: string; hover?: SliderLook; disabled?: SliderLook };
   // Bar only: just the track and thumb, with no label row or min and max
   // under it (how Storyline draws a slider).
   bare?: boolean;
