@@ -46,6 +46,9 @@ function walk(blocks: Block[]): Block[] {
 export interface IntersectRect { x: number; y: number; w: number; h: number }
 
 // One key per unordered pair, so A meets B and B meets A are the same event.
+// The slide's visible area, watched by "enters the slide" triggers.
+export const SLIDE_AREA_ID = '__slide_area__';
+const SLIDE_AREA = SLIDE_AREA_ID;
 function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
@@ -164,6 +167,10 @@ export class Runtime {
   private dragOverId: Record<string, string | null> = {};
   // Object pairs ("a|b") that overlap now, for intersect triggers.
   private touching = new Set<string>();
+  // "Enters the slide" pairs measured since the slide started: the first
+  // look only notes where the object is, so one already on the slide does
+  // not count as entering it.
+  private slideAreaSeen = new Set<string>();
   // Where the player measures objects (on screen, motion paths included).
   // Without one, rects come from the slide model plus drag offsets.
   private rectSource: ((blockId: string) => IntersectRect | null) | null = null;
@@ -1053,6 +1060,7 @@ export class Runtime {
     this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {}, dragOffset: saved?.dragOffset ? { ...saved.dragOffset } : undefined };
     this.dragOverId = {};
     this.touching = new Set();
+    this.slideAreaSeen = new Set();
     // Otherwise block states reset on every visit (like layer visibility and
     // button gating); triggers then set them (setState / show / hide actions).
     for (const layer of slide.layers) {
@@ -1418,9 +1426,11 @@ export class Runtime {
     const seen = new Set<string>();
     const out: [string, string][] = [];
     for (const t of this.liveTriggers()) {
-      if ((t.event !== 'onIntersect' && t.event !== 'onIntersectEnd') || !t.sourceBlockId || !t.targetBlockId) continue;
-      const key = pairKey(t.sourceBlockId, t.targetBlockId);
-      if (!seen.has(key)) { seen.add(key); out.push([t.sourceBlockId, t.targetBlockId]); }
+      // "Enters the slide" watches the block against the slide's own area.
+      const target = t.event === 'onEntersSlide' ? SLIDE_AREA : t.targetBlockId;
+      if ((t.event !== 'onIntersect' && t.event !== 'onIntersectEnd' && t.event !== 'onEntersSlide') || !t.sourceBlockId || !target) continue;
+      const key = pairKey(t.sourceBlockId, target);
+      if (!seen.has(key)) { seen.add(key); out.push([t.sourceBlockId, target]); }
     }
     return out;
   }
@@ -1453,7 +1463,11 @@ export class Runtime {
   updateIntersections(): void {
     const pairs = this.intersectPairs();
     if (!pairs.length) return;
-    const rect = this.rectSource ?? ((id: string) => this.modelRect(id));
+    const measure = this.rectSource ?? ((id: string) => this.modelRect(id));
+    const slide = this.currentSlide();
+    // The player measures on screen (the slide area included); the model
+    // measures in slide units.
+    const rect = (id: string): IntersectRect | null => (id === SLIDE_AREA && !this.rectSource ? { x: 0, y: 0, w: slide.width, h: slide.height } : measure(id));
     const started: string[] = [];
     const stopped: string[] = [];
     for (const [a, b] of pairs) {
@@ -1462,13 +1476,15 @@ export class Runtime {
       const now = !!ra && !!rb && ra.w > 0 && ra.h > 0 && rb.w > 0 && rb.h > 0 &&
         ra.x < rb.x + rb.w && rb.x < ra.x + ra.w && ra.y < rb.y + rb.h && rb.y < ra.y + ra.h;
       const key = pairKey(a, b);
+      if (b === SLIDE_AREA && !this.slideAreaSeen.has(key)) { this.slideAreaSeen.add(key); if (now) this.touching.add(key); continue; }
       if (now === this.touching.has(key)) continue;
       if (now) { this.touching.add(key); started.push(key); } else { this.touching.delete(key); stopped.push(key); }
     }
     if (!started.length && !stopped.length) return;
     const fire = (ev: 'onIntersect' | 'onIntersectEnd', keys: string[]) =>
       this.liveTriggers().filter((t) => t.event === ev && t.sourceBlockId && t.targetBlockId && keys.includes(pairKey(t.sourceBlockId, t.targetBlockId)));
-    const matches = [...fire('onIntersect', started), ...fire('onIntersectEnd', stopped)];
+    const entered = this.liveTriggers().filter((t) => t.event === 'onEntersSlide' && t.sourceBlockId && started.includes(pairKey(t.sourceBlockId, SLIDE_AREA)));
+    const matches = [...fire('onIntersect', started), ...fire('onIntersectEnd', stopped), ...entered];
     if (!matches.length) return;
     const nested = !!this.whyNow;
     if (!nested) this.whyBegin('intersect', { blockId: matches[0].sourceBlockId, targetId: matches[0].targetBlockId });

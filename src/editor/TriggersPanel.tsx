@@ -171,6 +171,7 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onDropOn: { label: 'is dropped on', short: 'dropped on', icon: 'move', scope: 'block' },
   onIntersect: { label: 'starts to overlap', short: 'overlaps', icon: 'copy', scope: 'block' },
   onIntersectEnd: { label: 'stops overlapping', short: 'stops overlapping', icon: 'copy', scope: 'block' },
+  onEntersSlide: { label: 'enters the slide', short: 'enters the slide', icon: 'copy', scope: 'block' },
   onSlideLoad: { label: 'loads', short: 'loads', icon: 'presentation', scope: 'slide' },
   onTimelineStart: { label: 'timeline starts', short: 'timeline starts', icon: 'play', scope: 'slide' },
   onTimelineEnd: { label: 'timeline ends', short: 'timeline ends', icon: 'timer', scope: 'slide' },

@@ -2053,6 +2053,7 @@ function convertTrigger(
       return out;
     }
     case 'OnAnimationComplete': return perSource('onAnimationComplete', ownerBlocks.slice(0, 1));
+    case 'OnEntersSlide': return perSource('onEntersSlide', ownerBlocks.slice(0, 1));
     case 'OnStart':
       if (owner.kind === 'shape') return perSource('onBlockEnters', ownerBlocks.slice(0, 1));
       if (owner.kind === 'slide') return [one({ event: 'onSlideLoad' })];

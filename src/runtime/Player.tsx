@@ -10,7 +10,7 @@ import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Project, Slide } from '../schema/types';
 import { swipeDirection } from './swipe';
-import { Runtime } from '../engine/runtime';
+import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
 import { createSlApi } from './slApi';
 import { JsConsole } from './JsConsole';
@@ -491,6 +491,11 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   useEffect(() => {
     if (!watchesOverlap) return;
     const measure = (id: string) => {
+      // "Enters the slide" triggers watch the slide's own area.
+      if (id === SLIDE_AREA_ID) {
+        const st = stageAnimRef.current?.getBoundingClientRect();
+        return st ? { x: st.left, y: st.top, w: st.width, h: st.height } : null;
+      }
       const el = document.querySelector<HTMLElement>(`.player-stage [data-block-id="${id}"]`);
       if (!el || el.closest('[inert]')) return null;
       let node: HTMLElement | null = el;

@@ -52,6 +52,7 @@ export const EVENT_HELP: Record<TriggerEvent, string> = {
   onDropOn: 'sourceBlockId is dropped on targetBlockId',
   onIntersect: 'sourceBlockId starts to overlap targetBlockId',
   onIntersectEnd: 'sourceBlockId stops overlapping targetBlockId',
+  onEntersSlide: 'sourceBlockId moves onto the slide area (from off the slide)',
   onSlideLoad: 'the slide loads',
   onTimelineStart: 'the slide timeline starts',
   onTimelineEnd: 'the slide timeline ends (or the timeline of layerId)',

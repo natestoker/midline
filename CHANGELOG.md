@@ -4566,3 +4566,8 @@ Characters: save a character to your library and use it again on any slide, in a
 # 0.2.149-alpha
 
 - **Print slide.** A new trigger action, "print slide", prints the page as it is, like Storyline's Print slide. Storyline's own Print slide action now comes in as it (it used to be kept as a JavaScript trigger), and Save as Storyline writes Storyline's own action. Checked with the real-open test: a saved file with a Print slide button opened in Storyline.
+
+# 0.2.150-alpha
+
+- **"Enters the slide" trigger.** A new trigger event fires when an object moves onto the slide's visible area, for example on a motion path from off the slide, like Storyline's "object enters the slide". Storyline's own trigger now comes in as it (it used to be switched off), and Save as Storyline writes Storyline's own event; a saved file with it opened in Storyline. An object already on the slide when it starts doesn't count as entering it. That follows the trigger's name; it isn't yet checked in Storyline's player.
+
