@@ -27,6 +27,14 @@ check('the accent reads on white (>= 4.5:1)', ratio >= 4.5, String(ratio.toFixed
 // ---- dialogs and panels
 await page.locator('.stage-block').first().click();
 eq('axe: inspector with a block selected, light', await axeViolations(page, '.sidebar-right'), []);
+// The theme color menu of the first color field in the inspector.
+const tcBtn = page.locator('.sidebar-right .theme-menu-btn').first();
+if (await tcBtn.count()) {
+  await tcBtn.click();
+  await page.locator('.theme-menu').first().waitFor();
+  eq('axe: theme color menu, light', await axeViolations(page, '.theme-menu'), []);
+  await page.keyboard.press('Escape');
+}
 await page.locator('.rtab', { hasText: 'Triggers' }).click();
 await page.waitForTimeout(200);
 eq('axe: Triggers panel, light', await axeViolations(page, '.sidebar-right'), []);

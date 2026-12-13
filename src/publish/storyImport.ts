@@ -5,9 +5,10 @@ import type {
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
+import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, themeCssColor, themeRef, variantHex } from '../shared/theme';
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
@@ -101,7 +102,7 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
   if (text?.font) look.fontFamily = text.font;
   if (text?.letterSpacing) look.letterSpacing = text.letterSpacing;
   if (text) {
-    const named = (text.font ? weightFromName(text.font) : null) ?? 400;
+    const named = (text.font ? weightFromName(plainFamily(text.font, theme)) : null) ?? 400;
     look.fontWeight = /<strong>/.test(text.html) ? Math.max(700, named) : named;
   }
   const fl = Array.from(face?.getElementsByTagName('loc') ?? []).pop();
@@ -122,9 +123,13 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
 // A named text style from the slide master (<textStyle lev="H1">): what a
 // paragraph with StyleKey="H1" starts from before its spans override it.
 interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number }
-interface Theme { colors: Record<string, string>; major: string; minor: string; styles?: Record<string, TextStyleDef> }
+// refColors / refFonts: this master's theme is the project's theme, so its
+// scheme colors and +major / +minor fonts come in as theme references
+// (shared/theme.ts) instead of fixed values. A master with a theme of its
+// own has its colors and fonts written out.
+interface Theme { colors: Record<string, string>; major: string; minor: string; styles?: Record<string, TextStyleDef>; refColors?: boolean; refFonts?: boolean }
 const DEFAULT_THEME: Theme = {
-  colors: { dk1: '#000000', lt1: '#FFFFFF', dk2: '#1F497D', lt2: '#EEECE1', accent1: '#4F81BD', accent2: '#C0504D', accent3: '#9BBB59', accent4: '#8064A2', accent5: '#4BACC6', accent6: '#F79646', hlink: '#0000FF' },
+  colors: { ...STORYLINE_THEME_COLORS },
   major: 'Open Sans', minor: 'Open Sans'
 };
 
@@ -165,13 +170,28 @@ function mixHex(hex: string, to: number, t: number): string {
 }
 
 // <clr><srgbClr val/> | <schemeClr val/> then modifiers (tint, shade, alpha)
+// The Office aliases for the theme's own colors.
+const SCHEME_ALIAS: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
+// Storyline's picker variant (<grad val="8"/>, or ",08" on text): 6 to 10 are
+// the five tints and shades under a theme color, top to bottom. Anything
+// else is the color itself.
+const variantRow = (v: number) => (v >= 6 && v <= 10 ? v - 5 : 0);
+
 function colorOf(clr: Element | undefined, theme: Theme): string | null {
   if (!clr) return null;
   let hex: string | null = null;
   const rgb = kid(clr, 'srgbClr')?.getAttribute('val');
   if (rgb) hex = `#${rgb}`;
-  const scheme = kid(clr, 'schemeClr')?.getAttribute('val');
-  if (!hex && scheme) hex = theme.colors[scheme] ?? null;
+  const rawScheme = kid(clr, 'schemeClr')?.getAttribute('val');
+  const scheme = rawScheme ? SCHEME_ALIAS[rawScheme] ?? rawScheme : null;
+  const row = variantRow(num(kid(clr, 'grad'), 'val', 0));
+  if (!hex && scheme) {
+    // A plain theme color (with or without a picker variant) stays a
+    // reference, so the course follows the theme as it does in Storyline.
+    const mods = kids(clr).filter((k) => k.localName !== 'schemeClr' && k.localName !== 'grad');
+    if (theme.refColors && isThemeSlot(scheme) && !mods.length) return themeRef(scheme, row);
+    hex = theme.colors[scheme] ? variantHex(theme.colors[scheme], row) : null;
+  }
   if (!hex) return null;
   const tint = kid(clr, 'tint'); // percent * 1000 of the colour kept, rest white
   if (tint) hex = mixHex(hex, 255, 1 - num(tint, 'val', 100000) / 100000);
@@ -189,15 +209,33 @@ function colorOf(clr: Element | undefined, theme: Theme): string | null {
 }
 
 // Text colours are "#RRGGBB" or "accent1,00" (a theme colour and a variant).
+// A theme color comes back as a reference ("theme:accent1/2") when the
+// master's theme is the project's.
 function textColor(v: string | null, theme: Theme): string | null {
   if (!v) return null;
-  const name = v.split(',')[0].trim();
-  if (name.startsWith('#')) return name.slice(0, 7);
-  // Windows system colours and the Office aliases for the theme's own.
+  const [rawName, suffix] = v.split(',').map((x) => x.trim());
+  if (rawName.startsWith('#')) return rawName.slice(0, 7);
+  // Windows system colours.
   const SYSTEM: Record<string, string> = { windowtext: '#000000', window: '#FFFFFF', windowText: '#000000' };
-  const ALIAS: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
-  return SYSTEM[name] ?? theme.colors[ALIAS[name] ?? name] ?? null;
+  if (SYSTEM[rawName]) return SYSTEM[rawName];
+  const name = SCHEME_ALIAS[rawName] ?? rawName;
+  const row = variantRow(Number(suffix ?? 0) || 0);
+  if (theme.refColors && isThemeSlot(name)) return themeRef(name, row);
+  return theme.colors[name] ? variantHex(theme.colors[name], row) : null;
 }
+// A color as rich-text CSS: references as CSS variables with the hex as
+// fallback (shared/theme.ts).
+function cssColor(c: string, theme: Theme): string {
+  const ref = parseThemeRef(c);
+  return ref ? themeCssColor(ref, { accent: '', colors: theme.colors as ThemeColors }) : c;
+}
+// +major / +minor: the theme's heading and body fonts.
+function themeFamily(family: string, theme: Theme): string {
+  if (family === '+major' || family === '+mj-lt') return theme.refFonts ? THEME_HEADING_FONT : theme.major;
+  if (family === '+minor' || family.startsWith('+')) return theme.refFonts ? THEME_BODY_FONT : theme.minor;
+  return family;
+}
+const plainFamily = (family: string, theme: Theme) => realFont(family, { accent: '', fonts: { heading: theme.major, body: theme.minor } });
 
 interface Paint { fill: string | null; fillImageG: string | null; border: string | null; borderWidth: number }
 function paintOf(shape: Element, theme: Theme): Paint {
@@ -305,24 +343,23 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       // Character spacing, in points (Storyline's Font > Character Spacing).
       const spPt = st?.getAttribute('Spacing') != null ? num(st, 'Spacing', 0) : base.spacing ?? 0;
       const spacing = spPt ? Number((spPt * PT_TO_PX * fontScale).toFixed(2)) : 0;
-      if (family === '+major') family = theme.major;
-      else if (family === '+minor' || family.startsWith('+')) family = theme.minor;
+      family = themeFamily(family, theme);
       if (!firstSize && px) { firstSize = px; firstColor = color; firstFont = family || null; firstSpacing = spacing; }
       // A run with a colour but no size of its own (a button state's label
       // face) still sets the text's colour.
       else if (!firstSize && !firstColor && color) firstColor = color;
       if (px && px !== firstSize) css += `font-size: ${px}px;`;
-      if (color && color !== firstColor) css += `color: ${color};`;
+      if (color && color !== firstColor) css += `color: ${cssColor(color, theme)};`;
       if (firstSpacing !== null && spacing !== firstSpacing) css += `letter-spacing: ${spacing}px;`;
       if (family && family !== firstFont) {
         css += `font-family: ${fontStack(family)};`;
         // Keep a weight family's weight for the stand-in ("Gotham Black").
         // Always written: the box's own weight comes from its first font.
-        const named = weightFromName(family) ?? 400;
+        const named = weightFromName(plainFamily(family, theme)) ?? 400;
         const boldSpan = st?.getAttribute('FontIsBold') === 'True' || (st?.getAttribute('FontIsBold') == null && base.bold);
         css += `font-weight: ${boldSpan ? Math.max(700, named) : named};`;
       }
-      if (family) { fonts.add(family); const sub = substituteFont(family); if (sub) fonts.add(sub); }
+      if (family) { const real = plainFamily(family, theme); fonts.add(real); const sub = substituteFont(real); if (sub) fonts.add(sub); }
       // Each paragraph's last run ends in a line-feed; it is the paragraph
       // break, not an extra line.
       const isLast = span === spans[spans.length - 1];
@@ -370,7 +407,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   });
   if (listOpen) parts.push(`</${listOpen}>`);
   if (!any) return null;
-  lineHeight = Number((lineMult * singleLineHeight(firstFont)).toFixed(2));
+  lineHeight = Number((lineMult * singleLineHeight(firstFont ? plainFamily(firstFont, theme) : firstFont)).toFixed(2));
   if (atLeastPt && firstSize) {
     const lh = (atLeastPt * PT_TO_PX * fontScale) / firstSize;
     // "At least" only matters once it beats the font's own spacing; an
@@ -1908,13 +1945,15 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   // and a background that slides inherit.
   interface Master { el: Element; theme: Theme }
   const layouts = new Map<string, { el: Element; master: Master | null }>();
-  let theme = DEFAULT_THEME;
+  // A copy: refColors / refFonts are set on it below.
+  const DEFAULT_COPY: Theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors } };
+  let theme = DEFAULT_COPY;
   for (const path of Object.keys(zip.files).filter((p) => /^story\/slideMasters\/[^/]+\.xml$/.test(p)).sort()) {
     const t = await readText(zip, path);
     if (!t) continue;
     const doc = parseXml(t);
     const master: Master = { el: doc.documentElement, theme: readTheme(doc) };
-    if (theme === DEFAULT_THEME && t.includes('<clrLst')) theme = master.theme;
+    if (theme === DEFAULT_COPY && t.includes('<clrLst')) theme = master.theme;
     const rels = await readText(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'));
     if (!rels) continue;
     for (const r of Array.from(parseXml(rels).getElementsByTagName('Relationship'))) {
@@ -1936,6 +1975,27 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+  }
+
+  // The course theme: the one on the master most slides use. Masters that
+  // share its colors (or fonts) keep theme references; others are written
+  // out as fixed values.
+  {
+    const uses = new Map<Theme, number>();
+    for (const { el } of parsed) {
+      const t = layouts.get(el.getAttribute('layoutG') ?? '')?.master?.theme;
+      if (t) uses.set(t, (uses.get(t) ?? 0) + 1);
+    }
+    const best = [...uses.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (best) theme = best;
+    const sameColors = (t: Theme) => THEME_SLOTS.every((k) => (t.colors[k] ?? '').toUpperCase() === (theme.colors[k] ?? '').toUpperCase());
+    const all = new Set<Theme>([theme, ...[...layouts.values()].map((l) => l.master?.theme).filter((t): t is Theme => !!t)]);
+    for (const t of all) {
+      t.refColors = sameColors(t);
+      t.refFonts = t.major === theme.major && t.minor === theme.minor;
+    }
+    ctx.fonts.add(theme.major); ctx.fonts.add(theme.minor);
+    for (const f of [theme.major, theme.minor]) { const sub = substituteFont(f); if (sub) ctx.fonts.add(sub); }
   }
 
   // Scenes: kept when the file has more than one (a single scene is just
@@ -2185,6 +2245,13 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.
+      // The file's theme colors and fonts, so references follow them and
+      // changing the theme here recolors the course as Storyline would.
+      theme: {
+        accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
+        colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
+        fonts: { heading: theme.major, body: theme.minor }
+      },
       completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}), ...(exactScore ? { exactScore: true } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
       fonts: [...ctx.fonts]
     },

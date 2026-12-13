@@ -1,3 +1,4 @@
+import { isThemeFont, themeFontOptions } from '../shared/theme';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { selectedIds, useCurrentSlide, useProjectStore, useSelectedBlock, walkBlocks } from '../state/projectStore';
 import type { Block, ButtonProps, ConditionOperator, PlayerSettings, Project, ShapeProps, Slide, TextProps } from '../schema/types';
@@ -253,8 +254,9 @@ export function PropertyPanel() {
         <h3 className="panel-title">Course theme</h3>
         <Field label="Accent color (course, new shapes and buttons, editor)">
           <ColorInput
+            themeRefs={false}
             value={useProjectStore.getState().project.theme?.accent ?? '#3ddc97'}
-            onChange={(v) => mutate((p) => { p.theme = { accent: v, palette: p.theme?.palette }; })}
+            onChange={(v) => mutate((p) => { p.theme = { ...p.theme, accent: v }; })}
           />
         </Field>
         <Field label="Slide transition (course default)">
@@ -514,11 +516,12 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
               value={firstText.fontFamily ?? ''}
               options={[
                 { value: '', label: 'Course font (default)' },
+                ...themeFontOptions(useProjectStore.getState().project.theme),
                 ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: `${f.family} (System)` })),
                 ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: `${f.family} (${f.category})` }))
               ]}
               onChange={(v) => {
-                if (v) { ensureFont(v); mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), v])]; }); }
+                if (v && !isThemeFont(v)) { ensureFont(v); mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), v])]; }); }
                 each((b) => { if (b.type === 'text') (b.props as TextProps).fontFamily = v || undefined; });
               }}
             />
@@ -732,6 +735,7 @@ export function PlayerSettingsSection() {
       <p className="hint">Only appears on slides that actually have captions (Bake narration, or pasted into the slide's Captions field).</p>
       <Field label="Player accent">
         <ColorInput
+          themeRefs={false}
           value={player.accent ?? useProjectStore.getState().project.theme?.accent ?? '#3ddc97'}
           onChange={(v) => mutate((p) => { p.player = p.player ?? defaultPlayerSettings(); p.player.accent = v; })}
         />

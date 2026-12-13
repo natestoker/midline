@@ -10,7 +10,7 @@ comparison with other authoring tools ([comparison.md](comparison.md)).
 Midline is ready for a public **alpha milestone** launch: the core flow
 (build, trigger, quiz, preview, publish) works in every engine tested, all
 suites pass, and the problems found in the walk-through are fixed in
-0.2.134-alpha. It is **not yet Beta** by the ROADMAP checklist: three items
+0.2.137-alpha. It is **not yet Beta** by the ROADMAP checklist: three items
 still need a person or a machine this pass did not have (below).
 
 ## What was run
@@ -19,7 +19,7 @@ still need a person or a machine this pass did not have (below).
 | --- | --- |
 | Unit tests (`npm test`) | 93 of 93 files pass |
 | Type check and production build | Clean; editor 6.4 MB (2.0 MB gzipped), one file |
-| Browser suites (`npm run test:e2e`), 107 suites | All pass on 0.2.134. The rerun found one real bug from 0.2.131 (below); one other failure was a Windows clipboard line-ending quirk in a test. The xAPI suite skips without a running LRS |
+| Browser suites (`npm run test:e2e`), 107 suites | All pass on 0.2.137. The rerun found one real bug from 0.2.131 (below); one other failure was a Windows clipboard line-ending quirk in a test. The xAPI suite skips without a running LRS |
 | Cross-browser smoke (`scripts/browser-smoke.mjs`) | Chromium, Edge and WebKit pass. Firefox could not start on this Windows build (a Playwright Firefox side-by-side error, not a Midline error); CI now runs it on Linux |
 | Hand walk-through at 1440 x 900 | Welcome, demo, Preview of every slide, Publish, Course settings, Triggers, Format tab, phone preview |
 | Design review | A second reviewer went through 120 fresh screenshots (dark and light, editor and player, desktop and phone) |
@@ -35,7 +35,7 @@ still need a person or a machine this pass did not have (below).
 | Core flow with no console errors on Chrome, Edge, Firefox and Safari | **Mostly.** Chrome, Edge and WebKit pass the smoke test here. Firefox runs in CI from this release. Real Safari on a Mac is still untested. |
 | Docs cover getting started and every ribbon tab | **Met in this release:** [docs/user-guide.md](../user-guide.md). |
 
-## Fixed in this pass (0.2.134-alpha)
+## Fixed in this pass (0.2.137-alpha)
 
 Found by the walk-through and the design review, each checked in the build:
 
@@ -76,9 +76,9 @@ near-white swatch for dark text.
    government buyers, together with a VPAT.
 2. **Safari on a real Mac**, one pass of the core flow.
 3. **cmi5 in SCORM Cloud** (it accepts cmi5), the same bar SCORM was held to.
-4. **Version numbers are crowded.** Open PRs #149 and the character-colors
-   branch both say 0.2.132, and #150 says 0.2.133; this batch is 0.2.134.
-   Merge in that order or renumber on merge.
+4. **Version numbers are crowded.** Open PRs claim 0.2.132 (#149), 0.2.133
+   (#150), 0.2.134 (#151, already used on main), 0.2.135 (#152) and 0.2.136
+   (#154); this batch is 0.2.137. Renumber on merge where they clash.
 5. Design follow-ups the review raised. Nathan chose to fix the welcome
    cards for this release and leave these three until after it:
    - Player button styles vary between blocks (grey Submit pill, dark green

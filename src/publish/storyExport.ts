@@ -12,6 +12,7 @@ import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
+import { THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, cssRefOf, isThemeSlot, parseThemeRef, realFont, themeColorsOf, variantHex, type ThemeColorRef } from '../shared/theme';
 import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
 import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
@@ -92,7 +93,13 @@ const xa = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 const n = (v: number) => String(Math.round(v * 1000) / 1000);
 // Fractions of a path's box need more places than pixels do.
 const f6 = (v: number) => String(Math.round(v * 1e6) / 1e6);
+// Theme references ("theme:accent1/3", or a rich-text "var(--mt-accent1-3,
+// #hex)") come out as a token that themeTokensToXml turns into Storyline's
+// scheme color form once the slide XML is written.
+const themeToken = (r: ThemeColorRef) => `MT~${r.slot}~${r.row}`;
 const hex6 = (c: string | undefined, fallback: string): string => {
+  const ref = parseThemeRef(c) ?? (typeof c === 'string' && c.includes('--mt-') ? cssRefOf(c) : null);
+  if (ref) return themeToken(ref);
   const m = /^#?([0-9a-f]{6})$/i.exec((c ?? '').trim()) ?? /^#?([0-9a-f]{3})$/i.exec((c ?? '').trim());
   if (!m) {
     const rgb = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(c ?? '');
@@ -102,6 +109,62 @@ const hex6 = (c: string | undefined, fallback: string): string => {
   const h = m[1].length === 3 ? m[1].split('').map((x) => x + x).join('') : m[1];
   return h.toUpperCase();
 };
+
+// The theme of the course being written (module state, like fontScale).
+let exportTheme: Project['theme'] | undefined;
+// A Midline font as Storyline names it: the theme fonts are +major (heading)
+// and +minor (body), as in Storyline's own files.
+function storyFont(f: string): string {
+  if (f === THEME_HEADING_FONT || f.startsWith('var(--theme-heading')) return '+major';
+  if (f === THEME_BODY_FONT || f === THEME_AUTO_FONT || f.startsWith('var(--theme-body')) return '+minor';
+  return f;
+}
+// The family a font stands for, for measuring text.
+function plainFont(f: string): string {
+  const sf = storyFont(f);
+  if (sf === '+major') return realFont(THEME_HEADING_FONT, exportTheme);
+  if (sf === '+minor') return realFont(THEME_BODY_FONT, exportTheme);
+  return f;
+}
+// Text with no font of its own: body text in the theme's body font and its
+// headings in the heading font, as Midline draws it.
+const THEME_AUTO_FONT = 'theme:auto';
+
+// Storyline's form of a theme color: <schemeClr val="accent1" /> plus the
+// picker variant <grad val="8" /> (rows 1 to 5 are 6 to 10) in shapes, and
+// "accent1,08" in text. A color with an alpha keeps its hex (Storyline's
+// pairing of a scheme color with alpha is not confirmed yet).
+export function themeTokensToXml(xml: string, theme: Project['theme'] | undefined): string {
+  const colors = themeColorsOf(theme);
+  const hexOf = (slot: string, row: string) => (isThemeSlot(slot) ? variantHex(colors[slot], Number(row)).slice(1) : '000000');
+  return xml
+    .replace(/<srgbClr val="MT~([A-Za-z0-9]+)~(\d)" \/>(?!<alpha)/g, (_, slot: string, row: string) =>
+      `<schemeClr val="${slot}" />${Number(row) ? `<grad val="${Number(row) + 5}" />` : ''}`)
+    .replace(/#MT~([A-Za-z0-9]+)~(\d)/g, (_, slot: string, row: string) => `${slot},${String(Number(row) ? Number(row) + 5 : 0).padStart(2, '0')}`)
+    .replace(/MT~([A-Za-z0-9]+)~(\d)/g, (_, slot: string, row: string) => hexOf(slot, row));
+}
+
+// The project's theme in the masters: the twelve named colors and the
+// heading and body fonts. Storyline's own slots past those (control,
+// custom, correct, incorrect) are kept.
+export function themeMasterXml(xml: string, theme: Project['theme'] | undefined): string {
+  const colors = themeColorsOf(theme);
+  let out = xml.replace(/<clrLst([^>]*)>([\s\S]*?)<\/clrLst>/, (_all, attrs: string, body: string) => {
+    let b = body;
+    for (const slot of THEME_SLOTS) {
+      const v = colors[slot].replace('#', '').toUpperCase();
+      b = b.replace(new RegExp(`<${slot}><(?:srgbClr|sysClr)[^>]*\\/></${slot}>`), `<${slot}><srgbClr val="${v}" /></${slot}>`);
+    }
+    return `<clrLst${attrs}>${b}</clrLst>`;
+  });
+  const heading = theme?.fonts?.heading || theme?.fonts?.body;
+  const body = theme?.fonts?.body;
+  if (heading || body) {
+    out = out.replace(/<fonts name="([^"]*)" major="([^"]*)" minor="([^"]*)" \/>/, (_a, name: string, major: string, minor: string) =>
+      `<fonts name="${xa(body || name)}" major="${xa(heading || major)}" minor="${xa(body || minor)}" />`);
+  }
+  return out;
+}
 
 // ---------- fixed fragments, copied from Storyline output ----------
 const LINE_STYLE_NONE = '<lineStyle w="0" scale="0.75" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="0.75"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>';
@@ -195,7 +258,10 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
     const s = el.style;
     if (s.color) next.color = hex6(s.color, next.color);
     if (s.fontSize && s.fontSize.endsWith('px')) next.size = parseFloat(s.fontSize);
-    if (s.fontFamily) next.font = s.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+    if (s.fontFamily) {
+      const ff = s.fontFamily.trim();
+      next.font = ff.startsWith('var(--theme-heading') ? THEME_HEADING_FONT : ff.startsWith('var(--theme-body') ? THEME_BODY_FONT : ff.split(',')[0].replace(/["']/g, '').trim();
+    } else if (/^H[1-6]$/.test(tag) && st.font === THEME_AUTO_FONT && (exportTheme?.fonts?.heading || exportTheme?.fonts?.body)) next.font = THEME_HEADING_FONT;
     // A weight that only repeats the family's name ("Gotham Black" is 900)
     // is not bold on top; whatever bold surrounds it stays as it is.
     if (s.fontWeight && !(heavyName(next.font) && Number(s.fontWeight) === weightFromName(next.font))) next.bold = s.fontWeight === 'bold' || Number(s.fontWeight) >= 600;
@@ -226,7 +292,7 @@ function documentXml(paras: Para[], lineHeight?: number): string {
   // from the font's own is pinned in points instead.
   const spacing = (p: Para) => {
     if (!lineHeight) return 'LineSpacingRule="Multiple" LineSpacing="20"';
-    const ratio = lineHeight / singleLineHeight(p.runs[0]?.font);
+    const ratio = lineHeight / singleLineHeight(p.runs[0]?.font ? plainFont(p.runs[0].font) : undefined);
     if (ratio >= 0.8 && ratio <= 1.3) return `LineSpacingRule="Multiple" LineSpacing="${Math.abs(ratio - 1) < 0.015 ? '20' : n(20 * ratio)}"`;
     return lineHeight > 1.4
       ? `LineSpacingRule="AtLeast" LineSpacing="${n(fontPt(Math.max(1, ...p.runs.map((r) => r.size)) * lineHeight))}"`
@@ -245,7 +311,7 @@ function documentXml(paras: Para[], lineHeight?: number): string {
     const spans = runs.map((r) => {
       const c = `#${r.color}`;
       const b = (v: boolean) => (v ? 'True' : 'False');
-      return `<Span Text="${xa(r.text).replace(/\n/g, '&#xA;')}"><Style FontFamily="${xa(r.font)}" FontSize="${n(fontPt(r.size))}" FontIsBold="${b(r.bold)}" FontIsItalic="${b(r.italic)}" FontIsUnderline="${b(r.underline)}" FontIsStrikeout="${b(r.strike)}" ForegroundColor="${c}" Elevation="${r.sup ? 'Superscript' : 'Normal'}" DisplayCase="AsIs" LinkColor="${c}"${r.spacing ? ` Spacing="${n(fontPt(r.spacing))}"` : ''} /></Span>`;
+      return `<Span Text="${xa(r.text).replace(/\n/g, '&#xA;')}"><Style FontFamily="${xa(storyFont(r.font))}" FontSize="${n(fontPt(r.size))}" FontIsBold="${b(r.bold)}" FontIsItalic="${b(r.italic)}" FontIsUnderline="${b(r.underline)}" FontIsStrikeout="${b(r.strike)}" ForegroundColor="${c}" Elevation="${r.sup ? 'Superscript' : 'Normal'}" DisplayCase="AsIs" LinkColor="${c}"${r.spacing ? ` Spacing="${n(fontPt(r.spacing))}"` : ''} /></Span>`;
     }).join('');
     return `<Block>${style}${spans}</Block>`;
   }).join('');
@@ -914,7 +980,7 @@ function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; f
   const i = { l: Math.round(t.inset.l), r: Math.round(t.inset.r), t: Math.round(t.inset.t), b: Math.round(t.inset.b) };
   // A variable reference is longer than the value it shows, so measuring it
   // says nothing; those boxes keep their size.
-  const fits = /%[A-Za-z_][\w.]*%/.test(t.html) || fitsBox(b.h, textHeight(t.html, b.w - i.l - i.r, t.size, t.font, t.bold, t.lineHeight), i.t, i.b, t.size);
+  const fits = /%[A-Za-z_][\w.]*%/.test(t.html) || fitsBox(b.h, textHeight(t.html, b.w - i.l - i.r, t.size, plainFont(t.font), t.bold, t.lineHeight), i.t, i.b, t.size);
   return {
     fits,
     text: `<text>${xa(documentXml(paras, t.lineHeight))}</text>`,
@@ -961,7 +1027,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   if (b.type === 'text') {
     const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
     const spec = {
-      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || ctx.project.theme?.fonts?.body || DEFAULT_FONT),
+      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || (ctx.project.theme?.fonts?.body ? THEME_AUTO_FONT : DEFAULT_FONT)),
       align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
       lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
       // Midline pads a text block by 8px unless it has margins of its own;
@@ -2464,7 +2530,7 @@ export function withButtonStates(project: Project): Project {
   let touched = false;
   const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
     if (b.type === 'group') return { ...b, props: { ...(b.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
-    const looks = buttonStateStyles(b, accent);
+    const looks = buttonStateStyles(b, accent, project.theme);
     if (looks === b.stateStyles) return b;
     touched = true;
     return { ...b, stateStyles: looks };
@@ -2480,6 +2546,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const sets = withButtonSets(withButtonStates(input));
   const project = withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
+  exportTheme = authored.theme;
   // No folder entries: a .story is an OPC package, and Storyline's reader
   // rejects a zip that lists directories as entries.
   const put = (path: string, data: string | Uint8Array) => zip.file(path, data, { createFolders: false });
@@ -2567,9 +2634,13 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     // The score trigger on an author's own feedback layer sits beside the
     // layer's other triggers, so it is taken out on its own.
     const own = (x: string) => x.replace(/<trig (?:(?!<\/trig>).)*@@SCORE_STEP_OWN@@(?:(?!<\/trig>).)*<\/trig>/g, '').replace(/<trigLst><\/trigLst>/g, '<trigLst />');
-    put(`story/slides/${name}`, BOM + (keepScore
+    put(`story/slides/${name}`, BOM + themeTokensToXml(keepScore
       ? xml.split('@@SCORE_STEP@@').join(step).split('@@SCORE_STEP_OWN@@').join(step)
-      : own(xml).replace(/<trigLst>(?:(?!<\/trigLst>).)*@@SCORE_STEP@@(?:(?!<\/trigLst>).)*<\/trigLst>/g, '<trigLst />')));
+      : own(xml).replace(/<trigLst>(?:(?!<\/trigLst>).)*@@SCORE_STEP@@(?:(?!<\/trigLst>).)*<\/trigLst>/g, '<trigLst />'), project.theme));
+  }
+  // The course theme goes into every master (slide and feedback masters).
+  for (const path of Object.keys(zip.files).filter((f) => /^story\/slideMasters\/[^/]+\.xml$/.test(f))) {
+    put(path, BOM + themeMasterXml(await read(path), authored.theme));
   }
   for (const m of ctx.media.values()) put(`story/media/${m.file}`, m.bytes);
   for (const a of ctx.audio.values()) { put(`story/media/${a.file}`, a.bytes); if (a.vtt) put(`story/media/${a.vtt.file}`, a.vtt.bytes); }

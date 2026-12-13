@@ -138,7 +138,7 @@ export function StatesSection({ block, onUpdate }: {
       <details className="hint-details">
         <summary>How states work</summary>
         <p className="hint">
-          Enabling a state seeds a colour from this block's fill — tweak it, or add
+          Turning on a state starts it with a color from this block's fill. Change it, or add
           an emphasis (e.g. a button that pulses on hover). Interactive states also
           make the block keyboard-accessible: Tab focuses it, Enter/Space clicks it.
         </p>
