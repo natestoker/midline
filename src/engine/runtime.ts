@@ -46,6 +46,9 @@ function walk(blocks: Block[]): Block[] {
 export interface IntersectRect { x: number; y: number; w: number; h: number }
 
 // One key per unordered pair, so A meets B and B meets A are the same event.
+// The slide's visible area, watched by "enters the slide" triggers.
+export const SLIDE_AREA_ID = '__slide_area__';
+const SLIDE_AREA = SLIDE_AREA_ID;
 function pairKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
@@ -1418,9 +1421,11 @@ export class Runtime {
     const seen = new Set<string>();
     const out: [string, string][] = [];
     for (const t of this.liveTriggers()) {
-      if ((t.event !== 'onIntersect' && t.event !== 'onIntersectEnd') || !t.sourceBlockId || !t.targetBlockId) continue;
-      const key = pairKey(t.sourceBlockId, t.targetBlockId);
-      if (!seen.has(key)) { seen.add(key); out.push([t.sourceBlockId, t.targetBlockId]); }
+      // "Enters the slide" watches the block against the slide's own area.
+      const target = t.event === 'onEntersSlide' ? SLIDE_AREA : t.targetBlockId;
+      if ((t.event !== 'onIntersect' && t.event !== 'onIntersectEnd' && t.event !== 'onEntersSlide') || !t.sourceBlockId || !target) continue;
+      const key = pairKey(t.sourceBlockId, target);
+      if (!seen.has(key)) { seen.add(key); out.push([t.sourceBlockId, target]); }
     }
     return out;
   }
@@ -1453,7 +1458,11 @@ export class Runtime {
   updateIntersections(): void {
     const pairs = this.intersectPairs();
     if (!pairs.length) return;
-    const rect = this.rectSource ?? ((id: string) => this.modelRect(id));
+    const measure = this.rectSource ?? ((id: string) => this.modelRect(id));
+    const slide = this.currentSlide();
+    // The player measures on screen (the slide area included); the model
+    // measures in slide units.
+    const rect = (id: string): IntersectRect | null => (id === SLIDE_AREA && !this.rectSource ? { x: 0, y: 0, w: slide.width, h: slide.height } : measure(id));
     const started: string[] = [];
     const stopped: string[] = [];
     for (const [a, b] of pairs) {
@@ -1468,7 +1477,8 @@ export class Runtime {
     if (!started.length && !stopped.length) return;
     const fire = (ev: 'onIntersect' | 'onIntersectEnd', keys: string[]) =>
       this.liveTriggers().filter((t) => t.event === ev && t.sourceBlockId && t.targetBlockId && keys.includes(pairKey(t.sourceBlockId, t.targetBlockId)));
-    const matches = [...fire('onIntersect', started), ...fire('onIntersectEnd', stopped)];
+    const entered = this.liveTriggers().filter((t) => t.event === 'onEntersSlide' && t.sourceBlockId && started.includes(pairKey(t.sourceBlockId, SLIDE_AREA)));
+    const matches = [...fire('onIntersect', started), ...fire('onIntersectEnd', stopped), ...entered];
     if (!matches.length) return;
     const nested = !!this.whyNow;
     if (!nested) this.whyBegin('intersect', { blockId: matches[0].sourceBlockId, targetId: matches[0].targetBlockId });
@@ -2296,6 +2306,7 @@ export class Runtime {
         this.startReview(depth, action.quizId);
         break;
       case 'printResults':
+      case 'printSlide':
         // Printing needs the page, which the Player owns.
         this.emitEffect(action);
         break;

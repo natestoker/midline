@@ -15,6 +15,7 @@ import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 import { emfToPng } from './emfPicture';
+import { videoEmbed } from '../blocks/video/embed';
 import { mimeOf } from '../shared/webFolder';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { storylinePathShape } from './storyPathShapes';
@@ -576,6 +577,15 @@ async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promis
   ctx.dataUrls.set(path, url);
   return url;
 }
+// The address an embed code's first iframe opens (https only), with its
+// HTML entities undone (Storyline sometimes escapes them twice).
+function iframeSrc(code: string): string | null {
+  const m = /<iframe\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i.exec(code);
+  if (!m) return null;
+  let u = m[1];
+  for (let i = 0; i < 3 && /&(amp|quot|#39|lt|gt);/.test(u); i++) u = u.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
+}
 const mediaIsEmf = (ctx: Ctx, assetG: string | null | undefined) => Boolean(assetG && /\.emf$/i.test(ctx.mediaByAsset.get(assetG) ?? ''));
 
 // The player's Resources tab: playerProps.xml lists each one as an <item>
@@ -665,6 +675,13 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     const kind = ({ 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon', 10: 'decagon', 12: 'dodecagon' } as Record<number, ShapeKind>)[n];
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
+  }
+  if (tag === 'checkMark') {
+    // Storyline's check mark (its result-slide icon). Its exact outline isn't
+    // known yet, so it is drawn as a standard check of the same thickness
+    // (cx, a share of the box: 0.25 by default).
+    const k = Math.max(5, Math.min(40, num(geom, 'cx', 0.25) * 56));
+    return { nodes: [{ x: 0, y: 55 }, { x: k, y: 55 - k }, { x: 38, y: 100 - 2 * k - 7 }, { x: 100 - k, y: 0 }, { x: 100, y: k }, { x: 38, y: 100 }], note: 'a check mark shape was drawn as a standard check; its outline may differ slightly from Storyline\'s' };
   }
   if (tag === 'cloudCallout') {
     // Storyline's published player draws a cloud callout as the cloud alone,
@@ -1294,7 +1311,15 @@ async function importShapes(
       else ctx.note(slideName, `picture "${name ?? ''}" has no media file in the package`);
     } else if (tag === 'video' || tag === 'audio' || tag === 'sound') {
       const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
-      if (!src) ctx.note(slideName, `${tag} "${name ?? ''}" has no media file in the package`);
+      // A video from a website: Storyline keeps the site's embed code.
+      // YouTube and Vimeo play in Midline's video block; any other site
+      // comes in as a web object showing that address.
+      const embedSrc = tag === 'video' && !src ? iframeSrc(kid(shape, 'embed')?.textContent ?? kid(shape, 'url')?.textContent ?? '') : null;
+      if (embedSrc) {
+        if (videoEmbed(embedSrc)) made.push({ id: uid('blk'), type: 'video', ...box, ...common, props: { src: embedSrc, controls: shape.getAttribute('showCtrls') !== 'false', autoplay: /[?&]autoplay=1\b/.test(embedSrc), loop: shape.getAttribute('loop') === 'true' || /[?&]loop=1\b/.test(embedSrc) } } as Block);
+        else made.push({ id: uid('blk'), type: 'code', ...box, ...common, name: name ?? 'Web video', props: { html: '', css: '', js: '', web: { kind: 'url', url: embedSrc } } } as Block);
+      }
+      else if (!src) ctx.note(slideName, `${tag} "${name ?? ''}" has no media file in the package`);
       else if (tag === 'video') {
         const vcPath = ctx.mediaByAsset.get(shape.getAttribute('ccG') ?? '');
         const vc = vcPath ? await ctx.zip.file(vcPath)?.async('string') : null;
@@ -1880,6 +1905,7 @@ function convertTrigger(
       break;
     }
     case 'PrintQuizResultsSL': actions = [{ type: 'printResults' }]; break;
+    case 'PrintSlide': actions = [{ type: 'printSlide' }]; break;
     // A Storyline placeholder that does nothing.
     case 'noAction': return [];
     case 'Emphasize': {
@@ -2034,6 +2060,7 @@ function convertTrigger(
       return out;
     }
     case 'OnAnimationComplete': return perSource('onAnimationComplete', ownerBlocks.slice(0, 1));
+    case 'OnEntersSlide': return perSource('onEntersSlide', ownerBlocks.slice(0, 1));
     case 'OnStart':
       if (owner.kind === 'shape') return perSource('onBlockEnters', ownerBlocks.slice(0, 1));
       if (owner.kind === 'slide') return [one({ event: 'onSlideLoad' })];

@@ -133,6 +133,7 @@ export function describeAction(a: Action, slide: Slide, project: Project): strin
       case 'submitResults': return `submit the results${quizWords(a.quizId)}`;
       case 'reviewResults': return `review the results${quizWords(a.quizId)}`;
       case 'printResults': return `print the results${quizWords(a.quizId)}`;
+      case 'printSlide': return 'print the slide';
       case 'markCorrect': return "mark this slide's question correct";
       case 'markIncorrect': return "mark this slide's question incorrect";
       case 'submitQuestion': return "submit this slide's question";
@@ -205,6 +206,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onDropOn': return `when ${src} is dropped on ${blockName(t.targetBlockId)}`;
       case 'onIntersect': return `when ${src} starts to overlap ${blockName(t.targetBlockId)}`;
       case 'onIntersectEnd': return `when ${src} stops overlapping ${blockName(t.targetBlockId)}`;
+      case 'onEntersSlide': return `when ${src} enters the slide`;
       case 'onHover': return `when the pointer moves over ${src}`;
       case 'onMouseLeave': return `when the pointer leaves ${src}`;
       case 'onBlockEnters': return `when ${src} enters on the timeline`;

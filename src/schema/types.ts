@@ -921,6 +921,7 @@ export type TriggerEvent =
   | 'onDropOn'             // the source block is dropped on targetBlockId
   | 'onIntersect'          // the source block starts to overlap targetBlockId
   | 'onIntersectEnd'       // the source block stops overlapping targetBlockId
+  | 'onEntersSlide'        // the source block moves onto the slide's visible area (Storyline: object enters the slide)
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
@@ -1048,6 +1049,7 @@ export type Action =
   | { type: 'submitResults'; quizId?: string }         // score the quiz now from the answers given so far (Storyline's Submit results)
   | { type: 'reviewResults'; quizId?: string }         // walk the question slides again, read only, each showing how it was answered
   | { type: 'printResults'; quizId?: string }          // print the score and each question's result
+  | { type: 'printSlide' }                              // print the page as it is (Storyline: Print slide)
   | { type: 'openLightbox'; slideId: string }  // show a lightbox slide as a popup over this one
   | { type: 'closeLightbox' }
   // Drive a 3D model block. goToView takes viewId (absent = the start view);
