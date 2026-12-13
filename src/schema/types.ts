@@ -887,6 +887,7 @@ export type TriggerEvent =
   | 'onClick' | 'onSlideLoad' | 'onVariableChange' | 'onTimelineEnd' | 'onTimelineStart'
   | 'onBlockEnters'        // the block's timeline bar starts (enters the frame)
   | 'onAnimationComplete'  // the block's animate-in finishes
+  | 'onBlockExits'         // the block's timeline bar ends (it leaves, or the slide timeline ends)
   | 'onStateAll'           // every watched block reached the watched state
   | 'onHover'              // pointer enters the source block
   | 'onMouseLeave'         // pointer leaves the source block

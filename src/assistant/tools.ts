@@ -44,6 +44,7 @@ export const EVENT_HELP: Record<TriggerEvent, string> = {
   onHover: 'the pointer enters sourceBlockId',
   onMouseLeave: 'the pointer leaves sourceBlockId',
   onBlockEnters: 'sourceBlockId appears on the timeline',
+  onBlockExits: 'sourceBlockId leaves the timeline (its bar ends, or the slide timeline ends if it stays to the end)',
   onAnimationComplete: 'sourceBlockId finishes its entrance animation',
   onMediaEnd: 'the audio or video block sourceBlockId plays to its end',
   onLoseFocus: 'keyboard focus leaves sourceBlockId',

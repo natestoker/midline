@@ -1841,8 +1841,13 @@ export class Runtime {
 
   // The player's clock calls this once when a slide's timeline reaches its
   // end; onTimelineEnd triggers on the current slide fire.
-  timelineEnded(): void {
+  // `exited` are the blocks that stay to the end, whose own timeline ends
+  // with the slide's (Storyline's OnEnd on an object).
+  timelineEnded(exited: string[] = []): void {
     const slide = this.currentSlide();
+    const epoch = this.leaveEpoch;
+    if (exited.length) this.runTriggers(slide.triggers.filter((t) => t.event === 'onBlockExits' && t.sourceBlockId && exited.includes(t.sourceBlockId)), 0);
+    if (this.leaveEpoch !== epoch) { this.emit(); return; }
     this.runTriggers(slide.triggers.filter((t) => t.event === 'onTimelineEnd' && !t.layerId), 0);
     this.emit();
   }
@@ -1955,15 +1960,16 @@ export class Runtime {
   // `span` is the [previous, current] playhead of a forward tick; a
   // "timeline reaches N seconds" trigger fires when N falls inside it (0 s
   // fires on the first tick from the start, like a cue at 0).
-  timelineCrossings(entered: string[], animDone: string[], cues: string[] = [], span?: [number, number]): void {
+  timelineCrossings(entered: string[], animDone: string[], cues: string[] = [], span?: [number, number], exited: string[] = []): void {
     const slide = this.currentSlide();
     const crossed = (at: number) => !!span && (span[0] < at || (at <= 0 && span[0] <= 0)) && span[1] >= at;
     const timed = span ? slide.triggers.some((t) => t.event === 'onTimelineTime') : false;
-    if (!entered.length && !animDone.length && !cues.length && !timed) return;
+    if (!entered.length && !animDone.length && !cues.length && !exited.length && !timed) return;
     const fired = slide.triggers.filter(
       (t) =>
         (t.event === 'onTimelineTime' && crossed(t.time ?? 0)) ||
         (t.event === 'onBlockEnters' && t.sourceBlockId && entered.includes(t.sourceBlockId)) ||
+        (t.event === 'onBlockExits' && t.sourceBlockId && exited.includes(t.sourceBlockId)) ||
         (t.event === 'onAnimationComplete' && t.sourceBlockId && animDone.includes(t.sourceBlockId)) ||
         (t.event === 'onCuePoint' && t.cueId && cues.includes(t.cueId))
     );

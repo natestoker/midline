@@ -1606,6 +1606,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         }
         case 'onAnimationComplete': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnAnimationComplete' })); break;
         case 'onBlockEnters': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnStart' })); break;
+        case 'onBlockExits': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnEnd', cue: '0' })); break;
         case 'onSlideLoad': case 'onTimelineStart': {
           // Storyline keeps "play this object's motion path" on the object that
           // moves (a slide-level one ran, but the object showed and vanished).

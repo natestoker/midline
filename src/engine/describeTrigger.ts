@@ -208,6 +208,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onHover': return `when the pointer moves over ${src}`;
       case 'onMouseLeave': return `when the pointer leaves ${src}`;
       case 'onBlockEnters': return `when ${src} enters on the timeline`;
+      case 'onBlockExits': return `when ${src}'s timeline ends`;
       case 'onAnimationComplete': return `when ${src} finishes animating in`;
       case 'onSlideLoad': return 'when the slide loads';
       case 'onTimelineStart': return 'when the timeline starts';

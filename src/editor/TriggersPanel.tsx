@@ -161,6 +161,7 @@ const EVENTS: Record<TriggerEvent, EventDef> = {
   onMouseLeave: { label: 'is un-hovered', short: 'un-hovered', icon: 'pointer', scope: 'block' },
   onDoubleClick: { label: 'is double-clicked', short: 'double-clicked', icon: 'mouse-pointer-2', scope: 'block' },
   onBlockEnters: { label: 'enters the frame', short: 'enters the frame', icon: 'play', scope: 'block' },
+  onBlockExits: { label: 'leaves the frame (its timeline ends)', short: 'leaves the frame', icon: 'square', scope: 'block' },
   onAnimationComplete: { label: 'finishes animating in', short: 'finishes animating', icon: 'activity', scope: 'block' },
   onMediaEnd: { label: 'finishes playing (audio or video)', short: 'finishes playing', icon: 'video', scope: 'block' },
   onLoseFocus: { label: 'loses focus', short: 'loses focus', icon: 'text-cursor-input', scope: 'block' },

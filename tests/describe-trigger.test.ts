@@ -120,7 +120,7 @@ const ACTIONS: any[] = [
   { type: 'stopMedia', blockId: 'b1' }, { type: 'setFocus', blockId: 'b1' }, { type: 'sendEmail', to: 'help@example.com', subject: 'Hi' }, { type: 'sendEmail', to: '' },
   ...['multiply', 'divide', 'modulus', 'random', 'toggle', 'copy'].map((op) => ({ type: 'mathVariable', variableId: 'v1', op, value: 2, max: 6, fromVariableId: 'v2' }))
 ];
-const EVENTS = ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onBlockEnters', 'onAnimationComplete', 'onSlideLoad', 'onTimelineStart',
+const EVENTS = ['onClick', 'onDoubleClick', 'onHover', 'onMouseLeave', 'onBlockEnters', 'onBlockExits', 'onAnimationComplete', 'onSlideLoad', 'onTimelineStart',
   'onTimelineEnd', 'onSubmit', 'onKeyPress', 'onNext', 'onBack', 'onLayerShown', 'onCuePoint', 'onVariableChange', 'onStateAll', 'onMediaEnd', 'onLoseFocus',
   'onRightClick', 'onMouseLeaveSlide', 'onSwipe', 'onTimelineTime', 'onDragOver', 'onDropOn'];
 const all = [...ACTIONS.map((a) => d(t('onClick', [a], { sourceBlockId: 'b1' }))), ...EVENTS.map((e) => d(t(e, [{ type: 'nextSlide' }], { sourceBlockId: 'b1', targetBlockId: 'b2', layerId: 'l1', cueId: 'c1', key: 'a' })))];

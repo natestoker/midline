@@ -27,7 +27,7 @@ const LAYER_ACTIONS = new Set(['showLayer', 'hideLayer']);
 const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariable', 'mathVariable']);
 
 const SOURCE_EVENTS = new Set([
-  'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete',
+  'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onBlockExits', 'onAnimationComplete',
   'onMediaEnd', 'onLoseFocus', 'onRightClick', 'onClickOutside', 'onDragOver', 'onDropOn', 'onIntersect', 'onIntersectEnd'
 ]);
 

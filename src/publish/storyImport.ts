@@ -1916,6 +1916,7 @@ function convertTrigger(
     case 'OnEnd':
       if (owner.kind === 'slide') return [one({ event: 'onTimelineEnd' })];
       if (owner.kind === 'layer' && ctx.layerByG.get(owner.g)) return [one({ event: 'onTimelineEnd', layerId: ctx.layerByG.get(owner.g) })];
+      if (owner.kind === 'shape') return perSource('onBlockExits', ownerBlocks.slice(0, 1));
       ctx.note(slideName, 'a "when the timeline ends" trigger on an object was switched off');
       return [one({ event: 'onTimelineEnd', enabled: false })];
     case 'OnStateChange': {
