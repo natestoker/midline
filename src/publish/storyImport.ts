@@ -466,10 +466,12 @@ interface PickQuestion {
   many: boolean;
   choices: { g: string; mainG: string; correct: boolean }[];
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string; thanksLayerG: string;
+  attempts?: number;   // intrProps attempts: "one" = 1, a number, "unl" = unlimited (0)
 }
 
 interface Ctx {
   picks: Map<string, PickQuestion>;    // interaction g -> question
+  pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
   fileSlots: Map<string, string>;      // Jump to file name -> resource id waiting for the file
   zip: JSZip;
@@ -1297,7 +1299,8 @@ async function importShapes(
           correct: kid(c, 'scoringData')?.getAttribute('correct') === 'true'
         })),
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
-        tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? ''
+        tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
+        attempts: ((v) => (v === 'one' ? 1 : /^\d+$/.test(v) ? Number(v) : /^unl/i.test(v) ? 0 : undefined))(props?.getAttribute('attempts') ?? '')
       });
       ctx.blocksByG.set(g, []);
       continue;
@@ -2186,6 +2189,27 @@ function convertTrigger(
     // With no feedback layers at all the answer is still graded and the
     // course moves on, which is what Storyline does.
     const none = !show(q.correctLayerG).length && !no.length;
+    // A question with a right answer and feedback layers becomes this
+    // slide's own freeform question: Midline grades it on Submit, and Save as
+    // Storyline writes Storyline's question object back, so the quiz still
+    // scores there (plain "mark right/wrong" triggers have no Storyline form).
+    const slide = ctx.currentSlide;
+    if (!none && slide && (!slide.question || ctx.pickSlides.get(slide.id) === q)) {
+      if (!slide.question) {
+        const lid = (g: string) => layer(g);
+        slide.question = {
+          kind: q.many ? 'pickMany' : 'pickOne',
+          choices: picked.map((c) => ({ blockId: c.id!, ...(c.correct ? { correct: true } : {}) })),
+          ...(lid(q.correctLayerG) ? { correctLayerId: lid(q.correctLayerG) } : {}),
+          ...(lid(q.incorrectLayerG) ? { incorrectLayerId: lid(q.incorrectLayerG) } : {}),
+          ...(lid(q.tryLayerG) ? { tryAgainLayerId: lid(q.tryLayerG) } : {}),
+          ...(q.attempts !== undefined ? { maxAttempts: q.attempts } : {}),
+        };
+        ctx.pickSlides.set(slide.id, q);
+      }
+      out.push({ ...t, id: uid('trg'), actions: t.actions.map((ac) => (ac.type === 'executeJs' && (ac as { code: string }).code === '// submit' ? { type: 'submitQuestion' } as Action : ac)) });
+      continue;
+    }
     const yes: Action[] = none ? [{ type: 'nextSlide' }] : show(q.correctLayerG);
     const nope: Action[] = none ? [{ type: 'nextSlide' }] : no;
     out.push({ ...t, id: uid('trg'), conditions: right, conditionLogic: 'and', actions: [{ type: 'markCorrect' }, ...yes] });
@@ -2404,7 +2428,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
