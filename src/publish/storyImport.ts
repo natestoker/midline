@@ -438,6 +438,9 @@ interface Ctx {
   varByG: Map<string, Variable>;
   // Built-in variables (Project.Progress ...) by g, for conditions.
   builtInByG?: Map<string, string>;
+  // Every variable the file lists (g to name), built-ins included, to tell
+  // a built-in apart from a reference to a deleted variable.
+  varNameByG?: Map<string, string>;
   // Scene g to Midline scene id (filled before triggers are read).
   sceneByG?: Map<string, string>;
   captions: string | null;             // caption text of the last sound read (WebVTT)
@@ -1615,7 +1618,7 @@ function convertTrigger(
     case 'adjustVar': {
       const v = ctx.varByG.get(other?.getAttribute('varG') ?? '');
       const op = other?.getAttribute('op') ?? 'ass';
-      if (!v) actions = unsupported('it changes a built-in Storyline variable');
+      if (!v) { const nm = ctx.varNameByG?.get(other?.getAttribute('varG') ?? ''); actions = unsupported(nm ? `it changes Storyline's built-in ${nm}` : 'it changes a variable that is no longer in the file (deleted in Storyline)'); }
       // "Set X to the value of variable Y": useVar with Y in var1G.
       else if (op === 'ass' && other?.getAttribute('useVar') === 'true') {
         const from = ctx.varByG.get(other.getAttribute('var1G') ?? '');
@@ -1805,7 +1808,8 @@ function convertTrigger(
         : type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
       conditions.push({ variableId: '', builtIn: name, operator, value });
     } else {
-      ctx.note(slideName, 'a trigger condition on a built-in Storyline variable was dropped');
+      const nm = ctx.varNameByG?.get(c.getAttribute('varG') ?? '');
+      ctx.note(slideName, nm ? `a trigger condition on Storyline's built-in ${nm} was dropped` : 'a trigger condition on a variable that is no longer in the file (deleted in Storyline) was dropped');
     }
   }
 
@@ -1888,8 +1892,14 @@ function convertTrigger(
       return [one({ event: 'onVariableChange', watchVariableId: vid })];
     }
     case 'OnVarChange': case 'OnVariableChange': case 'OnVariableValueChange': {
-      const v = ctx.varByG.get(other?.getAttribute('varChangeG') ?? other?.getAttribute('varG') ?? '');
-      return [one({ event: 'onVariableChange', ...(v ? { watchVariableId: v.id } : {}) })];
+      const g = other?.getAttribute('varChangeG') ?? other?.getAttribute('varG') ?? '';
+      const v = ctx.varByG.get(g);
+      if (v) return [one({ event: 'onVariableChange', watchVariableId: v.id })];
+      // Without its variable the trigger would watch every variable (a
+      // blank watch means "any"), so it comes in switched off.
+      const nm = ctx.varNameByG?.get(g);
+      ctx.note(slideName, nm ? `a "when ${nm} changes" trigger was switched off: Midline does not track that built-in variable` : 'a "when a variable changes" trigger was switched off: its variable is no longer in the file (deleted in Storyline)');
+      return [one({ event: 'onVariableChange', enabled: false })];
     }
     case 'OnKeyPress': {
       const raw = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
@@ -2028,6 +2038,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   // Variables: only the author's own. Built-ins (Player., Project. ...) stay behind.
   const variables: Variable[] = [];
   for (const v of kids(kid(story, 'varLst'), 'var')) {
+    (ctx.varNameByG ??= new Map()).set(v.getAttribute('g') ?? '', v.getAttribute('name') ?? '');
     if (v.getAttribute('type') === 'builtIn') {
       const name = v.getAttribute('name') ?? '';
       if (builtInDef(name)) (ctx.builtInByG ??= new Map()).set(v.getAttribute('g') ?? '', name);

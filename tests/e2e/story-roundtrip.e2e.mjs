@@ -272,7 +272,10 @@ check('the test picture took the transparent colour', withKey.includes('clrKey="
 const storyVars = await zip.file('story/story.xml').async('string');
 const gOf = (name) => new RegExp(`<var g="([^"]+)"[^>]*name="${name}"`).exec(storyVars)?.[1];
 const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
-zip.file(slideFile, withSlider(withVector(withShapes)));
+// A "when variable changes" trigger on a variable the file no longer lists
+// (deleted in Storyline): it must not come back watching every variable.
+const withDeadVar = (xml) => xml.replace(/(<rect g="[^"]+"[^>]*name="Mather"[\s\S]*?<trigLst>)/, `$1<trig g="00000000-0000-4000-8000-00000000a002" type="user"><data enabled="true" event="OnVariableValueChange" action="adjustVar" actSubType="next"><other varChangeG="73e4c9cf-43f4-4fd3-80f0-27a01fd1ef23" varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig>`);
+zip.file(slideFile, withDeadVar(withSlider(withVector(withShapes))));
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -293,6 +296,8 @@ const by = (name) => blocks.find((b) => b.name === name);
   const maths = s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Mather')?.id).flatMap((t) => t.actions);
   eq('math by a variable comes back', maths.map((a) => a.type === 'mathVariable' ? [a.op, !!a.fromVariableId] : [a.type, a.delta]), [['add', true], ['subtract', true], ['multiply', true], ['divide', true], ['adjustVariable', 5]]);
   eq('double-click and right-click come back', s.triggers.filter((t) => t.sourceBlockId === by('Mather')?.id && t.event !== 'onClick').map((t) => t.event).sort(), ['onDoubleClick', 'onRightClick']);
+  const dead = s.triggers.filter((t) => t.event === 'onVariableChange' && !t.watchVariableId);
+  eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   const sl = by('Slide me');
