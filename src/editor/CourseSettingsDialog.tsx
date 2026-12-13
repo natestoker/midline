@@ -611,7 +611,7 @@ function GlossarySection() {
   const mutate = useProjectStore((s) => s.mutate);
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
-  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: 'Term', definition: '' }]; });
+  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: '', definition: '' }]; });
   const update = (id: string, patch: Partial<{ term: string; definition: string }>) =>
     mutate((p) => { const g = p.glossary?.find((x) => x.id === id); if (g) Object.assign(g, patch); });
   const parsed = text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -663,12 +663,12 @@ function GlossarySection() {
         {glossary.map((g) => (
           <div key={g.id} className="cs-item">
             <div className="cs-item-fields">
-              <label className="cs-field"><span>Term</span><TextInput value={g.term} onChange={(v) => update(g.id, { term: v })} /></label>
+              <label className="cs-field"><span>Term</span><TextInput value={g.term} placeholder="For example, Phishing" onChange={(v) => update(g.id, { term: v })} /></label>
               <label className="cs-field"><span>Definition</span>
                 <textarea className="input textarea" rows={2} value={g.definition} onChange={(e) => update(g.id, { definition: e.target.value })} />
               </label>
             </div>
-            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${g.term}`} title="Remove"
+            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${g.term || 'this term'}`} title="Remove"
               onClick={() => mutate((p) => { if (p.glossary) p.glossary = p.glossary.filter((x) => x.id !== g.id); })}><Lucide name="trash-2" size={15} /></button>
           </div>
         ))}

@@ -4404,3 +4404,29 @@ A course theme that works like Storyline's: twelve named theme colors and two th
 - Saving as Storyline writes the project's theme into the masters and writes linked colors and fonts the way Storyline does (`schemeClr` with its variant, `accent1,08`, `+major`, `+minor`). Plain text with no font of its own is saved in the body font by reference. Not yet checked in Storyline itself: a test file is with Nathan.
 - Older projects that have only an accent and brand colors work as before. Their brand swatches are still offered, and their theme starts from Storyline's colors with Accent 1 set to the course accent.
 - Button hover, down and disabled looks are worked out from a linked fill's real color.
+
+# 0.2.137-alpha
+
+Launch check: fixes from a full walk-through of the editor and player, a second design review, a user guide and a comparison with other authoring tools.
+
+- **Phone: wide slides sit in the middle again.** On a phone, a slide that keeps the wide layout (one with a hotspot, say) was pushed about 80 px to the left and cut off, because the "Turn your phone sideways" hint sat beside it instead of above it. The hint now floats over the top of the stage and the slide is centered and whole.
+- **The menu button and Resources / Glossary tabs no longer cover the slide.** On desktop they floated over the slide's top corners (the tabs covered about 90 px of the top right). The player now keeps a strip above the slide for them, and the slide is sized to the space that is left. Phones, the landscape rail and Publish to video are unchanged.
+- **The progress ring's percentage shows.** On a white slide it was drawn in the player's near-white text color. It is dark now, like the progress bar's label, and in the phone layout the ring is capped at 160 px instead of filling the screen.
+- **Drag and drop on phones.** In the phone layout, each drop target is at least 96 px tall, so there is somewhere to drop.
+- **The Layers strip no longer takes half the left rail.** With one layer it is one row again, so the Slides list shows twice as many thumbnails. A CSS rule for every panel in the rail was beating the compact strip's own rule.
+- **"Course font (default)"** replaces "JetBrains Mono (default)" in the text Font lists. Text with no font of its own uses the course's body font, not a code font.
+- **Save as Storyline no longer says a Results slide was added when none was.** Since 0.2.131 every save with a button reported "a Results slide was added at the end", because the new button-state pass copies the project and the check compared against the original. Found by the motion-curves suite.
+- **Publish checks:** the SCORM resume size now says what it counts ("about 196 of 4,096 characters").
+- **Save status** keeps its width while it changes between "Saving" and "All changes saved", so the toolbar buttons beside it no longer jump.
+- **Demo course:** the knowledge check said "answer to unlock the next slide" while Next worked without an answer. It now says "answer it to see a trigger at work", which is what the slide shows.
+- **Tablet and phone Preview show the whole device.** Tablet used to squeeze an 820 by 1180 frame into the window's height and cut the rest off. Now the device keeps its real size and shape and is scaled down as a whole to fit, with its size and zoom shown underneath. The player inside lays out exactly as it would on that device. A new **Rotate** button turns the device on its side: a phone on its side gets the side rail, as it would for a learner. The phone is now 390 by 844. Preview's debug buttons no longer cover the slide on a phone, upright or on its side.
+- **Welcome:** the first step, Insert blocks, now leads with the accent and a "Start here" tag instead of four cards of equal weight.
+- **Glossary:** a new term starts empty, with "For example, Phishing" as a hint, instead of the word "Term". A term with no name yet stays out of the learner's glossary.
+- **Menus:** the File and Preview menus use the same row spacing as the right-click menus.
+- **Timeline:** the ruler's "0s" is whole again; it was centered on the left edge and half cut off.
+- **Phone Preview:** the Console, Why? and Live values buttons sit under the top bar instead of on top of the course title (Preview only).
+- **User guide** (`docs/user-guide.md`): getting started, the screen, every ribbon tab, the right panel, Course settings, Preview, Publish, importing, and keyboard shortcuts. The README is up to date and links to it.
+- **Comparison** (`docs/launch/comparison.md`) with Storyline 360, Rise 360, Lectora, Xogogy, iSpring Suite, Mindsmith and CourseCraft, including where Midline is behind. **Launch readiness** (`docs/launch/launch-readiness.md`) has where each beta checklist item stands.
+- **Cross-browser smoke test** (`scripts/browser-smoke.mjs`): opens the editor from disk, plays the demo in Preview, publishes a web file and opens it, with no page or console errors. Passes in Chromium, Edge and WebKit (Safari's engine). CI now runs it in Firefox and WebKit before deploying.
+- `scripts/capture-screens.mjs` works on Windows and takes `SCREENS_OUT` to write somewhere other than the committed screenshots.
+- The media library's "Copy credits" test accepts Windows line endings from the clipboard.

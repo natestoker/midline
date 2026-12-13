@@ -2588,6 +2588,8 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
   if (project.slides.some((s) => s.width !== ctx.w || s.height !== ctx.h)) warn(ctx, 'slides of different sizes were all saved at the size of the first slide');
   if (project.banks?.length) warn(ctx, 'question banks were left out');
+  // Compare with what withResultSlide was given: the button passes before it
+  // always copy the project, so comparing with `input` warned on every save.
   if (project !== sets.project) warn(ctx, 'a Results slide was added at the end so Storyline can report the quiz score');
 
   // The shell's one slide: its layout, relationship and files go; ours come in.

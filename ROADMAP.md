@@ -4,10 +4,10 @@ Items here are planned work, ordered by when we expect to pick them up. "Next" m
 
 ## Versions: Alpha 0.2 to Beta
 
-Midline is Alpha 0.2 (`0.2.0-alpha`). Each release bumps the last number:
-`0.2.1-alpha`, `0.2.2-alpha` and so on. Beta (`0.3.0-beta.1`) is planned
-for around `0.2.20-alpha`, but it starts when this list passes, not on a
-count:
+Midline is Alpha 0.2 (`0.2.132-alpha` at the time of writing). Each release
+bumps the last number. Beta (`0.3.0-beta.1`) starts when this list passes,
+not on a count. Where each item stands is in
+[docs/launch/launch-readiness.md](docs/launch/launch-readiness.md):
 
 - No known bug that loses or corrupts a saved project or a `.story` file.
 - Saved projects open in later versions (old files migrate, nothing drops).
