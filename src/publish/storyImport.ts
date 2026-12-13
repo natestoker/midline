@@ -682,12 +682,15 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
   }
-  if (tag === 'checkMark') {
-    // Storyline's check mark (its result-slide icon). Its exact outline isn't
-    // known yet, so it is drawn as a standard check of the same thickness
-    // (cx, a share of the box: 0.25 by default).
-    const k = Math.max(5, Math.min(40, num(geom, 'cx', 0.25) * 56));
-    return { nodes: [{ x: 0, y: 55 }, { x: k, y: 55 - k }, { x: 38, y: 100 - 2 * k - 7 }, { x: 100 - k, y: 0 }, { x: 100, y: k }, { x: 38, y: 100 }], note: 'a check mark shape was drawn as a standard check; its outline may differ slightly from Storyline\'s' };
+  if (tag === 'checkMark' && size && size.w > 0 && size.h > 0) {
+    // Storyline's check mark (its result-slide icon), matched to its
+    // published outline (31 x 26 with cx = cy = 0.25: M27.75,0 L7.75,18.2
+    // 3.25,15.6 0,18.85 7.75,26 31,3.25). The bottom point sits cx across;
+    // the stroke ends are cy / 2 of the height thick, measured across and
+    // down; the inner corner is 0.7 down and the left end 0.6 to 0.6 + cy / 2.
+    const cx = num(geom, 'cx', 0.25), t = (num(geom, 'cy', 0.25) * size.h) / 2;
+    const px = (x: number) => r(Math.max(0, Math.min(100, (x / size.w) * 100))), py = (y: number) => r(Math.max(0, Math.min(100, (y / size.h) * 100)));
+    return { nodes: [{ x: 0, y: py(0.6 * size.h + t) }, { x: px(t), y: 60 }, { x: r(cx * 100), y: 70 }, { x: px(size.w - t), y: 0 }, { x: 100, y: py(t) }, { x: r(cx * 100), y: 100 }] };
   }
   if (tag === 'cloudCallout') {
     // Storyline's published player draws a cloud callout as the cloud alone,

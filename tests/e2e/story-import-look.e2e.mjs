@@ -64,6 +64,7 @@ const slide = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-1" name="Looks"
   <textBox g="t-status" name="Status" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateG="t-status" setStateName="Done" />' })}</trigLst>
     <stateLst><state name="Done"><shapeLst><textBox g="t-status-d"><loc l="0" t="0" r="120" b="30" /><text>${rich(para('', span('Status', 'FontSize="12" ForegroundColor="#00AA55"')))}</text></textBox></shapeLst></state></stateLst>
     <bG><noFill /></bG><loc l="680" t="400" r="800" b="430" /><animEffect /><text>${rich(para('', span('Status', 'FontSize="12"')))}</text></textBox>
+  <checkMark g="s-check" name="Tick" rot="-1">${ctx()}<trigLst /><stateLst /><bG>${fill('008000')}</bG><prstGeom><checkMark vertexSet="false" cx="0.25" cy="0.25" /></prstGeom><loc l="314" t="382" r="345" b="408" /><animEffect /></checkMark>
   <star g="s-star" name="Star" rot="-1">${ctx()}<trigLst /><stateLst /><bG>${fill('117788')}</bG><prstGeom><star points="5" radius="0.38" /></prstGeom><loc l="400" t="300" r="480" b="380" /><animEffect /></star>
   <rect g="s-open" name="Open file" rot="-1">${ctx()}<trigLst>${trig({ event: 'OnClick', action: 'jumpToFileUrl', other: 'url="C:\\Users\\someone\\Desktop\\Plan.pdf"' })}${trig({ event: 'OnClick', action: 'changeShapeState', inner: '<shape setStateName="Hidden" /><frame frameStateG="ded656e9-96d2-4bb0-825c-2290fa8c4a2b" />' })}</trigLst><stateLst /><bG>${fill('222222')}</bG><loc l="500" t="460" r="600" b="500" /><animEffect /></rect>
 </shapeLst>
@@ -145,6 +146,13 @@ eq('a callout tip is read from the body\'s top left; the block grows to hold the
 check('"Exactly" line spacing is kept even when tight', Math.abs(by('Exact').props.lineHeight - 1) < 0.03, by('Exact').props.lineHeight);
 eq('a custom state comes across with its look', by('Check').customStates?.Checked?.fill, '#00AA55');
 check('a cue at 0 s comes in', project.slides[0].timeline?.cues?.some((c) => c.time === 0));
+{
+  // Storyline published this check mark (31 x 26, cx = cy = 0.25) as
+  // M27.75,0 L7.75,18.2 3.25,15.6 0,18.85 7.75,26 31,3.25.
+  const ck = by('Tick');
+  const pts = (ck?.props.nodes ?? []).map((n) => [Math.round(n.x * 31 / 100 * 100) / 100, Math.round(n.y * 26 / 100 * 100) / 100]);
+  eq('a check mark has Storyline\'s published outline', pts, [[0, 18.85], [3.25, 15.6], [7.75, 18.2], [27.75, 0], [31, 3.25], [7.75, 26]]);
+}
 check('a star keeps its points', by('Star').props.kind === 'star' && by('Star').props.nodes?.length === 10);
 const hide = project.slides[0].triggers.find((t) => t.actions.some((a) => a.type === 'setPlayerButton'));
 const act = hide?.actions.find((a) => a.type === 'setPlayerButton');
