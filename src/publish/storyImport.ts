@@ -676,6 +676,13 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
   }
+  if (tag === 'checkMark') {
+    // Storyline's check mark (its result-slide icon). Its exact outline isn't
+    // known yet, so it is drawn as a standard check of the same thickness
+    // (cx, a share of the box: 0.25 by default).
+    const k = Math.max(5, Math.min(40, num(geom, 'cx', 0.25) * 56));
+    return { nodes: [{ x: 0, y: 55 }, { x: k, y: 55 - k }, { x: 38, y: 100 - 2 * k - 7 }, { x: 100 - k, y: 0 }, { x: 100, y: k }, { x: 38, y: 100 }], note: 'a check mark shape was drawn as a standard check; its outline may differ slightly from Storyline\'s' };
+  }
   if (tag === 'cloudCallout') {
     // Storyline's published player draws a cloud callout as the cloud alone,
     // with no thought bubbles toward its tip, so Midline does the same with
