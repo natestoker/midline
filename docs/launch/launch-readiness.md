@@ -73,9 +73,9 @@ near-white swatch for dark text.
 1. **Screen readers: a person listening.** NVDA was driven by script on
    Windows (0.2.153): clickable objects were read by their object names
    instead of their words, tabs blocks had no tab roles, and the ribbon did
-   not say which tab was open; all fixed. Still found and not fixed: focus
-   lands on the page body when the welcome dialog closes on first run, and
-   each multiple-choice answer is its own Tab stop. A script cannot judge how
+   not say which tab was open, focus fell to the page body when the welcome
+   dialog closed on first run, and each pick-one answer was its own Tab stop;
+   all fixed. A script cannot judge how
    it sounds, so someone should still run
    [screen-reader-checklist.md](../screen-reader-checklist.md) with NVDA, and
    with VoiceOver on a Mac. Biggest gap for education and government buyers,

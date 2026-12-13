@@ -4591,3 +4591,5 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
   - **Nothing after Terminated** (8.1.2.0-2). Closing the window after Exit course saved resume data to the LRS with a token that had already ended. That copy now stays in the browser.
 - **Screen readers: clickable objects say what they show.** A button reading "Start the course" was announced by its object name, "Start button button". Buttons and clickable text are now named by their visible words (WCAG 2.5.3, label in name). Hotspots and pictures keep their object names.
 - **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
+- **Pick-one questions are one Tab stop.** The answers are a radio group: Tab reaches the selected answer (or the first), the arrow keys move and select, and the next Tab goes to Submit. Pick-many questions keep one Tab stop per checkbox, as they should.
+- **Closing the welcome dialog** on first run now puts focus on the open ribbon tab. Before, nothing had focus, and a screen reader was left on the page body.
