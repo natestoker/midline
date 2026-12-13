@@ -1984,7 +1984,7 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
   const gOf = (id: string | undefined): string => {
     if (!id) return ZERO;
     const kids = ctx.groupKids.get(id);
-    if (kids?.length) { warn(ctx, `slide "${slide.name}": a grouped answer is saved as its first object; regroup and pick it again in Storyline's Form view`); return ctx.blockG.get(kids[0]) ?? ZERO; }
+    if (kids?.length && !ctx.blockG.has(id)) { warn(ctx, `slide "${slide.name}": a grouped answer is saved as its first object; regroup and pick it again in Storyline's Form view`); return ctx.blockG.get(kids[0]) ?? ZERO; }
     return ctx.blockG.get(id) ?? ZERO;
   };
   const choice = (drag: string, target: string, correct: boolean) =>
@@ -2020,6 +2020,7 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', tryG).replace('@@INTRG@@', guid())
     .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', ATTEMPTS_OUT(max))
+    .replace('corPts="10"', `corPts="${q.points !== undefined ? Math.max(0, Math.round(q.points)) : coursePoints(ctx)}"`)
     .replace(/zOrder="\d+"/, `zOrder="${z}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
   if (tryG !== ZERO) shapes = shapes.replace('showTryFb="false"', 'showTryFb="true"');
@@ -2156,6 +2157,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', ZERO).replace('@@INTRG@@', guid())
     .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', 'one')
+    .replace('corPts="10"', `corPts="${coursePoints(ctx)}"`)
     .replace(/zOrder="\d+"/, `zOrder="${z++}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
   const layers =
@@ -2534,9 +2536,65 @@ function noteXml(notes: string | undefined): string {
   return `<note>${xa(`<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Content>${blocks}</Content></Document>`)}</note>`;
 }
 
+// Points for a right answer: the course's points per question (Storyline's
+// corPts on each question, and quizMgr's default).
+const coursePoints = (ctx: Ctx) => Math.max(0, Math.round(ctx.project.completion?.pointsPerQuestion ?? 10));
+
+// ---------- groups ----------
+// A Midline group is written as Storyline's own group: a <group> element
+// naming its children's g in <childLst>, followed by the children, whose
+// zOrder starts again at 0 inside the group (Storyline made, Arcade quiz
+// template v28). Only groups whose objects are each written as one plain
+// shape are held this way; any other group is written as its objects.
+const GROUP_LEAF = new Set(['text', 'image', 'shape', 'button', 'hotspot']);
+const GROUP_BG = `<bG><noLine /><lineStyle w="8" scale="1" cap="def" join="def" dash="cstm" cmpnd="cstm"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>${GRAD_NONE}<shdw sz="-3.4028235E+38" blur="-3.4028235E+38" angle="-3.4028235E+38" dist="-3.4028235E+38"><preset val="cstm" mode="cstm" /><clr /></shdw></bG>`;
+function groupOk(b: Block): boolean {
+  if (b.type !== 'group') return false;
+  const p = b.props as GroupProps;
+  if (p.scroll || b.motion) return false;
+  const split = splitAnimations(b.timing);
+  if (split.scriptIn.length || split.scriptOut.length) return false;
+  const kids = p.blocks ?? [];
+  const leafOk = (c: Block): boolean => c.type === 'group' ? groupOk(c) : GROUP_LEAF.has(c.type) && !c.motion;
+  return kids.length >= 2 && kids.every(leafOk);
+}
+interface GroupPlan { flat: Block[]; starts: Map<string, { block: Block; kids: string[] }[]>; ends: Map<string, number> }
+// The layer's blocks in writing order (as flatBlocks), with where each held
+// group opens and closes. A held group keeps its own entrance and exit: its
+// children take its times but not its effects.
+function planGroups(blocks: Block[]): GroupPlan {
+  const plan: GroupPlan = { flat: [], starts: new Map(), ends: new Map() };
+  const walk = (list: Block[], dx: number, dy: number, inherit: { timing?: BlockTiming; motion?: Block['motion'] }) => {
+    for (const raw of list) {
+      const b: Block = { ...raw, x: raw.x + dx, y: raw.y + dy, timing: raw.timing ?? inherit.timing, ...(raw.motion ?? inherit.motion ? { motion: raw.motion ?? inherit.motion } : {}) };
+      if (b.type === 'cursor') { plan.flat.push(cursorAsPicture(b)); continue; }
+      if (b.type !== 'group') { plan.flat.push(b); continue; }
+      const kids = (b.props as GroupProps).blocks ?? [];
+      if (!groupOk(raw)) { walk(kids, b.x, b.y, { timing: b.timing, motion: b.motion }); continue; }
+      const before = plan.flat.length;
+      const t = b.timing ? { start: b.timing.start, ...(b.timing.end !== undefined ? { end: b.timing.end } : {}) } : undefined;
+      walk(kids, b.x, b.y, { timing: t });
+      const first = plan.flat[before], last = plan.flat[plan.flat.length - 1];
+      if (!first || !last) continue;
+      plan.starts.set(first.id, [...(plan.starts.get(first.id) ?? []), { block: b, kids: kids.map((k) => k.id) }]);
+      plan.ends.set(last.id, (plan.ends.get(last.id) ?? 0) + 1);
+    }
+  };
+  walk(blocks, 0, 0, {});
+  return plan;
+}
+function groupXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string, kids: string[]): string {
+  const g = ctx.blockG.get(b.id)!;
+  const acc = accessibilityFor(b);
+  const alt = b.accLabel?.trim();
+  return `<group ${head(b, g, z, '107015', 'Group')}>${tmCtx('tmCtx', b, totalMs)}<childLst>${kids.map((k) => `<g>${ctx.blockG.get(k)}</g>`).join('')}</childLst>${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst />${GROUP_BG}${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}${hLink}${propBag()}${alt ? `<alt>${xa(alt)}</alt>` : ''}${DIAL}<langText /><langAltText /></group>`
+    .replace(' acc="true"', acc.hidden && !alt ? ' acc="false"' : ' acc="true"');
+}
+
 async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
   let out = '';
-  const blocks = flatBlocks(layer.blocks).filter((b) => !(b.type === 'audio'));
+  const plan = planGroups(layer.blocks);
+  const blocks = plan.flat.filter((b) => !(b.type === 'audio'));
   const hasCursor = (list: Block[]): boolean => list.some((b) => b.type === 'cursor' || (b.type === 'group' && hasCursor((b.props as { blocks?: Block[] }).blocks ?? [])));
   if (hasCursor(layer.blocks)) warn(ctx, 'mouse pointers were saved as a picture on a straight motion path; the curve, the click ring and the click sound are left out');
   // Storyline's scrolling panel XML is not known yet, so a scrolling panel is
@@ -2553,7 +2611,8 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += await shapeXml(ctx, b, z++, totalMs, '');
     } else warn(ctx, 'a slide background picture could not be read and was left out');
   }
-  for (const b of blocks) {
+  const stack: number[] = [];
+  const one = async (b: Block): Promise<void> => {
     if (QUESTION_TYPES.has(b.type) && asQuestion && !ctx.question) {
       const q = questionXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
       out += q.shapes; z += q.count;
@@ -2561,7 +2620,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       ctx.questionCount++;
       ctx.questionSlides.push(asQuestion.slideG);
       ctx.addedLayers += 2;
-      continue;
+      return;
     }
     if (QUESTION_TYPES.has(b.type) && asQuestion) warn(ctx, 'Storyline allows one question per slide; a second quiz block on a slide was left as an outlined box');
     if (b.type === 'results' && asQuestion && !ctx.isResultSlide && !ctx.question) {
@@ -2569,33 +2628,33 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += r.shapes; z += r.count;
       ctx.extraLayers += r.layers;
       ctx.addedLayers += r.added;
-      continue;
+      return;
     }
     const vid = ctx.blockVideo.get(b.id);
-    if (vid) { out += videoXml(ctx, b, vid, z++, blockTrigs.get(b.id) ?? ''); continue; }
+    if (vid) { out += videoXml(ctx, b, vid, z++, blockTrigs.get(b.id) ?? ''); return; }
     const webVid = ctx.webVideos.get(b.id);
-    if (webVid) { out += webVideoXml(ctx, b, webVid, z++, totalMs, blockTrigs.get(b.id) ?? ''); continue; }
+    if (webVid) { out += webVideoXml(ctx, b, webVid, z++, totalMs, blockTrigs.get(b.id) ?? ''); return; }
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
-      if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); continue; }
+      if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); return; }
     }
     if (b.type === 'code' || b.type === 'slider' || b.type === 'timer') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
-      if (wx) { out += wx; z++; warn(ctx, 'code, slider and timer blocks were saved as web objects: they run when the course is published, not in Storyline\'s slide preview'); continue; }
+      if (wx) { out += wx; z++; warn(ctx, 'code, slider and timer blocks were saved as web objects: they run when the course is published, not in Storyline\'s slide preview'); return; }
     }
     if (b.type === 'checklist') {
       const c = checklistXml(ctx, b, z, totalMs);
       out += c.shapes; z += c.count;
-      continue;
+      return;
     }
     if (b.type === 'zoomRegion') {
       warn(ctx, 'zoom regions were left out: Storyline\'s XML for them is not known yet');
-      continue;
+      return;
     }
     if (b.type === 'table') {
       const tb = nativeTableXml(ctx, b, z, totalMs);
       out += tb.shapes; z += tb.count;
-      continue;
+      return;
     }
     if (b.type === 'marker' && asQuestion) {
       const m = markerXml(ctx, b, z++, totalMs, asQuestion.firstLayerId + ctx.addedLayers, blockTrigs.get(b.id) ?? '');
@@ -2603,14 +2662,14 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       ctx.extraLayers += m.layer;
       ctx.addedLayers += 1;
       warn(ctx, 'markers were saved as a round button that shows a layer with the label; Storyline marker objects are not written yet');
-      continue;
+      return;
     }
     if (b.type === 'labeledGraphic' && asQuestion) {
       const lgx = await labeledGraphicXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
       out += lgx.shapes; z += lgx.count;
       ctx.extraLayers += lgx.layers;
       ctx.addedLayers += lgx.added;
-      continue;
+      return;
     }
     if (b.type === 'textEntry') {
       // Bound to the block's own text variable when the project has it.
@@ -2635,19 +2694,19 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
         ...(tp.textColor ? { color: hex6(tp.textColor, '5B6660') } : {}),
         ...(tp.fontFamily ? { font: tp.fontFamily.split(',')[0].replace(/["']/g, '').trim() } : {})
       });
-      continue;
+      return;
     }
     if (b.type === 'flashcards') {
       const f = flashcardsXml(ctx, b, z, totalMs);
       out += f.shapes; z += f.count;
-      continue;
+      return;
     }
     if (b.type === 'scenario' && asQuestion) {
       const sc = scenarioXml(ctx, b, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
       ctx.extraLayers += sc.layers;
       ctx.addedLayers += sc.count;
       if (sc.onStart) ctx.showOnStart.push(sc.onStart);
-      continue;
+      return;
     }
     if (b.type === 'tabs' && asQuestion) {
       const t = tabsXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
@@ -2655,7 +2714,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       ctx.extraLayers += t.layers;
       ctx.addedLayers += ((b.props as unknown as { panels?: unknown[] }).panels ?? []).length;
       if (t.onStart) ctx.showOnStart.push(t.onStart);
-      continue;
+      return;
     }
     // An area of the slide's hotspot question: Storyline writes it twice with
     // the same g, here (where it is drawn and clicked) and inside the question
@@ -2669,11 +2728,19 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       const marked = xml.slice(0, at) + `<scoreData correct="${!!area.correct}" pts="0" feedBkG="${ZERO}" showFeedBk="false" shuffle="true" />` + xml.slice(at);
       ctx.hotspotAreas.set(b.id, marked);
       out += marked;
-      continue;
+      return;
     }
     out += await shapeXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
+    };
+  for (const b of blocks) {
+    for (const gi of plan.starts.get(b.id) ?? []) {
+      out += groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids);
+      stack.push(z + 1); z = 0;
+    }
+    await one(b);
+    for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) z = stack.pop() ?? z;
   }
   // The slide's own freeform question: its question object goes on top of
   // the shapes it names.
@@ -2953,6 +3020,8 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
       const groups = (bs: Block[]) => bs.forEach((b) => {
         if (b.type !== 'group') return;
         const kids = (b.props as { blocks?: Block[] }).blocks ?? [];
+        // A group written as Storyline's own group has a g of its own.
+        if (groupOk(b)) ctx.blockG.set(b.id, guid());
         ctx.groupKids.set(b.id, flatBlocks(kids).map((c) => c.id));
         groups(kids);
       });
@@ -3120,6 +3189,8 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     // score and pass or fail from.
     story = story.replace(/(<quizMgr [^>]*?)lmsResultSlideG="[^"]*"/, `$1lmsResultSlideG="${q.resultSlideG}"`);
     if (!/<quizMgr[^>]*><defaults /.test(story)) story = story.replace(/(<quizMgr [^>]*>)/, `$1<defaults ${gv()} points="10" attempts="1" shuffle="true" allowSkip="false" gradFdbk="true" survFdbk="false" />`);
+    // The course's points per question is Storyline's default for new questions.
+    story = story.replace(/(<quizMgr[^>]*><defaults [^>]*?)points="\d+"/, `$1points="${coursePoints(ctx)}"`);
   }
   story = story.replace('</varLst>', `${vars}${scoreVar}${entryVars}${quizVars}</varLst>`);
   const now = new Date().toISOString().replace('Z', '0000+00:00');

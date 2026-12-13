@@ -6,7 +6,7 @@ import { useProjectStore, selectedIds } from '../state/projectStore';
 import { blockDisplayName } from '../shared/blockName';
 import { createBlock, createLayer, uid } from '../schema/factory';
 import { QUESTION_KINDS, keyLabel, isAnswerKey, questionOf, questionProblems } from '../engine/slideQuestion';
-import { CheckboxInput, Field, SelectInput, TextArea } from './fields';
+import { CheckboxInput, Field, NumberInput, SelectInput, TextArea } from './fields';
 import { Section } from './Section';
 import { feedbackMasters, feedbackSlot } from '../engine/masters';
 
@@ -73,6 +73,7 @@ const STATE_OPTIONS = [
 export function QuestionSection({ slide }: { slide: Slide }) {
   const mutate = useProjectStore((s) => s.mutate);
   const selection = useProjectStore((s) => s.selection);
+  const defaultPoints = useProjectStore((s) => s.project.completion?.pointsPerQuestion ?? 10);
   const q = slide.question;
   const clean = questionOf(slide);
   const [listening, setListening] = useState(false);
@@ -311,6 +312,11 @@ export function QuestionSection({ slide }: { slide: Slide }) {
             <Field label="Attempts">
               <SelectInput ariaLabel="Attempts" value={typeof q.maxAttempts === 'number' ? String(q.maxAttempts) : ''} options={ATTEMPT_OPTIONS} onChange={(v) => edit((x) => { if (v === '') delete x.maxAttempts; else x.maxAttempts = Number(v); })} />
             </Field>
+            {!q.scoreByChoice && (
+              <Field label="Points (0 = not scored)">
+                <NumberInput ariaLabel="Points" min={0} value={q.points ?? defaultPoints} onChange={(v) => edit((x) => { const n = Math.max(0, Math.round(v)); if (n === (defaultPoints)) delete x.points; else x.points = n; })} />
+              </Field>
+            )}
             <CheckboxInput label="No feedback: Submit goes to the next slide" checked={Boolean(q.noFeedback)} onChange={(v) => edit((x) => { if (v) x.noFeedback = true; else delete x.noFeedback; })} />
             {!q.noFeedback && <>
             <Field label="Correct layer">

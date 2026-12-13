@@ -466,6 +466,10 @@ export class Runtime {
   maxPointsFor(id: string): number {
     const cs = this.choiceScoring(id);
     if (cs) return choicePoints(cs.choices, [], cs.multiple).max;
+    if (id.startsWith('q_')) {
+      const own = this.project.slides.find((s) => slideQuestionId(s.id) === id)?.question?.points;
+      if (own !== undefined) return Math.max(0, own);
+    }
     return Math.max(0, this.project.completion?.pointsPerQuestion ?? 10);
   }
 

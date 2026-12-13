@@ -1218,6 +1218,11 @@ export interface SlideQuestion {
   maxAttempts?: number;
   // Score by choice (pickOne, pickMany, hotspot): each choice's points.
   scoreByChoice?: boolean;
+  // Points for a right answer when not scored by choice. Absent = the
+  // course's points per question. 0 = not scored: it adds nothing to the
+  // score or to the most there is (Storyline's corPts="0", as on a rating
+  // question).
+  points?: number;
   // Feedback layers, shown after grading. tryAgain shows on a wrong answer
   // while attempts are left (falling back to incorrect).
   correctLayerId?: string;
