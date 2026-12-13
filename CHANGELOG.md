@@ -4638,3 +4638,9 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Opening Storyline files: Storyline's check mark shape (the result-slide icon) now comes in with the outline Storyline's published player draws, read from a published copy of a client course, instead of an approximate check and an import note. Matched to one sample (cx = cy = 0.25).
 - Checked in Storyline's published player (scratch copies): 0.2.159's restart the timeline and restart this slide, and 0.2.160's show/hide toggle, all work as in Midline.
 
+# 0.2.162-alpha
+
+- Sliders: a slider's look can hold a track picture (trackImage), stretched over the track, as Storyline draws a picture fill on a slider's track (tile="false" in Nathan's files). Midline's player draws it, and Save as Storyline carries it into the slider's web object page.
+- Opening Storyline files: a slider's track picture now comes in instead of being dropped. When the picture's bytes are missing from the package (as in one client template, saved with an empty image), the report says so and the track keeps its colors.
+- A hover color on a slider's track now changes only the color, so a track picture stays under the pointer.
+

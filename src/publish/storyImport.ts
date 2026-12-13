@@ -1631,11 +1631,14 @@ async function importShapes(
         // the track (checked in Storyline's published player).
         const sl = made[made.length - 1].props as SliderProps;
         sl.bare = true;
-        const { look, thumbImageG, trackPicture, perState } = sliderLookOf(shape, theme);
-        // A picture fill on the slider paints its thumb with that picture.
+        const { look, thumbImageG, trackImageG, perState } = sliderLookOf(shape, theme);
+        // A picture fill on the slider paints its thumb with that picture;
+        // one on its track paints the track, stretched to it.
         const thumbImage = await mediaDataUrl(ctx, thumbImageG);
-        if (look || thumbImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}) };
-        if (trackPicture || (thumbImageG && !thumbImage)) ctx.note(slideName, `"${name ?? 'Slider'}": its ${trackPicture ? 'track' : 'thumb'} picture was not kept; it came in with plain colors`);
+        const trackImage = await mediaDataUrl(ctx, trackImageG);
+        if (look || thumbImage || trackImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}), ...(trackImage ? { trackImage } : {}) };
+        const lost = [thumbImageG && !thumbImage ? 'thumb' : '', trackImageG && !trackImage ? 'track' : ''].filter(Boolean);
+        if (lost.length) ctx.note(slideName, `"${name ?? 'Slider'}": its ${lost.join(' and ')} picture was not found in the file; it came in with plain colors`);
         if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
       }
     } else if (tag === 'marker') {
@@ -2229,20 +2232,20 @@ function tableOf(shape: Element): Element | undefined {
 // A slider's thumb and track colors: from the slider itself when it sets
 // them, else from its Normal state's inner slider. Says too when a picture
 // fill was dropped and when its states have looks of their own.
-function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackPicture: boolean; perState: boolean } {
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackImageG?: string; perState: boolean } {
   const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
   const states = kids(kid(shape, 'stateLst'), 'state');
   const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
   const named = (n: string) => innerOf(states.find((s) => s.getAttribute('name') === n));
   const normal = named('Normal') ?? innerOf(states[0]);
   const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
-  let trackPicture = false;
+  let trackImageG: string | undefined;
   let thumbImageG: string | undefined;
   const lookOf = (el: Element): SliderLook => {
     const thumb = paintFrom(kid(el, 'bG'), theme);
     const track = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
     if (thumb.fillImageG && !thumbImageG) thumbImageG = thumb.fillImageG;
-    if (track.fillImageG) trackPicture = true;
+    if (track.fillImageG && !trackImageG) trackImageG = track.fillImageG;
     const l: SliderLook = {};
     if (thumb.fill) l.thumb = thumb.fill;
     if (thumb.border) { l.thumbLine = thumb.border; l.thumbLineWidth = thumb.borderWidth; }
@@ -2264,7 +2267,7 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
   }
   // States other than these three have no slider form in Midline.
   const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
-  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackPicture, perState };
+  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackImageG, perState };
 }
 
 const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
