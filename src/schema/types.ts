@@ -675,6 +675,14 @@ export interface ResultsProps {
   reviewLabel?: string;
   retryLabel?: string;
   printLabel?: string;
+  // A Storyline result slide opened in Midline: the slide draws its own
+  // score text and shows its own pass / fail layers, so this card draws
+  // nothing. It still makes the slide the quiz's result slide (Save as
+  // Storyline writes Storyline's result object here, pointing at these
+  // layers, and the score is reported from this slide).
+  quiet?: boolean;
+  passLayerId?: string;
+  failLayerId?: string;
 }
 
 export type BlockProps =

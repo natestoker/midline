@@ -1645,6 +1645,15 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or', extra: Varia
       out += `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${ZERO}" varG2="${ZERO}" dataType="state" andOr="${logic}"><shapeState shapeG="${shapeG}" op="${c.operator === 'ne' ? 'noteq' : 'eq'}" name="${name}" /></trigCond>`;
       continue;
     }
+    if (c.score && !c.quizId && ctx.quiz && op && op !== 'btw') {
+      // The course score: Storyline's quiz ScorePercent. Against the pass
+      // mark it compares with the quiz's PassPercent, as Storyline's own
+      // result slide does ("Score >= PassMark", dataType="var").
+      const value = Number(c.value ?? c.equals) || 0;
+      const vsPass = value === passingScoreOf(ctx.project);
+      out += `<trigCond ${gv()} lightBox="false" op="${op}" strVal1="" strVal2="" floatVal1="${vsPass ? 0 : n(value)}" floatVal2="0" boolVal="" varG="${ctx.quiz.scorePct}" varG2="${vsPass ? ctx.quiz.passPct : ZERO}" dataType="${vsPass ? 'var' : 'value'}" andOr="${logic}"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
+      continue;
+    }
     if (c.builtIn) {
       // A built-in: the shell's own variable, compared like a user variable.
       const g = ctx.builtInG?.get(c.builtIn);
@@ -2396,8 +2405,30 @@ function scenarioXml(ctx: Ctx, b: Block, totalMs: number, firstLayerId: number):
 
 // A results block becomes a Storyline result slide: live score text, the
 // invisible result object, and Success and Failure layers shown by the score.
-function resultsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number, slideG: string): { shapes: string; count: number; layers: string } {
-  const p = b.props as unknown as { heading?: string; passMessage?: string; failMessage?: string; showPassMark?: boolean; align?: string };
+// A Storyline result slide opened in Midline: only Storyline's result
+// object, pointing at the slide's own pass / fail layers, and the quiz
+// submitted as the slide starts. The slide's own text shows the score and
+// its own triggers show the layers.
+function quietResultsXml(ctx: Ctx, p: { passLayerId?: string; failLayerId?: string }, z: number, slideG: string, slide?: Slide): { shapes: string; count: number; layers: string; added: number } {
+  const quiz = ctx.quiz ?? (ctx.quiz = { g: guid(), resultSlideG: slideG, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() });
+  quiz.resultSlideG = slideG;
+  const own = (id?: string) => (id && slide?.layers.some((l) => l.id === id) ? ctx.layerG.get(id) ?? ZERO : ZERO);
+  const shapes = RESULTS_INTR
+    .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
+    .replace('@@G@@', guid()).replace('@@ANS@@', guid()).replace('@@QUIZ@@', quiz.g).replace('@@INTRG@@', guid())
+    .replace('@@W@@', String(ctx.w)).replace('@@H@@', String(ctx.h)).replace('@@R@@', String(ctx.w - 30)).replace('@@B@@', String(ctx.h - 30))
+    .replace('@@OKTRIG@@', ZERO).replace('@@OKLAYER@@', own(p.passLayerId)).replace('@@FAILTRIG@@', ZERO).replace('@@FAILLAYER@@', own(p.failLayerId))
+    .replace(/zOrder="\d+"/, `zOrder="${z}"`);
+  ctx.resultTrigs = trigXml(slideG, { name: 'Submit', event: 'OnStart', action: 'SubmitQuizSL', sub: 'next', cue: '0' })
+    .replace('<trig ', '<submitQuizTrig ').replace('</trig>', '</submitQuizTrig>')
+    .replace('<SeekTimeline ', `<customData enumName="SubmitQuizSL" data="" g="${slideG}" bool="false" /><SeekTimeline `);
+  ctx.isResultSlide = true;
+  return { shapes, count: 1, layers: '', added: 0 };
+}
+
+function resultsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number, slideG: string, slide?: Slide): { shapes: string; count: number; layers: string; added: number } {
+  const p = b.props as unknown as { heading?: string; passMessage?: string; failMessage?: string; showPassMark?: boolean; align?: string; quiet?: boolean; passLayerId?: string; failLayerId?: string };
+  if (p.quiet) return quietResultsXml(ctx, p, zStart, slideG, slide);
   const k = scaleOf(ctx);
   const px = (v: number) => Math.round(v * k);
   const quiz = ctx.quiz ?? (ctx.quiz = { g: guid(), resultSlideG: slideG, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() });
@@ -2437,7 +2468,7 @@ function resultsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLa
     trigXml(slideG, { g: failTrig, name: 'Failure', event: 'OnStart', action: 'showSubSlide', sub: 'next', cue: '0', layer: `showG="${failLayer}" `, cond: cond('lt') }) +
     submit;
   ctx.isResultSlide = true;
-  return { shapes, count: z - zStart, layers };
+  return { shapes, count: z - zStart, layers, added: 2 };
 }
 
 // Tabs and accordions: a button per panel and a layer per panel. Showing one
@@ -2534,10 +2565,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (QUESTION_TYPES.has(b.type) && asQuestion) warn(ctx, 'Storyline allows one question per slide; a second quiz block on a slide was left as an outlined box');
     if (b.type === 'results' && asQuestion && !ctx.isResultSlide && !ctx.question) {
-      const r = resultsXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers, asQuestion.slideG);
+      const r = resultsXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers, asQuestion.slideG, asQuestion.slide);
       out += r.shapes; z += r.count;
       ctx.extraLayers += r.layers;
-      ctx.addedLayers += 2;
+      ctx.addedLayers += r.added;
       continue;
     }
     const vid = ctx.blockVideo.get(b.id);
