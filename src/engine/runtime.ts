@@ -1877,13 +1877,14 @@ export class Runtime {
         if (other.id !== blockId && other.buttonSet === set && this.getBlockState(other.id) === 'selected') this.setBlockState(other.id, 'normal', depth);
       }
     }
-    // onStateAll triggers on the current slide: fire when every watched
-    // block is in the watched state.
+    // onStateAll triggers on the current slide. As in Storyline's published
+    // player, every state change of a watched block checks the trigger again:
+    // all of them in the state, any of them, or none of them.
     const matches = this.liveTriggers().filter((t) => {
       if (t.event !== 'onStateAll' || !t.watchBlockIds?.length || !t.watchState) return false;
-      if (t.watchMode === 'any') return t.watchBlockIds.includes(blockId) && state === t.watchState;
+      if (t.watchMode === 'any') return t.watchBlockIds.includes(blockId) && t.watchBlockIds.some((id) => this.getBlockState(id) === t.watchState);
       if (t.watchMode === 'none') return t.watchBlockIds.includes(blockId) && t.watchBlockIds.every((id) => this.getBlockState(id) !== t.watchState);
-      return t.watchBlockIds.every((id) => this.getBlockState(id) === t.watchState);
+      return t.watchBlockIds.includes(blockId) && t.watchBlockIds.every((id) => this.getBlockState(id) === t.watchState);
     });
     this.runTriggers(matches, depth + 1);
     this.emit();

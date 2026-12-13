@@ -1,5 +1,7 @@
 // "When the state of these objects is all / any / none of <state>"
-// (Storyline's stateInclude all, any and none on OnStateChange).
+// (Storyline's stateInclude all, any and none on OnStateChange). Each state
+// change of a watched object checks the trigger again; checked against
+// Storyline's published player.
 import { Runtime } from '../src/engine/runtime';
 
 let fails = 0;
@@ -32,8 +34,12 @@ eq('one becomes Visited: "any" fires, "all" waits', v(), [0, 1, 0]);
 rt.setBlockState('b', 'visited');
 eq('both Visited: "all" fires and "any" fires again', v(), [1, 2, 0]);
 rt.setBlockState('a', 'normal');
-eq('one leaves Visited: nothing new yet', v(), [1, 2, 0]);
+eq('one leaves Visited while the other is still Visited: "any" fires again (as Storyline does)', v(), [1, 3, 0]);
 rt.setBlockState('b', 'normal');
-eq('none is Visited any more: "none" fires', v(), [1, 2, 1]);
+eq('none is Visited any more: "none" fires', v(), [1, 3, 1]);
+rt.setBlockState('a', 'visited'); rt.setBlockState('b', 'visited');
+const before = v();
+rt.setBlockState('c', 'normal');
+eq('a change on an object it does not watch does not check it again', v(), before);
 
 if (fails) { console.log(`${fails} failed`); process.exit(1); }
