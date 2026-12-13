@@ -89,13 +89,10 @@ near-white swatch for dark text.
 4. **Version numbers are crowded.** Open PRs claim 0.2.132 (#149), 0.2.133
    (#150), 0.2.134 (#151, already used on main), 0.2.135 (#152) and 0.2.136
    (#154); this batch is 0.2.137. Renumber on merge where they clash.
-5. Design follow-ups the review raised. Nathan chose to fix the welcome
-   cards for this release and leave these three until after it:
-   - Player button styles vary between blocks (grey Submit pill, dark green
-     Try again, outline Continue next to the player's Next). One primary and
-     one secondary style for runtime blocks would look more finished.
-   - The timeline still shows only three rows before scrolling.
-   - Story view is mostly empty space for short courses.
+5. Design follow-ups the review raised: done in 0.2.159. Quiz block buttons
+   share one primary and one secondary style, the timeline opens taller
+   (about five rows on a 900px window), and Story view sizes its cards to
+   fill the dialog for short courses.
 6. **Positioning at launch.** Lead with: free, any browser, offline, opens
    and saves Storyline files, Storyline-class triggers and variables, AI
    only if you want it. Be upfront that it is an alpha, that projects live

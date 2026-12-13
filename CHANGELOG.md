@@ -4620,3 +4620,11 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
 - **Pick-one questions are one Tab stop.** The answers are a radio group: Tab reaches the selected answer (or the first), the arrow keys move and select, and the next Tab goes to Submit. Pick-many questions keep one Tab stop per checkbox, as they should.
 - **Closing the welcome dialog** on first run now puts focus on the open ribbon tab. Before, nothing had focus, and a screen reader was left on the page body.
+
+# 0.2.159-alpha
+
+The three design follow-ups from the launch review, left until after the alpha milestone.
+
+- **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.
+- **The timeline shows more rows.** Its default height now follows the window: about five rows on a 900px-tall window, up to 320px on a tall one, never less than the old 180. A height you set by dragging is kept.
+- **Story view fills the space.** A short course gets fewer, bigger cards (up to 340px wide) laid out to fill the dialog and centered, instead of a row of small cards in the top corner. A long course keeps the small cards in as many columns as fit, and scrolls.
