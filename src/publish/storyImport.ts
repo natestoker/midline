@@ -1668,6 +1668,9 @@ function convertTrigger(
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
+      // "Submit interaction" naming no question, or one deleted from the
+      // file, does nothing in Storyline either.
+      if (!q && (!submitG || submitG === ZERO_G || !data.ownerDocument?.querySelector(`[g="${submitG}"]`))) { ctx.note(slideName, 'a "submit interaction" action that names no question (or a deleted one) was left out: it does nothing in Storyline either'); return []; }
       if (!q) { actions = unsupported('it submits a question type that is not converted yet'); break; }
       // Marked below: the one trigger becomes a "right answer" and a "wrong answer" trigger.
       actions = [{ type: 'executeJs', code: '// submit' }];
