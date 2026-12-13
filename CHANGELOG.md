@@ -4623,6 +4623,18 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 # 0.2.159-alpha
 
+- Save as Storyline: "restart the timeline" now saves as Storyline's own jump to 0 s that also starts playing (`modifyPlaybackState="true"`, the form found in a client course), instead of a JavaScript note that did nothing.
+- Save as Storyline: "restart this slide" now saves as a jump to the same slide. Storyline slides reset when revisited by default, as Midline's restart does; a slide set to resume gets a note in the report.
+- Opening Storyline files: a jump to 0 s that starts playing comes in as "restart the timeline", and a jump to the slide the trigger is on comes in as "restart this slide".
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player.
+
+# 0.2.160-alpha
+
+- Save as Storyline: a show/hide toggle now saves as working Storyline triggers instead of a JavaScript note. Storyline has no toggle action (none in 5,248 Storyline files on this computer), so the toggle becomes five triggers in a row on the same event, using a number variable MidlineToggle: set it to 1 when the trigger's own conditions pass, to 2 if the object is hidden, hide on 1, show on 2, then back to 0. The save report says so.
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player. Opening the file again in Midline brings back the five triggers, not one toggle.
+
+# 0.2.161-alpha
+
 The three design follow-ups from the launch review, left until after the alpha milestone.
 
 - **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.

@@ -1363,6 +1363,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(a.slideId)}" ` } : 'a jump to a deleted slide';
     case 'showLayer': return ctx.layerG.has(a.layerId) ? { action: 'showSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" ` } : 'show a deleted layer';
     case 'hideLayer': return ctx.layerG.has(a.layerId) ? { action: 'hideSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" hideG="${ctx.layerG.get(a.layerId)}" ` } : 'hide a deleted layer';
+    // Restart this slide: Storyline's jump to the same slide. Its slides
+    // reset on revisit by default (resetMode y), as Midline's restart does.
+    case 'restartSlide': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a restart off any slide';
+      if (ctx.project.slides.find((x) => x.id === ctx.currentSlideId)?.revisit === 'resume') warn(ctx, 'a "restart this slide" action saved as a jump to the same slide, which keeps its saved state because the slide is set to resume when revisited');
+      return { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${sg}" ` };
+    }
     case 'openLightbox': return ctx.slideG.has(a.slideId) ? { action: 'LightboxSlide', sub: 'spec', slide: `lightBoxG="${ctx.slideG.get(a.slideId)}" ` } : 'a lightbox of a deleted slide';
     case 'completeCourse': return { action: 'CompleteCourse' };
     case 'setVariable': {
@@ -1508,6 +1516,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (a.type === 'resumeTimeline') return { action: 'ResumeTimeline', sub: 'me', other: `${base} resumeG="${sg}"` };
       return { action: 'SeekTimeline', sub: 'me', other: `${base} resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="${n(Math.max(0, Number(a.seconds) || 0))}" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />` };
     }
+    // Restart the timeline: jump to 0 s and play, the "jump to time" form
+    // with modifyPlaybackState="true" found in a client course.
+    case 'restartTimeline': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a timeline restart off any slide';
+      return { action: 'SeekTimeline', sub: 'me', other: `op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="true" playbackState="Play" />` };
+    }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
@@ -1651,14 +1666,43 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
     // The text tests' script runs first, with no conditions of its own.
     const testAction: Action | null = tests ? { type: 'executeJs', code: tests.js } : null;
     if (testAction) spread.unshift(testAction);
+    // Show/hide toggle: Storyline has no toggle action, so it becomes five
+    // plain triggers on the same event, run in order. A number variable
+    // MidlineToggle remembers which way to go: 1 when the trigger's own
+    // conditions pass, 2 if the object is hidden, then hide on 1 or show on
+    // 2, then back to 0.
+    const steps = new Map<Action, { parts: Partial<TrigParts>; cond: string | null; step: string }>();
+    for (let i = spread.length - 1; i >= 0; i--) {
+      const a = spread[i];
+      if (a.type !== 'toggleBlock') continue;
+      const id = a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId;
+      const bg = ctx.blockG.get(id);
+      const tg = bg && ensureVar(ctx, 'MidlineToggle', 'num', '0');
+      if (!bg || !tg) continue;
+      const setT = (v: number): Partial<TrigParts> => ({ action: 'adjustVar', sub: 'next', other: `varG="${tg}" op="ass" varVal1="" useVar="false" dblVal="${v}" boolVal="True"` });
+      const isT = (v: number) => `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="${v}" floatVal2="0" boolVal="" varG="${tg}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
+      const hidden = `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${ZERO}" varG2="${ZERO}" dataType="state" andOr="and"><shapeState shapeG="${bg}" op="eq" name="Hidden" /></trigCond>`;
+      const state = (name: string): Partial<TrigParts> => ({ action: 'changeShapeState', shape: `setStateG="${bg}" setStateName="${name}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` });
+      const list: { parts: Partial<TrigParts>; cond: string | null; step: string }[] = [
+        { parts: setT(1), cond: null, step: 'start' },
+        { parts: setT(2), cond: isT(1) + hidden, step: 'it is hidden' },
+        { parts: state('Hidden'), cond: isT(1), step: 'hide' },
+        { parts: state('Normal'), cond: isT(2), step: 'show' },
+        { parts: setT(0), cond: '', step: 'done' },
+      ];
+      const marks = list.map((x) => { const m = { ...a } as Action; steps.set(m, x); return m; });
+      spread.splice(i, 1, ...marks);
+    }
+    if (steps.size) warn(ctx, 'a show/hide toggle was saved as five Storyline triggers in a row, using a number variable MidlineToggle (Storyline has no toggle action)');
     for (const a of spread) {
-      const parts = actionParts(ctx, a, t.sourceBlockId);
+      const step = steps.get(a);
+      const parts = step ? step.parts : actionParts(ctx, a, t.sourceBlockId);
       if (parts === 'skip') { warn(ctx, 'a "mark the answer right or wrong" action was left out: Storyline scores through its question objects (the trigger\'s other actions were kept)'); continue; }
       if (typeof parts === 'string') { warn(ctx, `a trigger was left out: ${parts} has no confirmed Storyline form`); continue; }
       // Every trigger gets a name an author can read in Storyline's list.
       const said = describeTrigger(t, slide, ctx.project).replace(/\s+/g, ' ').trim();
       const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
-      const base = { ...parts, cond: a === testAction ? '' : cond, enabled: t.enabled, name: a === testAction ? `Midline text test for: ${tname}` : tname } as TrigParts;
+      const base = { ...parts, cond: a === testAction ? '' : step && step.cond !== null ? step.cond : cond, enabled: t.enabled, name: a === testAction ? `Midline text test for: ${tname}` : step ? `${tname} (toggle: ${step.step})` : tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
       if (hsVarG) { slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: hsVarG }); continue; }
       switch (t.event) {
