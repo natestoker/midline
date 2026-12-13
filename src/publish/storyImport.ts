@@ -1361,7 +1361,9 @@ async function importShapes(
         if (num(c, 'rowSpan', 1) > 1 || num(c, 'columnSpan', 1) > 1 || c.getAttribute('horizontalMerge') === 'true' || c.getAttribute('verticalMerge') === 'true') merged = true;
         const doc = c.getAttribute('text') ? parseXml(c.getAttribute('text')!) : null;
         const blocks = doc ? Array.from(doc.getElementsByTagName('Block')) : [];
-        const text = blocks.map((b) => kids(b, 'Span').map((sp) => sp.getAttribute('Text') ?? '').join('')).join('\n').replace(/\s+$/, '');
+        // Storyline ends every paragraph but the last with a line feed in its
+        // last span, so that one is dropped before the paragraphs are joined.
+        const text = blocks.map((b) => kids(b, 'Span').map((sp) => sp.getAttribute('Text') ?? '').join('').replace(/\r?\n$/, '')).join('\n').replace(/\s+$/, '');
         const firstSt = blocks.flatMap((b) => kids(b, 'Span')).map((sp) => kid(sp, 'Style')).find(Boolean);
         const just = kid(blocks[0], 'Style')?.getAttribute('Justification');
         if (!size && firstSt) size = num(firstSt, 'FontSize', 0);
