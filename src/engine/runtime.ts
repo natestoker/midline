@@ -167,10 +167,6 @@ export class Runtime {
   private dragOverId: Record<string, string | null> = {};
   // Object pairs ("a|b") that overlap now, for intersect triggers.
   private touching = new Set<string>();
-  // "Enters the slide" pairs measured since the slide started: the first
-  // look only notes where the object is, so one already on the slide does
-  // not count as entering it.
-  private slideAreaSeen = new Set<string>();
   // Where the player measures objects (on screen, motion paths included).
   // Without one, rects come from the slide model plus drag offsets.
   private rectSource: ((blockId: string) => IntersectRect | null) | null = null;
@@ -1060,7 +1056,6 @@ export class Runtime {
     this.snapshot = { ...this.snapshot, slideId, layerVisible, blockVisible: saved ? { ...saved.blockVisible } : {}, dragOffset: saved?.dragOffset ? { ...saved.dragOffset } : undefined };
     this.dragOverId = {};
     this.touching = new Set();
-    this.slideAreaSeen = new Set();
     // Otherwise block states reset on every visit (like layer visibility and
     // button gating); triggers then set them (setState / show / hide actions).
     for (const layer of slide.layers) {
@@ -1476,7 +1471,6 @@ export class Runtime {
       const now = !!ra && !!rb && ra.w > 0 && ra.h > 0 && rb.w > 0 && rb.h > 0 &&
         ra.x < rb.x + rb.w && rb.x < ra.x + ra.w && ra.y < rb.y + rb.h && rb.y < ra.y + ra.h;
       const key = pairKey(a, b);
-      if (b === SLIDE_AREA && !this.slideAreaSeen.has(key)) { this.slideAreaSeen.add(key); if (now) this.touching.add(key); continue; }
       if (now === this.touching.has(key)) continue;
       if (now) { this.touching.add(key); started.push(key); } else { this.touching.delete(key); stopped.push(key); }
     }
