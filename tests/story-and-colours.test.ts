@@ -1,5 +1,5 @@
 import { contrast, deriveAccent } from '../src/shared/accent';
-import { gridColumns } from '../src/editor/StoryView';
+import { gridColumns, gridFit } from '../src/editor/StoryView';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -30,5 +30,10 @@ check('course colours never point at chrome tokens', !/--c-[a-z-]+:\s*var\(/.tes
 check('a wide dialog fits several columns', gridColumns(1300) >= 5);
 check('a narrow dialog still has one column', gridColumns(120) === 1);
 check('more width never gives fewer columns', gridColumns(900) <= gridColumns(1200));
+// Short courses get bigger cards that fill the view; long ones keep the most columns.
+const six = gridFit(1290, 760, 6);
+check('six slides get cards bigger than the minimum', six.nodeW > 184 && six.nodeW <= 340, JSON.stringify(six));
+check('sixty slides keep the most columns at the smallest card', JSON.stringify(gridFit(1290, 760, 60)) === JSON.stringify({ cols: gridColumns(1290), nodeW: 184 }));
+check('one slide never gets a card wider than the cap', gridFit(1290, 760, 1).nodeW === 340);
 
 finish();
