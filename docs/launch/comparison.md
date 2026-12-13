@@ -5,10 +5,11 @@ their own e-learning. Competitor facts come from their own sites and public
 reviews, checked on 12 December 2026, with links at the end. Where a vendor
 publishes nothing, the table says "not stated" rather than guessing.
 
-Two names from the brief could not be pinned down:
+Two names from the brief needed pinning down:
 
-- **Course Solutions.** No authoring product by that name turned up. If it
-  is a specific app, its site is needed before it can go in the table.
+- **Course Solutions** is CourseCraft (github.com/ad1-kamath/coursecraft),
+  the open-source authoring tool Midline's Why? panel and Logic Guard took
+  ideas from. It is the CourseCraft column below.
 - **CourseForge.** Several unrelated projects use the name. The one that
   matches what Midline does is **CourseForge Studio**
   (github.com/WilliamEbong/courseforge-studio), a free, MIT-licensed Windows
