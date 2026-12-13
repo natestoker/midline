@@ -4662,3 +4662,8 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 - Save as Storyline: set score now reports the score to the LMS instead of saving as a note. Storyline has no set-score action, so it is an Execute JavaScript trigger that calls SetScore(score, 100, 0), the function Storyline's own published LMS files define (lms/API.js, scormdriver.js) and its lms.js calls. When finishing the course needs a pass, it also calls SetPassed or SetFailed against the passing score, as Midline's own SCORM tracking does. In a course published for the Web (no LMS) the script does nothing. Opening the file brings it back as set score. The file opened in real Storyline; it has not been run against a real LMS.
 
+# 0.2.167-alpha
+
+- Save as Storyline: a state look that fades the object (opacity, for example a faded Disabled look) used to be dropped, so the state looked the same as Normal in Storyline. Storyline has no fade for a whole object, so the opacity now fades the state's fill (a 50% fade saves as a half see-through fill). Text and outline stay solid.
+- Checked in Storyline's published player (scratch course with a lightbox): set focus moved keyboard focus to its object, close lightbox closed the lightbox, and reset put a Disabled button back to Disabled after it had been made Normal.
+
