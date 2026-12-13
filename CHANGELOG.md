@@ -4477,7 +4477,7 @@ Save as Storyline: characters and other SVG pictures come out sharp.
 
 Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
 
-- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers Â· show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
 - The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
 
 
@@ -4517,3 +4517,10 @@ AI assistant and 3D models: a hotspot with no place no longer stops the model fr
 
 - Right-drag or Shift-drag slides the model side to side and up and down. So do two fingers on a touch screen, and Ctrl and the arrow keys. It doesn't turn or zoom. Home puts it back.
 - "Learner can move it side to side" is on for new models and off for models you already have. Authors can always slide the model in the editor, and a view saved after sliding keeps where it was looking.
+
+# 0.2.144-alpha
+
+Storyline files, continued.
+
+- **When an object's timeline ends.** A new trigger event, "leaves the frame (its timeline ends)". It fires when the object's timeline bar ends, or when the slide's timeline ends for an object that stays to the end. Storyline's "timeline ends" trigger on an object used to come in switched off. It now comes in as this event and saves back as Storyline's own. Checked in Storyline's published player: an object ending at 2 s fired at 2 s, and one staying to the end fired when the 5 s slide ended.
+- **The changelog reads as UTF-8 again.** One character in the 0.2.140 entry had been saved in the wrong encoding.
