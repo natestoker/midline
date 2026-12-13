@@ -921,6 +921,7 @@ export type TriggerEvent =
   | 'onDropOn'             // the source block is dropped on targetBlockId
   | 'onIntersect'          // the source block starts to overlap targetBlockId
   | 'onIntersectEnd'       // the source block stops overlapping targetBlockId
+  | 'onEntersSlide'        // the source block moves onto the slide's visible area (Storyline: object enters the slide)
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)

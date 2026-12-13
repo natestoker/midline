@@ -1638,6 +1638,11 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           else warn(ctx, 'an "overlaps" trigger with no other object was left out');
           break;
         }
+        case 'onEntersSlide':
+          // Storyline's "object enters the slide", on the object itself
+          // (event name from a course made in Storyline).
+          if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnEntersSlide' }));
+          break;
         case 'onIntersectEnd':
           // No real file shows "intersection ends" yet (only stopIntersectLst
           // is known), so it is left out and reported rather than guessed.
