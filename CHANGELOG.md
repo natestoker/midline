@@ -4477,7 +4477,7 @@ Save as Storyline: characters and other SVG pictures come out sharp.
 
 Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
 
-- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers Â· show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
 - The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
 
 
@@ -4520,6 +4520,15 @@ AI assistant and 3D models: a hotspot with no place no longer stops the model fr
 
 # 0.2.144-alpha
 
+Characters: hands, bare skin and shoes take their own colors.
+
+- In the Open Peeps art, hands, feet, shoes and bare arms or legs were outlines with nothing inside. They couldn't be colored, and on a dark slide they showed the slide through them. Midline now adds filled shapes for them under the lines on 48 of the 65 bodies. Skin colors the hands and bare skin along with the face, and a new Shoes color colors the shoes.
+- Shoes appears only on bodies that have shoes. Unset, shoes are white and hands follow Skin, which follows Clothes as before. The "Clothes and hands" color is now just "Clothes".
+- What's left out, and why: the doctor bodies keep their shoe covers on "Coat and mask". Boots and shoes drawn solid black only get their soles colored. Some head-and-shoulders bodies (Killer, Pocket shirt, Selena and others) draw arms with an open outline, so those arms still follow Clothes.
+- The shapes were found by a script that fills each closed outline. The hands and shoes among them were picked by eye, and every body was checked on a dark background. The script and the picks are in `scripts/build-open-peeps-fills.mjs` and `scripts/open-peeps-fill-labels.json`.
+
+# 0.2.145-alpha
+
 Storyline files, continued.
 
 - **When an object's timeline ends.** A new trigger event, "leaves the frame (its timeline ends)". It fires when the object's timeline bar ends, or when the slide's timeline ends for an object that stays to the end. Storyline's "timeline ends" trigger on an object used to come in switched off. It now comes in as this event and saves back as Storyline's own. Checked in Storyline's published player: an object ending at 2 s fired at 2 s, and one staying to the end fired when the 5 s slide ended.
@@ -4532,3 +4541,4 @@ Storyline files, continued.
 - **Tables save as Storyline tables.** Save as Storyline wrote a table as one text box per cell. It now writes Storyline's own table object, in the form a table made in Storyline 360 has: columns, rows and cells with their words, fills, borders and margins, so it stays a table in Storyline and to a screen reader, and opens back in Midline as a table. Storyline calls a table corrupt when its columns, rows or cells lack their own ids; found by testing variants in real Storyline. Checked in real Storyline: the saved file opened, and published as Storyline's own table, drawn in its player with the header row, banding, a cell's own fill, colored text and right-aligned numbers. A multi-line cell no longer comes back with an extra blank line.
 - **Characters and web objects come in.** These were the last two Storyline objects that came in as orange placeholder boxes in the test files. A Storyline character is a picture of its pose, stored in the file as an ordinary picture, so it now comes in as that picture (10 in a demo course). A web object comes in as a Midline web object: an address as a web page, and a folder Storyline packed into the file as the same folder with all its files. A folder web object saved from Midline now opens back as the same web object.
 - **Sliders keep their hover and disabled looks, and a disabled slider stays put.** A Storyline slider's Hover and Disabled states come in as the slider's hover and disabled colors, and the hover color carries into Save as Storyline. A slider that is disabled, by a trigger or as its starting state, could still be dragged in Midline's player; it now can't be moved, as in Storyline (about 130 sliders in the test files start Disabled).
+
