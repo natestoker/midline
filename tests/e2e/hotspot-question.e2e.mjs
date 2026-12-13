@@ -1,6 +1,9 @@
 // Freeform hotspot question: click anywhere, the mark, Submit, the keyboard
 // path, the slide inspector and the Storyline save report.
 import { check, eq, finish, launch, editorPage, playerPage, axeViolations, factory } from './harness.mjs';
+import { readFileSync, copyFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const JSZip = createRequire(import.meta.url)('jszip');
 
 const browser = await launch();
 const f = await factory();
@@ -78,11 +81,36 @@ await section.getByLabel('Valve is correct').check();
 eq('the inspector saves a hotspot question', await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].question), { kind: 'hotspot', choices: [{ blockId: 'valve', correct: true }, { blockId: 'pump' }] });
 eq('axe: question section', await axeViolations(ed, '[data-section="slide.question"]'), []);
 
-// ---- Save as Storyline says it was not saved ----------------------------------------
+// ---- Save as Storyline: Storyline's own hotspot question, and back -------------------
+// The areas go inside the question object (as in a Storyline-made file),
+// each with its right / wrong mark; two attempts save as the word "two".
+await ed.evaluate((pp) => window.__forgeStore.getState().setProject(pp), { ...project, slides: [{ ...project.slides[0], question: { ...project.slides[0].question, maxAttempts: 2 } }] });
 await ed.getByRole('button', { name: /^File/ }).click();
-await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
-check('the save report says the hotspot question was not saved', (await ed.locator('.story-report').textContent()).includes('the hotspot question was not saved'));
+const report = await ed.locator('.story-report').textContent();
+check('the save report no longer says the hotspot question was not saved', !report.includes('hotspot question was not saved'), report.slice(0, 400));
+const storyPath = await dl.path();
+if (process.env.STORY_OUT) copyFileSync(storyPath, process.env.STORY_OUT);
+const zip = await JSZip.loadAsync(readFileSync(storyPath));
+const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide\w*\.xml$/.test(n)).map((n) => zip.file(n).async('string')))).join('');
+const intr = /<freeHotSpotIntr [\s\S]*?<\/freeHotSpotIntr>/.exec(xml)?.[0] ?? '';
+check('the slide has Storyline\'s hotspot question', !!intr);
+const areas = [...intr.matchAll(/<clkAreaRect [^>]*name="([^"]+)"[\s\S]*?<scoreData correct="(\w+)"/g)].map((m) => [m[1], m[2]]);
+eq('both areas sit inside it with their right / wrong mark', areas, [['Valve', 'true'], ['Pump', 'false']]);
+check('two attempts are written as "two"', /<intrProps [^>]*attempts="two"/.test(intr));
+check('the Try Again layer is its try-again feedback', /showTryFb="true"/.test(intr));
+check('each area is also in the slide\'s own list, as Storyline writes it', (xml.match(/<clkAreaRect /g) ?? []).length === 4);
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(storyPath);
+await ed.waitForSelector('.story-report', { timeout: 60000 }); await ed.locator('.story-report .btn-accent').click();
+const back = await ed.evaluate(() => {
+  const s = window.__forgeStore.getState().project.slides[0];
+  const all = s.layers.flatMap((l) => l.blocks); const nm = (id) => all.find((b) => b.id === id)?.name;
+  const ln = (id) => s.layers.find((l) => l.id === id)?.name;
+  const q = s.question;
+  return q && { kind: q.kind, choices: q.choices.map((c) => [nm(c.blockId), !!c.correct]), layers: [ln(q.correctLayerId), ln(q.incorrectLayerId), ln(q.tryAgainLayerId)], max: q.maxAttempts, clickGrades: s.triggers.some((t) => t.actions.some((a) => a.type === 'markCorrect' || a.type === 'markIncorrect')) };
+});
+eq('opening it brings the same hotspot question back', back, { kind: 'hotspot', choices: [['Valve', true], ['Pump', false]], layers: ['Right, that is the valve', 'Not the valve', 'Try again'], max: 2, clickGrades: false });
 
 await browser.close();
 finish();

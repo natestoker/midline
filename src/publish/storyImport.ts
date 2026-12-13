@@ -459,6 +459,22 @@ function animOf(group: Element | undefined): AnimSpec | undefined {
   }
 }
 
+// intrProps attempts: Storyline writes a word ("one", "two" ...) or
+// "unlimited" (seen: one 103, two 28, unlimited 1 across the sample files).
+const ATTEMPT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+function attemptsOf(v: string | null | undefined): number | undefined {
+  if (!v) return undefined;
+  if (/^unl/i.test(v)) return 0;
+  if (/^\d+$/.test(v)) return Number(v);
+  const i = ATTEMPT_WORDS.indexOf(v.toLowerCase());
+  return i > 0 ? i : undefined;
+}
+
+// A Storyline hotspot question. Submitted with the player's Submit (subm
+// "plyr", every one in the sample files) it becomes the slide's own hotspot
+// question; one graded on click keeps the click triggers.
+interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean }
+
 // ---------- import context ----------
 // A freeform pick-one / pick-many question: which shapes are the choices,
 // which are right, and which layers give the feedback.
@@ -496,7 +512,8 @@ interface Ctx {
   firstQuestionSlide: string | null;   // our id of the first slide holding a question
   deadShapes: Set<string>;             // Submit buttons those blocks make redundant
   hasResults: boolean;                 // the file has a result slide
-  hotspotQuestions: { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string }[];
+  hotspotQuestions: HotspotQuestion[];
+  hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
   quizOfVar: Map<string, string>;      // a quiz variable's g -> our quiz id, when the file has several quizzes
   quizPass: Map<string, number>;       // our quiz id -> its pass mark
@@ -1187,7 +1204,9 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const form = all.filter((e) => e.localName.startsWith('clkArea') && kid(e, 'scoreData')).map((e) => ({ g: e.getAttribute('g') ?? '', correct: kid(e, 'scoreData')?.getAttribute('correct') === 'true' }));
     const spots = (free.length ? free : form).filter((x) => x.g && !x.g.startsWith('00000000'));
     if (!spots.length) return null;
-    ctx.hotspotQuestions.push({ spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '' });
+    const hq: HotspotQuestion = { spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '', attempts: attemptsOf(props?.getAttribute('attempts')), onClick: (props?.getAttribute('subm') ?? 'plyr') !== 'plyr' };
+    ctx.hotspotQuestions.push(hq);
+    ctx.hotspotByIntr.set(intr.getAttribute('g') ?? '', hq);
     return { block: null, consumed, layers: [] };
   }
 
@@ -1300,7 +1319,7 @@ async function importShapes(
         })),
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
         tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
-        attempts: ((v) => (v === 'one' ? 1 : /^\d+$/.test(v) ? Number(v) : /^unl/i.test(v) ? 0 : undefined))(props?.getAttribute('attempts') ?? '')
+        attempts: attemptsOf(props?.getAttribute('attempts'))
       });
       ctx.blocksByG.set(g, []);
       continue;
@@ -1877,6 +1896,9 @@ function convertTrigger(
     }
     case 'submitInteraction': {
       const submitG = kid(data, 'interaction')?.getAttribute('submitG') ?? '';
+      // A hotspot question made the slide's own question is graded by Submit.
+      const hq = ctx.hotspotByIntr.get(submitG);
+      if (hq && !hq.onClick) { actions = [{ type: 'submitQuestion' }]; break; }
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
@@ -2428,7 +2450,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2700,6 +2722,22 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     const choiceIds = new Set([...ctx.picks.entries()].filter(([g]) => !seenPicks.has(g)).flatMap(([, q]) => q.choices.flatMap((c) => ctx.blocksByG.get(c.g) ?? [])));
     for (const layer of slide.layers) for (const b of layer.blocks) if (choiceIds.has(b.id)) b.stateStyles = { ...(b.stateStyles ?? {}), selected: b.stateStyles?.selected ?? {} };
     for (const hq of ctx.hotspotQuestions.splice(0)) {
+      const lid = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
+      const areas = hq.spots.map((sp) => ({ blockId: (ctx.blocksByG.get(sp.g) ?? [])[0], correct: sp.correct })).filter((a) => a.blockId);
+      if (!hq.onClick && !slide.question && areas.some((a) => a.correct) && (lid(hq.correctLayerG) || lid(hq.incorrectLayerG))) {
+        slide.question = {
+          kind: 'hotspot',
+          choices: areas.map((a) => ({ blockId: a.blockId!, ...(a.correct ? { correct: true } : {}) })),
+          ...(lid(hq.correctLayerG) ? { correctLayerId: lid(hq.correctLayerG) } : {}),
+          ...(lid(hq.incorrectLayerG) ? { incorrectLayerId: lid(hq.incorrectLayerG) } : {}),
+          ...(lid(hq.tryLayerG) ? { tryAgainLayerId: lid(hq.tryLayerG) } : {}),
+          ...(hq.attempts !== undefined ? { maxAttempts: hq.attempts } : {}),
+        };
+        continue;
+      }
+      // Graded on click (or no feedback layers to show): each area grades
+      // itself when clicked.
+      hq.onClick = true;
       for (const spot of hq.spots) {
         const blockId = (ctx.blocksByG.get(spot.g) ?? [])[0];
         const layerId = ctx.layerByG.get(spot.correct ? hq.correctLayerG : hq.incorrectLayerG);
