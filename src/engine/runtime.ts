@@ -2038,6 +2038,8 @@ export class Runtime {
         case 'lt': return Number(actual) < Number(expected);
         case 'gte': return Number(actual) >= Number(expected);
         case 'lte': return Number(actual) <= Number(expected);
+        case 'eqIgnoreCase': return s(actual) === s(expected);
+        case 'neIgnoreCase': return s(actual) !== s(expected);
         case 'contains': return s(actual).includes(s(expected));
         case 'notContains': return !s(actual).includes(s(expected));
         case 'startsWith': return s(actual).startsWith(s(expected));

@@ -4592,3 +4592,8 @@ Characters: save a character to your library and use it again on any slide, in a
 - **A downward Float exit or entrance no longer breaks the Storyline file.** Save as Storyline wrote the direction as "desc", but Storyline's own word is "des", and Storyline called the whole file corrupt. Midline now writes "des", and opening a Storyline file reads it (a downward float used to come in floating up).
 - **Fly exits ease in, as Storyline's own do.** Midline had written its fly exits with the entrance's ease-out.
 - Found by opening, in a real Storyline, the Storyline file from every Midline test that saves one (36 files from 35 test suites): all 36 open now.
+
+# 0.2.155-alpha
+
+- **Text conditions that ignore case.** A trigger condition can now test whether a text variable equals, or does not equal, a value with upper and lower case treated the same ("= (ignore case)" and "not = (ignore case)" in the conditions list). Storyline has these as its own comparisons, and about 1,000 of them are in local Storyline files: opening a Storyline file used to read them as an exact "equal to" (so "paris" no longer matched "Paris") and say so in the import report. They now come in as ignore-case tests and save back as Storyline's own.
+- Checked by opening, in a real Storyline, a course with every animation type in all 8 directions (entrance and exit), all 40 shape kinds, all 30 block types, and one with every trigger event, every action and every comparison: both open.

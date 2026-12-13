@@ -1736,7 +1736,7 @@ function ownLayerId(owner: { kind: 'slide' | 'layer' | 'shape'; g: string }, own
 
 // Storyline writes "not equal to" as noteq and "between" as btw (counted in
 // Nathan's files: noteq 10,902, btw 3).
-const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between' };
+const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between', eqIgnore: 'eqIgnoreCase', noteqIgnore: 'neIgnoreCase' };
 
 function varValue(v: Variable, other: Element | undefined, strAttr: string, numAttr: string): VariableValue {
   if (v.type === 'boolean') return (other?.getAttribute('boolVal') ?? '').toLowerCase() === 'true';

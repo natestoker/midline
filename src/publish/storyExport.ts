@@ -1521,8 +1521,10 @@ export function randomExpr(a: number, b: number): string {
   return hi < lo ? '' : `${lo} + Math.floor(Math.random() * ${hi - lo + 1})`;
 }
 
-// Storyline's own names (see storyImport OPS): noteq, lte and btw are as it writes them.
-const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw' };
+// Storyline's own names (see storyImport OPS): noteq, lte, btw, eqIgnore and
+// noteqIgnore are as it writes them (about 1,000 ignore-case text tests in
+// local Storyline files).
+const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw', eqIgnoreCase: 'eqIgnore', neIgnoreCase: 'noteqIgnore' };
 function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | null {
   let out = '';
   for (const c of conds) {
