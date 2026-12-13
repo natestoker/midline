@@ -3,6 +3,7 @@ import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type {
+  TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
@@ -1338,6 +1339,50 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
+    // A table: Storyline keeps rows of cells, each with its own formatted
+    // text and fill. Comes in as Midline's table block, cell by cell.
+    } else if (tableOf(shape)) {
+      const tb = tableOf(shape)!;
+      const cols = kids(kid(tb, 'columns'), 'tableColumn').map((c) => Math.max(1, num(c, 'width', 1)));
+      let merged = false;
+      let size = 0, pad = 10;
+      const edge: { v?: { color: string; width: number } } = {};
+      const rows: TableCell[][] = kids(kid(tb, 'rows'), 'tableRow').map((r) => kids(kid(r, 'cells'), 'tableCell').map((c) => {
+        if (num(c, 'rowSpan', 1) > 1 || num(c, 'columnSpan', 1) > 1 || c.getAttribute('horizontalMerge') === 'true' || c.getAttribute('verticalMerge') === 'true') merged = true;
+        const doc = c.getAttribute('text') ? parseXml(c.getAttribute('text')!) : null;
+        const blocks = doc ? Array.from(doc.getElementsByTagName('Block')) : [];
+        const text = blocks.map((b) => kids(b, 'Span').map((sp) => sp.getAttribute('Text') ?? '').join('')).join('\n').replace(/\s+$/, '');
+        const firstSt = blocks.flatMap((b) => kids(b, 'Span')).map((sp) => kid(sp, 'Style')).find(Boolean);
+        const just = kid(blocks[0], 'Style')?.getAttribute('Justification');
+        if (!size && firstSt) size = num(firstSt, 'FontSize', 0);
+        const st = kid(c, 'style');
+        const m = kid(st, 'margins'); if (m) pad = num(m, 'l', pad);
+        const tbd = kid(st, 'topBorder');
+        if (!edge.v && tbd) edge.v = { color: colorOf(kid(tbd, 'themeColor') ?? kid(tbd, 'color'), theme) ?? '#c3ccc5', width: num(tbd, 'weight', 1) };
+        const fill = colorOf(kid(kid(st, 'background'), 'fillColor'), theme);
+        const color = textColor(firstSt?.getAttribute('ForegroundColor') ?? null, theme);
+        return {
+          text,
+          ...(firstSt?.getAttribute('FontIsBold') === 'True' ? { bold: true } : {}),
+          ...(just === 'Center' ? { align: 'center' as const } : just === 'Right' ? { align: 'right' as const } : {}),
+          ...(fill ? { fill } : {}),
+          ...(color ? { color } : {})
+        };
+      }));
+      const headerRow = tb.getAttribute('headerRow') === 'true';
+      const body = rows[headerRow ? 1 : 0]?.[0];
+      made.push({
+        id: uid('blk'), type: 'table', ...box, ...common, name: name ?? 'Table',
+        props: {
+          rows, cols: cols.length ? cols : [1], headerRow, headerCol: tb.getAttribute('firstColumn') === 'true', banded: tb.getAttribute('bandedRows') === 'true',
+          fontSize: size ? Math.round(size * PT_TO_PX * fontScale) : 18, cellPad: Math.round(pad * fontScale),
+          textColor: body?.color ?? '#1c211d', fill: body?.fill ?? '#ffffff',
+          headerFill: (headerRow && rows[0]?.[0]?.fill) || '#1f3a2c', headerText: (headerRow && rows[0]?.[0]?.color) || '#ffffff',
+          bandFill: rows[headerRow ? 2 : 1]?.[0]?.fill ?? body?.fill ?? '#f1f5f2',
+          borderColor: edge.v?.color ?? '#c3ccc5', borderWidth: edge.v ? Math.round(edge.v.width * fontScale * 10) / 10 : 1
+        }
+      } as Block);
+      if (merged) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
     } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = paintOf(shape, theme);
@@ -2043,6 +2088,13 @@ function backgroundOf(bg: Element | undefined, theme: Theme): SlideBackground | 
     if (from && to) return { type: 'gradient', from, to, angle: num(grad, 'angle', 90) + 90 };
   }
   return undefined;
+}
+
+// A Storyline table's <table> (bandedRows, columns, rows), on a shape whose
+// prstGeom is the table renderer.
+function tableOf(shape: Element): Element | undefined {
+  if (!kid(kid(shape, 'prstGeom'), 'tableShapeRenderer')) return undefined;
+  return kids(shape, 'table').find((t) => kid(t, 'rows'));
 }
 
 function notesOf(sld: Element): string {

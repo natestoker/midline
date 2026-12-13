@@ -82,6 +82,7 @@ const project = {
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
+        shape('b-table', 'Table me', 400, 600, 300, 120, {}),
         shape('b-mail', 'Mailer', 360, 600, 120, 40, {}),
         shape('b-math', 'Mather', 500, 600, 120, 40, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
@@ -277,7 +278,13 @@ const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>
 // A "when variable changes" trigger on a variable the file no longer lists
 // (deleted in Storyline): it must not come back watching every variable.
 const withDeadVar = (xml) => xml.replace(/(<rect g="[^"]+"[^>]*name="Mather"[\s\S]*?<trigLst>)/, `$1<trig g="00000000-0000-4000-8000-00000000a002" type="user"><data enabled="true" event="OnVariableValueChange" action="adjustVar" actSubType="next"><other varChangeG="73e4c9cf-43f4-4fd3-80f0-27a01fd1ef23" varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig>`);
-zip.file(slideFile, withDeadVar(withSlider(withVector(withShapes))));
+// A Storyline table (as Storyline writes one): two columns, a header row,
+// cells with their own fill and text.
+const cellDoc = (t, bold, color) => `<Document><Content><Block><Style Justification="${bold ? 'Center' : 'Left'}" /><Span Text="${t}"><Style FontSize="12" FontIsBold="${bold ? 'True' : 'False'}" ForegroundColor="${color}" /></Span></Block></Content></Document>`.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cellXml = (t, bold, color, fill) => `<tableCell rowSpan="1" columnSpan="1" text="${cellDoc(t, bold, color)}"><style verticalAlign="Middle"><background><fillColor><srgbClr val="${fill}" /></fillColor></background><topBorder dashType="Solid" weight="2"><themeColor><srgbClr val="AABBCC" /></themeColor></topBorder><margins l="8" t="5" r="8" b="5" /></style></tableCell>`;
+const tableXmlOf = `<table bandedRows="true" headerRow="true"><columns><tableColumn width="200" /><tableColumn width="100" /></columns><rows><tableRow height="40"><cells>${cellXml('Phase', true, '#FFFFFF', '235280')}${cellXml('Size', true, '#FFFFFF', '235280')}</cells></tableRow><tableRow height="40"><cells>${cellXml('Early', false, '#235280', 'FFFFFF')}${cellXml('2 mm', false, '#235280', 'FFFFFF')}</cells></tableRow><tableRow height="40"><cells>${cellXml('Late', false, '#235280', 'EEF2FA')}${cellXml('5 mm', false, '#235280', 'EEF2FA')}</cells></tableRow></rows></table>`;
+const withTable = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Table me"[^>]*?)>([\s\S]*?)<\/rect>/, (_, head, body) => `<table ${head}>${body.replace(/<prstGeom>[\s\S]*?<\/prstGeom>/, '')}<prstGeom><tableShapeRenderer vertexSet="false" /></prstGeom>${tableXmlOf}</table>`);
+zip.file(slideFile, withTable(withDeadVar(withSlider(withVector(withShapes)))));
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -302,6 +309,10 @@ const by = (name) => blocks.find((b) => b.name === name);
   eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
+  const tbl = by('Table me');
+  eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],
+    ['table', true, true, [200, 100], [[['Phase', true, '#235280', '#FFFFFF'], ['Size', true, '#235280', '#FFFFFF']], [['Early', false, '#FFFFFF', '#235280'], ['2 mm', false, '#FFFFFF', '#235280']], [['Late', false, '#EEF2FA', '#235280'], ['5 mm', false, '#EEF2FA', '#235280']]]]);
+  eq('the table takes its colors and border from the cells', [tbl?.props.headerFill, tbl?.props.fill, tbl?.props.bandFill, tbl?.props.borderColor], ['#235280', '#FFFFFF', '#EEF2FA', '#AABBCC']);
   const sl = by('Slide me');
   eq('a Storyline slider comes back as a slider on its variable, with its range', [sl?.type, vn(sl?.props.variableId), sl?.props.min, sl?.props.max], ['slider', 'Count', 2, 9]);
   check('its "slider moves" trigger is a "Count changes" trigger', s.triggers.some((t) => t.event === 'onVariableChange' && t.watchVariableId === sl?.props.variableId && t.enabled !== false && t.actions.some((a) => a.type === 'setVariable' && vn(a.variableId) === 'AllDone')), JSON.stringify(s.triggers.filter((t) => t.event === 'onVariableChange')));
