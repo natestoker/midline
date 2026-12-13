@@ -3535,6 +3535,19 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .m3d-pin.live:hover { background: var(--pin-hover, #5cf0b4); }
 .m3d-pin.seen:not(.open) { background: #ffffff; color: var(--pin-seen, #1fa871); border-color: var(--pin-bg, #3ddc97); }
 .m3d-pin.open { outline: 3px solid rgba(var(--accent-rgb), 0.4); }
+/* Opened hotspots: a check badge on the pin and a count on the model (Model3dPinStyle.viewed). */
+.m3d-pin.marks-viewed.seen::after {
+  content: ''; position: absolute; right: -6px; top: -6px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--pin-seen, #1fa871) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 10px no-repeat;
+  border: 2px solid #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.m3d-progress {
+  position: absolute; left: 10px; top: 10px; z-index: 6; pointer-events: none;
+  padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); color: #1c211d;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); font: 600 12px/1.25 "Segoe UI", system-ui, sans-serif;
+}
+.m3d-progress.done { background: var(--pin-seen, #1fa871); color: #ffffff; }
+.m3d-big-stage .m3d-progress { left: 52px; top: 14px; }
 .m3d-pin:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
 /* Pin look (Model3dPinStyle): shapes, and the name beside a dot. */
 .m3d-pin.shape-square { border-radius: 22%; }

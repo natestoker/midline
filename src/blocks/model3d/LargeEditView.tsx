@@ -5,7 +5,7 @@ import { uid } from '../../schema/factory';
 import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { useUiStore } from '../../state/uiStore';
 import { useFocusTrap } from '../../shared/useFocusTrap';
-import { lookOf } from './shared';
+import { hasPosition, lookOf } from './shared';
 import { deleteHotspot } from './edit';
 import { pinClass, pinVars } from './pinLook';
 import { PinFace } from './PinFace';
@@ -45,7 +45,7 @@ export function Model3dLargeEditView({ blockId, name, props, startView, onUpdate
     const engine = getEngine();
     const host = hostRef.current;
     if (!engine || !host || !webglAvailable()) { setFailed(true); return; }
-    const v = engine.createViewer(host, lookOf(props), { startView, allowOrbit: true, allowZoom: true, hotspotLayer: layerRef.current ?? undefined });
+    const v = engine.createViewer(host, lookOf(props), { startView, allowOrbit: true, allowZoom: true, allowPan: true, hotspotLayer: layerRef.current ?? undefined });
     liveRef.current = v;
     let alive = true;
     v.load()
@@ -140,11 +140,12 @@ export function Model3dLargeEditView({ blockId, name, props, startView, onUpdate
     if (!v || e.target !== hostRef.current) return;
     const step = e.shiftKey ? 45 : 15;
     let handled = true;
+    const panKey = e.ctrlKey || e.metaKey;
     switch (e.key) {
-      case 'ArrowLeft': v.nudge(-step, 0); break;
-      case 'ArrowRight': v.nudge(step, 0); break;
-      case 'ArrowUp': v.nudge(0, step); break;
-      case 'ArrowDown': v.nudge(0, -step); break;
+      case 'ArrowLeft': if (panKey) v.pan?.(-0.1, 0); else v.nudge(-step, 0); break;
+      case 'ArrowRight': if (panKey) v.pan?.(0.1, 0); else v.nudge(step, 0); break;
+      case 'ArrowUp': if (panKey) v.pan?.(0, 0.1); else v.nudge(0, step); break;
+      case 'ArrowDown': if (panKey) v.pan?.(0, -0.1); else v.nudge(0, -step); break;
       case '+': case '=': v.nudge(0, 0, 0.85); break;
       case '-': case '_': v.nudge(0, 0, 1 / 0.85); break;
       case 'Home': v.goToView(props.startView, true); break;
@@ -181,7 +182,7 @@ export function Model3dLargeEditView({ blockId, name, props, startView, onUpdate
             onPointerLeave={() => liveRef.current?.setMarker(null)}
           />
           <div ref={layerRef} className="m3d-hotspots m3d-big-pins">
-            {ready && props.hotspots.map((h, i) => (
+            {ready && props.hotspots.map((h, i) => hasPosition(h) && (
               <button
                 key={h.id}
                 type="button"

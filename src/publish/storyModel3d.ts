@@ -11,7 +11,8 @@
 //   name> (a turn that takes ms milliseconds, for timeline camera moves),
 //   rotate:<degrees>, play, play:<animation>, pause, spin:on, spin:off, reset.
 
-import { pinClass, pinVars } from '../blocks/model3d/pinLook';
+import { pinClass, pinVars, viewedMarks } from '../blocks/model3d/pinLook';
+import { placedHotspots } from '../blocks/model3d/shared';
 import type { Action, Model3dProps } from '../schema/types';
 
 export const model3dCmdVariableName = (blockId: string) => `m3d_${blockId}_cmd`;
@@ -46,6 +47,7 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
     views: p.views,
     allowOrbit: p.allowOrbit,
     allowZoom: p.allowZoom,
+    allowPan: Boolean(p.allowPan),
     autoRotate: p.autoRotate,
     autoRotateSpeed: p.autoRotateSpeed ?? 20,
     animation: p.animation,
@@ -53,15 +55,16 @@ export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string,
     animationLoop: p.animationLoop,
     showControls: p.showControls,
     showNavCube: Boolean(p.showNavCube && (p.allowOrbit || p.allowZoom)),
-    hotspots: p.hotspots,
+    hotspots: placedHotspots(p),
     pinClass: pinClass(p.pinStyle),
     pinLabel: p.pinStyle?.label ?? 'number',
     popupBeside: p.pinStyle?.popup !== 'corner',
+    viewedCount: viewedMarks(p.pinStyle).count,
     doneVar,
     cmdVar,
     hsVar
   };
-  const keys = [p.allowOrbit && 'arrow keys turn it', p.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
+  const keys = [p.allowOrbit && 'arrow keys turn it', p.allowPan && 'Ctrl and arrow keys move it', p.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
   const label = `${p.alt || '3D model'}. ${keys.charAt(0).toUpperCase()}${keys.slice(1)}.`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -78,6 +81,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 .pin.shape-diamond::before{content:'';position:absolute;inset:12%;z-index:-1;background:var(--pin-bg);border:2px solid #fff;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:rotate(45deg)}
 .pin.shape-diamond:hover::before{background:var(--pin-hover)}.pin.shape-diamond.seen:not(.open)::before{background:#fff;border-color:var(--pin-bg)}
 .pin .name{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.94);color:#1c211d;box-shadow:0 1px 4px rgba(0,0,0,.25);font:600 12px/1.25 "Segoe UI",system-ui,sans-serif;pointer-events:none}
+.pin.marks-viewed.seen::after{content:'';position:absolute;right:-6px;top:-6px;width:14px;height:14px;border-radius:50%;background:var(--pin-seen) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/10px no-repeat;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#count{position:absolute;left:10px;top:10px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.94);color:#1c211d;box-shadow:0 1px 4px rgba(0,0,0,.25);font:600 12px/1.25 "Segoe UI",system-ui,sans-serif;pointer-events:none}#count[hidden]{display:none}#count.done{background:var(--pin-seen);color:#fff}
 .pin.open{outline:3px solid rgba(47,128,237,.4)}.pin:focus-visible{outline:3px solid #1a1a1a;outline-offset:2px}
 #pop{position:absolute;left:12px;bottom:12px;max-width:min(320px,calc(100% - 24px));background:#fff;color:#1c211d;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:12px 14px;font-size:14px;line-height:1.4}
 #pop.beside{bottom:auto;max-width:min(260px,calc(100% - 16px))}#pop[hidden]{display:none}#pop .head{display:flex;justify-content:space-between;gap:8px;align-items:start}
@@ -95,6 +100,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 </style></head><body>
 <div id="stage" tabindex="0" role="application" aria-roledescription="3D model" aria-label="${esc(label)}"></div>
 <div id="pins"></div>
+<div id="count" role="status" hidden></div>
 <div id="pop" role="dialog" hidden><div class="head"><b id="popTitle"></b><button type="button" id="popClose" aria-label="Close">&times;</button></div><p id="popBody"></p></div>
 <div id="tools"></div>
 <div id="nav" hidden></div>
@@ -117,7 +123,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
   }
   var stage = document.getElementById('stage'), pins = document.getElementById('pins');
   var pop = document.getElementById('pop'), popTitle = document.getElementById('popTitle'), popBody = document.getElementById('popBody');
-  var v = engine.createViewer(stage, C.look, { startView: C.startView, allowOrbit: C.allowOrbit, allowZoom: C.allowZoom, hotspotLayer: pins });
+  var v = engine.createViewer(stage, C.look, { startView: C.startView, allowOrbit: C.allowOrbit, allowZoom: C.allowZoom, allowPan: C.allowPan, hotspotLayer: pins });
   var seen = {}, openId = null, hasClips = false;
 
   C.hotspots.forEach(function (h, i) {
@@ -150,22 +156,36 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
       if (openId) closePop(true);
       stopSound();
       if (h.popup === false) {
-        pinEl(id).classList.add('seen');
-        seen[id] = true;
+        markSeen(id);
         if (h.audio) { sound = new Audio(h.audio); sound.play().catch(function () {}); }
-        if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
       }
       return;
     }
     if (openId && pinEl(openId)) { pinEl(openId).classList.remove('open'); pinEl(openId).setAttribute('aria-expanded', 'false'); }
     openId = id;
-    var el = pinEl(id); el.classList.add('open', 'seen'); el.setAttribute('aria-expanded', 'true');
+    var el = pinEl(id); el.classList.add('open'); el.setAttribute('aria-expanded', 'true');
     popTitle.textContent = h.title; popBody.textContent = h.body || '';
     pop.setAttribute('aria-label', h.title); pop.hidden = false;
     if (C.popupBeside) { pop.className = 'beside'; follow(); }
-    seen[id] = true;
+    markSeen(id);
     stopSound();
     if (h.audio) { sound = new Audio(h.audio); sound.play().catch(function () {}); }
+  }
+  // An opened hotspot: its pin is marked (and says "viewed" to a screen
+  // reader), the count moves on, and once all are opened the variable is set.
+  var countEl = document.getElementById('count');
+  function showCount() {
+    if (!C.viewedCount || !C.hotspots.length) return;
+    var n = C.hotspots.filter(function (x) { return seen[x.id]; }).length, all = n >= C.hotspots.length;
+    countEl.textContent = all ? 'All ' + C.hotspots.length + ' viewed' : n + ' of ' + C.hotspots.length + ' viewed';
+    countEl.className = all ? 'done' : '';
+    countEl.hidden = false;
+  }
+  function markSeen(id) {
+    var el = pinEl(id), i = C.hotspots.map(function (x) { return x.id; }).indexOf(id);
+    if (el && !seen[id]) { el.classList.add('seen'); el.setAttribute('aria-label', 'Hotspot ' + (i + 1) + ': ' + C.hotspots[i].title + ', viewed'); }
+    seen[id] = true;
+    showCount();
     if (C.hotspots.every(function (x) { return seen[x.id]; })) setVar(C.doneVar, true);
   }
   // The popup sits beside its pin and follows it as the model turns.
@@ -244,7 +264,12 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 
   stage.addEventListener('keydown', function (e) {
     var step = e.shiftKey ? 45 : 15, done = true;
-    if (e.key === 'ArrowLeft') v.nudge(-step, 0);
+    var panKey = (e.ctrlKey || e.metaKey) && C.allowPan && v.pan;
+    if (panKey && e.key === 'ArrowLeft') v.pan(-0.1, 0);
+    else if (panKey && e.key === 'ArrowRight') v.pan(0.1, 0);
+    else if (panKey && e.key === 'ArrowUp') v.pan(0, 0.1);
+    else if (panKey && e.key === 'ArrowDown') v.pan(0, -0.1);
+    else if (e.key === 'ArrowLeft') v.nudge(-step, 0);
     else if (e.key === 'ArrowRight') v.nudge(step, 0);
     else if (e.key === 'ArrowUp') v.nudge(0, step);
     else if (e.key === 'ArrowDown') v.nudge(0, -step);
@@ -281,6 +306,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
     msg.remove();
     hasClips = r.clips.length > 0;
     pins.querySelectorAll('.pin').forEach(function (b) { b.style.display = ''; });
+    showCount();
     if (C.autoRotate && !reduced) v.setAutoRotate(true, C.autoRotateSpeed);
     if (C.animationAutoplay && !reduced) v.playAnimation(C.animation, C.animationLoop);
     if (C.showNavCube) navCube();

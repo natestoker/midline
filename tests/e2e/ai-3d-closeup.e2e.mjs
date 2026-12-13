@@ -129,6 +129,39 @@ const project = await page.evaluate(() => window.__forgeStore.getState().project
   await pl.context().close();
 }
 
+// ---- 4b. hotspots with no place do not break the model -----------------------------
+// Nathan asked the AI to "readd hotspots and definitions"; it wrote hotspots
+// with no position and the model said "Could not read this model: a position
+// is not iterable".
+{
+  const placesBefore = JSON.stringify((await model()).hotspots.map((h) => h.position));
+  await script([
+    use('n1', 'update_block', { block_id: bid, props: { hotspots: [...(await model()).hotspots.map((h) => ({ id: h.id, title: h.title, body: h.body })), { id: 'hCochlea', title: 'Cochlea', body: 'Turns sound into signals.' }] } }),
+    words('Re-added the hotspots.')
+  ]);
+  await ask('Re-add the hotspots and definitions');
+  const r = (await results()).find((x) => x.id === 'n1');
+  check('the AI is told a new hotspot needs a part or a position', r?.error && r.content.includes('needs a place on the model'), r?.content);
+  eq('and nothing changed', JSON.stringify((await model()).hotspots.map((h) => h.position)), placesBefore);
+
+  // A project saved with such a hotspot (before this fix) still shows its model.
+  await page.evaluate((id) => window.__forgeStore.getState().mutate((p) => {
+    for (const s of p.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === id) b.props.hotspots.push({ id: 'hLost', title: 'Cochlea', body: '' });
+  }), bid);
+  await page.waitForTimeout(1500);
+  const stage = page.locator(`.stage-block[data-block-id="${bid}"], [data-block-id="${bid}"]`).first();
+  eq('the editor does not say it could not read the model', await stage.locator('text=Could not read this model').count(), 0);
+  check('and shows the model', await stage.locator('img.m3d-poster').isVisible());
+  const saved = await page.evaluate(() => window.__forgeStore.getState().project);
+  const pl = await playerPage(browser, saved);
+  await pl.waitForSelector('.m3d-pin[data-hotspot-id="hFront"]', { timeout: 15000 });
+  eq('the player shows the model and its placed pins, and leaves out the one with no place', [await pl.locator('text=Could not read').count(), await pl.locator('.m3d-pin[data-hotspot-id="hLost"]').count()], [0, 0]);
+  await pl.context().close();
+  await page.evaluate((id) => window.__forgeStore.getState().mutate((p) => {
+    for (const s of p.slides) for (const l of s.layers) for (const b of l.blocks) if (b.id === id) b.props.hotspots = b.props.hotspots.filter((h) => h.id !== 'hLost');
+  }), bid);
+}
+
 // ---- 5. pictures in the chat -------------------------------------------------------
 await script([words('I see a red square.')]);
 const png = Buffer.from(PNG, 'base64');

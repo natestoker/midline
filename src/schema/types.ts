@@ -566,6 +566,9 @@ export interface Model3dPinStyle {
   // numbered pin with the name beside it.
   label?: 'number' | 'name' | 'numberName' | 'plus' | 'dot';
   popup?: 'beside' | 'corner';                   // where a hotspot's popup opens; absent = beside its pin
+  // How learners see which hotspots they have opened: a check on each opened
+  // pin, a count ("2 of 5 viewed"), both, or neither. Absent = both.
+  viewed?: 'both' | 'check' | 'count' | 'off';
 }
 // yaw and pitch in degrees; zoom is the camera's distance (1 frames the
 // whole model, smaller is closer: 0.45 to 3 looking at the centre). target
@@ -596,6 +599,7 @@ export interface Model3dProps {
   cameraMoves?: Model3dCameraMove[];              // timed on the slide clock; absent = none
   allowOrbit: boolean;
   allowZoom: boolean;
+  allowPan?: boolean;                             // slide it side to side and up and down; absent = off
   autoRotate: boolean;
   autoRotateSpeed?: number;                       // degrees per second; absent = 20
   animation?: string;                             // clip name; absent = the first clip
