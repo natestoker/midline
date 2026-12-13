@@ -2530,7 +2530,7 @@ export function withButtonStates(project: Project): Project {
   let touched = false;
   const fix = (blocks: Block[]): Block[] => blocks.map((b) => {
     if (b.type === 'group') return { ...b, props: { ...(b.props as object), blocks: fix((b.props as { blocks: Block[] }).blocks) } as Block['props'] };
-    const looks = buttonStateStyles(b, accent);
+    const looks = buttonStateStyles(b, accent, project.theme);
     if (looks === b.stateStyles) return b;
     touched = true;
     return { ...b, stateStyles: looks };
@@ -2588,7 +2588,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
   if (project.slides.some((s) => s.width !== ctx.w || s.height !== ctx.h)) warn(ctx, 'slides of different sizes were all saved at the size of the first slide');
   if (project.banks?.length) warn(ctx, 'question banks were left out');
-  if (project !== input) warn(ctx, 'a Results slide was added at the end so Storyline can report the quiz score');
+  if (project !== sets.project) warn(ctx, 'a Results slide was added at the end so Storyline can report the quiz score');
 
   // The shell's one slide: its layout, relationship and files go; ours come in.
   const oldSlide = await read('story/slides/slide.xml');

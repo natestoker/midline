@@ -131,7 +131,7 @@ await page.waitForSelector('.pen-dialog');
   await page.getByRole('button', { name: 'Course', exact: true }).click();
   await page.waitForSelector('.cs-root');
   for (const color of ['#1a237e', '#ff5a8a', '#ffd600']) {
-    await page.evaluate((c) => { const i = document.querySelector('.cs-body input[type=color]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, c); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, color);
+    await page.evaluate((c) => { const i = document.querySelector('.cs-body input[type=color][aria-label="Accent color"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, c); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, color);
     await page.waitForTimeout(300);
     const v = await page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { a: s.getPropertyValue('--accent').trim(), ink: s.getPropertyValue('--accent-ink').trim() }; });
     check(`accent ${color} reaches the editor`, /^#[0-9a-f]{6}$/i.test(v.a), JSON.stringify(v));

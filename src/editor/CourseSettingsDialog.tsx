@@ -135,6 +135,7 @@ function ThemeSection() {
         <Line label="Accent color" hint="Recolors the editor and the player. Kept readable automatically.">
           <ColorInput
             themeRefs={false}
+            ariaLabel="Accent color"
             value={project.theme?.accent ?? '#3ddc97'}
             onChange={(v) => mutate((p) => { p.theme = { ...p.theme, accent: v }; })}
           />
