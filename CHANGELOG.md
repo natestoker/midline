@@ -4644,3 +4644,7 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Opening Storyline files: a slider's track picture now comes in instead of being dropped. When the picture's bytes are missing from the package (as in one client template, saved with an empty image), the report says so and the track keeps its colors.
 - A hover color on a slider's track now changes only the color, so a track picture stays under the pointer.
 
+# 0.2.163-alpha
+
+- Opening Storyline files: a show/hide toggle that Midline saved as five triggers (with the MidlineToggle variable, 0.2.160) folds back into one toggle trigger, and the helper variable is dropped when nothing else uses it. A toggle now survives a full trip to Storyline and back.
+

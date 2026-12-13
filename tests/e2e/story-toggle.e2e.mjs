@@ -48,4 +48,10 @@ check('step 5 has no conditions', /<condLst \/>/.test(each[4]));
 const selfT = new RegExp(own('Toggle me')).exec(slides)?.[1] ?? '';
 const selfG = /<rect [^>]*name="Toggle me"[^>]*\bg="([^"]+)"|<rect [^>]*\bg="([^"]+)"[^>]*name="Toggle me"/.exec(slides);
 check('a toggle of "this object" targets the clicked object', selfT.includes(`setStateG="${selfG?.[1] ?? selfG?.[2]}" setStateName="Hidden"`));
+// Opening the saved file folds the five triggers back into one toggle.
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(path);
+await ed.waitForSelector('.story-report', { timeout: 60000 }); await ed.locator('.story-report .btn-accent').click();
+const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const s = p.slides[0]; const all = s.layers.flatMap((l) => l.blocks); const nm = (id) => all.find((b) => b.id === id)?.name; return { vars: p.variables.map((v) => v.name), trigs: s.triggers.map((t) => [nm(t.sourceBlockId), t.actions.map((a) => a.type + ':' + (a.blockId === 'self' ? 'self' : nm(a.blockId))).join(','), (t.conditions ?? []).length]) }; });
+eq('the toggles come back as one trigger each', back.trigs.sort(), [['Toggle box', 'toggleBlock:Box', 1], ['Toggle me', 'toggleBlock:self', 0]]);
+check('the MidlineToggle helper variable is gone', !back.vars.includes('MidlineToggle'), back.vars.join(','));
 await browser.close(); finish();

@@ -2290,6 +2290,40 @@ function notesOf(sld: Element): string {
     .join('\n').trim();
 }
 
+// A show/hide toggle Midline saved to Storyline comes back as five triggers
+// on the same event, driven by the number variable MidlineToggle: set it to
+// 1 (with the toggle's own conditions), to 2 when the object is hidden, hide
+// on 1, show on 2, then 0. Folded back into one toggle here, and the helper
+// variable is dropped when nothing else uses it.
+function collapseMidlineToggles(slides: Slide[], variables: Variable[]): void {
+  const tv = variables.find((v) => v.name === 'MidlineToggle');
+  if (!tv) return;
+  const setsT = (t: Trigger | undefined, n: number) => !!t && t.actions.length === 1 && t.actions[0].type === 'setVariable' && (t.actions[0] as { variableId: string }).variableId === tv.id && Number((t.actions[0] as { value: unknown }).value) === n;
+  const isT = (c: Condition, n: number) => c.variableId === tv.id && !c.blockId && (c.operator ?? 'eq') === 'eq' && Number(c.value ?? c.equals) === n;
+  const sets = (t: Trigger, state: string) => t.actions.length === 1 && t.actions[0].type === 'setState' && (t.actions[0] as { state: string }).state === state ? (t.actions[0] as { blockId: string }).blockId : undefined;
+  let left = false;
+  for (const slide of slides) {
+    const out: Trigger[] = [];
+    const ts = slide.triggers;
+    for (let i = 0; i < ts.length; i++) {
+      const [a, b, c, d, e] = ts.slice(i, i + 5);
+      const same = (t?: Trigger) => !!t && t.event === a.event && t.sourceBlockId === a.sourceBlockId && t.key === a.key && t.layerId === a.layerId && t.watchVariableId === a.watchVariableId;
+      const x = c && sets(c, 'hidden');
+      if (setsT(a, 1) && [b, c, d, e].every(same) && x && setsT(b, 2) && setsT(e, 0) && (e.conditions?.length ?? 0) === 0
+        && b.conditions?.length === 2 && b.conditions.some((k) => isT(k, 1)) && b.conditions.some((k) => k.blockId === x && k.blockState === 'hidden' && (k.operator ?? 'eq') === 'eq')
+        && c.conditions?.length === 1 && isT(c.conditions[0], 1) && sets(d, 'normal') === x && d.conditions?.length === 1 && isT(d.conditions[0], 2)) {
+        out.push({ ...a, actions: [{ type: 'toggleBlock', blockId: x === a.sourceBlockId ? 'self' : x }] });
+        i += 4;
+        continue;
+      }
+      out.push(ts[i]);
+    }
+    slide.triggers = out;
+    if (out.some((t) => t.actions.some((ac) => JSON.stringify(ac).includes(tv.id)) || (t.conditions ?? []).some((k) => k.variableId === tv.id) || t.watchVariableId === tv.id)) left = true;
+  }
+  if (!left) variables.splice(variables.indexOf(tv), 1);
+}
+
 export async function importStory(file: File | Blob, fileName = 'course.story'): Promise<StoryImportResult> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
@@ -2695,6 +2729,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const lmsSlide = ctx.slideByG.get(Array.from(story.getElementsByTagName('quizMgr'))[0]?.getAttribute('lmsResultSlideG') ?? '');
   const lmsQuiz = quizzes.length === 1 ? quizzes[0] : quizzes.find((q) => lmsSlide && q.resultSlideId === lmsSlide);
 
+  collapseMidlineToggles(slides, variables);
   return {
     project: {
       id: uid('prj'),
