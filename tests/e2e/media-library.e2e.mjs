@@ -161,7 +161,7 @@ eq('the credits tab lists both pictures by slide', await dialog.locator('.media-
 ]);
 await dialog.getByRole('button', { name: 'Copy credits' }).click();
 await ed.waitForTimeout(200);
-eq('Copy credits puts them on the clipboard', await ed.evaluate(() => navigator.clipboard.readText()), '"Red helmet" by Ana Ruiz, CC BY 4.0, https://example.org/p/h1\n"Hard hat on a shelf", CC0, https://example.org/p/h2');
+eq('Copy credits puts them on the clipboard', await ed.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n')), '"Red helmet" by Ana Ruiz, CC BY 4.0, https://example.org/p/h1\n"Hard hat on a shelf", CC0, https://example.org/p/h2');
 await dialog.getByRole('button', { name: 'Add them to this slide as text' }).click();
 list = await blocks();
 eq('a credits text box is added', [list.length, list[2].type, list[2].name], [3, 'text', 'Picture credits']);
