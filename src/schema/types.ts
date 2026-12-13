@@ -186,6 +186,7 @@ export interface ShapeProps {
   tail?: { x: number; y: number };
   kind: ShapeKind;
   fill: string;
+  openPath?: boolean;  // `nodes` are an open line (Storyline's open freeform): no closing segment, no fill
   noFill?: boolean;    // render with no fill (transparent) while keeping `fill`
   borderColor: string;
   borderWidth: number; // 0 = no border
@@ -903,6 +904,7 @@ export type TriggerEvent =
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
   | 'onRightClick'         // source block right-clicked (or long-pressed on touch)
+  | 'onClickOutside'       // a click lands anywhere on the slide outside the source block
   | 'onMouseLeaveSlide'    // the pointer leaves the slide
   | 'onSwipe'              // a touch swipe on the slide (Trigger.swipeDir); replaces swipe navigation
   | 'onTimelineTime';      // the slide timeline reaches Trigger.time seconds
@@ -964,6 +966,9 @@ export interface Condition {
   operator?: ConditionOperator;
   value?: VariableValue;
   value2?: VariableValue; // upper bound for 'between'
+  // Compare with another variable's current value instead of `value`
+  // (Storyline's "Score >= PassMark": dataType="var").
+  compareVariableId?: string;
   equals?: VariableValue;
 }
 
@@ -1035,7 +1040,9 @@ export type ActionType = Action['type'];
 
 export type SwipeDir = 'left' | 'right' | 'up' | 'down';
 
-export type VariableMathOp = 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
+// add, subtract, multiply, divide and modulus use `value`, or the value of
+// fromVariableId when it is set ("add Bonus to Score").
+export type VariableMathOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
 
 export interface Trigger {
   id: string;

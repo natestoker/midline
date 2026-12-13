@@ -28,7 +28,7 @@ const VARIABLE_ACTIONS = new Set(['setVariable', 'adjustVariable', 'resetVariabl
 
 const SOURCE_EVENTS = new Set([
   'onClick', 'onHover', 'onMouseLeave', 'onDoubleClick', 'onBlockEnters', 'onAnimationComplete',
-  'onMediaEnd', 'onLoseFocus', 'onRightClick', 'onDragOver', 'onDropOn', 'onIntersect', 'onIntersectEnd'
+  'onMediaEnd', 'onLoseFocus', 'onRightClick', 'onClickOutside', 'onDragOver', 'onDropOn', 'onIntersect', 'onIntersectEnd'
 ]);
 
 function walk(blocks: Block[]): Block[] {
@@ -143,6 +143,7 @@ function actionIssue(
   } else if (VARIABLE_ACTIONS.has(a.type)) {
     check('variable', (a as { variableId?: string }).variableId, have.variables, 'variable');
     if (a.type === 'mathVariable' && a.op === 'copy') check('variable', a.fromVariableId, have.variables, 'variable to copy from');
+    else if (a.type === 'mathVariable' && a.fromVariableId && a.op !== 'random' && a.op !== 'toggle') check('variable', a.fromVariableId, have.variables, 'variable to use');
   }
 }
 
