@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
@@ -52,6 +52,7 @@ const project = {
       { id: 't9', event: 'onClick', sourceBlockId: 'b-card2', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'multiply', value: 3 }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', value: 2.5 }] },
       { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
       { id: 't11', event: 'onClick', sourceBlockId: 'b-leaf', conditions: [], actions: [{ type: 'openUrl', url: 'https://example.com/plan.pdf' }] },
+      { id: 't14', event: 'onLoseFocus', sourceBlockId: 'b-name', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-shown', op: 'copy', fromVariableId: 'v-typed' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -73,6 +74,7 @@ const project = {
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
+        shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -84,6 +86,7 @@ const project = {
         { id: 'b-btn', type: 'button', name: 'Start', x: 340, y: 330, w: 140, h: 56, props: { label: 'START', variant: 'solid', fontSize: 19, fill: '#AAAAAA', textColor: '#222222', radius: 0, letterSpacing: 4, fontFamily: 'Arial Black', fontWeight: 900, decor: [{ x: 5, y: 5, w: 10, h: 90, fill: '#CC1133' }] },
           stateStyles: { hover: { fill: '#AAAAAA', borderColor: '#AAAAAA', textColor: '#FFFFFF', decor: [{ x: 5, y: 5, w: 90, h: 90, fill: '#CC1133', wipeIn: 'l', wipeOut: 'r', dur: 0.75 }] } } },
         { id: 'b-logo', type: 'image', name: 'Logo', x: 760, y: 420, w: 80, h: 40, props: { src: png, fit: 'fill', alt: 'Logo' } },
+        { id: 'b-name', type: 'textEntry', name: 'NameField', x: 760, y: 400, w: 160, h: 50, props: { placeholder: 'Name', fontSize: 18, multiline: false, variableId: 'v-typed' } },
         { id: 'b-amt', type: 'textEntry', name: 'AmountField', x: 760, y: 330, w: 160, h: 50, props: { placeholder: 'Amount', fontSize: 18, multiline: false, numeric: true, variableId: 'v-amt' } },
         { id: 'b-entry', type: 'textEntry', name: 'Idea', x: 500, y: 330, w: 240, h: 50, props: { placeholder: 'Type your idea here', fontSize: 19, multiline: true, fill: '#FFF8E0', textColor: '#333333', fontFamily: 'Arial', borderColor: 'transparent', inset: { top: 1, right: 10, bottom: 4, left: 4 } } }
       ]
@@ -204,6 +207,13 @@ check('the text field keeps its fill, no line, font, colour and margins', field.
   check('a numeric field is saved as Storyline numeric entry on its number variable', amt.includes('numeric="true"') && !!amtVar && amt.includes(`createVarG="${amtVar[1]}"`), amt.slice(0, 300));
   check('its variable starts blank', !!amtVar && /dataType="num" val=""/.test(amtVar[0]) && amtVar[0].includes('defaultEmptyIfZero="true"'), amtVar?.[0]);
   check('no warning about numeric entry', !/numeric entry/.test(report), report);
+  // A field's own "loses focus" trigger goes after its built-in one, and a
+  // variable copied from another is Storyline's useVar form, not JavaScript.
+  const typedG = /<var g="([^"]+)"[^>]*name="Typed"/.exec(st)?.[1];
+  const shownG = /<var g="([^"]+)"[^>]*name="Shown"/.exec(st)?.[1];
+  const field = /<textEntry [^>]*name="NameField"[\s\S]*?<\/textEntry>/.exec(xml)?.[0] ?? '';
+  check('the field\'s lose-focus trigger is saved after its built-in one', /<\/textEntryTrig><trig [^>]*><data enabled="true" event="OnLostFocus"/.test(field), field.slice(0, 200));
+  check('copying a variable is saved as Storyline\'s own assignment', !!typedG && !!shownG && field.includes(`varG="${shownG}" var1G="${typedG}" op="ass" varVal1="" useVar="true"`), field.slice(field.indexOf('</textEntryTrig>'), field.indexOf('</textEntryTrig>') + 900));
 }
 // Resources.
 const props = await text('story/playerProps.xml');
@@ -247,7 +257,12 @@ check('the test file now has multiply, equal and half frame', ['<multiply g=', '
 check('the test hide trigger now names a layer that is not in the file', withKey.includes('actSubType="me"') && withKey.includes('hideG="0f0f0f0f-'));
 check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
-zip.file(slideFile, withVector(withShapes));
+// A Storyline slider on the Count variable (it also carries a prstGeom),
+// with a "when the slider moves" trigger that sets AllDone.
+const storyVars = await zip.file('story/story.xml').async('string');
+const gOf = (name) => new RegExp(`<var g="([^"]+)"[^>]*name="${name}"`).exec(storyVars)?.[1];
+const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
+zip.file(slideFile, withSlider(withVector(withShapes)));
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -260,6 +275,17 @@ const s = back.slides[0];
 }
 const blocks = s.layers[0].blocks;
 const by = (name) => blocks.find((b) => b.name === name);
+{
+  const vn = (id) => back.variables.find((v) => v.id === id)?.name;
+  const sl = by('Slide me');
+  eq('a Storyline slider comes back as a slider on its variable, with its range', [sl?.type, vn(sl?.props.variableId), sl?.props.min, sl?.props.max], ['slider', 'Count', 2, 9]);
+  check('its "slider moves" trigger is a "Count changes" trigger', s.triggers.some((t) => t.event === 'onVariableChange' && t.watchVariableId === sl?.props.variableId && t.enabled !== false && t.actions.some((a) => a.type === 'setVariable' && vn(a.variableId) === 'AllDone')), JSON.stringify(s.triggers.filter((t) => t.event === 'onVariableChange')));
+  const f = by('NameField');
+  eq('the text field still writes Typed', vn(f?.props.variableId), 'Typed');
+  // Storyline triggers hold one action each, so the two come back as two.
+  const lf = s.triggers.filter((t) => t.sourceBlockId === f?.id);
+  eq('its lose-focus actions come back, and the built-in trigger makes none', lf.map((t) => t.event + ' ' + t.actions.map((a) => a.type === 'mathVariable' ? `copy ${vn(a.fromVariableId)} to ${vn(a.variableId)}` : `${a.type} ${vn(a.variableId)} ${a.value}`).join()), ['onLoseFocus copy Typed to Shown', 'onLoseFocus setVariable AllDone true']);
+}
 const near = (a, b, tol = 0.1) => Math.abs(a - b) <= tol;
 eq('the slide still resumes when revisited', s.revisit, 'resume');
 const popup = s.layers.find((l) => l.name === 'Popup');

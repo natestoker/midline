@@ -425,6 +425,7 @@ interface PickQuestion {
 
 interface Ctx {
   picks: Map<string, PickQuestion>;    // interaction g -> question
+  inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
   fileSlots: Map<string, string>;      // Jump to file name -> resource id waiting for the file
   zip: JSZip;
   warnings: string[];
@@ -1154,7 +1155,8 @@ async function importShapes(
     // Storyline shows typeName in its timeline and keeps an internal name
     // beside it; the one the author sees is the one to keep.
     const name = shape.getAttribute('typeName')?.trim() || shape.getAttribute('name') || undefined;
-    for (const t of kids(kid(shape, 'trigLst'), 'trig')) shapeTriggers.push({ owner: g, el: t });
+    // A text entry's built-in trigger (textEntryTrig) names the variable it writes.
+    for (const t of [...kids(kid(shape, 'trigLst'), 'trig'), ...kids(kid(shape, 'trigLst'), 'textEntryTrig')]) shapeTriggers.push({ owner: g, el: t });
 
     // A group is only a wrapper: its children are separate shapes in the same
     // list, already in slide coordinates.
@@ -1294,7 +1296,8 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
-    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector') {
+    // A slider or dial also carries a prstGeom; it is not a drawn shape.
+    } else if (tag !== 'slider' && tag !== 'dial' && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = paintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
@@ -1423,7 +1426,10 @@ async function importShapes(
     } else if (tag === 'textEntry') {
       // A standalone text entry field: it writes what the learner types into
       // the variable named by createVarG.
-      const v = ctx.varByG.get(shape.getAttribute('createVarG') ?? '');
+      // The variable its built-in trigger (textEntryTrig) sets is the one it
+      // writes; createVarG is the variable Storyline first made for it.
+      const own = kid(kid(kids(kid(shape, 'trigLst'), 'textEntryTrig')[0] ?? null, 'data'), 'other')?.getAttribute('varG') ?? '';
+      const v = ctx.varByG.get(own) ?? ctx.varByG.get(shape.getAttribute('createVarG') ?? '');
       // The field's own words ("Type your idea here") are its starting
       // prompt; Midline shows them as the placeholder.
       const text = parseText(kid(shape, 'text')?.textContent, theme, ctx.fonts);
@@ -1442,7 +1448,8 @@ async function importShapes(
           inset: insetOf(kid(shape, 'textMargin'))
         }
       } as Block);
-      if (!v && shape.getAttribute('createVarG')) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
+      ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
+      if (!v && (own || shape.getAttribute('createVarG'))) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
     } else if (tag === 'slider' || tag === 'dial') {
       // Sliders and dials come in as Midline's slider block (a dial is its
       // knob form), bound to the variable they write. Field names are from
@@ -1462,6 +1469,7 @@ async function importShapes(
           ...(v && v.type === 'number' ? { variableId: v.id } : {})
         }
       } as Block);
+      ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
       ctx.note(slideName, `"${name ?? tag}" came in as Midline's ${tag === 'dial' ? 'dial' : 'slider'}; its custom artwork was not kept`);
     } else if (tag === 'marker') {
@@ -1568,6 +1576,7 @@ function convertTrigger(
   const shapeEl = kid(data, 'shape');
   const enabled = data.getAttribute('enabled') !== 'false';
   const ownerBlocks = owner.kind === 'shape' ? ctx.blocksByG.get(owner.g) ?? [] : [];
+  const field = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'textEntry');
   const unsupported = (why: string): Action[] => {
     ctx.note(slideName, `trigger kept as JavaScript: ${why}`);
     return [{ type: 'executeJs', code: `// Imported from Storyline, not converted: ${describe(data)}\n// ${why}` }];
@@ -1607,6 +1616,15 @@ function convertTrigger(
       const v = ctx.varByG.get(other?.getAttribute('varG') ?? '');
       const op = other?.getAttribute('op') ?? 'ass';
       if (!v) actions = unsupported('it changes a built-in Storyline variable');
+      // "Set X to the value of variable Y": useVar with Y in var1G.
+      else if (op === 'ass' && other?.getAttribute('useVar') === 'true') {
+        const from = ctx.varByG.get(other.getAttribute('var1G') ?? '');
+        actions = from ? [{ type: 'mathVariable', variableId: v.id, op: 'copy', fromVariableId: from.id }] : unsupported(`it sets ${v.name} from a variable that was not found`);
+      }
+      // The field's built-in trigger (textEntryTrig, type internalEdit):
+      // "set this variable to what was typed". It names the variable the
+      // field writes, so the field is bound to it and no trigger is made.
+      else if (field && data.parentElement?.localName === 'textEntryTrig') { (field.props as { variableId?: string }).variableId = v.id; actions = []; }
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
       // Storyline writes Subtract as "minus" (seen in a client course); "sub" kept too.
       else if (v.type === 'number' && (op === 'add' || op === 'sub' || op === 'minus') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'add' ? 1 : -1) }];
@@ -1784,6 +1802,7 @@ function convertTrigger(
     }
     case 'OnMouseOver': case 'OnHover': case 'OnMouseHover': return perSource('onHover', ownerBlocks);
     case 'OnDoubleClick': return perSource('onDoubleClick', ownerBlocks);
+    case 'OnLostFocus': case 'OnLoseFocus': return perSource('onLoseFocus', ownerBlocks);
     case 'OnDrop': case 'OnDragOver': {
       // The owner is the dragged object; shape > dropLst names the targets.
       const ev = event === 'OnDrop' ? 'onDropOn' : 'onDragOver';
@@ -1820,6 +1839,14 @@ function convertTrigger(
       if (watch.length && state) return [one({ event: 'onStateAll', watchBlockIds: watch, watchState: state })];
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
+    }
+    case 'OnSliderMoves': {
+      // "When the slider moves": the slider writes its variable as it moves,
+      // so this is a "variable changes" trigger on that variable.
+      const slider = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'slider');
+      const vid = (slider?.props as { variableId?: string } | undefined)?.variableId;
+      if (!vid) { ctx.note(slideName, 'a "when the slider moves" trigger was switched off: its slider\'s variable was not found'); return [one({ event: 'onSlideLoad', enabled: false })]; }
+      return [one({ event: 'onVariableChange', watchVariableId: vid })];
     }
     case 'OnVarChange': case 'OnVariableChange': case 'OnVariableValueChange': {
       const v = ctx.varByG.get(other?.getAttribute('varChangeG') ?? other?.getAttribute('varG') ?? '');
@@ -1942,7 +1969,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);

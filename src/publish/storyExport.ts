@@ -1318,6 +1318,11 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       const nm = (x: Variable) => JSON.stringify(x.name.replace(/[^A-Za-z0-9_]/g, '_'));
       const cur = `p.GetVar(${nm(v)})`;
       const from = a.fromVariableId ? variable(a.fromVariableId) : undefined;
+      // "Set X to the value of variable Y": Storyline's own form (useVar with
+      // Y in var1G), as in a client course. Only when both have a g here.
+      if (a.op === 'copy' && from && ctx.varG.get(from.id) && from.type === v.type) {
+        return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" var1G="${ctx.varG.get(from.id)}" op="ass" varVal1="" useVar="true" dblVal="0" boolVal="True"` };
+      }
       const by = Number(a.value ?? 0);
       const expr = a.op === 'multiply' ? `${cur} * ${by}`
         : a.op === 'divide' ? (by ? `${cur} / ${by}` : '')
@@ -1444,6 +1449,8 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       switch (t.event) {
         case 'onClick': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnClick' })); break;
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
+        // "When the control loses focus": Storyline's own event for text entry fields.
+        case 'onLoseFocus': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnLostFocus' })); break;
         case 'onDragOver':
           // Storyline rejects event="OnDragOver" (with the target in dropLst
           // or hoverLst, Nathan's ladder of 2026-12-10), and no real file
@@ -1807,7 +1814,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
 
 // A text-entry field. Storyline gives it a built-in trigger that copies what
 // is typed into a text variable when the field loses focus.
-function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; numeric?: boolean; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
+function entryFieldXml(ctx: Ctx, o: { trigs?: string; g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; numeric?: boolean; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
   return TEXT_ENTRY_FIELD
     .replace(/ verG="[0-9a-f-]{36}"/g, () => ` verG="${guid()}"`)
     .replace(/<(tmProps|txtTmCtx|textEntryTrig) g="[0-9a-f-]{36}"/g, (_m, tag) => `<${tag} g="${guid()}"`)
@@ -1821,7 +1828,9 @@ function entryFieldXml(ctx: Ctx, o: { g: string; varG: string; name: string; z: 
     .replace(/@@PAD@@/g, String(Math.round(o.padX))).replace(/@@PADY@@/g, String(Math.round(o.padY))).replace('@@BR@@', n(o.w - (o.padR ?? o.padX))).replace('@@BB@@', n(o.h - (o.padB ?? o.padY)))
     .replace('multi="false"', `multi="${o.multi && !o.numeric ? 'true' : 'false'}"`)
     .replace('numeric="false"', `numeric="${o.numeric ? 'true' : 'false'}"`)
-    .replace(/txtTmCtx ([^>]*)dur="\d+"/, `txtTmCtx $1dur="${o.totalMs}"`);
+    .replace(/txtTmCtx ([^>]*)dur="\d+"/, `txtTmCtx $1dur="${o.totalMs}"`)
+    // The field's own triggers go after its built-in one.
+    .replace('</textEntryTrig></trigLst>', `</textEntryTrig>${o.trigs ?? ''}</trigLst>`);
 }
 
 // A checklist: a title and a row per item. Each row's Selected state is the
@@ -2241,7 +2250,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       // An imported field keeps its own colours, font and margins.
       const noLine = tp.borderColor === 'transparent';
       out += entryFieldXml(ctx, {
-        g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
+        trigs: blockTrigs.get(b.id) ?? '', g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
         padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, numeric: !!tp0.numeric, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
         ...(tp.fill ? { fill: tp.fill === 'transparent' ? null : hex6(tp.fill, 'FFFFFF') } : {}),
         ...(tp.borderColor ? { line: noLine ? null : hex6(tp.borderColor, 'A9B5AC') } : {}),
