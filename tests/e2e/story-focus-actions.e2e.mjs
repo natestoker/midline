@@ -54,5 +54,8 @@ await ed.waitForSelector('.story-report', { timeout: 60000 }); await ed.locator(
 const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const s = p.slides[0]; const all = s.layers.flatMap((l) => l.blocks); const nm = (id) => all.find((b) => b.id === id)?.name; return s.triggers.filter((t) => t.event === 'onClick').map((t) => [nm(t.sourceBlockId), t.actions.map((a) => a.type + (a.blockId ? ':' + nm(a.blockId) : '') + (a.state ? ':' + a.state : '') + (a.score != null ? ':' + a.score : '')).join(',')]).sort(); });
 const backWatch = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].triggers.filter((t) => t.event === 'onStateAll').map((t) => t.watchMode ?? 'all').sort());
 eq('"any" and "none" come back too', backWatch, ['any', 'none']);
-eq('the actions come back', back, [['Close it', 'closeLightbox'], ['Focus it', 'setFocus:Target'], ['Reset it', 'resetBlock:Gated,resetBlock:Target'], ['Score it', 'setScore:85']]);
+// Storyline has no reset action: a reset is saved as a change of state to
+// the object's starting state, one Storyline trigger per object, and comes
+// back as those changes of state (the same thing when played).
+eq('the actions come back', back, [['Close it', 'closeLightbox'], ['Focus it', 'setFocus:Target'], ['Reset it', 'setState:Gated:disabled'], ['Reset it', 'setState:Target:normal'], ['Score it', 'setScore:85']]);
 await browser.close(); finish();

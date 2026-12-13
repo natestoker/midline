@@ -104,6 +104,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
 
   const onStory = async (file: File) => {
     try {
+      // A report still showing (from a save, or the last open) is about
+      // another file: close it now, so the next report is this file's.
+      useUiStore.getState().setStoryImportReport(null);
       useUiStore.getState().setToast({ message: `Opening ${file.name}…` });
       const { project: imported, warnings } = await importStory(file, file.name);
       setProject(imported);

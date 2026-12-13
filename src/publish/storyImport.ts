@@ -1797,6 +1797,13 @@ function convertTrigger(
 ): Trigger[] {
   const data = kid(trig, 'data');
   if (!data) return [];
+  // Storyline's own placeholder ("fakeTrigger", type="internal": an OnStart
+  // jump to the next slide on result slides and others, 11 in the sample
+  // files) is not an author's trigger and does not fire in Storyline. Taken
+  // as a real one it made the slide skip itself in Midline's player.
+  // ("internalEdit" triggers, such as a text entry setting its variable, are
+  // real and are kept.)
+  if (trig.getAttribute('type') === 'internal') return [];
   const event = data.getAttribute('event') ?? '';
   const action = data.getAttribute('action') ?? '';
   const sub = data.getAttribute('actSubType') ?? '';
