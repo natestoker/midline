@@ -15,6 +15,7 @@ import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
 import { resolveThemeRefs } from '../shared/theme';
+import { hasPosition } from '../blocks/model3d/shared';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
 // Errors block publishing (the course would be broken); warnings do not.
@@ -270,6 +271,27 @@ export function runChecks(authored: Project, target: string): Check[] {
       title: `${noDesc.length} 3D model${noDesc.length === 1 ? '' : 's'} without a description`,
       detail: noDesc.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + '. Say what the model shows, for screen reader users.',
       fix: { label: 'Add a description', slideId: noDesc[0].slide.id, blockId: noDesc[0].block.id }
+    });
+  }
+
+  // 2a2. 3D hotspots with no place on the model (an AI step that left the
+  // position out). They are not shown, so learners can never open them.
+  const unplaced: { slide: Slide; block: Block; n: number }[] = [];
+  for (const s of project.slides) {
+    for (const b of slideBlocks(s)) {
+      if (b.type !== 'model3d') continue;
+      const hs = (b.props as { hotspots?: { position?: unknown }[] }).hotspots ?? [];
+      const n = hs.filter((h) => !hasPosition(h)).length;
+      if (n) unplaced.push({ slide: s, block: b, n });
+    }
+  }
+  if (unplaced.length) {
+    const n = unplaced.reduce((t, x) => t + x.n, 0);
+    out.push({
+      sev: 'warn',
+      title: `${n} 3D hotspot${n === 1 ? ' has' : 's have'} no place on the model`,
+      detail: unplaced.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + '. They are not shown, so learners cannot open them. Delete them and add them again on the model, or ask the AI assistant to put them on their parts.',
+      fix: { label: 'Go to the model', slideId: unplaced[0].slide.id, blockId: unplaced[0].block.id }
     });
   }
 

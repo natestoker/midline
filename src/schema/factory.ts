@@ -287,7 +287,7 @@ export function defaultProps(type: BlockType): BlockProps {
       return {
         src: '', alt: '', lighting: 'studio',
         startView: { yaw: 30, pitch: 15, zoom: 1 }, views: [],
-        allowOrbit: true, allowZoom: true, autoRotate: false,
+        allowOrbit: true, allowZoom: true, allowPan: true, autoRotate: false,
         animationAutoplay: true, animationLoop: true, showControls: true,
         hotspots: []
       };

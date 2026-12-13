@@ -4,7 +4,7 @@ import type { Model3dProps } from '../../schema/types';
 import { uid } from '../../schema/factory';
 import { getEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
 import { useUiStore } from '../../state/uiStore';
-import { lookOf } from './shared';
+import { hasPosition, lookOf } from './shared';
 import { deleteHotspot } from './edit';
 import { cameraAt } from './cameraTrack';
 import { pinClass, pinVars } from './pinLook';
@@ -60,7 +60,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
     const engine = getEngine();
     const host = hostRef.current;
     if (!engine || !host) return;
-    const v = engine.createViewer(host, lookOf(props), { startView: shownRef.current, allowOrbit: true, allowZoom: true, hotspotLayer: layerRef.current ?? undefined });
+    const v = engine.createViewer(host, lookOf(props), { startView: shownRef.current, allowOrbit: true, allowZoom: true, allowPan: true, hotspotLayer: layerRef.current ?? undefined });
     liveRef.current = v;
     let alive = true;
     v.load()
@@ -80,7 +80,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
   useEffect(() => {
     const engine = getEngine();
     if (!snapKey || !props.src || !engine?.snapToSurface) return;
-    const todo = props.hotspots.filter((h) => h.snap);
+    const todo = props.hotspots.filter((h) => h.snap && hasPosition(h));
     let live = true;
     engine.snapToSurface(lookOf(props), todo.map((h) => h.position)).then((pts) => {
       if (!live) return;
@@ -94,7 +94,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
         for (const v of p.views) {
           if (!v.aim) continue;
           const h = p.hotspots.find((x) => x.id === v.aim);
-          if (h) v.target = [...h.position];
+          if (h && hasPosition(h)) v.target = [...h.position];
           delete v.aim;
         }
       });
@@ -301,6 +301,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
           ref={hostRef}
           className={`m3d-live-host ${liveReady ? 'ready' : ''} ${placing ? '' : 'turning'}`}
           onWheel={(e) => e.stopPropagation()}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
           data-testid="m3d-place-live"
           onPointerDown={onLiveDown}
           onPointerUp={onLiveUp}
@@ -310,7 +311,7 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
       )}
       {canLive && (
         <div ref={layerRef} className="m3d-hotspots" aria-hidden="true">
-          {liveReady && props.hotspots.map((h, i) => (
+          {liveReady && props.hotspots.map((h, i) => hasPosition(h) && (
             <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin ${pinClass(props.pinStyle)} ${pickedId === h.id ? 'picked' : ''}`} title={h.title}><PinFace look={props.pinStyle} index={i} title={h.title} /></span>
           ))}
         </div>

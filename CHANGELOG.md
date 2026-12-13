@@ -4497,6 +4497,27 @@ Save as Storyline: camera moves on a 3D model on a layer are kept.
 - Before, a camera move on a 3D model placed on a layer was dropped, and the report said so. Each move now becomes a trigger on the layer, set to its time on the layer's own timeline. That's a plain time with no cue point, so it runs counted from when the layer shows. A move at 0 s runs when the layer starts. The layer's timeline is stretched to cover the last move, and a "timeline starts" trigger on the layer puts the camera back first, so reopening the layer starts over.
 - Checked in Storyline 360: the file opens and publishes. In the published data, the layer runs move:2000:Top at 6000 ms and its timeline is 8.5 s long. In the player, a button that opens the layer starts it: the model holds still, then turns to Top from about 6 s to 8 s.
 
+
+# 0.2.143-alpha
+
+AI assistant and 3D models: a hotspot with no place no longer stops the model from showing.
+
+- Nathan asked the assistant to "readd hotspots and definitions". It wrote 15 hotspots with no position, and the model said "Could not read this model: a position is not iterable".
+- The assistant now has to give every hotspot it writes a place: part: "<part name>" or position [x, y, z]. A hotspot it rewrites without a position keeps the place it had, and a position written as {x, y, z} is taken too. A new hotspot with neither is refused with what to give, and nothing changes.
+- A project saved with such hotspots opens and shows its model in the editor, the player and a Storyline web object. Those hotspots are left out until they have a place, and don't hold back the "every hotspot opened" variable.
+- The Issues list warns about hotspots with no place, the inspector marks them "not on the model", and get_slide tells the assistant which ones need a part or a position. put_hotspots_on_model says so too instead of failing on them.
+
+3D models: learners can see which hotspots they've opened.
+
+- An opened pin gets a small check, and a screen reader hears "viewed" in its name. A count on the model reads "2 of 5 viewed", then "All 5 viewed".
+- Pin look has a new setting, Opened hotspots: check and count (the default), only the check, only the count, or only the pin color as before.
+- The same marks show in a Storyline web object.
+
+3D models: learners can move the model side to side.
+
+- Right-drag or Shift-drag slides the model side to side and up and down. So do two fingers on a touch screen, and Ctrl and the arrow keys. It doesn't turn or zoom. Home puts it back.
+- "Learner can move it side to side" is on for new models and off for models you already have. Authors can always slide the model in the editor, and a view saved after sliding keeps where it was looking.
+
 # 0.2.144-alpha
 
 Characters: hands, bare skin and shoes take their own colors.

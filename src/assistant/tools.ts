@@ -469,6 +469,7 @@ function applyProps(block: Block, props: unknown): void {
   // 3D hotspots: the assistant cannot see the model, so its positions are
   // guesses. Mark new or moved ones for the editor to put on the surface.
   const before = block.type === 'model3d' ? new Map(((target.hotspots as Model3dHotspot[] | undefined) ?? []).map((h) => [h.id, JSON.stringify(h.position)])) : null;
+  const placedBefore = new Map(block.type === 'model3d' ? ((target.hotspots as Model3dHotspot[] | undefined) ?? []).filter((h) => isObject(h) && asVec3(h.position)).map((h) => [h.id, asVec3(h.position)!]) : []);
   const viewsBefore = new Set(block.type === 'model3d' ? ((target.views as Model3dNamedView[] | undefined) ?? []).map((v) => JSON.stringify(v)) : []);
   for (const [key, value] of Object.entries(props)) {
     if (block.type === 'group' && key === 'blocks') fail('Change the blocks inside a group one at a time, by their own ids.');
@@ -481,11 +482,19 @@ function applyProps(block: Block, props: unknown): void {
   // A hotspot can name a part of the model instead of (or as well as) giving
   // a position: the editor puts it on that part. Until then it sits at the
   // centre, so views can face it in the same call.
-  if (block.type === 'model3d' && Array.isArray(target.hotspots)) {
+  if (block.type === 'model3d' && Array.isArray(target.hotspots) && 'hotspots' in props) {
     for (const h of target.hotspots as (Model3dHotspot & { part?: unknown })[]) {
-      if (!isObject(h)) continue;
+      if (!isObject(h)) fail('Each hotspot must be an object like {id, title, body, part or position}.');
       if (h.part !== undefined && typeof h.part !== 'string') fail(`Hotspot ${String(h.id)}: part must be the name of a part of the model.`);
-      if (typeof h.part === 'string' && !Array.isArray(h.position)) h.position = [0, 0, 0];
+      // Every hotspot needs a place: a position of three numbers ({x, y, z}
+      // is taken too), its old place when it had one, or the centre until the
+      // editor puts it on its part. A hotspot with none stopped the model
+      // from showing ("position is not iterable").
+      const pos = asVec3(h.position);
+      if (pos) h.position = pos;
+      else if (typeof h.part === 'string') h.position = [0, 0, 0];
+      else if (h.position === undefined && placedBefore.has(h.id)) h.position = [...placedBefore.get(h.id)!];
+      else fail(`Hotspot ${String(h.id)}${h.title ? ` ("${h.title}")` : ''} needs a place on the model: give it part: "<part name>" (from the model's named parts in get_slide) or position: [x, y, z] (three numbers; the model fits a ball of radius 1). Nothing was changed.`);
     }
   }
   // A view can face a hotspot instead of giving yaw and pitch: it looks at
@@ -520,6 +529,14 @@ function applyProps(block: Block, props: unknown): void {
       if (typeof h.part === 'string' || before.get(h.id) !== JSON.stringify(h.position)) h.snap = true;
     }
   }
+}
+
+// Three finite numbers, from [x, y, z] or {x, y, z}; else null.
+function asVec3(v: unknown): [number, number, number] | null {
+  const arr = Array.isArray(v) ? v : isObject(v) ? [v.x, v.y, v.z] : null;
+  if (!arr || arr.length !== 3) return null;
+  const n = arr.map((x) => (typeof x === 'string' && x.trim() !== '' ? Number(x) : x));
+  return n.every((x) => typeof x === 'number' && Number.isFinite(x)) ? (n as [number, number, number]) : null;
 }
 
 function checkValue(type: Variable['type'], v: unknown, what: string): VariableValue {
@@ -809,6 +826,10 @@ const RUN: Record<string, Run> = {
     const unknown = ids?.filter((id) => !p.hotspots.some((h) => h.id === id)) ?? [];
     if (unknown.length) fail(`${label(block)} has no hotspot ${unknown.join(', ')}. Its hotspots are: ${p.hotspots.map((h) => `${h.id} (${h.title})`).join(', ')}. ${howToAdd}`);
     const picked = p.hotspots.filter((h) => !ids || ids.includes(h.id));
+    // One with no place at all cannot go to "the nearest point": it needs a
+    // part or a position first.
+    const lost = picked.filter((h) => !asVec3(h.position) && typeof h.part !== 'string');
+    if (lost.length) fail(`${lost.length === 1 ? 'This hotspot has' : 'These hotspots have'} no place on ${label(block)} yet: ${lost.map((h) => `${h.id} (${h.title})`).join(', ')}. Give each one part: "<part name>" or position: [x, y, z] with update_block, for example {block_id: "${block.id}", props: {hotspots: [...all the hotspots, each {id, title, body, part}]}}. Then call this again if any still float.`);
     for (const h of picked) h.snap = true;
     return {
       result: `Marked ${picked.length} hotspot${picked.length === 1 ? '' : 's'} to go on the surface of ${label(block)}.`,

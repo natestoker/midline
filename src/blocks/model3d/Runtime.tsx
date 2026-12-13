@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Model3dView } from '../../schema/types';
 import { useFocusTrap } from '../../shared/useFocusTrap';
@@ -6,9 +6,9 @@ import type { RuntimeRendererProps } from '../blockApi';
 import type { Model3dProps } from '../../schema/types';
 import { model3dDoneVariableName } from '../../schema/factory';
 import { ensureEngine, webglAvailable, type EngineViewer } from '../../three/engineApi';
-import { liveModels, lookOf, prefersReducedMotion, type ModelController } from './shared';
+import { liveModels, lookOf, placedHotspots, prefersReducedMotion, type ModelController } from './shared';
 import { CameraFollower } from './cameraTrack';
-import { pinClass, pinVars, placeBeside } from './pinLook';
+import { pinClass, pinVars, placeBeside, viewedMarks, viewedText } from './pinLook';
 import { ViewCube } from './ViewCube';
 import { PinFace } from './PinFace';
 
@@ -23,7 +23,10 @@ import { PinFace } from './PinFace';
 // that moves the camera moves the one the learner is looking at), and hands
 // its view back when it closes.
 export function Model3dRuntime({ block, runtime }: RuntimeRendererProps) {
-  const props = block.props as Model3dProps;
+  const raw = block.props as Model3dProps;
+  // Only hotspots with a place on the model: one without can't be shown or
+  // opened, so it must not hold back the "all opened" variable either.
+  const props = useMemo(() => ({ ...raw, hotspots: placedHotspots(raw) }), [raw]);
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   const [large, setLarge] = useState<Model3dView | null>(null);
   const inlineRef = useRef<EngineViewer | null>(null);
@@ -74,7 +77,8 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
   onExpand?: () => void;   // the small view: show the button that opens the large one
   onClose?: () => void;    // the large view: show its close button
 }) {
-  const props = block.props as Model3dProps;
+  const raw = block.props as Model3dProps;
+  const props = useMemo(() => ({ ...raw, hotspots: placedHotspots(raw) }), [raw]);
   const isLarge = Boolean(onClose);
   const hostRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -103,6 +107,7 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
         startView,
         allowOrbit: props.allowOrbit,
         allowZoom: props.allowZoom,
+        allowPan: props.allowPan ?? false,
         hotspotLayer: layerRef.current ?? undefined
       });
       viewer = v;
@@ -225,11 +230,13 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
     if (!v || e.target !== e.currentTarget) return;
     const step = e.shiftKey ? 45 : 15;
     let handled = true;
+    // Ctrl (or Cmd) and an arrow slides the model, when the author allows it.
+    const panKey = (e.ctrlKey || e.metaKey) && props.allowPan;
     switch (e.key) {
-      case 'ArrowLeft': v.nudge(-step, 0); break;
-      case 'ArrowRight': v.nudge(step, 0); break;
-      case 'ArrowUp': v.nudge(0, step); break;
-      case 'ArrowDown': v.nudge(0, -step); break;
+      case 'ArrowLeft': if (panKey) v.pan?.(-0.1, 0); else v.nudge(-step, 0); break;
+      case 'ArrowRight': if (panKey) v.pan?.(0.1, 0); else v.nudge(step, 0); break;
+      case 'ArrowUp': if (panKey) v.pan?.(0, 0.1); else v.nudge(0, step); break;
+      case 'ArrowDown': if (panKey) v.pan?.(0, -0.1); else v.nudge(0, -step); break;
       case '+': case '=': v.nudge(0, 0, 0.85); break;
       case '-': case '_': v.nudge(0, 0, 1 / 0.85); break;
       case 'Home': v.resetModel(); v.goToView(props.startView, !reduced); break;
@@ -253,7 +260,9 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
 
   if (!props.src) return null;
   const current = props.hotspots.find((h) => h.id === openId);
-  const keys = [props.allowOrbit && 'arrow keys turn it', props.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
+  const marks = viewedMarks(props.pinStyle);
+  const seenCount = props.hotspots.filter((h) => seen[h.id]).length;
+  const keys = [props.allowOrbit && 'arrow keys turn it', props.allowPan && 'Ctrl and arrow keys move it', props.allowZoom && 'plus and minus zoom', 'Home resets the view'].filter(Boolean).join(', ');
   const hasMotion = props.autoRotate || hasClips;
 
   return (
@@ -273,6 +282,8 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
         aria-roledescription="3D model"
         aria-label={`${props.alt || '3D model'}. ${keys.charAt(0).toUpperCase() + keys.slice(1)}.`}
         onKeyDown={onKey}
+        // Right-drag slides the model: not a right-click on the slide.
+        onContextMenu={props.allowPan ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined}
       />
       <div ref={layerRef} className="m3d-hotspots">
         {status === 'ready' && props.hotspots.map((h, i) => (
@@ -282,10 +293,13 @@ function ModelView({ block, runtime, seen, onSeen, viewerOut, startView, onExpan
             className={`m3d-pin live ${pinClass(props.pinStyle)} ${openId === h.id ? 'open' : ''} ${seen[h.id] ? 'seen' : ''}`}
             onClick={() => open(h.id)}
             aria-expanded={h.popup !== false ? openId === h.id : undefined}
-            aria-label={`Hotspot ${i + 1}: ${h.title}`}
+            aria-label={`Hotspot ${i + 1}: ${h.title}${seen[h.id] ? ', viewed' : ''}`}
           ><PinFace look={props.pinStyle} index={i} title={h.title} /></button>
         ))}
       </div>
+      {status === 'ready' && marks.count && props.hotspots.length > 0 && (
+        <div className={`m3d-progress ${seenCount >= props.hotspots.length ? 'done' : ''}`} role="status">{viewedText(seenCount, props.hotspots.length)}</div>
+      )}
       {current && (
         <div ref={popupRef} className={`m3d-popup ${beside ? 'beside' : ''}`} role="dialog" aria-label={current.title}>
           <div className="m3d-popup-head">
