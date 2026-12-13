@@ -4607,3 +4607,16 @@ Characters: save a character to your library and use it again on any slide, in a
 
 - **Text tests now work in Storyline.** Conditions such as "contains", "doesn't contain", "starts with", "ends with", "is empty" and "is not empty" have no saved form in Storyline that we could find (18 likely names all made Storyline call the file corrupt), so Save as Storyline used to leave those triggers out. Now each test gets a true/false MidlineTest variable, set by an Execute JavaScript trigger placed just before on the same event, and the trigger checks that variable. Case is ignored, as in Midline's player. The save report says so; like any script trigger, it runs in the published course, not in Storyline's preview.
 - Checked in Storyline's published player: all six tests gave the right result, including "ends with" with different case and "is empty" on a blank variable.
+
+# 0.2.158-alpha
+
+Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's cmi5 conformance suite. Both found real problems, fixed here.
+
+- **cmi5: conformant in ADL's test suite.** A Midline cmi5 package of the demo course was imported, launched, played and finished in ADL's CATAPULT Content Test Suite, with a real LRS behind it. It was rated "conformant". On the way, the suite found three places where Midline broke the cmi5 spec:
+  - **Learner preferences** (requirement 11.0.0.0-3). The course must read the learner's `cmi5LearnerPreferences` document when it starts, and Midline never did, so the suite rejected every statement. It now reads it before its first statement, keeps the language and audio preferences, and carries on if there is none.
+  - **Statement ids** (9.1.0.0-1). Every statement now gets its own UUID, as cmi5 requires.
+  - **Nothing after Terminated** (8.1.2.0-2). Closing the window after Exit course saved resume data to the LRS with a token that had already ended. That copy now stays in the browser.
+- **Screen readers: clickable objects say what they show.** A button reading "Start the course" was announced by its object name, "Start button button". Buttons and clickable text are now named by their visible words (WCAG 2.5.3, label in name). Hotspots and pictures keep their object names.
+- **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
+- **Pick-one questions are one Tab stop.** The answers are a radio group: Tab reaches the selected answer (or the first), the arrow keys move and select, and the next Tab goes to Submit. Pick-many questions keep one Tab stop per checkbox, as they should.
+- **Closing the welcome dialog** on first run now puts focus on the open ribbon tab. Before, nothing had focus, and a screen reader was left on the page body.

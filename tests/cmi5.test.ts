@@ -16,9 +16,9 @@ const launchQuery = '?' + new URLSearchParams({
   registration: 'reg-1', activityId: AU
 });
 
-interface Lms { statements: any[]; fetchCalls: number; states: Record<string, string> }
-function setup(launchData: any): Lms {
-  const lms: Lms = { statements: [], fetchCalls: 0, states: {} };
+interface Lms { statements: any[]; fetchCalls: number; states: Record<string, string>; calls: string[]; prefs?: any }
+function setup(launchData: any, prefs?: any): Lms {
+  const lms: Lms = { statements: [], fetchCalls: 0, states: {}, calls: [], prefs };
   (globalThis as any).window = { location: { search: launchQuery, assign() {} } };
   (globalThis as any).localStorage = mem();
   (globalThis as any).sessionStorage = mem();
@@ -26,6 +26,12 @@ function setup(launchData: any): Lms {
     const json = (o: any, status = 200) => ({ ok: status < 300, status, json: async () => o, text: async () => JSON.stringify(o) });
     if (url === 'https://lms.test/fetch/abc') { lms.fetchCalls++; return json({ 'auth-token': 'TOKEN' }); }
     if (init.headers?.Authorization !== 'Basic TOKEN') return json({}, 401);
+    lms.calls.push(new URL(url).pathname.replace('/xapi/', ''));
+    if (url.startsWith('https://lrs.test/xapi/agents/profile')) {
+      const q = new URL(url).searchParams;
+      if (q.get('profileId') !== 'cmi5LearnerPreferences' || JSON.parse(q.get('agent')!).account.name !== 'learner-1') return json({}, 400);
+      return lms.prefs ? json(lms.prefs) : json({}, 404);
+    }
     if (url.startsWith('https://lrs.test/xapi/activities/state')) {
       const id = new URL(url).searchParams.get('stateId')!;
       if (id === 'LMS.LaunchData') return json(launchData);
@@ -59,6 +65,9 @@ const cats = (s: any) => (s.context.contextActivities?.category ?? []).map((c: a
   await a.flush();
   eq('order: initialized first, terminated last, nothing after', verbs(lms), ['initialized', 'experienced', 'answered', 'passed', 'completed', 'terminated']);
   eq('auth token fetched once', lms.fetchCalls, 1);
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  eq('every statement has its own UUID id (cmi5 9.1.0.0-1)', lms.statements.every((x) => UUID.test(x.id)) && new Set(lms.statements.map((x) => x.id)).size === lms.statements.length, true);
+  eq('learner preferences are read before the first statement (cmi5 11.0.0.0-3)', lms.calls.indexOf('agents/profile') >= 0 && lms.calls.indexOf('agents/profile') < lms.calls.indexOf('statements'), true);
   const [init, exp, ans, passed, completed, term] = lms.statements;
   eq('object is the AU', [init.object.id, passed.object.id, term.object.id], [AU, AU, AU]);
   eq('registration on every statement', lms.statements.every((s) => s.context.registration === 'reg-1'), true);
@@ -115,12 +124,28 @@ const cats = (s: any) => (s.context.contextActivities?.category ?? []).map((c: a
   b.initialize('Safety');
   eq('resume read back', ((await b.loadResume()) as any)?.si, 3);
   eq('refresh reuses the token', lms.fetchCalls, 1);
+  // After terminated the token is spent: a later save stays local.
+  b.terminate();
+  await b.flush();
+  const callsBefore = lms.calls.length;
+  b.saveResume({ v: 2, si: 4, n: [5, 0], vw: '11111' });
+  await new Promise((r) => setTimeout(r, 0));
+  eq('no LRS call after terminated (cmi5 8.1.2.0-2)', lms.calls.slice(callsBefore), []);
 
   // No launch params: nothing sent, no crash.
   (globalThis as any).window = { location: { search: '' } };
   const c = new Cmi5Adapter();
   eq('no launch, no resume', c.initialize('x'), null);
   c.handle({ type: 'completed' }); c.terminate();
+
+  // Learner preferences document, when the LMS has one.
+  const lp = setup({ contextTemplate: template, launchMode: 'Normal' }, { languagePreference: 'fr-CA,en-US', audioPreference: 'off' });
+  const ap = new Cmi5Adapter();
+  ap.initialize('Prefs');
+  ap.terminate();
+  await ap.flush();
+  eq('learner preferences are kept', ap.learnerPreferences, { languagePreference: 'fr-CA,en-US', audioPreference: 'off' });
+  eq('with preferences, statements still go out', lp.statements.map((x) => x.verb.display['en-US']), ['initialized', 'terminated']);
 
   // Package file.
   const xml = cmi5Xml('Fire & Safety', 'https://x/course/fire', { needsPass: true, masteryScore: 80 });

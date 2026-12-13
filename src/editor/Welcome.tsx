@@ -44,7 +44,9 @@ export function Welcome() {
     setOpen(false);
   };
   const ref = useRef<HTMLDivElement>(null);
-  useFocusTrap(ref);
+  // Shown on first load, when nothing had focus: on close, focus goes to the
+  // open ribbon tab, the top of the editor.
+  useFocusTrap(ref, true, () => document.querySelector<HTMLElement>('.ribbon-tab.active') ?? document.querySelector<HTMLElement>('.ribbon-tab'));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);

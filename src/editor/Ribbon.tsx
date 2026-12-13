@@ -93,6 +93,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
           <button
             key={tab.id}
             className={`ribbon-tab ${tab.contextual ? 'contextual ' : ''}${activeTab === tab.id ? 'active' : ''}`}
+            aria-pressed={activeTab === tab.id}
             onClick={() => {
               setTab(tab.id);
               if (collapsed) toggleCollapsed();

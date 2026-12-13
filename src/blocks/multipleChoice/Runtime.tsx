@@ -141,11 +141,30 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
     );
   }
 
+  // The one choice a pick-one question puts in the Tab order.
+  const tabId = shown.find((c) => selected.includes(c.id))?.id ?? shown[0]?.id;
+
   return (
     <div className="mc-block live" role="group" aria-labelledby={qid} onClick={(e) => e.stopPropagation()}>
       <p className="mc-question" id={qid}>{props.question}</p>
       {props.allowMultiple && <p className="mc-hint">Choose all that apply.</p>}
-      <div className="mc-choices">
+      <div
+        className="mc-choices"
+        role={props.allowMultiple ? undefined : 'radiogroup'}
+        aria-labelledby={props.allowMultiple ? undefined : qid}
+        onKeyDown={props.allowMultiple ? undefined : (e) => {
+          // One Tab stop for a pick-one question; the arrow keys move and
+          // select, as in any radio group.
+          const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+          if (!step || result !== null || locked || !shown.length) return;
+          e.preventDefault();
+          const at = shown.findIndex((c) => c.id === selected[0]);
+          const from = at >= 0 ? at : shown.findIndex((c) => (e.target as HTMLElement).dataset.choiceId === c.id);
+          const next = shown[((from < 0 ? (step > 0 ? -1 : 0) : from) + step + shown.length) % shown.length];
+          toggle(next.id);
+          (e.currentTarget.querySelector(`[data-choice-id="${next.id}"]`) as HTMLElement | null)?.focus();
+        }}
+      >
         {shown.map((c, i) => {
           const isSelected = selected.includes(c.id);
           // After Submit each choice shows how it was marked, with an icon and
@@ -159,6 +178,8 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
               className={`mc-choice live ${isSelected ? 'selected' : ''}${isRight ? ' right' : ''}${isWrongPick ? ' wrong' : ''}`}
               role={props.allowMultiple ? 'checkbox' : 'radio'}
               aria-checked={isSelected}
+              data-choice-id={c.id}
+              tabIndex={props.allowMultiple ? undefined : c.id === tabId ? 0 : -1}
               onClick={() => toggle(c.id)}
               disabled={result !== null || locked}
             >
