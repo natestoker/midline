@@ -448,7 +448,7 @@ function animOf(group: Element | undefined): AnimSpec | undefined {
   switch (fx.localName) {
     case 'fade': return { type: 'fade', ...base };
     case 'fly': return { type: 'slide', ...base, direction: SIDE[fx.getAttribute('dir') ?? 'b'] ?? 'up' };
-    case 'float': return { type: 'rise', ...base, direction: fx.getAttribute('dir') === 'desc' ? 'down' : 'up' };
+    case 'float': return { type: 'rise', ...base, direction: fx.getAttribute('dir') === 'des' || fx.getAttribute('dir') === 'desc' ? 'down' : 'up' };
     case 'wipe': return { type: 'wipe', ...base, direction: SIDE[fx.getAttribute('wd') ?? 'l'] ?? 'right' };
     case 'growShrink': case 'grow': return { type: 'grow', ...base };
     case 'zoom': return { type: 'zoom', ...base };

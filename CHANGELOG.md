@@ -4586,3 +4586,9 @@ Characters: save a character to your library and use it again on any slide, in a
 - **Saving motion-path easing no longer breaks the Storyline file.** Save as Storyline wrote easing names Storyline doesn't use (quart, quint, bounce, back, elastic, expo). Storyline calls the whole file corrupt for quart, back, elastic and expo, so a course with a path set to back or elastic easing, both in the easing menu, couldn't be opened. Midline now writes Storyline's own codes (quar, quin, bnce, sine, circ). Each was opened in a real Storyline and plays as the right curve in its published player. Back and elastic, which Storyline paths don't have, are saved as cubic, expo as quintic, and the save report names each one.
 - **Opening Storyline files keeps quartic, quintic and bounce easing.** Storyline's short codes (quar, quin, bnce) weren't recognised, so those paths came in as cubic.
 - Checked: a cubic ease-in-out path in Storyline's published player follows Midline's curve to within 0.2% of its length.
+
+# 0.2.154-alpha
+
+- **A downward Float exit or entrance no longer breaks the Storyline file.** Save as Storyline wrote the direction as "desc", but Storyline's own word is "des", and Storyline called the whole file corrupt. Midline now writes "des", and opening a Storyline file reads it (a downward float used to come in floating up).
+- **Fly exits ease in, as Storyline's own do.** Midline had written its fly exits with the entrance's ease-out.
+- Found by opening, in a real Storyline, the Storyline file from every Midline test that saves one (36 files from 35 test suites): all 36 open now.
