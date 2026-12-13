@@ -275,7 +275,8 @@ export function RibbonInsert() {
               { label: 'Image', onClick: () => addBlock('image') },
               { label: '3D model', onClick: () => addBlock('model3d') },
               { label: 'Free media library', onClick: () => useUiStore.getState().setTool('mediaLibrary') },
-              { label: 'Character', onClick: () => useUiStore.getState().setTool('character') }
+              { label: 'Character', onClick: () => useUiStore.getState().setTool('character') },
+              { label: 'Saved characters', onClick: () => useUiStore.getState().openCharacterLibrary() }
             ]} />
             <MenuBtn icon="video" label="Video" items={[
               { label: 'Video', onClick: () => addBlock('video') },

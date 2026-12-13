@@ -4526,3 +4526,14 @@ Characters: hands, bare skin and shoes take their own colors.
 - Shoes appears only on bodies that have shoes. Unset, shoes are white and hands follow Skin, which follows Clothes as before. The "Clothes and hands" color is now just "Clothes".
 - What's left out, and why: the doctor bodies keep their shoe covers on "Coat and mask". Boots and shoes drawn solid black only get their soles colored. Some head-and-shoulders bodies (Killer, Pocket shirt, Selena and others) draw arms with an open outline, so those arms still follow Clothes.
 - The shapes were found by a script that fills each closed outline. The hands and shoes among them were picked by eye, and every body was checked on a dark background. The script and the picks are in `scripts/build-open-peeps-fills.mjs` and `scripts/open-peeps-fill-labels.json`.
+
+# 0.2.146-alpha
+
+Characters: save a character to your library and use it again on any slide, in any course.
+
+- Nathan asked for a way to build characters once and reuse them. The Character builder has a "Save to your library" box under Random and Mirror: give the character a name and choose Save to library. It keeps the body, face, hair, facial hair, glasses, mirror and every part color.
+- A new Saved tab in the builder shows your saved characters. Click one to load it, change it if you like, then Add to this slide. Each one has Rename and Delete (deleting asks first, and pictures already on slides stay).
+- A character already on a slide can be saved from its Character section in the inspector, colors and all. "Save", "library" and "reuse" in Find a setting open that section.
+- Insert > Image > Saved characters opens the Saved tab. In command search, "Saved characters" does the same, and each saved character is listed as "Saved character: name", which adds it to the current slide in one step.
+- Where it lives: the library is an editor setting kept in this browser, like the theme, so it is there in every course you open here. It is not saved in the project file. Export writes `midline-characters.json`, and Import adds the characters from one, for another computer or a team. Up to 200 are kept.
+- A saved file is treated as untrusted. Loading keeps only plain #rrggbb colors and simple part names, and the builder then keeps only parts and colors Open Peeps really has. A part that no longer exists takes its default.

@@ -3,6 +3,8 @@
 // color redraws the picture's SVG, so the canvas, Preview, the published
 // course and Save as Storyline (which redraws it as a PNG) all show it.
 import { useEffect, useState } from 'react';
+import { nextCharacterName, useCharacterLibrary } from './characters/library';
+import { SaveCharacterForm } from './SavedCharacters';
 import type { Block, ImageProps } from '../schema/types';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
@@ -48,6 +50,7 @@ export function CharacterSection({ block }: { block: Block }) {
   const rec = props.character!;
   const [gen, setGen] = useState<CharacterGenerator | null>(null);
   const [failed, setFailed] = useState(false);
+  const [saveName, setSaveName] = useState(() => nextCharacterName(useCharacterLibrary.getState().characters));
   useEffect(() => {
     let live = true;
     loadCharacterGenerator(rec.generator).then((g) => { if (live) { if (g) setGen(g); else setFailed(true); } }).catch(() => live && setFailed(true));
@@ -92,6 +95,15 @@ export function CharacterSection({ block }: { block: Block }) {
         <button type="button" className="btn" onClick={reset}>Reset colors</button>
         <button type="button" className="btn" onClick={() => useUiStore.getState().setTool('characterEdit')}>Edit character</button>
       </div>
+      <SaveCharacterForm name={saveName} onName={setSaveName} onSave={() => {
+        const saved = useCharacterLibrary.getState().save(saveName, rec.generator, choice);
+        const ui = useUiStore.getState();
+        ui.setToast({
+          message: useCharacterLibrary.getState().kept ? `Saved "${saved.name}" to your character library` : 'This browser did not keep the character.',
+          action: { label: 'Show saved', run: () => ui.openCharacterLibrary() }
+        });
+        setSaveName(nextCharacterName(useCharacterLibrary.getState().characters));
+      }} />
       <CharacterCredit gen={gen} />
     </>
   );

@@ -36,6 +36,9 @@ interface UiStore {
   setPainterSourceId: (id: string | null) => void;
   tool: Tool | null;
   setTool: (t: Tool | null) => void;
+  // The Character builder opens on its Saved tab (saved characters) when set.
+  characterSaved: boolean;
+  openCharacterLibrary: () => void;
   // Editor color theme. 'system' follows the operating system. An editor
   // setting only: it is never saved in the project or published.
   theme: ThemeChoice;
@@ -135,7 +138,9 @@ export const useUiStore = create<UiStore>((set) => ({
   setStyleClip: (c) => set({ styleClip: c }),
   setPainterSourceId: (id) => set({ painterSourceId: id }),
   tool: null,
-  setTool: (t) => set({ tool: t }),
+  setTool: (t) => set(t === 'character' || t === 'characterEdit' || t === null ? { tool: t, characterSaved: false } : { tool: t }),
+  characterSaved: false,
+  openCharacterLibrary: () => set({ tool: 'character', characterSaved: true }),
   theme: (() => {
     try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'system'; }
     catch { return 'system' as ThemeChoice; }
