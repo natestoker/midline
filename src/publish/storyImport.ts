@@ -14,6 +14,7 @@ import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOT
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { emfToPng } from './emfPicture';
 import { mimeOf } from '../shared/webFolder';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { storylinePathShape } from './storyPathShapes';
@@ -564,10 +565,18 @@ async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promis
   const f = ctx.zip.file(path);
   if (!f) return null;
   const ext = path.split('.').pop()!.toLowerCase();
+  // Browsers can't draw EMF: one that wraps a bitmap becomes a PNG; a vector
+  // drawing gives null (mediaIsEmf tells the caller why).
+  if (ext === 'emf') {
+    const png = await emfToPng(await f.async('uint8array'));
+    if (png) ctx.dataUrls.set(path, png);
+    return png;
+  }
   const url = `data:${MIME[ext] ?? 'application/octet-stream'};base64,${await f.async('base64')}`;
   ctx.dataUrls.set(path, url);
   return url;
 }
+const mediaIsEmf = (ctx: Ctx, assetG: string | null | undefined) => Boolean(assetG && /\.emf$/i.test(ctx.mediaByAsset.get(assetG) ?? ''));
 
 // The player's Resources tab: playerProps.xml lists each one as an <item>
 // with a title and a url. A file packed into the .story carries <AssetGuid>
@@ -1276,6 +1285,12 @@ async function importShapes(
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
       // Storyline stretches a picture to its box; it never letterboxes.
       if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
+      else if (mediaIsEmf(ctx, shape.getAttribute('assetG'))) {
+        // A vector EMF can't be drawn here. A placeholder keeps its place,
+        // its states and the triggers that click or watch it.
+        ctx.note(slideName, `picture "${name ?? ''}" is a Windows EMF drawing, which browsers can't show; a placeholder marks its position`);
+        made.push({ id: uid('blk'), type: 'shape', ...box, ...common, name: `${name ?? 'Picture'} (EMF drawing)`, props: { kind: 'rectangle', fill: '#ffffff', noFill: true, borderColor: '#c2410c', borderWidth: 1, cornerRadius: 4 } } as Block);
+      }
       else ctx.note(slideName, `picture "${name ?? ''}" has no media file in the package`);
     } else if (tag === 'video' || tag === 'audio' || tag === 'sound') {
       const src = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
@@ -1582,9 +1597,11 @@ async function importShapes(
         // the track (checked in Storyline's published player).
         const sl = made[made.length - 1].props as SliderProps;
         sl.bare = true;
-        const { look, picture, perState } = sliderLookOf(shape, theme);
-        if (look) sl.look = look;
-        if (picture) ctx.note(slideName, `"${name ?? 'Slider'}": its picture artwork was not kept; it came in with plain colors`);
+        const { look, thumbImageG, trackPicture, perState } = sliderLookOf(shape, theme);
+        // A picture fill on the slider paints its thumb with that picture.
+        const thumbImage = await mediaDataUrl(ctx, thumbImageG);
+        if (look || thumbImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}) };
+        if (trackPicture || (thumbImageG && !thumbImage)) ctx.note(slideName, `"${name ?? 'Slider'}": its ${trackPicture ? 'track' : 'thumb'} picture was not kept; it came in with plain colors`);
         if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
       }
     } else if (tag === 'marker') {
@@ -2163,18 +2180,20 @@ function tableOf(shape: Element): Element | undefined {
 // A slider's thumb and track colors: from the slider itself when it sets
 // them, else from its Normal state's inner slider. Says too when a picture
 // fill was dropped and when its states have looks of their own.
-function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; picture: boolean; perState: boolean } {
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackPicture: boolean; perState: boolean } {
   const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
   const states = kids(kid(shape, 'stateLst'), 'state');
   const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
   const named = (n: string) => innerOf(states.find((s) => s.getAttribute('name') === n));
   const normal = named('Normal') ?? innerOf(states[0]);
   const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
-  let picture = false;
+  let trackPicture = false;
+  let thumbImageG: string | undefined;
   const lookOf = (el: Element): SliderLook => {
     const thumb = paintFrom(kid(el, 'bG'), theme);
     const track = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
-    if (thumb.fillImageG || track.fillImageG) picture = true;
+    if (thumb.fillImageG && !thumbImageG) thumbImageG = thumb.fillImageG;
+    if (track.fillImageG) trackPicture = true;
     const l: SliderLook = {};
     if (thumb.fill) l.thumb = thumb.fill;
     if (thumb.border) { l.thumbLine = thumb.border; l.thumbLineWidth = thumb.borderWidth; }
@@ -2196,7 +2215,7 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
   }
   // States other than these three have no slider form in Midline.
   const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
-  return { look: Object.keys(look).length ? look : undefined, picture, perState };
+  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackPicture, perState };
 }
 
 const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
@@ -2294,7 +2313,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const byHash = new Map<string, string>();
   const bySize = new Map<number, string[]>();
   for (const path of Object.keys(zip.files)) {
-    if (!/^story\/media\/[^/]+\.(png|jpe?g|gif|svg|webp|bmp|mp3|m4a|wav|ogg|mp4|mpeg|webm|mov|vtt|bin|pdf)$/i.test(path)) continue;
+    if (!/^story\/media\/[^/]+\.(png|jpe?g|gif|svg|webp|bmp|emf|mp3|m4a|wav|ogg|mp4|mpeg|webm|mov|vtt|bin|pdf)$/i.test(path)) continue;
     const bytes = await zip.file(path)!.async('uint8array');
     byHash.set(md5(bytes), path);
     byHash.set(await sha256(bytes), path);

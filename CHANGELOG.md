@@ -4477,7 +4477,7 @@ Save as Storyline: characters and other SVG pictures come out sharp.
 
 Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
 
-- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers Â· show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
 - The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
 
 
@@ -4552,3 +4552,9 @@ Characters: save a character to your library and use it again on any slide, in a
 - Insert > Image > Saved characters opens the Saved tab. In command search, "Saved characters" does the same, and each saved character is listed as "Saved character: name", which adds it to the current slide in one step.
 - Where it lives: the library is an editor setting kept in this browser, like the theme, so it is there in every course you open here. It is not saved in the project file. Export writes `midline-characters.json`, and Import adds the characters from one, for another computer or a team. Up to 200 are kept.
 - A saved file is treated as untrusted. Loading keeps only plain #rrggbb colors and simple part names, and the builder then keeps only parts and colors Open Peeps really has. A part that no longer exists takes its default.
+
+# 0.2.147-alpha
+
+- **Slider pictures come in.** A Storyline slider whose thumb is filled with a picture now comes in with that picture on its thumb, drawn in Midline's player and carried into the slider's page when you save as Storyline (10 sliders in an escape room course).
+- **EMF pictures come in.** Pictures pasted from Office are often Windows EMF files, which browsers can't draw, so they came in missing. An EMF that wraps a bitmap (most of them) now comes in as a PNG, with its transparency when it has a mask; checked on a portfolio course, where a robot and a screenshot came in looking right. An EMF that is a real vector drawing comes in as a labelled placeholder box, so triggers that click or watch it still work (two "when state changes" triggers on map pins were dropped before).
+- The changelog's 0.2.140 entry had one character saved in the wrong encoding again; fixed.
