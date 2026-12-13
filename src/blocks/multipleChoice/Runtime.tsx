@@ -211,7 +211,7 @@ export function MultipleChoiceRuntime({ block, runtime }: RuntimeRendererProps) 
           )}
           {pointsLine && <p className="mc-points">{pointsLine}</p>}
           {!result && !locked && (
-            <button className="mc-submit live" onClick={retry}>Try again</button>
+            <button className="mc-retry" onClick={retry}>Try again</button>
           )}
           {locked && !result && <p className="attempts-note">No attempts left.</p>}
         </div>

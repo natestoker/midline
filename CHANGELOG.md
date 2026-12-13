@@ -4667,3 +4667,10 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Save as Storyline: a state look that fades the object (opacity, for example a faded Disabled look) used to be dropped, so the state looked the same as Normal in Storyline. Storyline has no fade for a whole object, so the opacity now fades the state's fill (a 50% fade saves as a half see-through fill). Text and outline stay solid.
 - Checked in Storyline's published player (scratch course with a lightbox): set focus moved keyboard focus to its object, close lightbox closed the lightbox, and reset put a Disabled button back to Disabled after it had been made Normal.
 
+# 0.2.168-alpha
+
+The three design follow-ups from the launch review, left until after the alpha milestone.
+
+- **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.
+- **The timeline shows more rows.** Its default height now follows the window: about five rows on a 900px-tall window, up to 320px on a tall one, never less than the old 180. A height you set by dragging is kept.
+- **Story view fills the space.** A short course gets fewer, bigger cards (up to 340px wide) laid out to fill the dialog and centered, instead of a row of small cards in the top corner. A long course keeps the small cards in as many columns as fit, and scrolls.
