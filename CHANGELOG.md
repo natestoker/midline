@@ -4472,3 +4472,11 @@ Save as Storyline: characters and other SVG pictures come out sharp.
 
 - An SVG with only a viewBox, which is how characters are stored, loads tiny in the browser: an 850 x 1200 character reads as 106 x 150 pixels. Save as Storyline turned it into a PNG that size, so in Storyline a character shown at 300 x 424 was a small picture stretched up and looked blurry. SVG pictures are now drawn at twice the size they are shown, keeping their shape (up to 4096 pixels on the long side). Photos keep their own pixels.
 
+
+# 0.2.140-alpha
+
+Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
+
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
+

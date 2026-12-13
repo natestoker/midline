@@ -64,9 +64,21 @@ export function LayersPanel() {
     window.addEventListener('pointerup', onUp);
   };
 
-  // Collapsed: render nothing at all so the Slides panel takes the full
-  // sidebar height. The restore toggle lives in the Slides panel header.
-  if (layersCollapsed) return null;
+  // Hidden: one labelled bar stays, so the panel can be found again. Before,
+  // the only way back was an unlabelled icon in the Slides header (Nathan
+  // could not find it, Dec 2026).
+  if (layersCollapsed) {
+    return (
+      <div className="panel layers-compact">
+        <div className="panel-header">
+          <button className="layers-compact-btn" onClick={toggleLayersCollapsed} title="Show the layers panel" aria-label="Show the layers panel">
+            <Lucide name="layers" size={14} /> <span>Layers</span> <em>{slide.layers.length} layer{slide.layers.length === 1 ? '' : 's'} · show</em>
+          </button>
+          <Lucide name="chevron-down" size={14} />
+        </div>
+      </div>
+    );
+  }
 
   // One layer is the common case: show a single line instead of a panel that
   // takes a third of the rail. It opens when asked, or when a layer is added.
@@ -91,7 +103,8 @@ export function LayersPanel() {
           <button className="btn btn-ghost btn-icon" title="Add layer" aria-label="Add layer" onClick={() => addLayer(slide.id)}><Lucide name="plus" size={14} /></button>
           <button
             className="btn btn-ghost btn-icon"
-            title="Hide the layers panel (more room for slides)"
+            title="Hide the layers panel (more room for slides). A Layers bar stays at the bottom to bring it back."
+            aria-label="Hide the layers panel"
             onClick={toggleLayersCollapsed}
           >
             <Lucide name="chevron-up" size={14} />
