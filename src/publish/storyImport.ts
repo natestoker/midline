@@ -559,6 +559,12 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 //   shape draws as its plain body.
 function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
+  if (tag === 'pentagonArrow' && size && size.w > 0 && size.h > 0) {
+    // Storyline's Pentagon arrow (PowerPoint's homePlate): the point is half
+    // the shorter side deep, as its default.
+    const tip = Math.min(100, (Math.min(size.w, size.h) * 0.5 / size.w) * 100);
+    return { nodes: [{ x: 0, y: 0 }, { x: 100 - tip, y: 0 }, { x: 100, y: 50 }, { x: 100 - tip, y: 100 }, { x: 0, y: 100 }] };
+  }
   if ((tag === 'roundSameSideCorner' || tag === 'roundSameCorner') && size && size.w > 0 && size.h > 0) {
     // Two corner radii as fractions of the short side: r for the top pair,
     // l for the bottom pair (r="0.5" l="0" is an arch).
@@ -621,11 +627,27 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
   return null;
 }
 
+// A freeform drawn in Storyline: <pts> holds its outline as points from 0
+// to 1 across its box, straight segments only (all 2,098 freeforms in
+// Nathan's files). A closed outline (last point back on the first) becomes a
+// custom shape; an open line stays a placeholder, since a custom shape is
+// always closed.
+function freeformNodes(tag: string, shape: Element): PathNode[] | null {
+  if (tag !== 'freeForm') return null;
+  const pts = kids(kid(shape, 'pts'), 'pt').map((pt) => ({ x: Number(pt.getAttribute('x')), y: Number(pt.getAttribute('y')) }));
+  if (pts.length < 4 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
+  const first = pts[0], last = pts[pts.length - 1];
+  if (Math.abs(first.x - last.x) > 1e-6 || Math.abs(first.y - last.y) > 1e-6) return null;
+  return pts.slice(0, -1).map((p) => ({ x: Math.round(p.x * 100000) / 1000, y: Math.round(p.y * 100000) / 1000 }));
+}
+
 const SHAPE_TAGS: Record<string, string> = {
   rect: 'rect', roundRect: 'roundRect', oval: 'ellipse', triangle: 'triangle', rtTriangle: 'rtTriangle', diamond: 'diamond',
   pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', star5: 'star5', rightArrow: 'rightArrow', leftArrow: 'leftArrow',
   upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid',
   heart: 'heart', cloud: 'cloud', plus: 'plus',
+  // Storyline's own element names for shapes Midline has (seen in client courses).
+  smileyFace: 'smiley', rightTriangle: 'rtTriangle', moon: 'moon', stripedRightArrow: 'stripedRightArrow', notchedRightArrow: 'notchedRightArrow',
   // Corner variants with no exact match land as their nearest shape.
   snipSingleCorner: 'rect', snipSameSideCorner: 'rect', snipDiagonalCorner: 'rect',
   roundSingleCorner: 'roundRect', roundSameSideCorner: 'roundRect', roundDiagonalCorner: 'roundRect',
@@ -1204,7 +1226,7 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
-    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom')) {
+    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape)) {
       const paint = paintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
@@ -1212,7 +1234,8 @@ async function importShapes(
       const host = textHostOf(shape);
       const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
       const isBox = tag === 'textBox';
-      const geo = specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const free = freeformNodes(tag, shape);
+      const geo = free ? { nodes: free } : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
       const visible = (paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
       if (!isBox && !SHAPE_TAGS[tag] && !geo) ctx.note(slideName, `shape type "${tag}" imported as a rectangle`);
@@ -1576,7 +1599,7 @@ function convertTrigger(
       break;
     }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
-    case 'ExitCourse': case 'closeWindow': actions = [{ type: 'exitCourse' }]; break;
+    case 'ExitCourse': case 'closeWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
     case 'Emphasize': {
       const ids = targets(kid(data, 'emphasisAnimationData')?.getAttribute('ShapeGuid'));
       actions = ids.length ? ids.slice(0, 1).map((blockId) => ({ type: 'pulseBlock', blockId, emphasis: 'pulse' } as Action)) : [];
@@ -1605,6 +1628,21 @@ function convertTrigger(
       break;
     }
     case 'pauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;
+    case 'playMedia': case 'pauseMedia': case 'stopMedia': {
+      // <audio playG> / <video pauseG> / <audio stopG> name the object;
+      // actSubType says which element. A Stop media with nothing named
+      // (5,458 in Nathan's files) stops every audio and video on the slide.
+      const verb = action === 'playMedia' ? 'play' : action === 'pauseMedia' ? 'pause' : 'stop';
+      const el = kid(data, sub === 'video' ? 'video' : 'audio');
+      const ids = targets(el?.getAttribute(`${verb}G`));
+      const type = verb === 'play' ? 'playAudio' : verb === 'pause' ? 'pauseAudio' : 'stopMedia';
+      if (ids.length) actions = ids.map((blockId) => ({ type, blockId }) as Action);
+      else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
+        actions = slideBlocksDeep(ctx.currentSlide).filter((b) => b.type === 'audio' || b.type === 'video').map((b) => ({ type: 'stopMedia', blockId: b.id }) as Action);
+        if (!actions.length) return [];
+      } else actions = unsupported('the audio or video it plays was not found');
+      break;
+    }
     case 'resumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
     default: actions = unsupported(`action "${action}" has no equivalent`);
   }

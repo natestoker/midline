@@ -221,10 +221,14 @@ const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*
   // "Hide this layer" pointing at the slide master's copy of the layer, as a
   // client course's feedback layers do.
   .replace(/(action="hideSubSlide" actSubType=")[^"]*("(?:(?!<\/trig>).)*?<sldLayer )showG="[^"]+" hideG="[^"]+"/gs, '$1me$2hideG="0f0f0f0f-0000-4000-8000-000000000000"');
+// A Storyline freeform: the Shadowed rectangle rewritten as <freeForm> with a
+// closed triangle in <pts> (points 0 to 1), the way Storyline draws one.
+const withFree = withKey.replace(/<rect (g="[^"]+"[^>]*name="Shadowed"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="1" /><pt x="1" y="1" /><pt x="0.5" y="0" /><pt x="0" y="1" /></pts></freeForm>`);
+check('the test file now has a freeform', withFree.includes('<freeForm ') && withFree !== withKey);
 check('the test hide trigger now names a layer that is not in the file', withKey.includes('actSubType="me"') && withKey.includes('hideG="0f0f0f0f-'));
 check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
-zip.file(slideFile, withKey);
+zip.file(slideFile, withFree);
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -292,6 +296,7 @@ check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId
   eq('the conditions come back unchanged', conds.map((c) => [c.operator, c.value, c.value2, c.compareVariableId === amt ? 'Amount' : c.compareVariableId]), [['ne', 3, undefined, undefined], ['lte', 9, undefined, undefined], ['between', 2, 8, undefined], ['gte', undefined, undefined, 'Amount']]);
 }
 eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) => t.sourceBlockId === s.layers.find((l) => l.name === 'Popup')?.blocks.find((b) => b.name === 'Pop')?.id).flatMap((t) => t.actions).map((a) => [a.type, s.layers.find((l) => l.id === a.layerId)?.name]), [['hideLayer', 'Popup']]);
+eq('a closed Storyline freeform comes back as its outline', by('Shadowed')?.props.nodes, [{ x: 0, y: 100 }, { x: 100, y: 100 }, { x: 50, y: 0 }]);
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
 const slot = (back.resources ?? []).find((r) => r.title === 'Plan.pdf');
