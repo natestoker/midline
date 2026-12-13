@@ -4465,3 +4465,10 @@ Storyline files: key triggers, "not equal to" and comparisons with another varia
 - **Checked in real Storyline.** A file with 22 key triggers opened and published, and each key published with the right key code. A file with "Score is at least PassMark", "is not 9", "between 2 and 8" and "at most 8" conditions opened, published and played the same as in Midline. A file with Play, Pause and Stop media and Exit course triggers on a sound opened and published as media_play, media_pause, stop and close_player on that sound. A client course opened in Midline and saved again now keeps all 37 of its key triggers.
 - **Open lines stay open in the pen tool.** Opening an open freeform line in the pen tool drew it closed and filled, though the slide showed it open. The pen tool now draws it open, lets you add points only along the line, accepts two points, and Apply keeps it an open line.
 
+
+# 0.2.139-alpha
+
+Save as Storyline: characters and other SVG pictures come out sharp.
+
+- An SVG with only a viewBox, which is how characters are stored, loads tiny in the browser: an 850 x 1200 character reads as 106 x 150 pixels. Save as Storyline turned it into a PNG that size, so in Storyline a character shown at 300 x 424 was a small picture stretched up and looked blurry. SVG pictures are now drawn at twice the size they are shown, keeping their shape (up to 4096 pixels on the long side). Photos keep their own pixels.
+
