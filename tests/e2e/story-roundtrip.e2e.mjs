@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }, { id: 'v-city', name: 'City', type: 'string', defaultValue: '' }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
@@ -46,6 +46,7 @@ const project = {
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2b', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'any', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't-ic', event: 'onKeyPress', key: 'c', conditions: [{ variableId: 'v-city', operator: 'eqIgnoreCase', value: 'Paris' }], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2c', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'none', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
@@ -308,6 +309,8 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const back = await ed.evaluate(() => window.__forgeStore.getState().project);
 const s = back.slides[0];
+check('an ignore-case text test is saved as Storyline\'s eqIgnore', /op="eqIgnore" strVal1="Paris"/.test(xml));
+check('and comes back as ignore case', s.triggers.some((t) => t.conditions?.some((c) => c.operator === 'eqIgnoreCase' && c.value === 'Paris')));
 {
   const amtBack = s.layers.flatMap((l) => l.blocks).find((b) => b.name === 'AmountField');
   check('the numeric field comes back numeric, on the Amount variable', amtBack?.props.numeric === true && back.variables.find((v) => v.id === amtBack?.props.variableId)?.name === 'Amount', JSON.stringify(amtBack?.props));

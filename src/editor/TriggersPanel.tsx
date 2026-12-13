@@ -31,6 +31,8 @@ const OPERATORS: { value: ConditionOperator; label: string; types: string[] }[] 
   { value: 'gte', label: '>=', types: ['number'] },
   { value: 'lte', label: '<=', types: ['number'] },
   { value: 'between', label: 'between', types: ['number'] },
+  { value: 'eqIgnoreCase', label: '= (ignore case)', types: ['string'] },
+  { value: 'neIgnoreCase', label: 'not = (ignore case)', types: ['string'] },
   { value: 'contains', label: 'contains', types: ['string'] },
   { value: 'notContains', label: "doesn't contain", types: ['string'] },
   { value: 'startsWith', label: 'starts with', types: ['string'] },

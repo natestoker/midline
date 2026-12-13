@@ -87,6 +87,8 @@ export function describeCondition(c: Condition, slide: Slide, project: Project):
     case 'lt': return `${subject} is less than ${q(value)}`;
     case 'gte': return `${subject} is at least ${q(value)}`;
     case 'lte': return `${subject} is at most ${q(value)}`;
+    case 'eqIgnoreCase': return `${subject} is ${q(value)} (ignoring case)`;
+    case 'neIgnoreCase': return `${subject} is not ${q(value)} (ignoring case)`;
     case 'contains': return `${subject} contains ${q(value)}`;
     case 'notContains': return `${subject} does not contain ${q(value)}`;
     case 'startsWith': return `${subject} starts with ${q(value)}`;
