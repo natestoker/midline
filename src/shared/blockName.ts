@@ -21,3 +21,17 @@ export function blockDisplayName(block: Block): string {
   }
   return TYPE_LABEL[block.type] ?? block.type;
 }
+
+// What a learner's screen reader calls a clickable object. Its visible words
+// come first, so "Start the course" is announced as that and not as the
+// author's object name ("Start button button"); WCAG 2.5.3, label in name.
+// Objects with no words (hotspots, pictures, shapes) keep their name.
+export function blockAccessibleName(block: Block): string {
+  const p = block.props as { label?: string; html?: string };
+  const raw = block.type === 'button' ? p.label ?? '' : block.type === 'text' ? p.html ?? '' : '';
+  const text = raw
+    .replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ').trim();
+  return text || blockDisplayName(block);
+}

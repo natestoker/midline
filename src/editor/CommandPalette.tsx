@@ -12,6 +12,8 @@ import type { BlockType } from '../schema/types';
 import { exportProjectJson } from '../state/persistence';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from './lucide';
+import { useCharacterLibrary } from './characters/library';
+import { insertSavedCharacter } from './CharacterDialog';
 
 // Ctrl+K: type what you want to do. Lists the editor's commands by name so
 // nobody has to know which tab something lives on.
@@ -85,6 +87,8 @@ function buildCommands(): Command[] {
   add('View', ui.timelinePopped ? 'Bring the timeline back into the editor' : 'Open the timeline in its own window', () => ui.setTimelinePopped(!ui.timelinePopped), { hint: 'For a second monitor', words: 'undock dock pop out popout detach float separate window second monitor screen timeline' });
   MERGE_OPS.forEach((m) => add('Arrange', `Merge shapes: ${m.label.toLowerCase()}`, () => { const problem = mergeSelected(m.op); if (problem) ui.setToast({ message: problem }); }, { hint: m.hint, words: 'merge shapes boolean union combine fragment intersect subtract join cut weld punch' }));
   add('Insert', 'Character', () => ui.setTool('character'), { hint: 'Build a person from a body, face, hair and glasses', words: 'character person people illustrated pose expression avatar open peeps' });
+  add('Insert', 'Saved characters', () => ui.openCharacterLibrary(), { hint: 'Characters you saved to your library, for any slide or course', words: 'character library saved reuse my characters cast person people avatar export import' });
+  useCharacterLibrary.getState().characters.forEach((c) => add('Insert', `Saved character: ${c.name}`, () => { void insertSavedCharacter(c.id); }, { hint: 'Add it to this slide', words: 'character library saved reuse person avatar' }));
   add('Insert', 'Free media library', () => ui.setTool('mediaLibrary'), { hint: 'Search free pictures, and other free sites', words: 'content library stock photo picture image icon illustration character video music openverse unsplash pexels credits attribution' });
   add('Slides', 'Sync to narration', () => ui.setTool('syncNarration'), { hint: 'Start each object when the narration says its words', words: 'sync animations timing narration captions audio voice over align timeline' });
   add('Course', 'Write alt text with AI', () => ui.setTool('aiAlt'), { hint: 'A description for every picture that has none, for you to check', words: 'alt text image description accessibility screen reader ai generate' });

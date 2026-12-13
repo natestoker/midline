@@ -342,7 +342,13 @@ function resourceIcon(): string {
 // A line motion path is an object of its own that draws nothing: it names the
 // shape it moves, and its <loc> is the move (r - l across, b - t down). A Move
 // trigger plays it.
-const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quart', power4: 'quint', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' };
+// Storyline's own easing codes on a motion path. Each was opened in a real
+// Storyline (Dec 2026): lin, quad, cubic, quar, quin, bnce, sine and circ
+// open; quart, back, elastic, elas and expo make it call the whole file
+// corrupt. Midline's ease families without a Storyline code are saved as the
+// nearest one that opens (and reported).
+const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quar', power4: 'quin', sine: 'sine', circ: 'circ', bounce: 'bnce', expo: 'quin' };
+const EASE_NEAREST: Record<string, string> = { expo: 'a quintic one', back: 'a cubic one', elastic: 'a cubic one' };
 // An arc path is a box w long and h deep that starts at its top-left corner:
 // rot turns the box about its center so that corner stays on the object and
 // the far top corner is where the object ends. h = b - t is signed: its sign
@@ -396,7 +402,8 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
-  const type = EASE_OUT[name];
+  const type = EASE_OUT[name] ?? (name === 'back' || name === 'elastic' ? 'cubic' : undefined);
+  if (EASE_NEAREST[name]) warn(ctx, `"${b.name ?? b.type}": its ${name} easing has no Storyline form, so its motion path was saved with ${EASE_NEAREST[name]}`);
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;
@@ -411,14 +418,17 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
 // side it comes from (entrance) or goes to (exit); Midline's direction is
 // the way the object travels on entrance, and an exit runs it backwards, so
 // the same side mapping serves both (checked by the import reading it back).
-function effectXml(a: AnimSpec): string {
+function effectXml(a: AnimSpec, exit = false): string {
   const dur = `PT${n(a.duration || 0.75)}S`;
   const common = `dur="${dur}" lvl="none" easingDir="none" easingType="lin"`;
   const side = (d: string | undefined, fallback: string) => ({ up: 'b', down: 't', left: 'r', right: 'l' } as Record<string, string>)[d ?? ''] ?? fallback;
   switch (a.type) {
     case 'slide': case 'slideUp': case 'slideDown': case 'slideLeft': case 'slideRight':
-      return `<fly dur="${dur}" lvl="none" easingDir="out" easingType="cubic" dir="${side(a.direction ?? ({ slideDown: 'down', slideLeft: 'left', slideRight: 'right' } as Record<string, string>)[a.type], 'b')}" />`;
-    case 'rise': return `<float ${common} dir="${a.direction === 'down' ? 'desc' : 'asc'}" />`;
+      // Storyline's own fly entrances ease out and its fly exits ease in.
+      return `<fly dur="${dur}" lvl="none" easingDir="${exit ? 'in' : 'out'}" easingType="cubic" dir="${side(a.direction ?? ({ slideDown: 'down', slideLeft: 'left', slideRight: 'right' } as Record<string, string>)[a.type], 'b')}" />`;
+    // Storyline's float directions are "asc" and "des"; "desc" makes it
+    // call the whole file corrupt (checked in a real Storyline, Dec 2026).
+    case 'rise': return `<float ${common} dir="${a.direction === 'down' ? 'des' : 'asc'}" />`;
     case 'wipe': case 'wipeUp': return `<wipe ${common} dir="none" wd="${side(a.direction, a.type === 'wipeUp' ? 'b' : 'l')}" />`;
     case 'grow': return `<growShrink ${common} dir="none" />`;
     case 'zoom': return `<zoom ${common} vp="shp" />`;
@@ -435,7 +445,7 @@ function animXml(timing: BlockTiming | undefined): string {
   const on = (a: AnimSpec | undefined) => (a && a.type !== 'none' ? a : undefined);
   const entr = on(timing?.animIn), exit = on(timing?.animOut);
   if (!entr && !exit) return '<animEffect />';
-  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit)}</exit>` : ''}</animEffect>`;
+  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit, true)}</exit>` : ''}</animEffect>`;
 }
 
 // ---------- export context ----------
@@ -459,6 +469,7 @@ interface Ctx {
   looseFiles: Map<string, Uint8Array>; // media files with no asset entry (web object thumbnails)
   slideRelIds: Map<string, string>;    // media file -> the rel id a slide must use for it
   blockVideo: Map<string, VideoAsset>;
+  webVideos: Map<string, string>;     // block id -> YouTube or Vimeo embed address
   question: { layers: string } | null; // the quiz question on the slide being written, if any
   extraLayers: string;   // layers made for tabs on this slide
   addedLayers: number;   // how many layers this slide has gained
@@ -471,6 +482,7 @@ interface Ctx {
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
   extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
+  textTests?: number;                  // MidlineTest variables made for text conditions
   numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
   onResultSlide: boolean;      // the slide being written holds the results block
   needsScore: boolean;   // something shows the score, so a Score variable is kept
@@ -713,10 +725,10 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
     const lw = (w: unknown) => Math.max(0, Math.min(40, Number(w) || 0));
     const lookCss = look ? `input{-webkit-appearance:none;appearance:none;background:transparent;height:${22 + lw(look.thumbLineWidth)}px;margin:0}` +
       `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
-      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
+      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${look.thumbImage && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(look.thumbImage) ? `url("${look.thumbImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}") center/cover no-repeat,` : ''}${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
       // The Hover look, under the pointer (the Disabled look needs Storyline
       // to disable the web object, which it can't, so it stays in Midline).
-      (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
+      (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background-color:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
         `input:hover::-webkit-slider-runnable-track{${look.hover.track ? `background:${hex(look.hover.track, '#d9ddd9')};` : ''}${look.hover.trackLine ? `border-color:${hex(look.hover.trackLine, 'transparent')};` : ''}}` : '') : '';
     return {
       label: p.kind === 'dial' ? 'Dial' : 'Slider',
@@ -860,6 +872,30 @@ function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number, trigs = ''): str
     .replace('<trigLst />', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />');
 }
 
+// A video from a website (YouTube, Vimeo): Storyline's own web video, an
+// iframe embed code inside a <video> with vidSrcType="online", in the form
+// Storyline 360 writes it (from a course made in Storyline, Dec 2026).
+// play is always "auto": play="click" made Storyline call the file
+// corrupt (found with the real-open test). The site's own player waits for
+// a click unless its address asks to autoplay.
+const WEB_VIDEO_BG = `<bG shine="false" penAlign="Inset"><noFill /><noLine /><gradOvrlyFill type="lin" style="lin" rot="true" angle="90" blendMode="ovrly" alpha="1" scale="1" reverse="false" adjustY="0" overlayFillType="None"><centerPt x="1" y="1" /><fillRect l="0" t="0" r="0" b="0" /><stops><stop g="01507569-39d2-4d71-8784-b4d89d5ef641" verG="6ad5ecd4-9606-4c33-b3aa-b469de4522e3" pos="0"><clr><schemeClr val="accent1" /><tint val="66000" /><satMod val="160000" /></clr></stop><stop g="4529de13-d8f3-4560-9323-753bdbf9b05f" verG="c8929321-69f8-4caa-ba4b-0e08861a3d64" pos="50"><clr><schemeClr val="accent1" /><tint val="44500" /><satMod val="160000" /></clr></stop><stop g="9fd42624-5700-4636-a378-15191e10f251" verG="db0483db-920d-490c-a140-6ff3cdd15b48" pos="100"><clr><schemeClr val="accent1" /><tint val="23500" /><satMod val="160000" /></clr></stop></stops></gradOvrlyFill><shdw sz="100" blur="5" angle="90" dist="5"><preset val="noShdw" mode="noShdw" /><clr><srgbClr val="000000" /><alpha val="42745" /></clr></shdw><reflection type="none" /><glow type="none" spread="0"><clr><srgbClr val="7CA6EC" /></clr></glow><softEdge type="none" spread="0" /><foreClr><srgbClr val="000000" /></foreClr></bG>`;
+const WEB_VIDEO_TEXT = `<text>&lt;Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"&gt;
+  &lt;Content&gt;
+    &lt;Block&gt;
+      &lt;Style /&gt;
+    &lt;/Block&gt;
+  &lt;/Content&gt;
+&lt;/Document&gt;</text>`;
+function webVideoXml(ctx: Ctx, b: Block, url: string, z: number, totalMs: number, trigs = ''): string {
+  const p = b.props as unknown as { controls?: boolean; loop?: boolean };
+  const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
+  const w = Math.max(1, Math.round(b.w)), h = Math.max(1, Math.round(b.h));
+  const iframe = `<iframe width="${w}" height="${h}" src="${url.replace(/&/g, '&amp;').replace(/"/g, '%22')}" title="${xa(b.name || 'Video')}" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen=""></iframe>`;
+  const embed = xa(iframe);
+  const fresh = (x: string) => x.replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`);
+  return `<video g="${ctx.blockG.get(b.id)!}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name || 'Video')}" id="-1" name="Web Video" state="107271" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" assetG="${ZERO}" autoFit="none" shdw="false" wrap="true" scrollOverflow="false" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="t" textDir="horz" ansG="${guid()}" canDel="true" canCopy="true" codec="unk" play="auto" vol="50" mute="false" showCtrls="${p.controls === false ? 'false' : 'true'}" full="false" loop="${p.loop ? 'true' : 'false'}" rew="false" thumbType="int" mode="vid" compressOnPublish="true" vidDispMode="sld" brwsrDispMode="none" vidSrcType="online" vidG="${ZERO}" flvG="${ZERO}" srcG="${ZERO}" thumbG="${ZERO}" origThumbG="${ZERO}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="4"><vidTmCtx ${gv()} start="${start}" dur="${Math.max(250, totalMs - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst><childLst />${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst />${fresh(WEB_VIDEO_BG)}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(b.x)}" t="${n(b.y)}" r="${n(b.x + b.w)}" b="${n(b.y + b.h)}" /><animEffect />${hLink}${WEB_VIDEO_TEXT}${propBag()}${DIAL}<langText /><langAltText /><textMargin l="10" t="5" r="10" b="5" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="+minor" fontSz="12" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><localizedPlainText /><movie dur="0" fps="-1"><sz w="${w}" h="${h}" /></movie><embed>${embed}</embed><url>${embed}</url></video>`;
+}
+
 // The sound object on a slide or layer: off-stage at the bottom left, the way
 // Storyline places it.
 // g: an audio block's own id, so Play / Pause / Stop media triggers can name it.
@@ -890,7 +926,7 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     const vp = b.props as unknown as { src?: string; captionsVtt?: string };
     if (!vp.src) continue;
     const ext = videoEmbed(vp.src);
-    if (ext) { warn(ctx, `a ${ext.kind === 'youtube' ? 'YouTube' : 'Vimeo'} video was left as an outlined box; add it in Storyline with Insert > Video > Video from Website`); continue; }
+    if (ext) { ctx.webVideos.set(b.id, videoEmbed(vp.src, { controls: (b.props as unknown as VideoProps).controls, autoplay: (b.props as unknown as VideoProps).autoplay, loop: (b.props as unknown as VideoProps).loop })!.url); continue; }
     const v = await videoFor(ctx, vp.src, b.name || 'Video', vp.captionsVtt ?? null);
     if (!v) { warn(ctx, 'a video is not MP4 (or could not be read) and was left as an outlined box; insert it again in Storyline'); continue; }
     ctx.blockVideo.set(b.id, v);
@@ -1327,6 +1363,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(a.slideId)}" ` } : 'a jump to a deleted slide';
     case 'showLayer': return ctx.layerG.has(a.layerId) ? { action: 'showSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" ` } : 'show a deleted layer';
     case 'hideLayer': return ctx.layerG.has(a.layerId) ? { action: 'hideSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" hideG="${ctx.layerG.get(a.layerId)}" ` } : 'hide a deleted layer';
+    // Restart this slide: Storyline's jump to the same slide. Its slides
+    // reset on revisit by default (resetMode y), as Midline's restart does.
+    case 'restartSlide': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a restart off any slide';
+      if (ctx.project.slides.find((x) => x.id === ctx.currentSlideId)?.revisit === 'resume') warn(ctx, 'a "restart this slide" action saved as a jump to the same slide, which keeps its saved state because the slide is set to resume when revisited');
+      return { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${sg}" ` };
+    }
     case 'openLightbox': return ctx.slideG.has(a.slideId) ? { action: 'LightboxSlide', sub: 'spec', slide: `lightBoxG="${ctx.slideG.get(a.slideId)}" ` } : 'a lightbox of a deleted slide';
     case 'completeCourse': return { action: 'CompleteCourse' };
     case 'setVariable': {
@@ -1371,6 +1415,8 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     }
     case 'printResults':
       return { action: 'executeJavaScript', js: 'window.print();' };
+    // Storyline's own Print slide (action="PrintSlide", from a course made in Storyline).
+    case 'printSlide': return { action: 'PrintSlide', sub: 'me' };
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
@@ -1470,6 +1516,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (a.type === 'resumeTimeline') return { action: 'ResumeTimeline', sub: 'me', other: `${base} resumeG="${sg}"` };
       return { action: 'SeekTimeline', sub: 'me', other: `${base} resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="${n(Math.max(0, Number(a.seconds) || 0))}" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />` };
     }
+    // Restart the timeline: jump to 0 s and play, the "jump to time" form
+    // with modifyPlaybackState="true" found in a client course.
+    case 'restartTimeline': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a timeline restart off any slide';
+      return { action: 'SeekTimeline', sub: 'me', other: `op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="true" playbackState="Play" />` };
+    }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
@@ -1484,12 +1537,62 @@ export function randomExpr(a: number, b: number): string {
   return hi < lo ? '' : `${lo} + Math.floor(Math.random() * ${hi - lo + 1})`;
 }
 
-// Storyline's own names (see storyImport OPS): noteq, lte and btw are as it writes them.
-const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw' };
-function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | null {
-  let out = '';
+// Text tests Storyline has no saved form for (contains, starts with, ends
+// with, is empty; 18 likely op names all made it call the file corrupt,
+// 2026-12-13). Each becomes a MidlineTest variable that an Execute
+// JavaScript trigger, placed just before on the same event, sets to the
+// test's result; the trigger itself then checks that variable. Case is
+// ignored, as in Midline's player.
+const TEXT_TEST_OPS = new Set(['contains', 'notContains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty']);
+function textTests(ctx: Ctx, conds: Condition[]): { js: string; conds: Condition[]; extra: Variable[] } | null {
+  if (!conds.some((c) => !c.blockId && !c.builtIn && !c.score && TEXT_TEST_OPS.has(c.operator ?? ''))) return null;
+  const lines: string[] = [];
+  const out: Condition[] = [];
+  const extra: Variable[] = [];
+  const get = (v: Variable) => `low(p.GetVar(${JSON.stringify(safeVar(v.name))}))`;
   for (const c of conds) {
+    if (c.blockId || c.builtIn || c.score || !TEXT_TEST_OPS.has(c.operator ?? '')) { out.push(c); continue; }
     const v = ctx.project.variables.find((x) => x.id === c.variableId);
+    const other = c.compareVariableId ? ctx.project.variables.find((x) => x.id === c.compareVariableId) : undefined;
+    if (!v || (c.compareVariableId && !other)) return null;
+    ctx.textTests = (ctx.textTests ?? 0) + 1;
+    const name = `MidlineTest${ctx.textTests}`;
+    const g = ensureVar(ctx, name, 'bool', 'False');
+    if (!g) return null;
+    const id = `__midline_test_${ctx.textTests}`;
+    ctx.varG.set(id, g);
+    extra.push({ id, name, type: 'boolean', defaultValue: false });
+    const a = get(v);
+    const b = other ? get(other) : JSON.stringify(String(c.value ?? c.equals ?? '').toLowerCase());
+    const raw = `p.GetVar(${JSON.stringify(safeVar(v.name))})`;
+    const test = c.operator === 'contains' ? `${a}.indexOf(${b}) !== -1`
+      : c.operator === 'notContains' ? `${a}.indexOf(${b}) === -1`
+      : c.operator === 'startsWith' ? `${a}.indexOf(${b}) === 0`
+      : c.operator === 'endsWith' ? `ends(${a}, ${b})`
+      : c.operator === 'isEmpty' ? `empty(${raw})` : `!empty(${raw})`;
+    lines.push(`p.SetVar(${JSON.stringify(name)}, ${test});`);
+    out.push({ variableId: id, operator: 'eq', value: true });
+  }
+  const js = [
+    '// From Midline: works out a text test Storyline has no condition for, for the trigger after this one.',
+    'var p = GetPlayer();',
+    'function low(x) { return x === null || x === undefined ? "" : String(x).toLowerCase(); }',
+    'function ends(a, b) { return b.length === 0 || a.slice(-b.length) === b; }',
+    'function empty(x) { return x === null || x === undefined || x === "" || x === false; }',
+    ...lines,
+  ].join('\n');
+  return { js, conds: out, extra };
+}
+
+// Storyline's own names (see storyImport OPS): noteq, lte, btw, eqIgnore and
+// noteqIgnore are as it writes them (about 1,000 ignore-case text tests in
+// local Storyline files).
+const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw', eqIgnoreCase: 'eqIgnore', neIgnoreCase: 'noteqIgnore' };
+function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or', extra: Variable[] = []): string | null {
+  let out = '';
+  const vars = extra.length ? [...ctx.project.variables, ...extra] : ctx.project.variables;
+  for (const c of conds) {
+    const v = vars.find((x) => x.id === c.variableId);
     const op = COND_OPS[c.operator ?? 'eq'];
     if (c.blockId) {
       // "This object is (not) in a state": the test sits in <shapeState>.
@@ -1511,7 +1614,7 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
       continue;
     }
     if (!v || !op) return null;
-    const other = c.compareVariableId ? ctx.project.variables.find((x) => x.id === c.compareVariableId) : undefined;
+    const other = c.compareVariableId ? vars.find((x) => x.id === c.compareVariableId) : undefined;
     if (c.compareVariableId && (!other || op === 'btw')) return null;
     const value = c.value ?? c.equals;
     const num = v.type === 'number' ? Number(value) || 0 : 0;
@@ -1548,7 +1651,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       }
       hsVarG = ensureVar(ctx, model3dHotspotVariableName(id), 'text', '');
     }
-    const ownCond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
+    const tests = textTests(ctx, t.conditions ?? []);
+    if (tests) warn(ctx, 'a text test (contains, starts with, ends with or is empty) was saved as an Execute JavaScript trigger that sets a MidlineTest variable just before the trigger that checks it; it works in the published course, not in Storyline\'s preview');
+    const ownCond = condXml(ctx, tests ? tests.conds : t.conditions, t.conditionLogic ?? 'and', tests?.extra);
     const cond = ownCond === null || !hsVarG ? ownCond
       : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or a text comparison such as contains) was left out'); continue; }
@@ -1558,14 +1663,46 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       const kids = ctx.groupKids.get(a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId);
       return kids ? kids.map((blockId) => ({ ...a, blockId })) : [a];
     });
+    // The text tests' script runs first, with no conditions of its own.
+    const testAction: Action | null = tests ? { type: 'executeJs', code: tests.js } : null;
+    if (testAction) spread.unshift(testAction);
+    // Show/hide toggle: Storyline has no toggle action, so it becomes five
+    // plain triggers on the same event, run in order. A number variable
+    // MidlineToggle remembers which way to go: 1 when the trigger's own
+    // conditions pass, 2 if the object is hidden, then hide on 1 or show on
+    // 2, then back to 0.
+    const steps = new Map<Action, { parts: Partial<TrigParts>; cond: string | null; step: string }>();
+    for (let i = spread.length - 1; i >= 0; i--) {
+      const a = spread[i];
+      if (a.type !== 'toggleBlock') continue;
+      const id = a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId;
+      const bg = ctx.blockG.get(id);
+      const tg = bg && ensureVar(ctx, 'MidlineToggle', 'num', '0');
+      if (!bg || !tg) continue;
+      const setT = (v: number): Partial<TrigParts> => ({ action: 'adjustVar', sub: 'next', other: `varG="${tg}" op="ass" varVal1="" useVar="false" dblVal="${v}" boolVal="True"` });
+      const isT = (v: number) => `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="${v}" floatVal2="0" boolVal="" varG="${tg}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
+      const hidden = `<trigCond ${gv()} lightBox="false" op="eq" strVal1="" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${ZERO}" varG2="${ZERO}" dataType="state" andOr="and"><shapeState shapeG="${bg}" op="eq" name="Hidden" /></trigCond>`;
+      const state = (name: string): Partial<TrigParts> => ({ action: 'changeShapeState', shape: `setStateG="${bg}" setStateName="${name}" setstateop="ass" stateInclude="all" statesNot="are" stateName=""` });
+      const list: { parts: Partial<TrigParts>; cond: string | null; step: string }[] = [
+        { parts: setT(1), cond: null, step: 'start' },
+        { parts: setT(2), cond: isT(1) + hidden, step: 'it is hidden' },
+        { parts: state('Hidden'), cond: isT(1), step: 'hide' },
+        { parts: state('Normal'), cond: isT(2), step: 'show' },
+        { parts: setT(0), cond: '', step: 'done' },
+      ];
+      const marks = list.map((x) => { const m = { ...a } as Action; steps.set(m, x); return m; });
+      spread.splice(i, 1, ...marks);
+    }
+    if (steps.size) warn(ctx, 'a show/hide toggle was saved as five Storyline triggers in a row, using a number variable MidlineToggle (Storyline has no toggle action)');
     for (const a of spread) {
-      const parts = actionParts(ctx, a, t.sourceBlockId);
+      const step = steps.get(a);
+      const parts = step ? step.parts : actionParts(ctx, a, t.sourceBlockId);
       if (parts === 'skip') { warn(ctx, 'a "mark the answer right or wrong" action was left out: Storyline scores through its question objects (the trigger\'s other actions were kept)'); continue; }
       if (typeof parts === 'string') { warn(ctx, `a trigger was left out: ${parts} has no confirmed Storyline form`); continue; }
       // Every trigger gets a name an author can read in Storyline's list.
       const said = describeTrigger(t, slide, ctx.project).replace(/\s+/g, ' ').trim();
       const tname = (said.length > 90 ? said.slice(0, 89) + '\u2026' : said) + (spread.length > 1 ? ` (${spread.indexOf(a) + 1} of ${spread.length})` : '');
-      const base = { ...parts, cond, enabled: t.enabled, name: tname } as TrigParts;
+      const base = { ...parts, cond: a === testAction ? '' : step && step.cond !== null ? step.cond : cond, enabled: t.enabled, name: a === testAction ? `Midline text test for: ${tname}` : step ? `${tname} (toggle: ${step.step})` : tname } as TrigParts;
       const src = t.sourceBlockId && ctx.blockG.get(t.sourceBlockId);
       if (hsVarG) { slideTrigs += trigXml(slideG, { ...base, event: 'OnVariableValueChange', varChange: hsVarG }); continue; }
       switch (t.event) {
@@ -1613,6 +1750,11 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           else warn(ctx, 'an "overlaps" trigger with no other object was left out');
           break;
         }
+        case 'onEntersSlide':
+          // Storyline's "object enters the slide", on the object itself
+          // (event name from a course made in Storyline).
+          if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnEntersSlide' }));
+          break;
         case 'onIntersectEnd':
           // No real file shows "intersection ends" yet (only stopIntersectLst
           // is known), so it is left out and reported rather than guessed.
@@ -2339,6 +2481,8 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     const vid = ctx.blockVideo.get(b.id);
     if (vid) { out += videoXml(ctx, b, vid, z++, blockTrigs.get(b.id) ?? ''); continue; }
+    const webVid = ctx.webVideos.get(b.id);
+    if (webVid) { out += webVideoXml(ctx, b, webVid, z++, totalMs, blockTrigs.get(b.id) ?? ''); continue; }
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); continue; }
@@ -2683,7 +2827,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {

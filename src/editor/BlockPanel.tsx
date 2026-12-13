@@ -87,7 +87,7 @@ function PropertiesTab() {
       </Field>
 
       {block.type === 'image' && (block.props as ImageProps).character && (
-        <Section id="character" title="Character" keywords="character person open peeps skin hair beard facial hair glasses clothes shirt pants scrubs colors recolor credit artist edit reconfigure" defaultOpen>
+        <Section id="character" title="Character" keywords="character person open peeps skin hair beard facial hair glasses clothes shirt pants scrubs colors recolor credit artist edit reconfigure save library saved reuse" defaultOpen>
           <CharacterSection key={block.id} block={block} />
         </Section>
       )}

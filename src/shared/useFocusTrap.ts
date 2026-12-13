@@ -6,8 +6,10 @@ const FOCUSABLE =
 
 // Keeps keyboard focus inside a dialog while it is open and hands focus back
 // to whatever had it before when the dialog closes. On open, focus moves to
-// the first control (or the dialog itself if it has none).
-export function useFocusTrap(ref: RefObject<HTMLElement>, active = true): void {
+// the first control (or the dialog itself if it has none). When nothing had
+// focus before (a dialog shown on page load), `fallback` names where focus
+// goes on close, so a screen reader is not left on the page body.
+export function useFocusTrap(ref: RefObject<HTMLElement>, active = true, fallback?: () => HTMLElement | null): void {
   useEffect(() => {
     const root = ref.current;
     if (!active || !root) return;
@@ -29,7 +31,10 @@ export function useFocusTrap(ref: RefObject<HTMLElement>, active = true): void {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (previous && document.contains(previous)) previous.focus({ preventScroll: true });
+      const back = previous && previous !== document.body && document.contains(previous) ? previous : null;
+      if (back) { back.focus({ preventScroll: true }); return; }
+      // The dialog is still mounted during cleanup; focus once it is gone.
+      if (fallback) requestAnimationFrame(() => fallback()?.focus({ preventScroll: true }));
     };
   }, [ref, active]);
 }

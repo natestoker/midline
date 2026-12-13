@@ -532,7 +532,9 @@ export interface SliderProps {
   // browser's slider in Midline's colors.
   // hover and disabled hold what changes in those states (Storyline's
   // Hover and Disabled states of a slider).
-  look?: SliderLook & { hover?: SliderLook; disabled?: SliderLook };
+  // thumbImage: a picture (data URL) drawn on the thumb, as Storyline does
+  // with a picture fill on a slider.
+  look?: SliderLook & { thumbImage?: string; hover?: SliderLook; disabled?: SliderLook };
   // Bar only: just the track and thumb, with no label row or min and max
   // under it (how Storyline draws a slider).
   bare?: boolean;
@@ -936,6 +938,7 @@ export type TriggerEvent =
   | 'onDropOn'             // the source block is dropped on targetBlockId
   | 'onIntersect'          // the source block starts to overlap targetBlockId
   | 'onIntersectEnd'       // the source block stops overlapping targetBlockId
+  | 'onEntersSlide'        // the source block moves onto the slide's visible area (Storyline: object enters the slide)
   | 'onLayerShown'         // a layer (Trigger.layerId) is shown
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
@@ -978,7 +981,9 @@ export type WipeSide = 'l' | 'r' | 't' | 'b';
 
 export type ConditionOperator =
   | 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'contains'
-  | 'notContains' | 'startsWith' | 'endsWith' | 'between' | 'isEmpty' | 'notEmpty';
+  | 'notContains' | 'startsWith' | 'endsWith' | 'between' | 'isEmpty' | 'notEmpty'
+  // Text equal / not equal ignoring case (Storyline's eqIgnore / noteqIgnore).
+  | 'eqIgnoreCase' | 'neIgnoreCase';
 
 export interface Condition {
   variableId: string;
@@ -1063,6 +1068,7 @@ export type Action =
   | { type: 'submitResults'; quizId?: string }         // score the quiz now from the answers given so far (Storyline's Submit results)
   | { type: 'reviewResults'; quizId?: string }         // walk the question slides again, read only, each showing how it was answered
   | { type: 'printResults'; quizId?: string }          // print the score and each question's result
+  | { type: 'printSlide' }                              // print the page as it is (Storyline: Print slide)
   | { type: 'openLightbox'; slideId: string }  // show a lightbox slide as a popup over this one
   | { type: 'closeLightbox' }
   // Drive a 3D model block. goToView takes viewId (absent = the start view);

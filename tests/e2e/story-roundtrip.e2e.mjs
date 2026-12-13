@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }, { id: 'v-city', name: 'City', type: 'string', defaultValue: '' }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
@@ -46,6 +46,7 @@ const project = {
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2b', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'any', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't-ic', event: 'onKeyPress', key: 'c', conditions: [{ variableId: 'v-city', operator: 'eqIgnoreCase', value: 'Paris' }], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2c', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'none', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
@@ -60,6 +61,7 @@ const project = {
       { id: 't18', event: 'onDoubleClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't19', event: 'onRightClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't15', event: 'onClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'sendEmail', to: 'team@example.com' }, { type: 'sendEmail', to: 'help@example.com', subject: 'A question & more', body: 'Hi there' }] },
+      { id: 't15p', event: 'onDoubleClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'printSlide' }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -79,6 +81,7 @@ const project = {
         shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
         shape('b-cloud', 'Thought', 1300, 600, 358, 150, {}),
+        { id: 'b-yt', type: 'video', name: 'Tour video', x: 1300, y: 300, w: 480, h: 270, props: { src: 'https://www.youtube.com/watch?v=tZ7ySrDVqOs&t=4', controls: true, autoplay: false, loop: false } },
         { id: 'b-web', type: 'code', name: 'Mini site', x: 1300, y: 780, w: 320, h: 200, props: { html: '', css: '', js: '', web: { kind: 'folder', name: 'mini', entry: 'index.html', files: { 'index.html': 'data:text/html;base64,' + Buffer.from('<p>Hi from the folder</p><script src="app.js"></script>').toString('base64'), 'app.js': 'data:text/javascript;base64,' + Buffer.from('document.title = "mini";').toString('base64') } } } },
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
@@ -128,6 +131,7 @@ const zip = await JSZip.loadAsync(readFileSync(path));
 const text = async (p) => (await zip.file(p).async('string')).replace(/^\uFEFF/, '');
 const names = Object.keys(zip.files);
 const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map(text))).join('');
+check('a YouTube video is written as Storyline\'s own web video with its embed code', /<video [^>]*name="Web Video"[^>]*vidSrcType="online"/.test(xml) && /<embed>&lt;iframe [^<]*youtube-nocookie\.com\/embed\/tZ7ySrDVqOs/.test(xml), (xml.match(/<embed>[^<]{0,200}/) || [''])[0]);
 const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const btnTrigs = () => /<roundRect [^>]*name="Start"[\s\S]*?<\/trigLst>/.exec(xml)?.[0] ?? '';
 const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
@@ -155,7 +159,10 @@ const move = /<data [^>]*event="OnTimelineEvent" action="Move"[\s\S]*?<\/data>/.
 check('the cue trigger names its marker and repeats the time', /time="PT2\.5S" cuePoint="1"/.test(move), move.slice(-500));
 // Motion paths.
 const paths = [...xml.matchAll(/<linePath g="([^"]+)"[^>]*shapeG="([^"]+)" aniDur="PT([\d.]+)S"[^>]*easingDir="(\w+)" easingType="(\w+)" dir="(\w)"[\s\S]*?<loc l="0" t="0" r="([-\d.]+)" b="([-\d.]+)" \/>/g)];
-eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'back', 'u', '5', '-30']]);
+eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'cubic', 'u', '5', '-30']]);
+// Storyline calls the whole file corrupt for an easing code it doesn't know
+// (quart, back, elastic, elas and expo were each opened in a real Storyline).
+eq('every easing code saved is one Storyline opens', [...xml.matchAll(/easingType="(\w+)"/g)].map((m) => m[1]).filter((c) => !['lin', 'quad', 'cubic', 'quar', 'quin', 'bnce', 'sine', 'circ'].includes(c)), []);
 check('the Move trigger points at the shape and its path', move.includes(`moveG="${g('Mover')}" motionPathG="${paths[0]?.[1]}"`));
 check('a path that runs on the clock gets a trigger at its start time', new RegExp(`moveG="${g('Auto mover')}" motionPathG="${paths[1]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
@@ -230,6 +237,7 @@ check('the text field keeps its fill, no line, font, colour and margins', field.
   check('the field\'s lose-focus trigger is saved after its built-in one', /<\/textEntryTrig><trig [^>]*><data enabled="true" event="OnLostFocus"/.test(field), field.slice(0, 200));
   check('clicks outside is saved on the object\'s layer, naming the object in clickLst', /<sldLayer [^>]*>[\s\S]*event="OnClicksOutSide"[^>]*>[\s\S]*?<clickLst><g>[0-9a-f-]{36}<\/g><\/clickLst>/.test(xml), (xml.match(/event="OnClicksOutSide"/g) || []).length);
   check('math by another variable is Storyline\'s own form', ['add', 'minus', 'mult', 'div'].every((op) => new RegExp(`var1G="[0-9a-f-]{36}" op="${op}" varVal1="" useVar="true"`).test(xml)) && /op="add" varVal1="" useVar="false" dblVal="5"/.test(xml), '');
+  check('print slide is Storyline\'s own action', /action="PrintSlide" actSubType="me"/.test(xml));
   check('send email is Storyline\'s own action: a plain address, or a mailto link with its subject and body', xml.includes('action="sendEmail"') && xml.includes('email="team@example.com"') && xml.includes('email="mailto:help@example.com?subject=A%20question%20%26%20more&amp;body=Hi%20there"'), (xml.match(/email="[^"]+"/g) || []).join(' '));
   check('copying a variable is saved as Storyline\'s own assignment', !!typedG && !!shownG && field.includes(`varG="${shownG}" var1G="${typedG}" op="ass" varVal1="" useVar="true"`), field.slice(field.indexOf('</textEntryTrig>'), field.indexOf('</textEntryTrig>') + 900));
 }
@@ -301,6 +309,8 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const back = await ed.evaluate(() => window.__forgeStore.getState().project);
 const s = back.slides[0];
+check('an ignore-case text test is saved as Storyline\'s eqIgnore', /op="eqIgnore" strVal1="Paris"/.test(xml));
+check('and comes back as ignore case', s.triggers.some((t) => t.conditions?.some((c) => c.operator === 'eqIgnoreCase' && c.value === 'Paris')));
 {
   const amtBack = s.layers.flatMap((l) => l.blocks).find((b) => b.name === 'AmountField');
   check('the numeric field comes back numeric, on the Amount variable', amtBack?.props.numeric === true && back.variables.find((v) => v.id === amtBack?.props.variableId)?.name === 'Amount', JSON.stringify(amtBack?.props));
@@ -318,6 +328,7 @@ const by = (name) => blocks.find((b) => b.name === name);
   const dead = s.triggers.filter((t) => t.event === 'onVariableChange' && !t.watchVariableId);
   eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
+  eq('print slide comes back', s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'printSlide').length, 1);
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
   {
@@ -337,6 +348,12 @@ const by = (name) => blocks.find((b) => b.name === name);
     const w = by('Mini site');
     const back = w?.props.web;
     eq('a folder web object comes back as a web object with its files', [w?.type, back?.kind, back?.entry, Object.keys(back?.files ?? {}).sort(), back?.files?.['app.js'] ? Buffer.from(back.files['app.js'].split(',')[1], 'base64').toString() : ''], ['code', 'folder', 'index.html', ['app.js', 'index.html'], 'document.title = "mini";']);
+  }
+  {
+    // A YouTube video goes out as Storyline's own web video (an embed code)
+    // and comes back as a video block playing the same video.
+    const yt = by('Tour video');
+    eq('a YouTube video comes back as a video of the same YouTube video', [yt?.type, /youtube(-nocookie)?\.com\/embed\/tZ7ySrDVqOs/.test(yt?.props.src ?? ''), yt?.props.autoplay], ['video', true, false]);
   }
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],

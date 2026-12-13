@@ -4477,7 +4477,7 @@ Save as Storyline: characters and other SVG pictures come out sharp.
 
 Slides panel: a hidden layers panel is easy to bring back, and Masters stay out of the way.
 
-- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers · show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
+- Hiding the layers panel left only an unlabelled icon next to "Slides" to bring it back, so there was no obvious way back. A "Layers Â· show" bar now stays at the bottom of the sidebar; click it to open the panel again. The icon in the Slides header is gone.
 - The Masters section sat open under the slides with no explanation, so it looked like it appeared out of nowhere. It now starts folded as one "Masters" line with an arrow, and remembers whether you opened it. Opened with no masters yet, it says what a master is for and how to use one. It stays open while you are editing a master.
 
 
@@ -4542,7 +4542,98 @@ Storyline files, continued.
 - **Characters and web objects come in.** These were the last two Storyline objects that came in as orange placeholder boxes in the test files. A Storyline character is a picture of its pose, stored in the file as an ordinary picture, so it now comes in as that picture (10 in a demo course). A web object comes in as a Midline web object: an address as a web page, and a folder Storyline packed into the file as the same folder with all its files. A folder web object saved from Midline now opens back as the same web object.
 - **Sliders keep their hover and disabled looks, and a disabled slider stays put.** A Storyline slider's Hover and Disabled states come in as the slider's hover and disabled colors, and the hover color carries into Save as Storyline. A slider that is disabled, by a trigger or as its starting state, could still be dragged in Midline's player; it now can't be moved, as in Storyline (about 130 sliders in the test files start Disabled).
 
+# 0.2.146-alpha
+
+Characters: save a character to your library and use it again on any slide, in any course.
+
+- Nathan asked for a way to build characters once and reuse them. The Character builder has a "Save to your library" box under Random and Mirror: give the character a name and choose Save to library. It keeps the body, face, hair, facial hair, glasses, mirror and every part color.
+- A new Saved tab in the builder shows your saved characters. Click one to load it, change it if you like, then Add to this slide. Each one has Rename and Delete (deleting asks first, and pictures already on slides stay).
+- A character already on a slide can be saved from its Character section in the inspector, colors and all. "Save", "library" and "reuse" in Find a setting open that section.
+- Insert > Image > Saved characters opens the Saved tab. In command search, "Saved characters" does the same, and each saved character is listed as "Saved character: name", which adds it to the current slide in one step.
+- Where it lives: the library is an editor setting kept in this browser, like the theme, so it is there in every course you open here. It is not saved in the project file. Export writes `midline-characters.json`, and Import adds the characters from one, for another computer or a team. Up to 200 are kept.
+- A saved file is treated as untrusted. Loading keeps only plain #rrggbb colors and simple part names, and the builder then keeps only parts and colors Open Peeps really has. A part that no longer exists takes its default.
+
 # 0.2.147-alpha
+
+- **Slider pictures come in.** A Storyline slider whose thumb is filled with a picture now comes in with that picture on its thumb, drawn in Midline's player and carried into the slider's page when you save as Storyline (10 sliders in an escape room course).
+- **EMF pictures come in.** Pictures pasted from Office are often Windows EMF files, which browsers can't draw, so they came in missing. An EMF that wraps a bitmap (most of them) now comes in as a PNG, with its transparency when it has a mask; checked on a portfolio course, where a robot and a screenshot came in looking right. An EMF that is a real vector drawing comes in as a labelled placeholder box, so triggers that click or watch it still work (two "when state changes" triggers on map pins were dropped before).
+- The changelog's 0.2.140 entry had one character saved in the wrong encoding again; fixed.
+
+# 0.2.148-alpha
+
+- **Videos from websites, both ways.** A Storyline "video from website" (an embed code) came in missing. It now comes in as a Midline video when it is YouTube or Vimeo, and as a web object showing the site's player for any other site (checked on a template with YouTube and Vidcast videos). Save as Storyline used to leave a YouTube or Vimeo video as an outlined box; it now writes Storyline's own web video. Checked in real Storyline: the saved file opened, published, and the YouTube video showed in Storyline's player. Storyline calls the file corrupt when such a video is set to play "when clicked", so it is always written as automatic; whether it starts on its own travels in the video's address (autoplay), both ways.
+
+# 0.2.149-alpha
+
+- **Print slide.** A new trigger action, "print slide", prints the page as it is, like Storyline's Print slide. Storyline's own Print slide action now comes in as it (it used to be kept as a JavaScript trigger), and Save as Storyline writes Storyline's own action. Checked with the real-open test: a saved file with a Print slide button opened in Storyline.
+
+# 0.2.150-alpha
+
+- **"Enters the slide" trigger.** A new trigger event fires when an object moves onto the slide's visible area, for example on a motion path from off the slide, like Storyline's "object enters the slide". Storyline's own trigger now comes in as it (it used to be switched off), and Save as Storyline writes Storyline's own event; a saved file with it opened in Storyline. An object already on the slide when it starts doesn't count as entering it. That follows the trigger's name; it isn't yet checked in Storyline's player.
+
+# 0.2.151-alpha
+
+- **Vector EMF pictures now draw.** Office icons and shapes pasted into Storyline are stored as Windows EMF drawings, which browsers can't show, so opening a Storyline file put an orange placeholder box in their place. Midline now draws them itself: brushes, pens, lines, curves, polygons, paths and transforms, plus the small bitmaps among them. Office's dithered stand-in for a soft shadow is blurred back into a shade. All 9 map pins in a sample client course came in as pictures, and checked against Windows' own drawing of the same file they match apart from a slightly lighter shadow. A drawing that still can't be drawn keeps the placeholder.
+- **EMF bitmap with a mask the same size as its picture.** The mask was taken for the picture, so a shaded button came in as a black box with a white oval. The picture now wins.
+- **Check mark shape.** Storyline's check mark (used on results slides) comes in as a check of the same thickness instead of a rectangle. Its exact outline isn't known, and the import report says so.
+
+# 0.2.152-alpha
+
+- **"Enters the slide" now matches Storyline's player.** Checked in a course published from Storyline: an object already on the slide counts as entering it when the slide starts, and one moving in from off the slide counts when it crosses the edge. Midline had skipped the first case, so a trigger on an object that starts on the slide never fired.
+
+# 0.2.153-alpha
+
+- **Saving motion-path easing no longer breaks the Storyline file.** Save as Storyline wrote easing names Storyline doesn't use (quart, quint, bounce, back, elastic, expo). Storyline calls the whole file corrupt for quart, back, elastic and expo, so a course with a path set to back or elastic easing, both in the easing menu, couldn't be opened. Midline now writes Storyline's own codes (quar, quin, bnce, sine, circ). Each was opened in a real Storyline and plays as the right curve in its published player. Back and elastic, which Storyline paths don't have, are saved as cubic, expo as quintic, and the save report names each one.
+- **Opening Storyline files keeps quartic, quintic and bounce easing.** Storyline's short codes (quar, quin, bnce) weren't recognised, so those paths came in as cubic.
+- Checked: a cubic ease-in-out path in Storyline's published player follows Midline's curve to within 0.2% of its length.
+
+# 0.2.154-alpha
+
+- **A downward Float exit or entrance no longer breaks the Storyline file.** Save as Storyline wrote the direction as "desc", but Storyline's own word is "des", and Storyline called the whole file corrupt. Midline now writes "des", and opening a Storyline file reads it (a downward float used to come in floating up).
+- **Fly exits ease in, as Storyline's own do.** Midline had written its fly exits with the entrance's ease-out.
+- Found by opening, in a real Storyline, the Storyline file from every Midline test that saves one (36 files from 35 test suites): all 36 open now.
+
+# 0.2.155-alpha
+
+- **Text conditions that ignore case.** A trigger condition can now test whether a text variable equals, or does not equal, a value with upper and lower case treated the same ("= (ignore case)" and "not = (ignore case)" in the conditions list). Storyline has these as its own comparisons, and about 1,000 of them are in local Storyline files: opening a Storyline file used to read them as an exact "equal to" (so "paris" no longer matched "Paris") and say so in the import report. They now come in as ignore-case tests and save back as Storyline's own.
+- Checked by opening, in a real Storyline, a course with every animation type in all 8 directions (entrance and exit), all 40 shape kinds, all 30 block types, and one with every trigger event, every action and every comparison: both open.
+
+# 0.2.156-alpha
+
+- **"Jump to next scene" and "previous scene" open from Storyline.** Storyline writes these with no target, so opening the file kept them as JavaScript notes saying the scene was not found. They now come in as Go to scene, naming the scene after (or before) the one the slide is in. From the last scene, "next scene" is still noted, since there is nowhere to go.
+- Found by importing 30 sample courses again: their reports now list only things deleted in the original files (variables, slides and scenes the triggers still name), plus one slider state look and one check mark outline.
+
+# 0.2.157-alpha
+
+- **Text tests now work in Storyline.** Conditions such as "contains", "doesn't contain", "starts with", "ends with", "is empty" and "is not empty" have no saved form in Storyline that we could find (18 likely names all made Storyline call the file corrupt), so Save as Storyline used to leave those triggers out. Now each test gets a true/false MidlineTest variable, set by an Execute JavaScript trigger placed just before on the same event, and the trigger checks that variable. Case is ignored, as in Midline's player. The save report says so; like any script trigger, it runs in the published course, not in Storyline's preview.
+- Checked in Storyline's published player: all six tests gave the right result, including "ends with" with different case and "is empty" on a blank variable.
+
+# 0.2.158-alpha
+
+Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's cmi5 conformance suite. Both found real problems, fixed here.
+
+- **cmi5: conformant in ADL's test suite.** A Midline cmi5 package of the demo course was imported, launched, played and finished in ADL's CATAPULT Content Test Suite, with a real LRS behind it. It was rated "conformant". On the way, the suite found three places where Midline broke the cmi5 spec:
+  - **Learner preferences** (requirement 11.0.0.0-3). The course must read the learner's `cmi5LearnerPreferences` document when it starts, and Midline never did, so the suite rejected every statement. It now reads it before its first statement, keeps the language and audio preferences, and carries on if there is none.
+  - **Statement ids** (9.1.0.0-1). Every statement now gets its own UUID, as cmi5 requires.
+  - **Nothing after Terminated** (8.1.2.0-2). Closing the window after Exit course saved resume data to the LRS with a token that had already ended. That copy now stays in the browser.
+- **Screen readers: clickable objects say what they show.** A button reading "Start the course" was announced by its object name, "Start button button". Buttons and clickable text are now named by their visible words (WCAG 2.5.3, label in name). Hotspots and pictures keep their object names.
+- **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
+- **Pick-one questions are one Tab stop.** The answers are a radio group: Tab reaches the selected answer (or the first), the arrow keys move and select, and the next Tab goes to Submit. Pick-many questions keep one Tab stop per checkbox, as they should.
+- **Closing the welcome dialog** on first run now puts focus on the open ribbon tab. Before, nothing had focus, and a screen reader was left on the page body.
+
+# 0.2.159-alpha
+
+- Save as Storyline: "restart the timeline" now saves as Storyline's own jump to 0 s that also starts playing (`modifyPlaybackState="true"`, the form found in a client course), instead of a JavaScript note that did nothing.
+- Save as Storyline: "restart this slide" now saves as a jump to the same slide. Storyline slides reset when revisited by default, as Midline's restart does; a slide set to resume gets a note in the report.
+- Opening Storyline files: a jump to 0 s that starts playing comes in as "restart the timeline", and a jump to the slide the trigger is on comes in as "restart this slide".
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player.
+
+# 0.2.160-alpha
+
+- Save as Storyline: a show/hide toggle now saves as working Storyline triggers instead of a JavaScript note. Storyline has no toggle action (none in 5,248 Storyline files on this computer), so the toggle becomes five triggers in a row on the same event, using a number variable MidlineToggle: set it to 1 when the trigger's own conditions pass, to 2 if the object is hidden, hide on 1, show on 2, then back to 0. The save report says so.
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player. Opening the file again in Midline brings back the five triggers, not one toggle.
+
+# 0.2.161-alpha
 
 Symbols: build something once and reuse it across the course.
 

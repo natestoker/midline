@@ -52,6 +52,7 @@ export const EVENT_HELP: Record<TriggerEvent, string> = {
   onDropOn: 'sourceBlockId is dropped on targetBlockId',
   onIntersect: 'sourceBlockId starts to overlap targetBlockId',
   onIntersectEnd: 'sourceBlockId stops overlapping targetBlockId',
+  onEntersSlide: 'sourceBlockId moves onto the slide area (from off the slide)',
   onSlideLoad: 'the slide loads',
   onTimelineStart: 'the slide timeline starts',
   onTimelineEnd: 'the slide timeline ends (or the timeline of layerId)',
@@ -95,6 +96,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
   reviewResults: 'quizId?',
   resetQuiz: 'quizId?',
   printResults: 'quizId?',
+  printSlide: '',
   markCorrect: '',
   markIncorrect: '',
   submitQuestion: '',
@@ -118,7 +120,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
 const BLOCK_TYPES = Object.keys(DEFAULT_BLOCK_SIZE) as BlockType[];
 // A group holds other blocks; the assistant edits the members, not the box.
 const ADDABLE: BlockType[] = BLOCK_TYPES.filter((t) => t !== 'group' && t !== 'symbol');
-const CONDITION_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'notContains', 'startsWith', 'endsWith', 'between', 'isEmpty', 'notEmpty'];
+const CONDITION_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'notContains', 'startsWith', 'endsWith', 'between', 'isEmpty', 'notEmpty', 'eqIgnoreCase', 'neIgnoreCase'];
 // Arrays in block props whose items each need an id of their own.
 const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels', 'hotspots', 'views']);
 

@@ -10,7 +10,7 @@ import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Project, Slide } from '../schema/types';
 import { swipeDirection } from './swipe';
-import { Runtime } from '../engine/runtime';
+import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
 import { createSlApi } from './slApi';
 import { JsConsole } from './JsConsole';
@@ -28,7 +28,7 @@ import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
 import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
-import { blockDisplayName } from '../shared/blockName';
+import { blockAccessibleName, blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
 import { gsap } from 'gsap';
@@ -351,6 +351,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
+      } else if (action.type === 'printSlide') {
+        window.print();
       } else if (action.type === 'printResults') {
         printHtml(resultsPrintHtml(project, runtime.scoreOf(action.quizId), runtime.questionResults(action.quizId), new Date(), runtime.quizById(action.quizId)));
       } else if (action.type === 'restartTimeline') {
@@ -489,6 +491,11 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   useEffect(() => {
     if (!watchesOverlap) return;
     const measure = (id: string) => {
+      // "Enters the slide" triggers watch the slide's own area.
+      if (id === SLIDE_AREA_ID) {
+        const st = stageAnimRef.current?.getBoundingClientRect();
+        return st ? { x: st.left, y: st.top, w: st.width, h: st.height } : null;
+      }
       const el = document.querySelector<HTMLElement>(`.player-stage [data-block-id="${id}"]`);
       if (!el || el.closest('[inert]')) return null;
       let node: HTMLElement | null = el;
@@ -1333,7 +1340,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                     aria-disabled={disabled || (choice && !choiceOpen) || undefined}
                     aria-description={answerMark === true ? (choice ? L.correctAnswer : L.placedCorrectly) : answerMark === false && (on || !choice) ? (choice ? L.notCorrectAnswer : L.notPlacedCorrectly) : undefined}
                     aria-hidden={(acc.hidden && !draggable && !choice && !clickable) || undefined}
-                    aria-label={acc.label ?? ((clickable || draggable || choice) ? blockDisplayName(block) : undefined)}
+                    aria-label={acc.label ?? ((clickable || draggable || choice) ? blockAccessibleName(block) : undefined)}
                     onKeyDown={
                       clickable || draggable
                         ? (e) => {

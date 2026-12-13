@@ -48,7 +48,7 @@ const menu = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-menu" name="Menu
     <trigLst>
       ${trig({ event: 'OnClick', action: 'jumpToSlide', inner: '<slide jumpG="sld-detail" />' })}
       ${trig({ event: 'OnClick', action: 'adjustVar', other: 'varG="v-count" op="add" dblVal="1"' })}
-      ${trig({ event: 'OnClick', action: 'PrintSlide' })}
+      ${trig({ event: 'OnClick', action: 'FutureActionXyz' })}
     </trigLst>
     <stateLst>
       <state name="Hover"><shapeLst><roundRect g="h1"><bG><solidFill><clr><srgbClr val="00AA00" /></clr></solidFill></bG><loc l="0" t="0" r="10" b="10" /></roundRect></shapeLst></state>
@@ -123,7 +123,7 @@ const lead = await ed.locator('.story-report-lead').innerText();
 check('the report says how many slides came in', lead.startsWith('3 slides imported'), lead);
 const notes = await ed.locator('.story-report-list').innerText();
 check('the unknown object is reported', notes.includes('Volume slider'), notes);
-check('the unknown action is reported as kept in JavaScript', /PrintSlide/.test(notes), notes);
+check('the unknown action is reported as kept in JavaScript', /FutureActionXyz/.test(notes), notes);
 await ed.locator('.story-report .btn-accent').click();
 
 const project = await ed.evaluate(() => window.__forgeStore?.getState().project ?? null);
@@ -169,7 +169,7 @@ if (project) {
   check('the click also works on the shape\'s text', Boolean(find((x) => x.event === 'onClick' && x.sourceBlockId === goText.id && x.actions[0].type === 'goToSlide')));
   eq('add to a number variable', find((x) => x.actions[0].type === 'adjustVariable')?.actions[0].delta, 1);
   const js = find((x) => x.actions[0].type === 'executeJs');
-  check('an unknown action is kept as a JavaScript trigger that names it', /PrintSlide/.test(js?.actions[0].code ?? ''), js?.actions[0].code);
+  check('an unknown action is kept as a JavaScript trigger that names it', /FutureActionXyz/.test(js?.actions[0].code ?? ''), js?.actions[0].code);
   const info = by('Info');
   eq('show layer', find((x) => x.sourceBlockId === info.id && x.actions[0].type === 'showLayer')?.actions[0].layerId, s1.layers[1].id);
   const lb = find((x) => x.actions[0].type === 'openLightbox');

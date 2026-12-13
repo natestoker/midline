@@ -43,10 +43,10 @@ const animOf = (name) => {
   return xml.slice(from, xml.indexOf('</animEffect>', from) + 13);
 };
 eq('a fade out is written as <exit>', animOf('FadeOut'), '<animEffect><exit><fade dur="PT0.5S" lvl="none" easingDir="none" easingType="lin" dir="none" /></exit></animEffect>');
-check('fly out keeps its side', animOf('FlyOutDown').includes('<exit><fly') && animOf('FlyOutDown').includes('dir="b"') && animOf('FlyOutLeft').includes('<exit><fly dur="PT0.5S" lvl="none" easingDir="out" easingType="cubic" dir="l" />'));
+check('fly out keeps its side', animOf('FlyOutDown').includes('<exit><fly') && animOf('FlyOutDown').includes('dir="b"') && animOf('FlyOutLeft').includes('<exit><fly dur="PT0.5S" lvl="none" easingDir="in" easingType="cubic" dir="l" />'));
 check('an entrance and an exit sit side by side', /<animEffect><entr><fly [^>]*\/><\/entr><exit><fly [^>]*\/><\/exit><\/animEffect>/.test(animOf('FlyOutLeft')));
 check('the blur and the stack leave no native exit behind (the script plays them)', !animOf('BlurOut').includes('<exit>') && !animOf('Stacked').includes('<exit>'), [animOf('BlurOut'), animOf('Stacked')]);
-check('wipe, float, zoom, spin and grow are written as themselves', animOf('WipeOut').includes('<exit><wipe') && animOf('FloatOut').includes('<float') && animOf('FloatOut').includes('dir="desc"') && animOf('ZoomOut').includes('<exit><zoom') && animOf('SpinOut').includes('<exit><spin') && animOf('GrowOut').includes('<exit><growShrink dur="PT1.25S"'));
+check('wipe, float, zoom, spin and grow are written as themselves', animOf('WipeOut').includes('<exit><wipe') && animOf('FloatOut').includes('<float') && animOf('FloatOut').includes('dir="des"') && animOf('ZoomOut').includes('<exit><zoom') && animOf('SpinOut').includes('<exit><spin') && animOf('GrowOut').includes('<exit><growShrink dur="PT1.25S"'));
 
 check('grow, spin and swivel carry dir="none" (Storyline calls the slide invalid without it)', ['growShrink', 'spin', 'swivel'].every((tag) => (xml.match(new RegExp('<' + tag + ' [^>]*>', 'g')) ?? []).every((t) => t.includes('dir="none"'))), (xml.match(/<(growShrink|spin|swivel) [^>]*>/g) ?? []));
 
