@@ -488,6 +488,7 @@ interface Ctx {
   varNameByG?: Map<string, string>;
   // Scene g to Midline scene id (filled before triggers are read).
   sceneByG?: Map<string, string>;
+  sceneOrder?: string[];               // our scene ids, in story order
   captions: string | null;             // caption text of the last sound read (WebVTT)
   nativeIntr: Set<string>;             // questions rebuilt as a quiz block
   firstQuestionSlide: string | null;   // our id of the first slide holding a question
@@ -1793,9 +1794,17 @@ function convertTrigger(
       break;
     }
     case 'jumpToScene': {
+      // "Next scene" / "previous scene" carry no target (actSubType next /
+      // prev, an empty <scene />). Scenes do not move, so the one before or
+      // after this slide's scene is known now.
+      const order = ctx.sceneOrder ?? [];
+      const here = order.indexOf(ctx.currentSlide?.sceneId ?? '');
       const jump = kid(data, 'scene')?.getAttribute('jumpG') ?? '';
-      const id = ctx.sceneByG?.get(jump);
-      actions = id ? [{ type: 'goToScene', sceneId: id }] : unsupported('the scene it jumps to was not found');
+      const id = sub === 'next' ? (here >= 0 ? order[here + 1] : undefined)
+        : sub === 'prev' ? (here > 0 ? order[here - 1] : undefined)
+        : ctx.sceneByG?.get(jump);
+      actions = id ? [{ type: 'goToScene', sceneId: id }]
+        : unsupported(sub === 'next' ? 'it jumps to the next scene, and this is the last one' : sub === 'prev' ? 'it jumps to the previous scene, and this is the first one' : 'the scene it jumps to was not found');
       break;
     }
     case 'showSubSlide': case 'hideSubSlide': {
@@ -2446,6 +2455,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     if (!ctx.sceneByG.has(sceneG)) { const id = uid('scene'); ctx.sceneByG.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
     slide.sceneId = ctx.sceneByG.get(sceneG);
   }
+  ctx.sceneOrder = scenes.map((x) => x.id);
 
   const seenPicks = new Set<string>();
   // Pass 2: shapes and layers.
