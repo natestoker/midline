@@ -2,17 +2,20 @@
 // picture made here, or a double-click on one). Mix and match a body, face,
 // hair, facial hair and glasses from a character generator (Open Peeps built
 // in), pick a color per part, then place it as a picture. The picture remembers its
-// parts in ImageProps.character so it can be changed later.
+// parts in ImageProps.character so it can be changed later. Save to library
+// keeps a character under a name for any slide or course (the Saved tab).
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from './Modal';
 import { useUiStore } from '../state/uiStore';
 import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
-import type { Block, ImageProps } from '../schema/types';
+import type { Block, ImageProps, Slide } from '../schema/types';
 import {
-  characterColor, characterColorsFor, characterGenerators, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
+  characterColor, characterColorsFor, characterGenerators, characterPicture, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
   type CharacterChoice, type CharacterGenerator
 } from './characters/generators';
+import { cleanChoice, nextCharacterName, useCharacterLibrary } from './characters/library';
 import { CharacterCredit } from './CharacterSection';
+import { SaveCharacterForm, SavedCharacters } from './SavedCharacters';
 import { placeSize } from './mediaLibrary';
 
 export function CharacterDialog() {
@@ -39,6 +42,40 @@ export function characterSize(viewBox: string, slideW: number, slideH: number): 
   return placeSize(w, h, slideW, slideH);
 }
 
+// Adds a character picture to the middle of a slide. Used by the builder
+// and by command search (insert a saved character in one step).
+export function addCharacterBlock(gen: CharacterGenerator, choice: CharacterChoice, slide: Pick<Slide, 'width' | 'height'>, view?: string, src?: string) {
+  if (!view || !src) ({ view, src } = characterPicture(gen, choice));
+  const record = { generator: gen.id, parts: { ...choice.parts }, colors: { ...choice.colors }, ...(choice.flip ? { flip: true } : {}) };
+  const size = characterSize(view, slide.width, slide.height);
+  useProjectStore.getState().addBlock('image', (b) => {
+    b.name = 'Character';
+    b.w = size.w;
+    b.h = size.h;
+    const p = b.props as ImageProps;
+    p.src = src!;
+    p.fit = 'contain';
+    p.alt = '';
+    p.credit = gen.credit;
+    p.character = record;
+  }, { x: slide.width / 2, y: slide.height / 2 });
+}
+
+// Inserts a saved character on the current slide (command search).
+export async function insertSavedCharacter(id: string): Promise<boolean> {
+  const saved = useCharacterLibrary.getState().characters.find((c) => c.id === id);
+  if (!saved) return false;
+  const gen = await loadCharacterGenerator(saved.generator);
+  if (!gen) return false;
+  const ps = useProjectStore.getState();
+  const slide = ps.project.slides.find((s) => s.id === ps.selection.slideId) ?? ps.project.slides[0];
+  if (!slide) return false;
+  addCharacterBlock(gen, cleanChoice(gen, saved), slide);
+  return true;
+}
+
+export const SAVED_TAB = 'saved';
+
 function Inner({ editing }: { editing: boolean }) {
   const close = () => useUiStore.getState().setTool(null);
   const slide = useCurrentSlide();
@@ -47,7 +84,9 @@ function Inner({ editing }: { editing: boolean }) {
   const [genId, setGenId] = useState(start?.generator ?? 'openPeeps');
   const [gen, setGen] = useState<CharacterGenerator | null>(null);
   const [choice, setChoice] = useState<CharacterChoice | null>(start ? { parts: { ...start.parts }, colors: { ...start.colors }, flip: start.flip } : null);
-  const [slotId, setSlotId] = useState('pose');
+  const [slotId, setSlotId] = useState(() => (useUiStore.getState().characterSaved ? SAVED_TAB : 'pose'));
+  const library = useCharacterLibrary((s) => s.characters);
+  const [saveName, setSaveName] = useState(() => nextCharacterName(useCharacterLibrary.getState().characters));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -56,7 +95,7 @@ function Inner({ editing }: { editing: boolean }) {
       if (!live) return;
       if (!g) { setFailed(true); return; }
       setGen(g);
-      setSlotId(g.slots[0].id);
+      setSlotId((cur) => (cur === SAVED_TAB ? cur : g.slots[0].id));
       setChoice((c) => (c && start?.generator === g.id ? c : g.defaults()));
     }).catch(() => live && setFailed(true));
     return () => { live = false; };
@@ -73,6 +112,7 @@ function Inner({ editing }: { editing: boolean }) {
     return <Modal title="Character" onClose={close} width="520px"><p className="media-note">Loading characters...</p></Modal>;
   }
 
+  const onSaved = slotId === SAVED_TAB;
   const slot = gen.slots.find((s) => s.id === slotId) ?? gen.slots[0];
   const set = (fn: (c: CharacterChoice) => void) => setChoice((c) => { const n = { parts: { ...c!.parts }, colors: { ...c!.colors }, flip: c!.flip }; fn(n); return n; });
   const step = (dir: 1 | -1) => {
@@ -97,20 +137,17 @@ function Inner({ editing }: { editing: boolean }) {
         if (vw && vh) b.w = Math.round((b.h * vw) / vh);
       });
     } else {
-      const size = characterSize(view, slide.width, slide.height);
-      store.addBlock('image', (b) => {
-        b.name = 'Character';
-        b.w = size.w;
-        b.h = size.h;
-        const p = b.props as ImageProps;
-        p.src = src;
-        p.fit = 'contain';
-        p.alt = '';
-        p.credit = gen.credit;
-        p.character = record;
-      }, { x: slide.width / 2, y: slide.height / 2 });
+      addCharacterBlock(gen, choice, slide, view, src);
     }
     close();
+  };
+
+  const saveToLibrary = () => {
+    const lib = useCharacterLibrary.getState();
+    const saved = lib.save(saveName, gen.id, choice);
+    const ui = useUiStore.getState();
+    ui.setToast({ message: useCharacterLibrary.getState().kept ? `Saved "${saved.name}" to your character library` : 'This browser did not keep the character. Try Export in the Saved tab.' });
+    setSaveName(nextCharacterName(useCharacterLibrary.getState().characters));
   };
 
   let lastGroup: string | undefined;
@@ -125,6 +162,7 @@ function Inner({ editing }: { editing: boolean }) {
             <button type="button" className="btn" onClick={() => setChoice(gen.random())}>Random</button>
             <label className="char-check"><input type="checkbox" checked={!!choice.flip} onChange={(e) => set((c) => { c.flip = e.target.checked || undefined; })} /> Mirror</label>
           </div>
+          <SaveCharacterForm name={saveName} onName={setSaveName} onSave={saveToLibrary} />
           <div className="char-color-list">
           {characterColorsFor(gen, choice).map((col) => {
             const value = characterColor(gen, choice, col.id);
@@ -154,10 +192,17 @@ function Inner({ editing }: { editing: boolean }) {
           )}
           <div className="tabs" role="tablist" aria-label="Character parts">
             {gen.slots.map((s) => (
-              <button key={s.id} type="button" role="tab" id={`char-tab-${s.id}`} aria-selected={s.id === slot.id} aria-controls="char-panel"
-                className={`tab${s.id === slot.id ? ' active' : ''}`} onClick={() => setSlotId(s.id)}>{s.label}</button>
+              <button key={s.id} type="button" role="tab" id={`char-tab-${s.id}`} aria-selected={!onSaved && s.id === slot.id} aria-controls="char-panel"
+                className={`tab${!onSaved && s.id === slot.id ? ' active' : ''}`} onClick={() => setSlotId(s.id)}>{s.label}</button>
             ))}
+            <button type="button" role="tab" id="char-tab-saved" aria-selected={onSaved} aria-controls="char-panel"
+              className={`tab${onSaved ? ' active' : ''}`} onClick={() => setSlotId(SAVED_TAB)}>Saved{library.length ? ` (${library.length})` : ''}</button>
           </div>
+          {onSaved ? (
+            <div id="char-panel" role="tabpanel" aria-labelledby="char-tab-saved" className="char-saved-panel">
+              <SavedCharacters gen={gen} onUse={(c) => setChoice(cleanChoice(gen, c))} />
+            </div>
+          ) : <>
           <div className="char-row">
             <button type="button" className="btn" aria-label={`Previous ${slot.label.toLowerCase()}`} onClick={() => step(-1)}>&lsaquo;</button>
             <span className="char-current">{current?.label ?? ''}</span>
@@ -178,6 +223,7 @@ function Inner({ editing }: { editing: boolean }) {
                 </button>];
             })}
           </div>
+          </>}
           <div className="modal-actions">
             <button type="button" className="btn" onClick={close}>Cancel</button>
             <button type="button" className="btn btn-accent" onClick={place}>{edited ? 'Save changes' : 'Add to this slide'}</button>
