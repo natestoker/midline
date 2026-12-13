@@ -964,7 +964,9 @@ export type WipeSide = 'l' | 'r' | 't' | 'b';
 
 export type ConditionOperator =
   | 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' | 'contains'
-  | 'notContains' | 'startsWith' | 'endsWith' | 'between' | 'isEmpty' | 'notEmpty';
+  | 'notContains' | 'startsWith' | 'endsWith' | 'between' | 'isEmpty' | 'notEmpty'
+  // Text equal / not equal ignoring case (Storyline's eqIgnore / noteqIgnore).
+  | 'eqIgnoreCase' | 'neIgnoreCase';
 
 export interface Condition {
   variableId: string;

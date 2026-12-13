@@ -37,7 +37,7 @@ const png = (() => {
 const shape = (id, name, x, y, w, h, props, more = {}) => ({ id, type: 'shape', name, x, y, w, h, props: { kind: 'rectangle', fill: '#117788', borderColor: 'transparent', borderWidth: 0, ...props }, ...more });
 
 const project = {
-  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }],
+  id: 'p', title: 'Round trip', variables: [{ id: 'v-done', name: 'AllDone', type: 'boolean', defaultValue: false }, { id: 'v-n', name: 'Count', type: 'number', defaultValue: 4 }, { id: 'v-amt', name: 'Amount', type: 'number', defaultValue: 0 }, { id: 'v-typed', name: 'Typed', type: 'text', defaultValue: '' }, { id: 'v-shown', name: 'Shown', type: 'text', defaultValue: '' }, { id: 'v-city', name: 'City', type: 'string', defaultValue: '' }],
   resources: [{ id: 'r1', title: 'Handout', url: pdf }, { id: 'r2', title: 'Midline', url: 'https://example.com/midline' }],
   slides: [{
     id: 's1', name: 'Everything', width: 960, height: 540, revisit: 'resume',
@@ -46,6 +46,7 @@ const project = {
       { id: 't1', event: 'onCuePoint', cueId: 'c1', conditions: [], actions: [{ type: 'playMotion', blockId: 'b-mover' }] },
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2b', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'any', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't-ic', event: 'onKeyPress', key: 'c', conditions: [{ variableId: 'v-city', operator: 'eqIgnoreCase', value: 'Paris' }], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't2c', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'visited', watchMode: 'none', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
@@ -158,7 +159,10 @@ const move = /<data [^>]*event="OnTimelineEvent" action="Move"[\s\S]*?<\/data>/.
 check('the cue trigger names its marker and repeats the time', /time="PT2\.5S" cuePoint="1"/.test(move), move.slice(-500));
 // Motion paths.
 const paths = [...xml.matchAll(/<linePath g="([^"]+)"[^>]*shapeG="([^"]+)" aniDur="PT([\d.]+)S"[^>]*easingDir="(\w+)" easingType="(\w+)" dir="(\w)"[\s\S]*?<loc l="0" t="0" r="([-\d.]+)" b="([-\d.]+)" \/>/g)];
-eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'back', 'u', '5', '-30']]);
+eq('each moving block has a line path beside it', paths.map((m) => [m[2] === g('Mover') ? 'Mover' : m[2] === g('Auto mover') ? 'Auto' : m[2] === g('Late mover') ? 'Late' : '?', m[3], m[4], m[5], m[6], m[7], m[8]]), [['Mover', '2', 'inOut', 'cubic', 'r', '104.4', '0'], ['Auto', '0.5', 'none', 'lin', 'l', '-60', '20'], ['Late', '1', 'out', 'cubic', 'u', '5', '-30']]);
+// Storyline calls the whole file corrupt for an easing code it doesn't know
+// (quart, back, elastic, elas and expo were each opened in a real Storyline).
+eq('every easing code saved is one Storyline opens', [...xml.matchAll(/easingType="(\w+)"/g)].map((m) => m[1]).filter((c) => !['lin', 'quad', 'cubic', 'quar', 'quin', 'bnce', 'sine', 'circ'].includes(c)), []);
 check('the Move trigger points at the shape and its path', move.includes(`moveG="${g('Mover')}" motionPathG="${paths[0]?.[1]}"`));
 check('a path that runs on the clock gets a trigger at its start time', new RegExp(`moveG="${g('Auto mover')}" motionPathG="${paths[1]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
@@ -305,6 +309,8 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const back = await ed.evaluate(() => window.__forgeStore.getState().project);
 const s = back.slides[0];
+check('an ignore-case text test is saved as Storyline\'s eqIgnore', /op="eqIgnore" strVal1="Paris"/.test(xml));
+check('and comes back as ignore case', s.triggers.some((t) => t.conditions?.some((c) => c.operator === 'eqIgnoreCase' && c.value === 'Paris')));
 {
   const amtBack = s.layers.flatMap((l) => l.blocks).find((b) => b.name === 'AmountField');
   check('the numeric field comes back numeric, on the Amount variable', amtBack?.props.numeric === true && back.variables.find((v) => v.id === amtBack?.props.variableId)?.name === 'Amount', JSON.stringify(amtBack?.props));

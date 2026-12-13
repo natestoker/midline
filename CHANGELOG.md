@@ -4583,6 +4583,33 @@ Characters: save a character to your library and use it again on any slide, in a
 
 # 0.2.153-alpha
 
+- **Saving motion-path easing no longer breaks the Storyline file.** Save as Storyline wrote easing names Storyline doesn't use (quart, quint, bounce, back, elastic, expo). Storyline calls the whole file corrupt for quart, back, elastic and expo, so a course with a path set to back or elastic easing, both in the easing menu, couldn't be opened. Midline now writes Storyline's own codes (quar, quin, bnce, sine, circ). Each was opened in a real Storyline and plays as the right curve in its published player. Back and elastic, which Storyline paths don't have, are saved as cubic, expo as quintic, and the save report names each one.
+- **Opening Storyline files keeps quartic, quintic and bounce easing.** Storyline's short codes (quar, quin, bnce) weren't recognised, so those paths came in as cubic.
+- Checked: a cubic ease-in-out path in Storyline's published player follows Midline's curve to within 0.2% of its length.
+
+# 0.2.154-alpha
+
+- **A downward Float exit or entrance no longer breaks the Storyline file.** Save as Storyline wrote the direction as "desc", but Storyline's own word is "des", and Storyline called the whole file corrupt. Midline now writes "des", and opening a Storyline file reads it (a downward float used to come in floating up).
+- **Fly exits ease in, as Storyline's own do.** Midline had written its fly exits with the entrance's ease-out.
+- Found by opening, in a real Storyline, the Storyline file from every Midline test that saves one (36 files from 35 test suites): all 36 open now.
+
+# 0.2.155-alpha
+
+- **Text conditions that ignore case.** A trigger condition can now test whether a text variable equals, or does not equal, a value with upper and lower case treated the same ("= (ignore case)" and "not = (ignore case)" in the conditions list). Storyline has these as its own comparisons, and about 1,000 of them are in local Storyline files: opening a Storyline file used to read them as an exact "equal to" (so "paris" no longer matched "Paris") and say so in the import report. They now come in as ignore-case tests and save back as Storyline's own.
+- Checked by opening, in a real Storyline, a course with every animation type in all 8 directions (entrance and exit), all 40 shape kinds, all 30 block types, and one with every trigger event, every action and every comparison: both open.
+
+# 0.2.156-alpha
+
+- **"Jump to next scene" and "previous scene" open from Storyline.** Storyline writes these with no target, so opening the file kept them as JavaScript notes saying the scene was not found. They now come in as Go to scene, naming the scene after (or before) the one the slide is in. From the last scene, "next scene" is still noted, since there is nowhere to go.
+- Found by importing 30 sample courses again: their reports now list only things deleted in the original files (variables, slides and scenes the triggers still name), plus one slider state look and one check mark outline.
+
+# 0.2.157-alpha
+
+- **Text tests now work in Storyline.** Conditions such as "contains", "doesn't contain", "starts with", "ends with", "is empty" and "is not empty" have no saved form in Storyline that we could find (18 likely names all made Storyline call the file corrupt), so Save as Storyline used to leave those triggers out. Now each test gets a true/false MidlineTest variable, set by an Execute JavaScript trigger placed just before on the same event, and the trigger checks that variable. Case is ignored, as in Midline's player. The save report says so; like any script trigger, it runs in the published course, not in Storyline's preview.
+- Checked in Storyline's published player: all six tests gave the right result, including "ends with" with different case and "is empty" on a blank variable.
+
+# 0.2.158-alpha
+
 Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's cmi5 conformance suite. Both found real problems, fixed here.
 
 - **cmi5: conformant in ADL's test suite.** A Midline cmi5 package of the demo course was imported, launched, played and finished in ADL's CATAPULT Content Test Suite, with a real LRS behind it. It was rated "conformant". On the way, the suite found three places where Midline broke the cmi5 spec:

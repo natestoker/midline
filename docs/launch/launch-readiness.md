@@ -30,8 +30,8 @@ still need a person or a machine this pass did not have (below).
 | --- | --- |
 | No known bug that loses or corrupts a project or `.story` file | **Met as far as known.** No open issues on GitHub. |
 | Saved projects open in later versions | **Met by design so far.** New project fields are optional with defaults, so older files load, and old resume data still loads. There is no versioned migration step yet, so the first breaking change to the file format will need one (and a test that loads an old file). |
-| SCORM 1.2, SCORM 2004 and xAPI pass SCORM Cloud and one real LMS; resume works | **Met** (Moodle 4.5, SCORM Cloud, a real LRS; see AUDIT.md). cmi5 is rated conformant by ADL's CATAPULT test suite from 0.2.153 (see below). AICC is built but not yet run in a real LMS. |
-| Editor and player pass axe in dark and light, plus the screen reader checklist | **Partly.** axe is clean in the suites. Orca was run earlier; NVDA was run in 0.2.153 by script (keyboard driven, speech logged), which found and fixed four naming problems. A person listening with NVDA, and VoiceOver on a Mac, are still to do. |
+| SCORM 1.2, SCORM 2004 and xAPI pass SCORM Cloud and one real LMS; resume works | **Met** (Moodle 4.5, SCORM Cloud, a real LRS; see AUDIT.md). cmi5 is rated conformant by ADL's CATAPULT test suite from 0.2.158 (see below). AICC is built but not yet run in a real LMS. |
+| Editor and player pass axe in dark and light, plus the screen reader checklist | **Partly.** axe is clean in the suites. Orca was run earlier; NVDA was run in 0.2.158 by script (keyboard driven, speech logged), which found and fixed four naming problems. A person listening with NVDA, and VoiceOver on a Mac, are still to do. |
 | Core flow with no console errors on Chrome, Edge, Firefox and Safari | **Mostly.** Chrome, Edge and WebKit pass the smoke test here, and Firefox and WebKit pass it in CI (first run with 0.2.137). Real Safari on a Mac is still untested. |
 | Docs cover getting started and every ribbon tab | **Met in this release:** [docs/user-guide.md](../user-guide.md). |
 
@@ -71,7 +71,7 @@ near-white swatch for dark text.
 ## Still open, in order
 
 1. **Screen readers: a person listening.** NVDA was driven by script on
-   Windows (0.2.153): clickable objects were read by their object names
+   Windows (0.2.158): clickable objects were read by their object names
    instead of their words, tabs blocks had no tab roles, and the ribbon did
    not say which tab was open, focus fell to the page body when the welcome
    dialog closed on first run, and each pick-one answer was its own Tab stop;
@@ -83,7 +83,7 @@ near-white swatch for dark text.
 2. **Safari on a real Mac**, one pass of the core flow.
 3. **cmi5 in a hosted LMS.** ADL's CATAPULT Content Test Suite (the official
    cmi5 conformance test, run locally with a real LRS) rated the demo course
-   "conformant" in 0.2.153, after three fixes it found: reading learner
+   "conformant" in 0.2.158, after three fixes it found: reading learner
    preferences at start, a UUID on every statement, and no LRS call after
    Terminated. SCORM Cloud is still worth one pass, as SCORM was.
 4. **Version numbers are crowded.** Open PRs claim 0.2.132 (#149), 0.2.133

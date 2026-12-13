@@ -448,7 +448,7 @@ function animOf(group: Element | undefined): AnimSpec | undefined {
   switch (fx.localName) {
     case 'fade': return { type: 'fade', ...base };
     case 'fly': return { type: 'slide', ...base, direction: SIDE[fx.getAttribute('dir') ?? 'b'] ?? 'up' };
-    case 'float': return { type: 'rise', ...base, direction: fx.getAttribute('dir') === 'desc' ? 'down' : 'up' };
+    case 'float': return { type: 'rise', ...base, direction: fx.getAttribute('dir') === 'des' || fx.getAttribute('dir') === 'desc' ? 'down' : 'up' };
     case 'wipe': return { type: 'wipe', ...base, direction: SIDE[fx.getAttribute('wd') ?? 'l'] ?? 'right' };
     case 'growShrink': case 'grow': return { type: 'grow', ...base };
     case 'zoom': return { type: 'zoom', ...base };
@@ -488,6 +488,7 @@ interface Ctx {
   varNameByG?: Map<string, string>;
   // Scene g to Midline scene id (filled before triggers are read).
   sceneByG?: Map<string, string>;
+  sceneOrder?: string[];               // our scene ids, in story order
   captions: string | null;             // caption text of the last sound read (WebVTT)
   nativeIntr: Set<string>;             // questions rebuilt as a quiz block
   firstQuestionSlide: string | null;   // our id of the first slide holding a question
@@ -511,7 +512,12 @@ interface Ctx {
 // 2026), so it comes in as no easing.
 function gsapEase(type: string | null, dir: string | null): string {
   if (dir === 'none') return 'none';
-  const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
+  // Storyline's codes, as its files write them (5,277 files scanned, Dec
+  // 2026: lin, cubic, quar, quad, bnce, quin, back); the published player
+  // names them linear, quadradic, cubic, quartic, quintic and bounce. A
+  // cubic ease-in-out path measured in the published player fits GSAP's
+  // power2.inOut within 0.2% of its length.
+  const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quar: 'power3', quart: 'power3', quin: 'power4', quint: 'power4', sine: 'sine', circ: 'circ', back: 'back', bnce: 'bounce', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
   if (base === 'none') return 'none';
   return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;
 }
@@ -1731,7 +1737,7 @@ function ownLayerId(owner: { kind: 'slide' | 'layer' | 'shape'; g: string }, own
 
 // Storyline writes "not equal to" as noteq and "between" as btw (counted in
 // Nathan's files: noteq 10,902, btw 3).
-const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between' };
+const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between', eqIgnore: 'eqIgnoreCase', noteqIgnore: 'neIgnoreCase' };
 
 function varValue(v: Variable, other: Element | undefined, strAttr: string, numAttr: string): VariableValue {
   if (v.type === 'boolean') return (other?.getAttribute('boolVal') ?? '').toLowerCase() === 'true';
@@ -1788,9 +1794,17 @@ function convertTrigger(
       break;
     }
     case 'jumpToScene': {
+      // "Next scene" / "previous scene" carry no target (actSubType next /
+      // prev, an empty <scene />). Scenes do not move, so the one before or
+      // after this slide's scene is known now.
+      const order = ctx.sceneOrder ?? [];
+      const here = order.indexOf(ctx.currentSlide?.sceneId ?? '');
       const jump = kid(data, 'scene')?.getAttribute('jumpG') ?? '';
-      const id = ctx.sceneByG?.get(jump);
-      actions = id ? [{ type: 'goToScene', sceneId: id }] : unsupported('the scene it jumps to was not found');
+      const id = sub === 'next' ? (here >= 0 ? order[here + 1] : undefined)
+        : sub === 'prev' ? (here > 0 ? order[here - 1] : undefined)
+        : ctx.sceneByG?.get(jump);
+      actions = id ? [{ type: 'goToScene', sceneId: id }]
+        : unsupported(sub === 'next' ? 'it jumps to the next scene, and this is the last one' : sub === 'prev' ? 'it jumps to the previous scene, and this is the first one' : 'the scene it jumps to was not found');
       break;
     }
     case 'showSubSlide': case 'hideSubSlide': {
@@ -2441,6 +2455,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     if (!ctx.sceneByG.has(sceneG)) { const id = uid('scene'); ctx.sceneByG.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
     slide.sceneId = ctx.sceneByG.get(sceneG);
   }
+  ctx.sceneOrder = scenes.map((x) => x.id);
 
   const seenPicks = new Set<string>();
   // Pass 2: shapes and layers.
