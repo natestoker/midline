@@ -7,6 +7,8 @@ import { runTool } from '../src/assistant/tools';
 import { settleModels, surfaceReport } from '../src/assistant/surface';
 import { lerpView, moveTarget } from '../src/blocks/model3d/cameraTrack';
 import { surfaceSpots, snapToSurface } from '../src/three/viewer';
+import { placedHotspots } from '../src/blocks/model3d/shared';
+import { runChecks } from '../src/publish/checks';
 import { visionByName, blindModelMessage, looksLikeImageRefusal, type ChatImage } from '../src/assistant/vision';
 import { claudeDialect } from '../src/assistant/claude';
 import { chatDialect } from '../src/assistant/openai';
@@ -106,6 +108,42 @@ const engine = { surfaceSpots };
   yes('and the report agrees', (await surfaceReport(p.slides, engine)).includes('all 2 hotspots are on the model'));
   throws('a hotspot it does not have is refused with the ones it has', () => runTool(p, 'put_hotspots_on_model', { block_id: m, hotspot_ids: ['h9'] }), 'h1 (Front)');
   eq('without the engine nothing is settled and the marks stay', [await settleModels(p, null), await surfaceReport(p.slides, null)], [[], '']);
+}
+
+// ---- hotspots with no place ------------------------------------------------------
+// Nathan asked to "readd hotspots and definitions": the AI wrote 15 hotspots
+// with no position, and the model stopped showing ("position is not iterable").
+{
+  const { p, m } = modelProject();
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Front', body: '', position: [0, 0, F] }] } });
+  throws('a new hotspot with no position and no part is refused, and says what to give', () => runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Front', body: '' }, { id: 'hCochlea', title: 'Cochlea', body: 'Hears.' }] } }), 'needs a place on the model');
+  throws('so is one whose position is not three numbers', () => runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h2', title: 'Odd', body: '', position: 'top' }] } }), 'position: [x, y, z]');
+  // (A refused call's changes are thrown away by the editor; put h1 back.)
+  propsOf(p, m).hotspots = [{ id: 'h1', title: 'Front', body: '', position: [0, 0, F] }];
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Front face', body: 'New words' }, { id: 'h2', title: 'Top', body: '', position: { x: 0, y: '0.5', z: 0 } }, { id: 'h3', title: 'Side', body: '', part: 'side' }] } });
+  const hs = propsOf(p, m).hotspots;
+  eq('an existing hotspot rewritten without a position keeps its place', [hs[0].title, hs[0].position], ['Front face', [0, 0, F]]);
+  eq('a position given as {x, y, z} is taken as three numbers', hs[1].position, [0, 0.5, 0]);
+  eq('a hotspot with a part starts at the centre until it goes on its part', hs[2].position, [0, 0, 0]);
+
+  // A project saved with hotspots that have no place (before this fix).
+  const pr = propsOf(p, m);
+  pr.hotspots = [{ id: 'h1', title: 'Front', body: '', position: [0, 0, F] }, { id: 'hLost', title: 'Cochlea', body: '' } as unknown as Model3dProps['hotspots'][number]];
+  runTool(p, 'update_block', { block_id: m, props: { alt: 'An ear' } });
+  eq('other changes to the model still work', propsOf(p, m).alt, 'An ear');
+  const report = await surfaceReport(p.slides, engine);
+  yes('get_slide says which hotspots have no place and how to give one', report.includes('hLost "Cochlea"') && report.includes('no place on the model') && report.includes('the other 1 hotspots are on the model'));
+  throws('put_hotspots_on_model cannot place one with no place, and says so', () => runTool(p, 'put_hotspots_on_model', { block_id: m }), 'hLost (Cochlea)');
+  const lines = await settleModels(p, engine);
+  eq('settling skips it without failing', Array.isArray(lines), true);
+  eq('the surface check gives no spot for a point that is not three numbers', await surfaceSpots(look, [undefined as unknown as Vec3, [0, 0, 0.9]]).then((r) => [r[0], !!r[1]]), [null, true]);
+  eq('the player and editor views draw only placed hotspots', placedHotspots(propsOf(p, m)).map((h) => h.id), ['h1']);
+  const issue = runChecks(p, 'web').find((c) => c.title.includes('no place on the model'));
+  yes('the Issues list warns about it', issue && issue.sev === 'warn' && issue.title.startsWith('1 3D hotspot has'));
+  // Giving it a part fixes it.
+  runTool(p, 'update_block', { block_id: m, props: { hotspots: [{ id: 'h1', title: 'Front', body: '', position: [0, 0, F] }, { id: 'hLost', title: 'Cochlea', body: '', part: 'cochlea' }] } });
+  eq('then it has a place', placedHotspots(propsOf(p, m)).length, 2);
+  eq('and the warning is gone', runChecks(p, 'web').some((c) => c.title.includes('no place on the model')), false);
 }
 
 // ---- pictures in the chat ----------------------------------------------------------

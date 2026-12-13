@@ -1,6 +1,16 @@
 import type { Model3dProps } from '../../schema/types';
 import type { ModelLook } from '../../three/engineApi';
 
+// A hotspot's position is three finite numbers. One without (an AI that
+// left it out) is kept in the project but not drawn, so it cannot stop the
+// model from showing.
+export function hasPosition(h: { position?: unknown }): boolean {
+  return Array.isArray(h.position) && h.position.length === 3 && h.position.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+export function placedHotspots(p: Model3dProps): Model3dProps['hotspots'] {
+  return (p.hotspots ?? []).filter(hasPosition);
+}
+
 export function lookOf(p: Model3dProps): ModelLook {
   return { src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background };
 }

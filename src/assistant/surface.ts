@@ -1,5 +1,5 @@
 import type { Block, Model3dProps, Project, Slide } from '../schema/types';
-import { lookOf } from '../blocks/model3d/shared';
+import { hasPosition, lookOf } from '../blocks/model3d/shared';
 import type { MidlineThreeEngine, ModelPart, SurfaceSpot, Vec3 } from '../three/engineApi';
 
 // The assistant cannot see a 3D model, so where it puts a hotspot is a guess.
@@ -48,7 +48,10 @@ export async function settleModels(project: Project, engine: Engine | null): Pro
   const lines: string[] = [];
   for (const block of modelsOf(project.slides)) {
     const p = block.props as Model3dProps;
-    const todo = p.hotspots.filter((h) => h.snap || h.part);
+    // A part without a place starts at the centre; one with neither is
+    // left for the assistant to give a place (get_slide says which).
+    for (const h of p.hotspots) if (h.part && !hasPosition(h)) h.position = [0, 0, 0];
+    const todo = p.hotspots.filter((h) => (h.snap || h.part) && hasPosition(h));
     const aimed = p.views.filter((v) => v.aim);
     if (!todo.length && !aimed.length) continue;
     // Hotspots that name a part go on that part: from their position when
@@ -115,12 +118,16 @@ export async function surfaceReport(slides: Slide[], engine: Engine | null): Pro
   for (const block of modelsOf(slides)) {
     const p = block.props as Model3dProps;
     if (!p.hotspots.length) continue;
+    const lost = p.hotspots.filter((h) => !hasPosition(h));
+    const placed = p.hotspots.filter((h) => hasPosition(h));
+    const lostLine = lost.length ? ` ${lost.length} of ${p.hotspots.length} hotspots have no place on the model, so they are not shown: ${lost.map((h) => `${h.id} "${h.title}"`).join(', ')}. Give each one part: "<part name>" or position: [x, y, z] with update_block.` : '';
+    if (!placed.length) { out.push(`${name(block)} (${block.id}):${lostLine}`); continue; }
     let spots: (SurfaceSpot | null)[];
-    try { spots = await engine.surfaceSpots(lookOf(p), p.hotspots.map((h) => h.position)); } catch { continue; }
-    const off = p.hotspots.filter((_, i) => (spots[i]?.gap ?? 0) > FLOAT_GAP);
-    out.push(off.length
-      ? `${name(block)} (${block.id}): ${off.length} of ${p.hotspots.length} hotspots float off the model: ${off.map((h) => `${h.id} "${h.title}" ${f2(spots[p.hotspots.indexOf(h)]!.gap)} off`).join(', ')}. put_hotspots_on_model fixes them.`
-      : `${name(block)} (${block.id}): all ${p.hotspots.length} hotspots are on the model's surface.`);
+    try { spots = await engine.surfaceSpots(lookOf(p), placed.map((h) => h.position)); } catch { continue; }
+    const off = placed.filter((_, i) => (spots[i]?.gap ?? 0) > FLOAT_GAP);
+    out.push((off.length
+      ? `${name(block)} (${block.id}): ${off.length} of ${p.hotspots.length} hotspots float off the model: ${off.map((h) => `${h.id} "${h.title}" ${f2(spots[placed.indexOf(h)]!.gap)} off`).join(', ')}. put_hotspots_on_model fixes them.`
+      : `${name(block)} (${block.id}): ${lost.length ? `the other ${placed.length}` : `all ${placed.length}`} hotspots are on the model's surface.`) + lostLine);
   }
   return out.length ? `Measured on the 3D model${out.length > 1 ? 's' : ''} (distances in model units; the model fits a ball of radius 1): ${out.join(' ')}` : '';
 }

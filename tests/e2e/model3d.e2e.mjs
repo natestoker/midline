@@ -335,6 +335,8 @@ async function coverage(page, selector) {
   const sets = await host.evaluate(() => window.sets);
   check('a pin click blanks, then sets, the hotspot variable', JSON.stringify(sets.filter(([n]) => n === `m3d_${modelId}_hotspot`)) === JSON.stringify([[`m3d_${modelId}_hotspot`, ''], [`m3d_${modelId}_hotspot`, 'h1'], [`m3d_${modelId}_hotspot`, ''], [`m3d_${modelId}_hotspot`, 'h2']]), JSON.stringify(sets));
   check('opening every pin sets the done variable in Storyline', sets.some(([n, v]) => n === `m3d_${modelId}_done` && v === true), JSON.stringify(sets));
+  eq('the web object counts opened hotspots too', await frame.locator('#count').innerText(), 'All 2 viewed');
+  check('and marks each opened pin with a check that a screen reader hears', await frame.locator('.pin').nth(0).evaluate((el) => el.classList.contains('seen') && el.classList.contains('marks-viewed') && /, viewed$/.test(el.getAttribute('aria-label'))));
   await host.evaluate((n) => { window.vars[n] = 'view:Top'; }, cmdVar);
   await host.waitForTimeout(1300);
   const shotB = await frame.locator('.pin').first().boundingBox();

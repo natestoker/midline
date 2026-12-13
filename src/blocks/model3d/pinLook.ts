@@ -47,7 +47,18 @@ export function pinVars(s: Model3dPinStyle | undefined): Record<string, string> 
 
 // Classes for each pin, next to m3d-pin (or the web object's pin).
 export function pinClass(s: Model3dPinStyle | undefined): string {
-  return `shape-${s?.shape ?? 'circle'} label-${s?.label ?? 'number'}`;
+  return `shape-${s?.shape ?? 'circle'} label-${s?.label ?? 'number'}${viewedMarks(s).check ? ' marks-viewed' : ''}`;
+}
+
+// Which signs of an opened hotspot learners get (Model3dPinStyle.viewed).
+export function viewedMarks(s: Model3dPinStyle | undefined): { check: boolean; count: boolean } {
+  const v = s?.viewed ?? 'both';
+  return { check: v === 'both' || v === 'check', count: v === 'both' || v === 'count' };
+}
+
+// The count's words: "2 of 5 viewed", then "All 5 viewed".
+export function viewedText(seen: number, total: number): string {
+  return seen >= total ? `All ${total} viewed` : `${seen} of ${total} viewed`;
 }
 
 // The text inside a pin; '' for a dot or a pin with its name beside it.
