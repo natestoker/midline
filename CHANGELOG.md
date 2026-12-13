@@ -4381,6 +4381,17 @@ Buttons have Hover, Down and Disabled states, in Midline's player and in Storyli
 - The Format ribbon showed #e8eef7 as the color of text that had no color of its own, while that text is drawn in the default dark #1c211d. The ribbon and the text panel now show the real color, so picking a light color on a dark slide takes effect.
 - New text added to a dark slide starts light (#f2f5f9), so it can be read right away.
 
+# 0.2.132-alpha
+
+Characters: a color per part, a credit link, and an easy way back into the builder.
+
+- **A color per part.** An Open Peeps character now has its own Skin, Hair, Facial hair and Glasses colors as well as Lines and Clothes and hands. Doctors also get Scrubs, Scrubs top and Coat and mask. A color only shows up when it would change something: no beard, no Facial hair color. Pick them in the Character builder, or change them any time in the new Character section of the inspector, which opens when you select a character. The picture is redrawn with the new colors, so the canvas, Preview, the published course and Save as Storyline all show them.
+- **What cannot be split.** Open Peeps draws each body as one fill shape and one ink shape, so the shirt, pants, shoes and hands share the Clothes and hands color, and dark clothes (the B half of the A and B outfits) follow Lines. The inspector says so.
+- **Older characters look the same.** Skin follows Clothes and hands, Hair follows Lines, Facial hair follows Hair and Glasses follow Lines until you pick something else. Reset colors goes back to the defaults.
+- **Back into the builder.** Double-click a character on the slide, or use Edit character in its Character section, to change its body, face, hair or colors. Double-clicking any other picture still replaces it with a file.
+- **Credit link.** The Character builder and the Character section credit Open Peeps by Pablo Stanley with a link to openpeeps.com, for anyone who wants to support the artist. Open Peeps is CC0, so nothing is added to the published course; the picture's Credit line is filled in as before.
+- The 3D model and pin color labels and the States hint now say "color".
+
 # 0.2.134-alpha
 
 A course theme that works like Storyline's: twelve named theme colors and two theme fonts, used by reference and carried to and from .story files.

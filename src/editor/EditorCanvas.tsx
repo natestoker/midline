@@ -157,9 +157,11 @@ export function BlockNode({
           ? (e) => {
               // Picture placeholder: double-click opens the file dialog and
               // the chosen picture fills the block (clip and size kept).
+              // A character from the Character builder reopens the builder.
               e.stopPropagation();
               useProjectStore.getState().select({ blockId: block.id, blockIds: [] });
-              pickPictureInto(block.id);
+              if ((block.props as ImageProps).character) useUiStore.getState().setTool('characterEdit');
+              else pickPictureInto(block.id);
             }
           : undefined
       }
