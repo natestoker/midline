@@ -713,10 +713,10 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
     const lw = (w: unknown) => Math.max(0, Math.min(40, Number(w) || 0));
     const lookCss = look ? `input{-webkit-appearance:none;appearance:none;background:transparent;height:${22 + lw(look.thumbLineWidth)}px;margin:0}` +
       `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
-      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
+      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${look.thumbImage && /^data:image\/(png|jpe?g|gif|webp|svg\+xml)[;,]/.test(look.thumbImage) ? `url("${look.thumbImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}") center/cover no-repeat,` : ''}${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` +
       // The Hover look, under the pointer (the Disabled look needs Storyline
       // to disable the web object, which it can't, so it stays in Midline).
-      (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
+      (look.hover && Object.keys(look.hover).length ? `input:hover::-webkit-slider-thumb{${look.hover.thumb ? `background-color:${hex(look.hover.thumb, '#ffffff')};` : ''}${look.hover.thumbLine ? `border-color:${hex(look.hover.thumbLine, 'transparent')};` : ''}}` +
         `input:hover::-webkit-slider-runnable-track{${look.hover.track ? `background:${hex(look.hover.track, '#d9ddd9')};` : ''}${look.hover.trackLine ? `border-color:${hex(look.hover.trackLine, 'transparent')};` : ''}}` : '') : '';
     return {
       label: p.kind === 'dial' ? 'Dial' : 'Slider',

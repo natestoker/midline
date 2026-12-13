@@ -32,5 +32,6 @@ export function barLook(p: SliderProps, disabled = false): { className: string; 
   };
   put(base, '');
   put(hover, '-hover');
+  if (l.thumbImage && /^data:image\//.test(l.thumbImage)) vars['--thumb-img'] = `url("${l.thumbImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}")`;
   return { className: 'looked', style: vars as CSSProperties };
 }

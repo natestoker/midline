@@ -83,7 +83,7 @@ const pages = await Promise.all(bins.map(async (n) => (await JSZip.loadAsync(awa
 check('each zip holds one index.html', bins.length === 3 && pages.every((h) => h.startsWith('<!doctype html>')));
 const sliderPage = pages.find((h) => h.includes('type="range"')) ?? '';
 check('the slider writes its value to a Storyline number variable that exists', /sl\.set\("slider_sl1_value"/.test(sliderPage) && /<var [^>]*name="slider_sl1_value" dataType="num" val="5"/.test(story), sliderPage.slice(-200));
-check('the slider page takes its hover color under the pointer', sliderPage.includes('input:hover::-webkit-slider-thumb{background:#A0FFC8;}'));
+check('the slider page takes its hover color under the pointer', sliderPage.includes('input:hover::-webkit-slider-thumb{background-color:#A0FFC8;}'));
 check('the slider page draws its own thumb and track', sliderPage.includes('background:#3DFF8A;border:12px solid #020B06') && sliderPage.includes('background:transparent;border:0px solid transparent'), sliderPage.slice(0, 600));
 check('the timer sets its done variable at zero', pages.some((h) => h.includes('sl.set("timer_tm1_done", true)')) && /<var [^>]*name="timer_tm1_done" dataType="bool"/.test(story));
 check('the code block page carries the author\'s code', pages.some((h) => h.includes('textContent = "ran"') && h.includes('b{color:#0a7}')));
