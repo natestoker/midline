@@ -86,7 +86,7 @@ export function CharacterSection({ block }: { block: Block }) {
         </Field>
       ))}
       {gen.id === 'openPeeps' && (
-        <p className="media-note">Open Peeps draws each body as one shape, so the shirt, pants, shoes and hands share one color, and dark clothes follow Lines.</p>
+        <p className="media-note">Open Peeps draws the clothes on each body as one shape, so the shirt and pants share one color, and dark clothes follow Lines. Some bare arms that are not fully outlined follow Clothes.</p>
       )}
       <div className="char-row">
         <button type="button" className="btn" onClick={reset}>Reset colors</button>

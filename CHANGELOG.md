@@ -4497,3 +4497,11 @@ Save as Storyline: camera moves on a 3D model on a layer are kept.
 - Before, a camera move on a 3D model placed on a layer was dropped, and the report said so. Each move now becomes a trigger on the layer, set to its time on the layer's own timeline. That's a plain time with no cue point, so it runs counted from when the layer shows. A move at 0 s runs when the layer starts. The layer's timeline is stretched to cover the last move, and a "timeline starts" trigger on the layer puts the camera back first, so reopening the layer starts over.
 - Checked in Storyline 360: the file opens and publishes. In the published data, the layer runs move:2000:Top at 6000 ms and its timeline is 8.5 s long. In the player, a button that opens the layer starts it: the model holds still, then turns to Top from about 6 s to 8 s.
 
+# 0.2.144-alpha
+
+Characters: hands, bare skin and shoes take their own colors.
+
+- In the Open Peeps art, hands, feet, shoes and bare arms or legs were outlines with nothing inside. They couldn't be colored, and on a dark slide they showed the slide through them. Midline now adds filled shapes for them under the lines on 48 of the 65 bodies. Skin colors the hands and bare skin along with the face, and a new Shoes color colors the shoes.
+- Shoes appears only on bodies that have shoes. Unset, shoes are white and hands follow Skin, which follows Clothes as before. The "Clothes and hands" color is now just "Clothes".
+- What's left out, and why: the doctor bodies keep their shoe covers on "Coat and mask". Boots and shoes drawn solid black only get their soles colored. Some head-and-shoulders bodies (Killer, Pocket shirt, Selena and others) draw arms with an open outline, so those arms still follow Clothes.
+- The shapes were found by a script that fills each closed outline. The hands and shoes among them were picked by eye, and every body was checked on a dark background. The script and the picks are in `scripts/build-open-peeps-fills.mjs` and `scripts/open-peeps-fill-labels.json`.
