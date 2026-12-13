@@ -4688,3 +4688,10 @@ The three design follow-ups from the launch review, left until after the alpha m
 - Save as Storyline writes a hotspot question as Storyline's own (freeHotSpotIntr, copied from the Arcade quiz template). Storyline keeps each area twice with the same id: in the slide's list, where it is drawn and clicked, and inside the question, both with its right / wrong mark. Midline does the same. Every answer must be a hotspot on the base layer; otherwise the save report says why the question was not saved.
 - Attempts: Storyline writes them as words ("one" ... "ten", "unlimited"; its own help text says one through ten). Opening a file read only "one", so a question with two tries came in with Midline's default; it now reads every word. Saving wrote 4 or more tries as unlimited; it now writes "four" ... "ten".
 - Checked in real Storyline: the hotspot test course and the Arcade quiz template opened in Midline and saved back both open. The Arcade template published from Storyline: clicking the Joystick turns FIRE! on, submitting it shows TRY AGAIN, then START shows CORRECT! and the score goes to 10.
+
+# 0.2.171-alpha
+
+- Slide questions can have no feedback, like Storyline's Feedback: None. Tick "No feedback: Submit goes to the next slide" in the question's Feedback section: Submit grades the answer, counts it, and goes to the next slide without a layer.
+- Opening Storyline files: a pick question set to Feedback: None, or one whose feedback layers are gone from the file, now comes in as the slide's own question with no feedback. Before, it came in as "mark right or wrong" triggers, which Save as Storyline cannot write, so the question stopped scoring after a round trip (one in the sample files, in the UNM course).
+- Save as Storyline writes such a question with feedbk="none" and no longer makes up Correct and Incorrect layers for it.
+- Checked in real Storyline: the test course and the UNM course saved back from Midline both open. The test course published from Storyline: picking the answer and pressing Submit goes straight to the next slide, the same as in Midline.

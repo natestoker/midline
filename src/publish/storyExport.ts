@@ -2016,6 +2016,9 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
   if (tryG !== ZERO) shapes = shapes.replace('showTryFb="false"', 'showTryFb="true"');
   let layers = '';
   let added = 0;
+  // Feedback: None. Storyline still keeps layer ids in the question (the
+  // UNM sample does); they point at nothing, and no layers are made.
+  if (q.noFeedback) return { shapes: shapes.replace('feedbk="intr"', 'feedbk="none"'), layers, added };
   if (!has(q.correctLayerId)) layers += feedbackLayer(ctx, { g: corG, id: firstLayerId + added++, label: 'Correct', message: 'That is right.', totalMs });
   if (!has(q.incorrectLayerId)) layers += feedbackLayer(ctx, { g: incG, id: firstLayerId + added++, label: 'Incorrect', message: 'That is not right.', totalMs });
   return { shapes, layers, added };
