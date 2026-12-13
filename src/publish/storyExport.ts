@@ -2551,11 +2551,13 @@ const GROUP_BG = `<bG><noLine /><lineStyle w="8" scale="1" cap="def" join="def" 
 function groupOk(b: Block): boolean {
   if (b.type !== 'group') return false;
   const p = b.props as GroupProps;
-  if (p.scroll || b.motion) return false;
+  // A group may move along a path (Storyline's path names the group), but a
+  // group inside it may not: only top-level groups get a path written.
+  if (p.scroll) return false;
   const split = splitAnimations(b.timing);
   if (split.scriptIn.length || split.scriptOut.length) return false;
   const kids = p.blocks ?? [];
-  const leafOk = (c: Block): boolean => c.type === 'group' ? groupOk(c) : GROUP_LEAF.has(c.type) && !c.motion;
+  const leafOk = (c: Block): boolean => c.type === 'group' ? groupOk(c) && !c.motion : GROUP_LEAF.has(c.type) && !c.motion;
   return kids.length >= 2 && kids.every(leafOk);
 }
 interface GroupPlan { flat: Block[]; starts: Map<string, { block: Block; kids: string[] }[]>; ends: Map<string, number> }
@@ -2582,6 +2584,12 @@ function planGroups(blocks: Block[]): GroupPlan {
   };
   walk(blocks, 0, 0, {});
   return plan;
+}
+// The blocks a motion path can belong to: the layer's written objects, plus
+// each group kept as a Storyline group (its objects do not inherit its path).
+function movers(blocks: Block[]): Block[] {
+  const plan = planGroups(blocks);
+  return [...plan.flat, ...[...plan.starts.values()].flat().map((s) => s.block)];
 }
 function groupXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string, kids: string[]): string {
   const g = ctx.blockG.get(b.id)!;
@@ -2611,7 +2619,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += await shapeXml(ctx, b, z++, totalMs, '');
     } else warn(ctx, 'a slide background picture could not be read and was left out');
   }
-  const stack: number[] = [];
+  const stack: { z: number; group: Block }[] = [];
   const one = async (b: Block): Promise<void> => {
     if (QUESTION_TYPES.has(b.type) && asQuestion && !ctx.question) {
       const q = questionXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
@@ -2737,10 +2745,18 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   for (const b of blocks) {
     for (const gi of plan.starts.get(b.id) ?? []) {
       out += groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids);
-      stack.push(z + 1); z = 0;
+      stack.push({ z: z + 1, group: gi.block }); z = 0;
     }
     await one(b);
-    for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) z = stack.pop() ?? z;
+    for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
+      const top = stack.pop();
+      if (!top) continue;
+      z = top.z;
+      // A group's motion path follows the group and its objects, at the
+      // group's own level (Storyline's paths name the group by shapeG).
+      const pathG = ctx.pathG.get(top.group.id);
+      if (pathG) out += linePathXml(ctx, top.group, pathG, z++, totalMs);
+    }
   }
   // The slide's own freeform question: its question object goes on top of
   // the shapes it names.
@@ -2821,9 +2837,9 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     if (li === 0) autoMoves += trigs;
     else if (trigs) autoLayerMoves.set(layer.id, (autoLayerMoves.get(layer.id) ?? '') + trigs);
   });
-  const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot']);
+  const PATH_OK = new Set(['text', 'image', 'shape', 'button', 'statement', 'varDisplay', 'progress', 'hotspot', 'group']);
   slide.layers.forEach((layer, li) => {
-    for (const b of flatBlocks(layer.blocks)) {
+    for (const b of movers(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
       ctx.pathG.set(b.id, guid());
