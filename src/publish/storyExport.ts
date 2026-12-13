@@ -1363,6 +1363,14 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(a.slideId)}" ` } : 'a jump to a deleted slide';
     case 'showLayer': return ctx.layerG.has(a.layerId) ? { action: 'showSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" ` } : 'show a deleted layer';
     case 'hideLayer': return ctx.layerG.has(a.layerId) ? { action: 'hideSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" hideG="${ctx.layerG.get(a.layerId)}" ` } : 'hide a deleted layer';
+    // Restart this slide: Storyline's jump to the same slide. Its slides
+    // reset on revisit by default (resetMode y), as Midline's restart does.
+    case 'restartSlide': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a restart off any slide';
+      if (ctx.project.slides.find((x) => x.id === ctx.currentSlideId)?.revisit === 'resume') warn(ctx, 'a "restart this slide" action saved as a jump to the same slide, which keeps its saved state because the slide is set to resume when revisited');
+      return { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${sg}" ` };
+    }
     case 'openLightbox': return ctx.slideG.has(a.slideId) ? { action: 'LightboxSlide', sub: 'spec', slide: `lightBoxG="${ctx.slideG.get(a.slideId)}" ` } : 'a lightbox of a deleted slide';
     case 'completeCourse': return { action: 'CompleteCourse' };
     case 'setVariable': {
@@ -1507,6 +1515,13 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (a.type === 'pauseTimeline') return { action: 'PauseTimeline', sub: 'me', other: `${base} pauseG="${sg}"` };
       if (a.type === 'resumeTimeline') return { action: 'ResumeTimeline', sub: 'me', other: `${base} resumeG="${sg}"` };
       return { action: 'SeekTimeline', sub: 'me', other: `${base} resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="${n(Math.max(0, Number(a.seconds) || 0))}" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />` };
+    }
+    // Restart the timeline: jump to 0 s and play, the "jump to time" form
+    // with modifyPlaybackState="true" found in a client course.
+    case 'restartTimeline': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a timeline restart off any slide';
+      return { action: 'SeekTimeline', sub: 'me', other: `op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="true" playbackState="Play" />` };
     }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);

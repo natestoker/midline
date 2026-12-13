@@ -4620,3 +4620,11 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
 - **Pick-one questions are one Tab stop.** The answers are a radio group: Tab reaches the selected answer (or the first), the arrow keys move and select, and the next Tab goes to Submit. Pick-many questions keep one Tab stop per checkbox, as they should.
 - **Closing the welcome dialog** on first run now puts focus on the open ribbon tab. Before, nothing had focus, and a screen reader was left on the page body.
+
+# 0.2.159-alpha
+
+- Save as Storyline: "restart the timeline" now saves as Storyline's own jump to 0 s that also starts playing (`modifyPlaybackState="true"`, the form found in a client course), instead of a JavaScript note that did nothing.
+- Save as Storyline: "restart this slide" now saves as a jump to the same slide. Storyline slides reset when revisited by default, as Midline's restart does; a slide set to resume gets a note in the report.
+- Opening Storyline files: a jump to 0 s that starts playing comes in as "restart the timeline", and a jump to the slide the trigger is on comes in as "restart this slide".
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player.
+

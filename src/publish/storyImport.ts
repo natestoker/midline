@@ -1789,6 +1789,8 @@ function convertTrigger(
       const jump = kid(data, 'slide')?.getAttribute('jumpG');
       if (sub === 'next') actions = [{ type: 'nextSlide' }];
       else if (sub === 'prev') actions = [{ type: 'prevSlide' }];
+      // A jump to the slide the trigger is on starts it over: Midline's restart.
+      else if (jump && ctx.slideByG.has(jump) && ctx.slideByG.get(jump) === ctx.currentSlide?.id) actions = [{ type: 'restartSlide' }];
       else if (jump && ctx.slideByG.has(jump)) actions = [{ type: 'goToSlide', slideId: ctx.slideByG.get(jump)! }];
       else actions = unsupported('the slide it jumps to was not found');
       break;
@@ -1956,7 +1958,10 @@ function convertTrigger(
     case 'SeekTimeline': case 'seekTimeline': {
       // A seek to a cue point stores the cue's time too.
       const seek = kid(data, 'SeekTimeline');
-      actions = [{ type: 'seekTimeline', seconds: Math.max(0, Math.round(num(seek, 'timeSeconds', 0) * 1000) / 1000) }];
+      const secs = Math.max(0, Math.round(num(seek, 'timeSeconds', 0) * 1000) / 1000);
+      // A jump to 0 s that also starts playing is Midline's "restart the timeline".
+      const plays = seek?.getAttribute('modifyPlaybackState') === 'true' && seek.getAttribute('playbackState') === 'Play';
+      actions = [secs === 0 && plays && seek?.getAttribute('useRelativeTime') !== 'true' ? { type: 'restartTimeline' } : { type: 'seekTimeline', seconds: secs }];
       if (seek?.getAttribute('useRelativeTime') === 'true') ctx.note(slideName, 'a "jump to time" by a relative amount came in as a jump to its stored time');
       break;
     }
