@@ -473,7 +473,7 @@ function attemptsOf(v: string | null | undefined): number | undefined {
 // A Storyline hotspot question. Submitted with the player's Submit (subm
 // "plyr", every one in the sample files) it becomes the slide's own hotspot
 // question; one graded on click keeps the click triggers.
-interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean }
+interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean; points?: number }
 
 // ---------- import context ----------
 // A freeform pick-one / pick-many question: which shapes are the choices,
@@ -484,6 +484,15 @@ interface PickQuestion {
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string; thanksLayerG: string;
   attempts?: number;   // intrProps attempts: "one" = 1, a number, "unl" = unlimited (0)
   noFeedback?: boolean; // intrProps feedbk="none"
+  points?: number;      // intrProps corPts: points for a right answer (0 = not scored)
+}
+// A question's points (intrProps corPts), kept when it differs from the
+// course's points per question (quizMgr defaults points).
+function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number } {
+  const raw = props?.getAttribute('corPts');
+  if (raw === null || raw === undefined || raw === '') return {};
+  const pts = Number(raw);
+  return Number.isFinite(pts) && pts !== ctx.defaultPoints ? { points: Math.max(0, Math.round(pts)) } : {};
 }
 
 interface Ctx {
@@ -515,7 +524,9 @@ interface Ctx {
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: HotspotQuestion[];
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
-  resultBlocks: { block: Block; okG: string; failG: string }[]; // result objects, their layers named once the slide's layers exist
+  resultBlocks: { block: Block; okG: string; failG: string }[];
+  groupIds: Set<string>; // Storyline groups that came in as Midline groups
+  defaultPoints: number; // quizMgr defaults points: the course's points per question // result objects, their layers named once the slide's layers exist
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
   quizOfVar: Map<string, string>;      // a quiz variable's g -> our quiz id, when the file has several quizzes
   quizPass: Map<string, number>;       // our quiz id -> its pass mark
@@ -1211,7 +1222,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const form = all.filter((e) => e.localName.startsWith('clkArea') && kid(e, 'scoreData')).map((e) => ({ g: e.getAttribute('g') ?? '', correct: kid(e, 'scoreData')?.getAttribute('correct') === 'true' }));
     const spots = (free.length ? free : form).filter((x) => x.g && !x.g.startsWith('00000000'));
     if (!spots.length) return null;
-    const hq: HotspotQuestion = { spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '', attempts: attemptsOf(props?.getAttribute('attempts')), onClick: (props?.getAttribute('subm') ?? 'plyr') !== 'plyr' };
+    const hq: HotspotQuestion = { spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '', attempts: attemptsOf(props?.getAttribute('attempts')), onClick: (props?.getAttribute('subm') ?? 'plyr') !== 'plyr', ...questionPoints(ctx, props) };
     ctx.hotspotQuestions.push(hq);
     ctx.hotspotByIntr.set(intr.getAttribute('g') ?? '', hq);
     return { block: null, consumed, layers: [] };
@@ -1327,7 +1338,8 @@ async function importShapes(
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
         tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
         attempts: attemptsOf(props?.getAttribute('attempts')),
-        ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {})
+        ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}),
+        ...questionPoints(ctx, props)
       });
       ctx.blocksByG.set(g, []);
       continue;
@@ -1753,11 +1765,48 @@ async function importShapes(
     blocks.push(...made);
   }
 
-  // A trigger aimed at a group acts on everything inside it.
-  for (const shape of kids(list, 'group')) {
-    const children = (shape as Element & { __children?: string[] }).__children ?? [];
-    ctx.blocksByG.set(shape.getAttribute('g') ?? '', children.flatMap((c) => ctx.blocksByG.get(c) ?? []));
-  }
+  // Storyline groups. A group of plain objects (text, pictures, shapes,
+  // buttons, hotspots, and groups of them) comes in as a Midline group: its
+  // name, its button set (a group is often a Pick One answer), its alt text,
+  // its times and entrance / exit, and its triggers stay on the group, which
+  // Save as Storyline writes back as a group. Inner groups first. Any other
+  // group stays its objects, and a trigger aimed at it acts on each of them.
+  const groupEls = kids(list, 'group');
+  const groupByG = new Map(groupEls.map((e) => [e.getAttribute('g') ?? '', e] as const));
+  const madeGroups = new Set<string>();
+  const GROUPABLE = new Set(['text', 'image', 'shape', 'button', 'hotspot', 'group']);
+  const makeGroup = (el: Element): void => {
+    const g = el.getAttribute('g') ?? '';
+    if (madeGroups.has(g)) return;
+    madeGroups.add(g);
+    const children = (el as Element & { __children?: string[] }).__children ?? [];
+    for (const c of children) { const inner = groupByG.get(c); if (inner) makeGroup(inner); }
+    const ids = children.flatMap((c) => ctx.blocksByG.get(c) ?? []);
+    const members = ids.map((id) => blocks.find((b) => b.id === id)).filter((b): b is Block => !!b);
+    const plain = members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
+    if (!plain) { ctx.blocksByG.set(g, ids); return; }
+    const x = Math.min(...members.map((b) => b.x)), y = Math.min(...members.map((b) => b.y));
+    const r = Math.max(...members.map((b) => b.x + b.w)), bt = Math.max(...members.map((b) => b.y + b.h));
+    const name = el.getAttribute('typeName')?.trim() || el.getAttribute('name')?.trim() || undefined;
+    const grpId = el.getAttribute('grpId')?.trim();
+    const alt = kid(el, 'alt')?.textContent?.split('\n')[0]?.trim();
+    const { timing, endMs: end } = timingOf(el);
+    endMs = Math.max(endMs, end);
+    const group = {
+      id: uid('blk'), type: 'group', ...(name ? { name } : {}), x, y, w: r - x, h: bt - y,
+      ...(grpId ? { buttonSet: grpId } : {}), ...(alt ? { accLabel: alt } : {}), ...(timing ? { timing } : {}),
+      ...(el.getAttribute('acc') === 'false' ? { aria: 'exclude' } : {}),
+      props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })) }
+    } as unknown as Block;
+    const at = Math.min(...members.map((b) => blocks.indexOf(b)));
+    const keep = blocks.filter((b) => !members.includes(b));
+    keep.splice(blocks.slice(0, at).filter((b) => !members.includes(b)).length, 0, group);
+    blocks.splice(0, blocks.length, ...keep);
+    if (el.getAttribute('initState') === 'Hidden') hidden.push(group.id);
+    ctx.blocksByG.set(g, [group.id]);
+    ctx.groupIds.add(group.id);
+  };
+  for (const el of groupEls) makeGroup(el);
   return { blocks, endMs, hidden, popups, popupTriggers, shapeTriggers };
 }
 
@@ -2209,7 +2258,13 @@ function convertTrigger(
   // and no wrong one is; anything else is wrong. A question with no correct
   // choice is a survey and only says thank you.
   const q: PickQuestion = submit;
-  const main = (c: PickQuestion['choices'][number]) => (ctx.blocksByG.get(c.mainG) ?? ctx.blocksByG.get(c.g) ?? [])[0];
+  // A choice that is a group came in as a Midline group: the group is the
+  // answer, as in Storyline. Otherwise the group's main object stands for it.
+  const main = (c: PickQuestion['choices'][number]) => {
+    const own = ctx.blocksByG.get(c.g) ?? [];
+    if (own.length === 1 && ctx.groupIds.has(own[0])) return own[0];
+    return (ctx.blocksByG.get(c.mainG) ?? ctx.blocksByG.get(c.g) ?? [])[0];
+  };
   const layer = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
   const show = (g: string): Action[] => { const id = layer(g); return id ? [{ type: 'showLayer', layerId: id }] : []; };
   const picked = q.choices.map((c) => ({ id: main(c), correct: c.correct })).filter((c) => c.id);
@@ -2245,6 +2300,7 @@ function convertTrigger(
           ...(!quiet && lid(q.tryLayerG) ? { tryAgainLayerId: lid(q.tryLayerG) } : {}),
           ...(q.attempts !== undefined ? { maxAttempts: q.attempts } : {}),
           ...(quiet ? { noFeedback: true } : {}),
+          ...(q.points !== undefined ? { points: q.points } : {}),
         };
         ctx.pickSlides.set(slide.id, q);
       }
@@ -2266,6 +2322,8 @@ function pickSelectionTriggers(ctx: Ctx): Trigger[] {
   const out: Trigger[] = [];
   for (const q of ctx.picks.values()) {
     const parts = q.choices.map((c) => ctx.blocksByG.get(c.g) ?? []);
+    // An answer that is a Midline group selects as one.
+    if (parts.every((p) => p.length === 1 && ctx.groupIds.has(p[0]))) continue;
     parts.forEach((mine, i) => {
       const others = parts.flatMap((p, j) => (j === i ? [] : p));
       for (const b of mine) {
@@ -2469,7 +2527,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2758,6 +2816,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
           ...(lid(hq.incorrectLayerG) ? { incorrectLayerId: lid(hq.incorrectLayerG) } : {}),
           ...(lid(hq.tryLayerG) ? { tryAgainLayerId: lid(hq.tryLayerG) } : {}),
           ...(hq.attempts !== undefined ? { maxAttempts: hq.attempts } : {}),
+          ...(hq.points !== undefined ? { points: hq.points } : {}),
         };
         continue;
       }
