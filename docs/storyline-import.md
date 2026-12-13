@@ -26,6 +26,7 @@ After a file opens, a report lists anything that had no equivalent, by slide.
 | Object start time and duration | Timeline bars |
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
 | States: Hover, Down, Visited, Selected, Disabled | State styles (fill, outline, text colour) |
+| Theme colors and theme fonts (the master's `clrLst` and `fonts major minor`) | The project theme. Scheme colors (`<schemeClr val="accent1" />`, `accent1,07` on text) stay theme references (`theme:accent1`, `theme:dk1/2`), with the picker variant (`grad` 6 to 10, or the `,06` to `,10` suffix) as the tint or shade row. `+major` / `+minor` become Heading font / Body font. A master whose theme differs from the course theme has its colors and fonts written out as fixed values |
 | Initial state Hidden | A "slide loads: hide block" trigger |
 | Variables you made | Variables. Built-in ones (Player., Project., Slide.) are not copied as variables; conditions that test Project., Scene., Slide., Menu., Question.Correct or Player.DisplayCaptions keep testing them |
 | Notes | Speaker notes |
@@ -315,6 +316,17 @@ the slide is lengthened to cover its audio. Opening a file reads sounds
 (including AI voice clips) back as audio blocks and their captions onto the
 slide. Confirmed by opening test files in Storyline 360 (3.130), with and
 without captions.
+
+**Theme.** The project's twelve theme colors and its heading and body fonts
+are written into every master (`clrLst`, `<fonts major minor>`); an older
+project with only an accent gets Storyline's stock colors with Accent 1 set
+to its accent. A theme color reference is written as Storyline writes one:
+`<schemeClr val="accent1" />` plus `<grad val="6..10" />` for a tint or shade
+on shapes, and `accent1,00` / `accent1,08` on text. Heading font and Body
+font are written as `+major` and `+minor`, and text with no font of its own
+as `+minor` (its headings `+major`) when the theme has fonts. A theme color
+with see-through is written as its hex for now. Not yet confirmed in
+Storyline.
 
 **Backgrounds.** A slide's colour, gradient or picture background is saved as
 a full-slide picture named Background at the back of the base layer.

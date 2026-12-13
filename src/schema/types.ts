@@ -1504,11 +1504,16 @@ export interface Project {
   quizzes?: Quiz[];
   variables: Variable[];
   completion?: CompletionSettings; // absent in v1 projects -> allSlides
-  // accent: default color for new shapes/buttons. palette: extra brand colors
-  // ("theme colors") offered as one-click swatches in every color picker.
+  // accent: default color for new shapes/buttons. colors: the named theme
+  // colors (Storyline's Text/Background dark and light 1 and 2, Accent 1 to
+  // 6, hyperlink and followed hyperlink); any color in the project can point
+  // at one ("theme:accent1", "theme:accent1/3" for a tint or shade, see
+  // shared/theme.ts). Absent in older projects. palette: extra brand colors
+  // offered as one-click swatches in every color picker.
   // fonts: the theme's heading and body fonts (Storyline's theme fonts).
-  // Text with no font of its own uses body; its headings use heading.
-  theme?: { accent: string; palette?: string[]; fonts?: ThemeFonts };
+  // Text with no font of its own uses body; its headings use heading. A
+  // font family of "theme:heading" or "theme:body" follows them.
+  theme?: { accent: string; colors?: Partial<ThemeColors>; name?: string; palette?: string[]; fonts?: ThemeFonts };
   player?: PlayerSettings;
   fonts?: string[]; // google font families used (for publish <link>s)
   // Fonts embedded from an imported PowerPoint: family name + a data-URL
@@ -1543,6 +1548,8 @@ export interface Project {
 }
 
 export interface ThemeFonts { heading?: string; body?: string }
+export type ThemeSlot = 'dk1' | 'lt1' | 'dk2' | 'lt2' | 'accent1' | 'accent2' | 'accent3' | 'accent4' | 'accent5' | 'accent6' | 'hlink' | 'folHlink';
+export type ThemeColors = Record<ThemeSlot, string>;
 
 // A named, reusable text style. Applying it copies these props onto a text
 // block and wraps its content in `tag`.

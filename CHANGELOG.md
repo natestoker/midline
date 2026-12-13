@@ -4392,6 +4392,19 @@ Characters: a color per part, a credit link, and an easy way back into the build
 - **Credit link.** The Character builder and the Character section credit Open Peeps by Pablo Stanley with a link to openpeeps.com, for anyone who wants to support the artist. Open Peeps is CC0, so nothing is added to the published course; the picture's Credit line is filled in as before.
 - The 3D model and pin color labels and the States hint now say "color".
 
+# 0.2.134-alpha
+
+A course theme that works like Storyline's: twelve named theme colors and two theme fonts, used by reference and carried to and from .story files.
+
+- **Theme colors.** Course settings > Theme now lists Storyline's twelve theme colors: Text/Background Dark 1, Light 1, Dark 2 and Light 2, Accent 1 to 6, Hyperlink and Followed hyperlink. Five presets (Storyline default, Midline green, Corporate blue, Warm sunset, Grayscale) set all twelve and both theme fonts at once.
+- **Every color field has a Theme colors menu**, laid out like Storyline's: one column per theme color, with its five tints and shades below it (for example Accent 1, Lighter 40%). Picking one links the object to the theme instead of copying the color, and the field says so ("Theme: Accent 1, Lighter 40%"). Change Accent 1 in the theme and everything that uses it changes, in the editor, the slide thumbnails, Preview and the published course. Typing a color or using the eyedropper unlinks it.
+- The tints and shades follow Office's rule, the same one Storyline uses: a mid color gets three lighter and two darker, black only lighter, white only darker.
+- **Theme fonts.** The font lists start with "Heading font (name)" and "Body font (name)", as Storyline's do. Text set to one of them follows the theme when its fonts change.
+- **Storyline files, both ways.** Opening a .story loads its theme colors and fonts into the project. Objects and text that use a theme color stay linked to it, with Storyline's tint or shade kept (`accent1,07` on text, `<grad val="8"/>` on shapes); before, they were turned into fixed colors and the tint or shade was dropped. `+major` and `+minor` text becomes Heading font and Body font. A master with a theme of its own has its colors written out, as before.
+- Saving as Storyline writes the project's theme into the masters and writes linked colors and fonts the way Storyline does (`schemeClr` with its variant, `accent1,08`, `+major`, `+minor`). Plain text with no font of its own is saved in the body font by reference. Not yet checked in Storyline itself: a test file is with Nathan.
+- Older projects that have only an accent and brand colors work as before. Their brand swatches are still offered, and their theme starts from Storyline's colors with Accent 1 set to the course accent.
+- Button hover, down and disabled looks are worked out from a linked fill's real color.
+
 # 0.2.136-alpha
 
 Storyline files: key triggers, "not equal to" and comparisons with another variable, checked against a client course.

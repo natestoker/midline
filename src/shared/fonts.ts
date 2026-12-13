@@ -116,6 +116,10 @@ function generic(family: string): string {
 // The CSS font-family value for `family`, quoted with single quotes so it
 // can sit inside a style="" attribute.
 export function fontStack(family: string): string {
+  // Theme font references follow the course's heading or body font (the
+  // variables themeFontVars sets on the stage and the player).
+  if (family === 'theme:heading') return 'var(--theme-heading, var(--theme-body, var(--content, sans-serif)))';
+  if (family === 'theme:body') return 'var(--theme-body, var(--content, sans-serif))';
   const f = family.trim().replace(/'/g, '');
   if (!f) return 'sans-serif';
   const names = [f];
