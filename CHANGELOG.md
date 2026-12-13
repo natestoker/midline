@@ -4571,3 +4571,8 @@ Characters: save a character to your library and use it again on any slide, in a
 
 - **"Enters the slide" trigger.** A new trigger event fires when an object moves onto the slide's visible area, for example on a motion path from off the slide, like Storyline's "object enters the slide". Storyline's own trigger now comes in as it (it used to be switched off), and Save as Storyline writes Storyline's own event; a saved file with it opened in Storyline. An object already on the slide when it starts doesn't count as entering it. That follows the trigger's name; it isn't yet checked in Storyline's player.
 
+# 0.2.151-alpha
+
+- **Vector EMF pictures now draw.** Office icons and shapes pasted into Storyline are stored as Windows EMF drawings, which browsers can't show, so opening a Storyline file put an orange placeholder box in their place. Midline now draws them itself: brushes, pens, lines, curves, polygons, paths and transforms, plus the small bitmaps among them. Office's dithered stand-in for a soft shadow is blurred back into a shade. All 9 map pins in a sample client course came in as pictures, and checked against Windows' own drawing of the same file they match apart from a slightly lighter shadow. A drawing that still can't be drawn keeps the placeholder.
+- **EMF bitmap with a mask the same size as its picture.** The mask was taken for the picture, so a shaded button came in as a black box with a white oval. The picture now wins.
+- **Check mark shape.** Storyline's check mark (used on results slides) comes in as a check of the same thickness instead of a rectangle. Its exact outline isn't known, and the import report says so.
