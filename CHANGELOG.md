@@ -4628,3 +4628,8 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Opening Storyline files: a jump to 0 s that starts playing comes in as "restart the timeline", and a jump to the slide the trigger is on comes in as "restart this slide".
 - Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player.
 
+# 0.2.160-alpha
+
+- Save as Storyline: a show/hide toggle now saves as working Storyline triggers instead of a JavaScript note. Storyline has no toggle action (none in 5,248 Storyline files on this computer), so the toggle becomes five triggers in a row on the same event, using a number variable MidlineToggle: set it to 1 when the trigger's own conditions pass, to 2 if the object is hidden, hide on 1, show on 2, then back to 0. The save report says so.
+- Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player. Opening the file again in Midline brings back the five triggers, not one toggle.
+
