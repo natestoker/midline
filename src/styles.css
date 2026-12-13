@@ -3995,6 +3995,29 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   text-align: right;
 }
 .slider-block input[type='range'] { width: 100%; accent-color: #3ddc97; cursor: pointer; }
+/* Bare: only the track and thumb, centered in the block (Storyline's slider). */
+.slider-block.bare { height: 100%; justify-content: center; gap: 0; }
+/* A slider with its own artwork (bar.tsx sets the variables): a round thumb
+   whose outline straddles its edge, on a round-ended track. */
+.slider-block input.looked { appearance: none; -webkit-appearance: none; background: transparent; height: var(--thumb-size); margin: 0; }
+.slider-block input.looked::-webkit-slider-runnable-track {
+  box-sizing: border-box; height: var(--track-h); border-radius: 999px;
+  background: var(--track); border: var(--track-lw) solid var(--track-line);
+}
+.slider-block input.looked::-moz-range-track {
+  box-sizing: border-box; height: var(--track-h); border-radius: 999px;
+  background: var(--track); border: var(--track-lw) solid var(--track-line);
+}
+.slider-block input.looked::-webkit-slider-thumb {
+  -webkit-appearance: none; box-sizing: border-box; width: var(--thumb-size); height: var(--thumb-size); border-radius: 50%;
+  background: var(--thumb); border: var(--thumb-lw) solid var(--thumb-line);
+  margin-top: calc((var(--track-h) - var(--thumb-size)) / 2 - var(--track-lw));
+}
+.slider-block input.looked::-moz-range-thumb {
+  box-sizing: border-box; width: var(--thumb-size); height: var(--thumb-size); border-radius: 50%;
+  background: var(--thumb); border: var(--thumb-lw) solid var(--thumb-line);
+}
+.slider-block input.looked:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 4px; }
 /* Dial: the slider's knob form. The face keeps its aspect and fills what the
    label and value leave. */
 .dial-block { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 100%; color: #1c211d; }

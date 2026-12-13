@@ -6,7 +6,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
+import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -705,11 +705,20 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
     // A dial is written as a slider bar in its web object (Storyline's own
     // dial XML is not confirmed).
     if (p.kind === 'dial') warn(ctx, 'dials were saved as a slider bar inside a web object');
+    // A slider's own artwork (thumb and track colors) and bare form carry
+    // into the web object's page, drawn as in Midline's player.
+    const look = p.kind === 'dial' ? undefined : (p.look as SliderProps['look']);
+    const bare = p.kind !== 'dial' && p.bare === true;
+    const hex = (c: unknown, d: string) => (typeof c === 'string' && /^(#[0-9a-f]{3,8}|transparent)$/i.test(c) ? c : d);
+    const lw = (w: unknown) => Math.max(0, Math.min(40, Number(w) || 0));
+    const lookCss = look ? `input{-webkit-appearance:none;appearance:none;background:transparent;height:${22 + lw(look.thumbLineWidth)}px;margin:0}` +
+      `input::-webkit-slider-runnable-track{box-sizing:border-box;height:${12 + lw(look.trackLineWidth)}px;border-radius:999px;background:${hex(look.track, '#d9ddd9')};border:${lw(look.trackLineWidth)}px solid ${hex(look.trackLine, 'transparent')}}` +
+      `input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:${22 + lw(look.thumbLineWidth)}px;height:${22 + lw(look.thumbLineWidth)}px;border-radius:50%;background:${hex(look.thumb, '#ffffff')};border:${lw(look.thumbLineWidth)}px solid ${hex(look.thumbLine, 'transparent')};margin-top:${(12 + lw(look.trackLineWidth) - 22 - lw(look.thumbLineWidth)) / 2 - lw(look.trackLineWidth)}px}` : '';
     return {
       label: p.kind === 'dial' ? 'Dial' : 'Slider',
       html: pageShell(
-        `<div class="w"><label for="r">${esc(String(p.label ?? ''))}</label><div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}">${p.showValue === false ? '' : `<output id="o">${start}</output>`}</div></div>`,
-        `.w{box-sizing:border-box;height:100%;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}`,
+        `<div class="w">${bare ? '' : `<label for="r">${esc(String(p.label ?? ''))}</label>`}<div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}"${bare ? ` aria-label="${esc(b.name || 'Slider').replace(/"/g, '&quot;')}"` : ''}>${p.showValue === false || bare ? '' : `<output id="o">${start}</output>`}</div></div>`,
+        `.w{box-sizing:border-box;height:100%;padding:${bare ? '0' : '8px 12px'};display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}${lookCss}`,
         `var r = document.getElementById('r'), o = document.getElementById('o');\nfunction push() { var v = Number(r.value); if (o) o.textContent = v; sl.set(${JSON.stringify(name)}, v); }\nr.addEventListener('input', push); push();`)
     };
   }

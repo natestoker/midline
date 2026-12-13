@@ -509,6 +509,13 @@ export interface SliderProps {
   // Writes this course variable instead of slider_{blockId}_value, and
   // starts from its value (Storyline binds sliders and dials this way).
   variableId?: string;
+  // Bar only: its own artwork, as a Storyline slider has. The thumb is the
+  // knob the learner drags; line widths are slide pixels. Absent = the
+  // browser's slider in Midline's colors.
+  look?: { thumb?: string; thumbLine?: string; thumbLineWidth?: number; track?: string; trackLine?: string; trackLineWidth?: number };
+  // Bar only: just the track and thumb, with no label row or min and max
+  // under it (how Storyline draws a slider).
+  bare?: boolean;
 }
 
 // Checklist: tick items off; all checked sets cl_{blockId}_done (and

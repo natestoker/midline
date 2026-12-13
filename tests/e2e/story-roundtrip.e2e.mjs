@@ -277,7 +277,11 @@ check('the test picture took the transparent colour', withKey.includes('clrKey="
 // with a "when the slider moves" trigger that sets AllDone.
 const storyVars = await zip.file('story/story.xml').async('string');
 const gOf = (name) => new RegExp(`<var g="([^"]+)"[^>]*name="${name}"`).exec(storyVars)?.[1];
-const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
+// Its look sits on each state's inner slider, as Storyline writes a styled
+// slider: green thumb with a 12 px dark outline, no track; Hover is lighter.
+const innerSlider = (thumb) => `<slider g="00000000-0000-4000-8000-00000000b00${thumb.length}" name="Slider" style="def" action="drag"><bG><solidFill><clr><srgbClr val="${thumb}" /></clr></solidFill><solidLine><clr><srgbClr val="020B06" /></clr></solidLine><lineStyle w="12" scale="1" /></bG><loc l="0" t="0" r="291" b="36" /><prstGeom><slider vertexSet="false" /></prstGeom><track start="0" end="100"><bg><noFill /><noLine /><lineStyle w="1" scale="1" /></bg></track><ticks step="1" style="none" /></slider>`;
+const sliderStates = `<stateLst><state name="Normal"><shapeLst>${innerSlider('3DFF8A')}</shapeLst></state><state name="Hover"><shapeLst>${innerSlider('A0FFC8')}</shapeLst></state></stateLst>`;
+const withSlider = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Slide me"[^>]*?)( varG="[^"]*")?>([\s\S]*?)<\/rect>/, (_, head, _v, body) => `<slider ${head} varG="${gOf('Count')}">${body.replace(/<bG[\s>][\s\S]*?<\/bG>/, '<bG />').replace(/<stateLst \/>|<stateLst>[\s\S]*?<\/stateLst>/, sliderStates).replace(/<trigLst \/>|<trigLst>[\s\S]*?<\/trigLst>/, `<trigLst><trig g="00000000-0000-4000-8000-00000000a001" type="user"><data enabled="true" event="OnSliderMoves" action="adjustVar" actSubType="next"><other varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig></trigLst>`)}<track start="2" end="9" /><ticks step="1" /></slider>`);
 // A "when variable changes" trigger on a variable the file no longer lists
 // (deleted in Storyline): it must not come back watching every variable.
 const withDeadVar = (xml) => xml.replace(/(<rect g="[^"]+"[^>]*name="Mather"[\s\S]*?<trigLst>)/, `$1<trig g="00000000-0000-4000-8000-00000000a002" type="user"><data enabled="true" event="OnVariableValueChange" action="adjustVar" actSubType="next"><other varChangeG="73e4c9cf-43f4-4fd3-80f0-27a01fd1ef23" varG="${gOf('AllDone')}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True" /></data><condLst /></trig>`);
@@ -313,6 +317,10 @@ const by = (name) => blocks.find((b) => b.name === name);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
+  {
+    const sl = by('Slide me');
+    eq('a Storyline slider keeps its thumb and track colors and comes in bare', [sl?.props.bare, sl?.props.look], [true, { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent' }]);
+  }
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],
     ['table', true, true, [200, 100], [[['Phase', true, '#235280', '#FFFFFF'], ['Size', true, '#235280', '#FFFFFF']], [['Early', false, '#FFFFFF', '#235280'], ['2 mm', false, '#FFFFFF', '#235280']], [['Late', false, '#EEF2FA', '#235280'], ['5 mm', false, '#EEF2FA', '#235280']]]]);

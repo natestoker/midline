@@ -2,7 +2,7 @@ import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type {
+import type { SliderProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -245,7 +245,11 @@ const plainFamily = (family: string, theme: Theme) => realFont(family, { accent:
 
 interface Paint { fill: string | null; fillImageG: string | null; border: string | null; borderWidth: number }
 function paintOf(shape: Element, theme: Theme): Paint {
-  const bG = kid(shape, 'bG');
+  return paintFrom(kid(shape, 'bG'), theme);
+}
+
+// The same, from a paint element itself (a shape's bG, a slider track's bg).
+function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
   const out: Paint = { fill: null, fillImageG: null, border: null, borderWidth: 0 };
   if (!bG) return out;
   const solid = kid(bG, 'solidFill');
@@ -1558,7 +1562,19 @@ async function importShapes(
       } as Block);
       ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
-      ctx.note(slideName, `"${name ?? tag}" came in as Midline's ${tag === 'dial' ? 'dial' : 'slider'}; its custom artwork was not kept`);
+      if (tag === 'dial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
+      else {
+        // A slider draws just its track and thumb. Its own colors are on the
+        // slider itself or, when it has states, on each state's inner slider:
+        // the slider's fill and line paint the thumb, its track's bg paints
+        // the track (checked in Storyline's published player).
+        const sl = made[made.length - 1].props as SliderProps;
+        sl.bare = true;
+        const { look, picture, perState } = sliderLookOf(shape, theme);
+        if (look) sl.look = look;
+        if (picture) ctx.note(slideName, `"${name ?? 'Slider'}": its picture artwork was not kept; it came in with plain colors`);
+        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its hover and disabled looks were not kept; it keeps its normal look`);
+      }
     } else if (tag === 'marker') {
       // A marker: a round icon that opens a label. Comes in as Midline's own
       // marker block, so it plays and edits as a marker.
@@ -2101,6 +2117,31 @@ function backgroundOf(bg: Element | undefined, theme: Theme): SlideBackground | 
 function tableOf(shape: Element): Element | undefined {
   if (!kid(kid(shape, 'prstGeom'), 'tableShapeRenderer')) return undefined;
   return kids(shape, 'table').find((t) => kid(t, 'rows'));
+}
+
+// A slider's thumb and track colors: from the slider itself when it sets
+// them, else from its Normal state's inner slider. Says too when a picture
+// fill was dropped and when its states have looks of their own.
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; picture: boolean; perState: boolean } {
+  const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
+  const states = kids(kid(shape, 'stateLst'), 'state');
+  const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
+  const normal = innerOf(states.find((s) => s.getAttribute('name') === 'Normal') ?? states[0]);
+  const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
+  const thumb = paintFrom(kid(src, 'bG'), theme);
+  const track = paintFrom(kid(kid(src, 'track'), 'bg'), theme);
+  const look: NonNullable<SliderProps['look']> = {};
+  if (thumb.fill) look.thumb = thumb.fill;
+  if (thumb.border) { look.thumbLine = thumb.border; look.thumbLineWidth = thumb.borderWidth; }
+  if (track.fill) look.track = track.fill;
+  if (track.border) { look.trackLine = track.border; look.trackLineWidth = track.borderWidth; }
+  const key = (el?: Element) => {
+    if (!el) return '';
+    const a = paintFrom(kid(el, 'bG'), theme), b = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
+    return JSON.stringify([a.fill, a.border, a.borderWidth, b.fill, b.border, b.borderWidth]);
+  };
+  const perState = src !== shape && states.some((s) => s.getAttribute('name') !== 'Normal' && innerOf(s) && key(innerOf(s)) !== key(normal));
+  return { look: Object.keys(look).length ? look : undefined, picture: Boolean(thumb.fillImageG || track.fillImageG), perState };
 }
 
 function notesOf(sld: Element): string {
