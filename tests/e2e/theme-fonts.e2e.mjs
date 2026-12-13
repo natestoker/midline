@@ -50,7 +50,12 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 const zip = await JSZip.loadAsync(readFileSync(await download.path()));
 let xml = '';
 for (const name of Object.keys(zip.files)) if (/^story\/slides\/slide[^/]*\.xml$/.test(name)) xml += await zip.file(name).async('string');
-check('.story: plain text is written in the body font', /FontFamily=(&quot;|&amp;quot;|")Lato/.test(xml));
+// Storyline's theme font references: +minor for body text, +major for
+// headings, with the fonts themselves in the masters.
+check('.story: plain text is written in the body font', /FontFamily=(&quot;|&amp;quot;|")\+minor/.test(xml));
+check('.story: a heading is written in the heading font', /FontFamily=(&quot;|&amp;quot;|")\+major/.test(xml));
+const master = (await zip.file('story/slideMasters/slideMaster.xml').async('string'));
+check('.story: the masters carry the theme fonts', /<fonts [^>]*major="Merriweather" minor="Lato"/.test(master), /<fonts[^>]*>/.exec(master)?.[0]);
 
 // Player.
 const project = await demoProject((p) => {

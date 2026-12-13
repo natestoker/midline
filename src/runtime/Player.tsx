@@ -35,6 +35,7 @@ import { gsap } from 'gsap';
 import type { StateStyle } from '../schema/types';
 import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts, fontStack, themeFontVars } from '../shared/fonts';
+import { resolveThemeRefs } from '../shared/theme';
 import { shadowStyle } from '../shared/shadow';
 import { parseVtt, cueAt, captionCss } from './captions';
 import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
@@ -82,7 +83,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
 }) {
   // Slide masters are folded into the slides that use them before anything
   // plays, so a published file carries each master's artwork once.
-  const project = useMemo(() => resolveMasters(authored), [authored]);
+  // Theme color references become hex here too, so everything the player
+  // draws (and so the published course) shows the theme's current colors.
+  const project = useMemo(() => resolveThemeRefs(resolveMasters(authored), authored.theme), [authored]);
   const review = useReview(authored, !!reviewOn);
   // Preview opened on a master starts on the first slide that uses it.
   const startSlideId = authored.slides.find((s) => s.id === startAt)?.master
@@ -184,9 +187,14 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     const measure = () => {
       // A video is the slide and nothing else: no margin around it.
       const pad = videoMode ? 0 : window.innerWidth < 640 ? 8 : 32;
+      // The area's own padding (room kept for the menu button and the
+      // Resources / Glossary tabs) is not space the slide can use.
+      const cs = getComputedStyle(el);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       const s = Math.min(
-        (el.clientWidth - pad) / slide.width,
-        (el.clientHeight - pad) / slide.height
+        (el.clientWidth - padX - pad) / slide.width,
+        (el.clientHeight - padY - pad) / slide.height
       );
       // "Optimal size" never enlarges the slide past its authored size.
       setScale(Math.max(0.1, Math.min(s, sizeCapRef.current)));
@@ -427,10 +435,24 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       const to = (e.relatedTarget as HTMLElement | null)?.closest?.('[data-block-id]')?.getAttribute('data-block-id');
       if (to !== id) runtime.blockLostFocus(id);
     };
+    // "Clicks outside": every block the click landed in, caught on the way
+    // down so it runs before the click's own triggers.
+    const onClickAny = (e: MouseEvent) => {
+      const ids: string[] = [];
+      for (let el = (e.target as HTMLElement | null)?.closest?.('[data-block-id]') as HTMLElement | null; el; el = el.parentElement?.closest?.('[data-block-id]') as HTMLElement | null) {
+        const id = el.getAttribute('data-block-id'); if (id) ids.push(id);
+      }
+      // Where on the slide, for objects that let clicks through (no
+      // triggers of their own). Keyboard clicks (detail 0) have no point.
+      const r = stage.getBoundingClientRect();
+      const sc = r.width / (slide.width || 1);
+      runtime.clickedOnSlide(ids, e.detail && !stage.classList.contains('reflow') && sc ? { x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc } : undefined);
+    };
     stage.addEventListener('ended', onEnded, true);
     stage.addEventListener('focusout', onFocusOut);
-    return () => { stage.removeEventListener('ended', onEnded, true); stage.removeEventListener('focusout', onFocusOut); };
-  }, [runtime, slide.id]);
+    stage.addEventListener('click', onClickAny, true);
+    return () => { stage.removeEventListener('ended', onEnded, true); stage.removeEventListener('focusout', onFocusOut); stage.removeEventListener('click', onClickAny, true); };
+  }, [runtime, slide.id, slide.width]);
   const [playing, setPlaying] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [downId, setDownId] = useState<string | null>(null);
@@ -583,7 +605,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const completedSlidesRef = useRef(new Set<string>());
   if (timelineEnded && hasTimeline) completedSlidesRef.current.add(slide.id);
   const resources = project.resources ?? [];
-  const glossary = project.glossary ?? [];
+  // A term added but not yet named stays out of the learner's list.
+  const glossary = (project.glossary ?? []).filter((g) => g.term.trim());
 
   // Captions for the current slide (auto-baked from narration, or authored).
   const cues = useMemo(() => parseVtt(slide.timeline?.captionsVtt), [slide.timeline?.captionsVtt]);
@@ -931,7 +954,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
     (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '') +
     (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '') +
-    (videoMode ? ' player-video' : '');
+    (videoMode ? ' player-video' : '') + (debug ? ' debug' : '');
 
   // Live state inspector (Preview only). Reads straight from the runtime on
   // every render - useSyncExternalStore above re-renders us on any state
@@ -1126,7 +1149,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             </div>
           )}
           <div
-            className={`player-stage-area${reflow ? ' reflow' : ''}`}
+            className={`player-stage-area${reflow ? ' reflow' : ''}${!narrow && !rail && !reflow && !videoMode && (slide.nav?.menu !== false || resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0) ? ' clear-top' : ''}`}
             ref={stageAreaRef}
             // Swipes reach the player instead of scrolling the page: sideways
             // always, up and down only when a trigger listens for them (and

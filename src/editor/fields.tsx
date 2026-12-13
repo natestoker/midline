@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useProjectStore } from '../state/projectStore';
+import { THEME_SLOTS, THEME_SLOT_LABELS, describeThemeRef, describeVariant, parseThemeRef, refHex, themeColorsOf, themeRef } from '../shared/theme';
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -177,7 +178,11 @@ export function ImagePicker(props: { src: string; onChange: (src: string) => voi
 }
 
 
-export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string }) {
+// themeRefs (default on): the theme color menu sets a reference to the
+// theme slot ("theme:accent1/3") instead of copying its hex, so the object
+// follows the theme. Turn it off for colors read outside the slide (the
+// course accent, player colors) and for the theme's own slots.
+export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string; themeRefs?: boolean; themeMenu?: boolean }) {
   // Swatch picker (the browser's native popup, including its built-in
   // eyedropper) plus a hex text field.
   //
@@ -199,14 +204,17 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
   // 3. Never write to the input element while its picker is open. The
   //    element is uncontrolled; external value changes sync through a ref
   //    only between interactions.
-  const hex = /^#[0-9a-fA-F]{6}$/.test(props.value) ? props.value : '#888888';
-  const [local, setLocal] = useState<string | null>(null);
-  const shown = local ?? props.value;
-
-  // Brand palette (PowerPoint "theme colors"): the course accent plus any
-  // custom brand colours, offered as one-click swatches in every colour
-  // picker. Managed on the Home ribbon.
   const theme = useProjectStore((s) => s.project.theme);
+  const ref = parseThemeRef(props.value);
+  const value = ref ? refHex(ref, theme).toLowerCase() : props.value;
+  const hex = /^#[0-9a-fA-F]{6}$/.test(value) ? value : '#888888';
+  const [local, setLocal] = useState<string | null>(null);
+  const shown = local ?? value;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const allowRefs = props.themeRefs !== false;
+
+  // Brand palette: the course accent plus any custom brand colours, offered
+  // as one-click swatches in every colour picker.
   const swatches = useMemo(
     () => [...new Set([theme?.accent, ...(theme?.palette ?? [])].filter(Boolean) as string[])],
     [theme]
@@ -297,7 +305,33 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
           placeholder="#3ddc97"
         />
       </div>
-      {!props.disabled && swatches.length > 0 && (
+      {ref && allowRefs && (
+        <span className="theme-ref-chip" title="Follows the course theme. Pick any other color to unlink it.">
+          Theme: {describeThemeRef(ref, theme)}
+        </span>
+      )}
+      {!props.disabled && props.themeMenu !== false && (
+        // Inside a <label>, a click on a gap would open the native picker.
+        <div className="theme-menu-wrap" onClick={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            className="btn btn-ghost theme-menu-btn"
+            aria-expanded={menuOpen}
+            aria-label={props.ariaLabel ? `Theme colors for ${props.ariaLabel}` : 'Theme colors'}
+            onClick={() => setMenuOpen((o) => !o)}
+          >Theme colors</button>
+          {menuOpen && (
+            <ThemeColorMenu
+              current={ref ? themeRef(ref.slot, ref.row) : null}
+              currentHex={shown}
+              allowRefs={allowRefs}
+              onPick={(v) => { setLocal(null); setMenuOpen(false); props.onChange(v); }}
+              onClose={() => setMenuOpen(false)}
+            />
+          )}
+        </div>
+      )}
+      {!props.disabled && props.themeMenu !== false && swatches.length > 0 && (
         <div className="brand-swatches" role="group" aria-label="Brand colors">
           {swatches.map((c) => (
             <button
@@ -314,3 +348,48 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
     </div>
   );
 }
+
+// Storyline's color menu: one column per theme color, its own color on top
+// and five tints and shades below it. Picking one sets a theme reference
+// (or its hex, where references are off).
+function ThemeColorMenu(props: { current: string | null; currentHex: string; allowRefs: boolean; onPick: (v: string) => void; onClose: () => void }) {
+  const theme = useProjectStore((s) => s.project.theme);
+  const colors = themeColorsOf(theme);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: PointerEvent) => { if (box.current && !box.current.parentElement?.contains(e.target as Node)) props.onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); props.onClose(); } };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('keydown', key, true);
+    box.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')?.focus();
+    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="theme-menu" ref={box} role="group" aria-label="Theme colors">
+      <div className="theme-menu-grid">
+        {[0, 1, 2, 3, 4, 5].map((row) => THEME_SLOTS.map((slot) => {
+          const hex = refHex({ slot, row }, theme, colors);
+          const label = row ? `${THEME_SLOT_LABELS[slot]}, ${describeVariant(colors[slot], row)}` : THEME_SLOT_LABELS[slot];
+          const value = props.allowRefs ? themeRef(slot, row) : hex;
+          const on = props.allowRefs ? props.current === value : props.currentHex.toLowerCase() === hex.toLowerCase();
+          return (
+            <button
+              key={`${slot}-${row}`}
+              type="button"
+              className={`theme-menu-swatch${row === 0 ? ' base' : ''}${on ? ' active' : ''}`}
+              style={{ background: hex }}
+              title={`${label} (${hex})`}
+              aria-label={label}
+              aria-pressed={on}
+              data-theme-slot={slot}
+              data-theme-row={row}
+              onClick={() => props.onPick(value)}
+            />
+          );
+        }))}
+      </div>
+    </div>
+  );
+}
+

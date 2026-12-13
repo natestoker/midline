@@ -1,4 +1,5 @@
-import type { Block, ButtonProps, StateStyle } from './types';
+import type { Block, ButtonProps, Project, StateStyle } from './types';
+import { resolveColor } from '../shared/theme';
 
 // A button with no looks of its own for Hover, Down or Disabled gets these,
 // in Midline's player and in a saved Storyline file alike. Storyline's own
@@ -53,9 +54,11 @@ export function defaultButtonLooks(props: ButtonProps, accent?: string): { hover
 
 // The block's state looks with the defaults under them. Only buttons get
 // defaults; a look the author set always wins.
-export function buttonStateStyles(block: Block, accent?: string): Block['stateStyles'] {
+// theme: a fill that is a theme color reference is read as its color.
+export function buttonStateStyles(block: Block, accent?: string, theme?: Project['theme']): Block['stateStyles'] {
   if (block.type !== 'button' || (block.props as ButtonProps).control) return block.stateStyles;
-  const d = defaultButtonLooks(block.props as ButtonProps, accent);
+  const props = block.props as ButtonProps;
+  const d = defaultButtonLooks(props.fill ? { ...props, fill: String(resolveColor(props.fill, theme)) } : props, accent);
   const own = block.stateStyles ?? {};
   return { ...own, hover: own.hover ?? d.hover, down: own.down ?? d.down, disabled: own.disabled ?? d.disabled };
 }

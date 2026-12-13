@@ -92,6 +92,9 @@ export function ShapeSvg({ props, w = 100, h = 100, innerShadow }: {
   const content = (() => {
     // Custom vector path from the pen tool (nodes with Bezier handles) wins;
     // then the legacy pen polygon; then the preset geometry.
+    if (props.openPath && props.nodes && props.nodes.length >= 2) {
+      return <path d={pathFromNodes(props.nodes, false)} {...common} fill="none" strokeLinecap="round" />;
+    }
     if (props.nodes && props.nodes.length >= 3) {
       // A merged shape carries more outlines (holes, separate pieces).
       if (props.rings?.length) return <path d={pathFromRings(props.nodes, props.rings)} fillRule="evenodd" {...common} />;
