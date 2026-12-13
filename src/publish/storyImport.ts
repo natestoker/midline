@@ -1601,7 +1601,13 @@ async function importShapes(
     if (styles) made.forEach((b) => { b.stateStyles = styles; });
     const custom = customStatesOf(shape, theme, ctx.fonts);
     if (custom) made.forEach((b) => { b.customStates = custom; });
-    if (shape.getAttribute('initState') === 'Hidden') made.forEach((b) => hidden.push(b.id));
+    const init = shape.getAttribute('initState');
+    if (init === 'Hidden') made.forEach((b) => hidden.push(b.id));
+    else {
+      // Starts in another of its states (Disabled, Selected, or its own).
+      const st = stateOf(init);
+      if (st && st !== 'normal' && st !== 'hidden' && st !== 'hover' && st !== 'down') made.forEach((b) => { b.initialState = st; });
+    }
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }

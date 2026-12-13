@@ -567,7 +567,10 @@ export class Runtime {
     const layerVisible = { ...this.snapshot.layerVisible };
     for (const layer of lb.layers) {
       layerVisible[layer.id] = layer.visibleByDefault;
-      for (const b of walk(layer.blocks)) delete this.blockStates[b.id];
+      for (const b of walk(layer.blocks)) {
+        if (b.initialState && b.initialState !== 'normal') this.blockStates[b.id] = b.initialState;
+        else delete this.blockStates[b.id];
+      }
     }
     const blockVisible = { ...this.snapshot.blockVisible };
     for (const layer of lb.layers) for (const b of walk(layer.blocks)) delete blockVisible[b.id];
@@ -1055,6 +1058,7 @@ export class Runtime {
     for (const layer of slide.layers) {
       for (const b of walk(layer.blocks)) {
         if (saved?.blockStates[b.id]) this.blockStates[b.id] = saved.blockStates[b.id];
+        else if (b.initialState && b.initialState !== 'normal') this.blockStates[b.id] = b.initialState;
         else delete this.blockStates[b.id];
         if (!saved) {
           if (this.kept[b.id] && b.id in this.answers) this.answerKept[b.id] = this.kept[b.id];

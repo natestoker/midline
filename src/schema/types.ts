@@ -807,6 +807,10 @@ export interface Block {
   // The author's own states by name, each with its look. A trigger sets one
   // as `custom:<name>`.
   customStates?: Record<string, StateStyle>;
+  // The state it starts in each time its slide starts (Storyline's initial
+  // state): a gauge that starts Disabled, a light that starts at "Fill 35".
+  // Absent = normal. Hidden starts are blockVisible, not this.
+  initialState?: Exclude<BlockState, 'hidden' | 'hover' | 'down'>;
   // Freeform drag (Storyline's drop triggers): when a trigger drags this
   // block over or drops it on another object, the learner can drag it.
   // returnIfMissed sends it back when dropped anywhere but a named target;

@@ -897,8 +897,16 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
 // A button set is Storyline's grpId: objects with the same grpId take turns
 // being Selected (Storyline's own Pick One answers carry grpId="Pick One").
 const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
+// Storyline's initState for a block that starts in one of its own states
+// (only one it has a look for, so the state exists in the file).
+const initStateOut = (b: Block): string => {
+  const s = b.initialState;
+  if (!s || s === 'normal') return '';
+  if (s.startsWith('custom:')) return b.customStates?.[s.slice(7)] ? xa(s.slice(7)) : '';
+  return b.stateStyles?.[s as 'selected' | 'visited' | 'disabled'] ? STATE_OUT[s] : '';
+};
 const head = (b: Block, g: string, z: number, state: string, fallbackName: string) =>
-  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name?.trim() ?? '')}" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
+  `g="${g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name?.trim() ?? '')}" id="-1" name="${xa(b.name || fallbackName)}" state="${state}" zOrder="${z}" editCtx="Normal" initState="${initStateOut(b)}" handCur="true" rot="${b.rotation ? n(((b.rotation % 360) + 360) % 360) : '-1'}" acc="true"${grpAttr(b.buttonSet)}`;
 // An outline (nodes in 0..100 of the box) as Storyline's merged-shape path:
 // points in EMU (12700 to the pixel) from the shape's top left, and one type
 // byte per point (0 start, 1 line, 3 curve, +0x80 on the point that closes).

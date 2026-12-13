@@ -83,6 +83,8 @@ const project = {
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-slide', 'Slide me', 40, 600, 300, 30, {}),
         shape('b-table', 'Table me', 400, 600, 300, 120, {}),
+        shape('b-gauge', 'Gauge', 720, 600, 100, 30, {}, { initialState: 'disabled', stateStyles: { disabled: { fill: '#888888' } } }),
+        shape('b-light', 'Light', 840, 600, 60, 30, {}, { initialState: 'custom:Fill 35', customStates: { 'Fill 35': { fill: '#ff3300' } } }),
         shape('b-mail', 'Mailer', 360, 600, 120, 40, {}),
         shape('b-math', 'Mather', 500, 600, 120, 40, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
@@ -157,6 +159,7 @@ check('a path that runs on the clock gets a trigger at its start time', new RegE
 check('a block that appears late still moves at the motion\'s own slide time', new RegExp(`moveG="${g('Late mover')}" motionPathG="${paths[2]?.[1]}" time="PT1\\.5S" cuePoint="2"`).test(xml));
 // State change and emphasis.
 const watch = /<data [^>]*event="OnStateChange"[\s\S]*?<\/data>/.exec(xml)?.[0] ?? '';
+check('starting states are written as Storyline\'s initState', /name="Gauge"[^>]*initState="Disabled"/.test(xml) && /name="Light"[^>]*initState="Fill 35"/.test(xml));
 check('"when these are all selected" lists both cards', / stateName="Selected"><stateLst><g>[^<]+<\/g><g>[^<]+<\/g><\/stateLst>/.test(watch) && watch.includes(`<g>${g('Card one')}</g>`) && watch.includes(`<g>${g('Card two')}</g>`), watch.slice(0, 700));
 const emph = /<emphasisAnimationData ShapeGuid="([^"]+)" EmphasisAnimationGuid="([^"]+)" \/><frame/.exec(xml);
 check('the emphasis trigger names the star and an animation the star owns', Boolean(emph) && emph[1] === g('Star') && new RegExp(`<star g="${emph[1]}"[\\s\\S]*?<animEffect><emphAnims><teeterEmphasisAnimation g="${emph[2]}"`).test(xml));
@@ -309,6 +312,7 @@ const by = (name) => blocks.find((b) => b.name === name);
   eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
+  eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],
     ['table', true, true, [200, 100], [[['Phase', true, '#235280', '#FFFFFF'], ['Size', true, '#235280', '#FFFFFF']], [['Early', false, '#FFFFFF', '#235280'], ['2 mm', false, '#FFFFFF', '#235280']], [['Late', false, '#EEF2FA', '#235280'], ['5 mm', false, '#EEF2FA', '#235280']]]]);
