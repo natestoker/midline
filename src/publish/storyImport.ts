@@ -641,7 +641,7 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
   if (tag === 'star' && geom) {
     return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
   }
-  const callout = ({ origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
+  const callout = ({ origOvalCallout: ['ellipse', 'calloutEllipse'], origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
   if (callout) {
     const v = geom ? kid(geom, 'v') : null;
     // The tip, as a fraction of the body's width and height from its top
@@ -687,7 +687,9 @@ function gdiOutline(pts: { x: number; y: number }[], raw: string): ShapeGeo | nu
     // (holes, separate parts) beside it, all scaled by the bounds of every
     // point so they sit where they did.
     const area = (n: PathNode[]) => { const b = boundsOf(n); return (b.maxX - b.minX) * (b.maxY - b.minY); };
-    const closed = subs.filter((x) => x.nodes.length >= 3);
+    // Two nodes can still close a shape when the sides are curves (a lens
+    // of two Beziers, seen in a client course's imported art).
+    const closed = subs.filter((x) => x.nodes.length >= 3 || x.nodes.length === 2);
     if (!closed.length) return null;
     const main = closed.reduce((a, b) => (area(b.nodes) > area(a.nodes) ? b : a));
     const bounds = boundsOf(closed.flatMap((x) => x.nodes));
@@ -1300,7 +1302,7 @@ async function importShapes(
         }
       } as Block);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
-    } else if (tag !== 'slider' && tag !== 'dial' && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
+    } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = paintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
@@ -1357,7 +1359,7 @@ async function importShapes(
           }
         } as Block);
       }
-    } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
+    } else if (tag.startsWith('clkArea')) {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
     } else if (tag === 'linePath' || tag === 'arcPath' || tag === 'shapePath' || tag === 'turnPath' || tag === 'customPath') {
