@@ -39,6 +39,9 @@ check('close lightbox is Storyline\'s CloseWindow', /action="CloseWindow"/.test(
 const reset = trigsOf('Reset it');
 check('reset puts the gated object back to Disabled', reset.includes(`setStateG="${gOf('Gated')}" setStateName="Disabled"`), reset.slice(0, 500));
 check('reset puts a plain object back to Normal', reset.includes(`setStateG="${gOf('Target')}" setStateName="Normal"`));
+const gatedXml = new RegExp(`<rect [^>]*name="Gated"[\\s\\S]*?</stateLst>`).exec(slides)?.[0] ?? '';
+const disabledState = /<state [^>]*name="Disabled"[\s\S]*?<\/state>/.exec(gatedXml)?.[0] ?? '';
+check('a 50% faded Disabled look saves as a half see-through fill', /<solidFill><clr><srgbClr val="[0-9A-F]{6}" \/><alpha val="50000" \/>/.test(disabledState), disabledState.slice(0, 300));
 const score = trigsOf('Score it');
 check('set score is a script that calls SetScore(85, 100, 0)', /action="executeJavaScript"/.test(score) && score.includes('api.SetScore(85, 100, 0);'), score.slice(0, 600));
 // Opening the saved file brings all three back.
