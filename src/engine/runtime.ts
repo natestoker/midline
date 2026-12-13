@@ -2296,6 +2296,7 @@ export class Runtime {
         this.startReview(depth, action.quizId);
         break;
       case 'printResults':
+      case 'printSlide':
         // Printing needs the page, which the Player owns.
         this.emitEffect(action);
         break;

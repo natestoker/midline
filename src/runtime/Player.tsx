@@ -351,6 +351,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
+      } else if (action.type === 'printSlide') {
+        window.print();
       } else if (action.type === 'printResults') {
         printHtml(resultsPrintHtml(project, runtime.scoreOf(action.quizId), runtime.questionResults(action.quizId), new Date(), runtime.quizById(action.quizId)));
       } else if (action.type === 'restartTimeline') {
