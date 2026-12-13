@@ -759,7 +759,7 @@ async function videoFor(ctx: Ctx, src: string, name: string, captions: string | 
   }
 }
 
-function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number): string {
+function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number, trigs = ''): string {
   const p = b.props as unknown as { controls?: boolean; loop?: boolean };
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   return VIDEO_OBJECT
@@ -771,13 +771,17 @@ function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number): string {
     .replace('@@START@@', String(start)).replace(/@@DUR@@/g, String(v.ms))
     .replace('@@W@@', String(ctx.w)).replace('@@H@@', String(ctx.h))
     .replace('@@L@@', n(b.x)).replace('@@T@@', n(b.y)).replace('@@R@@', n(b.x + b.w)).replace('@@B@@', n(b.y + b.h))
-    .replace('@@VW@@', String(v.w)).replace('@@VH@@', String(v.h));
+    .replace('@@VW@@', String(v.w)).replace('@@VH@@', String(v.h))
+    .replace('<trigLst />', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />');
 }
 
 // The sound object on a slide or layer: off-stage at the bottom left, the way
 // Storyline places it.
 // g: an audio block's own id, so Play / Pause / Stop media triggers can name it.
-function soundXml(ctx: Ctx, a: AudioAsset, z: number, startMs: number, g?: string): string {
+function soundXml(ctx: Ctx, a: AudioAsset, z: number, startMs: number, g?: string, trigs = ''): string {
+  return soundXmlRaw(ctx, a, z, startMs, g).replace('<trigLst />', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />');
+}
+function soundXmlRaw(ctx: Ctx, a: AudioAsset, z: number, startMs: number, g?: string): string {
   return `<sound ${g ? `g="${g}" verG="${guid()}"` : gv()} timeManagerVisibilityLocked="false" typeName="" id="1" name="Audio" state="106503" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" assetG="${a.g}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="1"><sndTmCtx ${gv()} start="${startMs}" dur="${a.ms}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" audioStart="0" /></tmCtxLst><childLst /><trigLst /><stateLst />${BG_DEFAULT}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="-38" t="${ctx.h - 29}" r="-8" b="${ctx.h}" /><animEffect />${hLink}${propBag()}${DIAL}<langAltText /><sndProps volume="50" mute="false" loop="false" playAll="false" advMode="auto" ccG="${a.vtt ? a.vtt.g : ZERO}" /></sound>`;
 }
 
@@ -1183,14 +1187,14 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+interface TrigParts { seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
   const shape = (t.shape ?? 'setStateName="" setstateop="ass" stateInclude="all" statesNot="are" stateName=""').replace(/ stateName=""$/, ` stateName="${t.watch?.state ?? ''}"`);
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape><clickLst /><sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1348,6 +1352,18 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (!href) return 'an email action with no address';
       return { action: 'executeJavaScript', js: `window.open(${JSON.stringify(href)}, '_blank');` };
     }
+    // Pause, resume and jump to a time on this slide's timeline: Storyline's
+    // own actions (PauseTimeline / ResumeTimeline / SeekTimeline, with the
+    // slide's g in pauseG / resumeG and the seek's target), as in 5,000+
+    // Storyline files on this machine.
+    case 'pauseTimeline': case 'resumeTimeline': case 'seekTimeline': {
+      const sg = ctx.slideG.get(ctx.currentSlideId);
+      if (!sg) return 'a timeline action off any slide';
+      const base = 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
+      if (a.type === 'pauseTimeline') return { action: 'PauseTimeline', sub: 'me', other: `${base} pauseG="${sg}"` };
+      if (a.type === 'resumeTimeline') return { action: 'ResumeTimeline', sub: 'me', other: `${base} resumeG="${sg}"` };
+      return { action: 'SeekTimeline', sub: 'me', other: `${base} resumeG="${sg}"`, seek: `<SeekTimeline target="${sg}" timeSeconds="${n(Math.max(0, Number(a.seconds) || 0))}" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />` };
+    }
     default: {
       warn(ctx, `"${a.type}" has no Storyline action; it was saved as an Execute JavaScript trigger holding a note`);
       return { action: 'executeJavaScript', js: `// Midline action with no Storyline equivalent: ${JSON.stringify(a)}` };
@@ -1451,6 +1467,8 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
         case 'onHover': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMouseHover' })); break;
         // "When the control loses focus": Storyline's own event for text entry fields.
         case 'onLoseFocus': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnLostFocus' })); break;
+        // "When media completes", on the audio or video object itself.
+        case 'onMediaEnd': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnMediaComplete' })); break;
         case 'onDragOver':
           // Storyline rejects event="OnDragOver" (with the target in dropLst
           // or hoverLst, Nathan's ladder of 2026-12-10), and no real file
@@ -2195,7 +2213,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       continue;
     }
     const vid = ctx.blockVideo.get(b.id);
-    if (vid) { out += videoXml(ctx, b, vid, z++); continue; }
+    if (vid) { out += videoXml(ctx, b, vid, z++, blockTrigs.get(b.id) ?? ''); continue; }
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); continue; }
@@ -2296,7 +2314,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   // Sounds go last, each at its block's start time.
   for (const b of flatBlocks(layer.blocks)) {
     const a = ctx.blockAudio.get(b.id);
-    if (a) out += soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined);
+    if (a) out += soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined, b.type === 'audio' ? blockTrigs.get(b.id) ?? '' : '');
   }
   return out ? `<shapeLst>${out}</shapeLst>` : '<shapeLst />';
 }

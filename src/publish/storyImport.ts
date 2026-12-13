@@ -1718,7 +1718,17 @@ function convertTrigger(
       actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }
-    case 'pauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;
+    // Storyline writes these capitalized (PauseTimeline, ResumeTimeline,
+    // SeekTimeline in 5,000+ files on this machine); the lower-case forms are
+    // kept too. Midline's actions work on the slide's timeline.
+    case 'pauseTimeline': case 'PauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;
+    case 'SeekTimeline': case 'seekTimeline': {
+      // A seek to a cue point stores the cue's time too.
+      const seek = kid(data, 'SeekTimeline');
+      actions = [{ type: 'seekTimeline', seconds: Math.max(0, Math.round(num(seek, 'timeSeconds', 0) * 1000) / 1000) }];
+      if (seek?.getAttribute('useRelativeTime') === 'true') ctx.note(slideName, 'a "jump to time" by a relative amount came in as a jump to its stored time');
+      break;
+    }
     case 'playMedia': case 'pauseMedia': case 'stopMedia': {
       // <audio playG> / <video pauseG> / <audio stopG> name the object;
       // actSubType says which element. A Stop media with nothing named
@@ -1734,7 +1744,7 @@ function convertTrigger(
       } else actions = unsupported('the audio or video it plays was not found');
       break;
     }
-    case 'resumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
+    case 'resumeTimeline': case 'ResumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
     default: actions = unsupported(`action "${action}" has no equivalent`);
   }
   if (!actions.length) return [];
@@ -1803,6 +1813,7 @@ function convertTrigger(
     case 'OnMouseOver': case 'OnHover': case 'OnMouseHover': return perSource('onHover', ownerBlocks);
     case 'OnDoubleClick': return perSource('onDoubleClick', ownerBlocks);
     case 'OnLostFocus': case 'OnLoseFocus': return perSource('onLoseFocus', ownerBlocks);
+    case 'OnMediaComplete': return perSource('onMediaEnd', ownerBlocks);
     case 'OnDrop': case 'OnDragOver': {
       // The owner is the dragged object; shape > dropLst names the targets.
       const ev = event === 'OnDrop' ? 'onDropOn' : 'onDragOver';
