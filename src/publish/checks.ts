@@ -14,6 +14,7 @@ import type { CompactResume } from '../tracking/adapter';
 import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
+import { resolveThemeRefs } from '../shared/theme';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
 // Errors block publishing (the course would be broken); warnings do not.
@@ -164,7 +165,8 @@ export function learnerSlideCount(authored: Project): number {
 
 export function runChecks(authored: Project, target: string): Check[] {
   // Checks read the course the way it plays: masters folded into slides.
-  const project = resolveMasters(authored);
+  // Theme color references are read as the colors they show.
+  const project = resolveThemeRefs(resolveMasters(authored), authored.theme);
   const out: Check[] = [];
   const n = (i: number) => i + 1;
   const slideNo = (id: string) => n(project.slides.findIndex((s) => s.id === id));
@@ -410,7 +412,7 @@ export function runChecks(authored: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 1.2 limits' : 'SCORM 1.2 caps resume data at 4,096 characters',
-      detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,096 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
     });
   }
 
@@ -420,7 +422,7 @@ export function runChecks(authored: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 2004 2nd edition limits' : 'SCORM 2004 2nd edition caps resume data at 4,000 characters',
-      detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,000 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
     });
   }
 

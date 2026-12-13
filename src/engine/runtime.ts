@@ -1763,6 +1763,30 @@ export class Runtime {
     return this.liveTriggers().some((t) => t.enabled !== false && t.event === 'onRightClick' && t.sourceBlockId === blockId);
   }
 
+  // A click on the slide, with every block it landed in (innermost first).
+  // "Clicks outside" triggers fire for each source block it missed.
+  // Called before the click's own triggers run, so a layer that this
+  // click opens does not hear the click that opened it.
+  // `at` is the click in slide coordinates (a pointer click); an object
+  // with no triggers of its own lets clicks through to the slide, so the
+  // point decides whether the click landed on it.
+  clickedOnSlide(hitIds: string[], at?: { x: number; y: number }): void {
+    // Only while the object is showing: in Storyline the trigger belongs to
+    // the object's layer, so a hidden layer does not listen.
+    const shown = (id: string) => {
+      const slides = [this.currentSlide(), this.getLightbox()].filter((x): x is Slide => !!x);
+      const layer = slides.flatMap((sl) => sl.layers).find((l) => walk(l.blocks).some((b) => b.id === id));
+      return !!layer && (this.snapshot.layerVisible[layer.id] ?? true) && this.isBlockVisible(id) && this.getBlockState(id) !== 'hidden';
+    };
+    const inside = (id: string) => {
+      if (!at) return false;
+      const r = this.modelRect(id);
+      return !!r && at.x >= r.x && at.x <= r.x + r.w && at.y >= r.y && at.y <= r.y + r.h;
+    };
+    const matches = this.liveTriggers().filter((t) => t.enabled !== false && t.event === 'onClickOutside' && !!t.sourceBlockId && !hitIds.includes(t.sourceBlockId) && shown(t.sourceBlockId) && !inside(t.sourceBlockId));
+    if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
+  }
+
   mouseLeftSlide(): void {
     const matches = this.liveTriggers().filter((t) => t.event === 'onMouseLeaveSlide');
     if (matches.length) { this.runTriggers(matches, 0); this.emit(); }
@@ -1982,7 +2006,7 @@ export class Runtime {
         return (c.operator ?? 'eq') === 'ne' ? !match : match;
       }
       const actual = c.builtIn ? this.builtInValue(c.builtIn) : c.score ? (this.scoreOf(c.quizId) ?? 0) : this.snapshot.variables[c.variableId];
-      const expected = c.value !== undefined ? c.value : c.equals;
+      const expected = c.compareVariableId ? this.snapshot.variables[c.compareVariableId] : c.value !== undefined ? c.value : c.equals;
       const s = (v: unknown) => String(v ?? '').toLowerCase();
       switch (c.operator ?? 'eq') {
         case 'eq': return actual === expected;
@@ -2313,9 +2337,17 @@ export function variableMath(
   // numbers, toggle only on true / false. Anything else does nothing.
   if (action.op === 'toggle' ? typeof current !== 'boolean' : action.op !== 'copy' && typeof current !== 'number') return undefined;
   const n = Number(current ?? 0) || 0;
-  const by = Number(action.value ?? 0);
+  let by = Number(action.value ?? 0);
+  // "By the value of another variable" for the arithmetic operations.
+  if (action.fromVariableId && action.op !== 'copy' && action.op !== 'random' && action.op !== 'toggle') {
+    const v = read(action.fromVariableId);
+    if (v === undefined) return undefined;
+    by = Number(v) || 0;
+  }
   let out: number;
   switch (action.op) {
+    case 'add': out = n + by; break;
+    case 'subtract': out = n - by; break;
     case 'toggle': return !(current === true || current === 'true');
     case 'copy': {
       if (!action.fromVariableId) return undefined;

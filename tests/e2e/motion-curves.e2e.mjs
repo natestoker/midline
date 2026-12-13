@@ -88,7 +88,9 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
 const rep = await ed.locator('.story-report').innerText();
-check('curve and freeform paths are not scripts or left out any more', !rep.includes('curved and freeform motion paths') && !rep.includes('left out'), rep.slice(0, 400));
+// The report's own header says "saved differently or left out", so look only at
+// the items about motion paths.
+check('curve and freeform paths are not scripts or left out any more', !rep.includes('curved and freeform motion paths') && !rep.split('\n').some((l) => /motion path/i.test(l) && /left out|script/i.test(l)), rep.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 const buf = readFileSync(await dl.path());
 const zip = await JSZip.loadAsync(buf);

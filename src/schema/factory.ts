@@ -567,7 +567,7 @@ export function createDemoProject(): Project {
   // ---- Slide 4 · Knowledge check (quiz, variable, success layer) ----
   const s4 = createSlide('Knowledge check');
   const s4Title = blk('text', 'Title', 80, 40, 1000, 60);
-  s4Title.props = { html: '<b>Knowledge check</b> — answer to unlock the next slide.', fontSize: 28, align: 'left' };
+  s4Title.props = { html: '<b>Knowledge check</b> — answer it to see a trigger at work.', fontSize: 28, align: 'left' };
 
   const mc = blk('multipleChoice', 'Quiz', 80, 130, 560, 440);
   const c1 = uid('ch'); const c2 = uid('ch'); const c3 = uid('ch');

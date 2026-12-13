@@ -92,7 +92,7 @@ const wav = await ed.evaluate(() => {
   for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / rate * 2 * Math.PI * 440) * 8000, true);
   let s = ''; new Uint8Array(buf).forEach((b) => { s += String.fromCharCode(b); }); return 'data:audio/wav;base64,' + btoa(s);
 });
-await ed.evaluate((src) => window.__forgeStore.getState().setProject({ id: 'p', title: 'Narrated', variables: [], slides: [{ id: 's1', name: 'Narrated', width: 1280, height: 720, triggers: [], timeline: { duration: 5, autoAdvance: false, captionsVtt: 'WEBVTT\n\n00:00:00.100 --> 00:00:00.900\nA short tone\n' }, layers: [{ id: 'l1', name: 'Base layer', visibleByDefault: true, blocks: [{ id: 'a1', type: 'audio', name: 'Narration', x: 20, y: 20, w: 240, h: 44, timing: { start: 0.5 }, props: { src, controls: false, autoplay: true, label: 'Narration', hideInPlayer: true } }] }] }] }), wav);
+await ed.evaluate((src) => window.__forgeStore.getState().setProject({ id: 'p', title: 'Narrated', variables: [], slides: [{ id: 's1', name: 'Narrated', width: 1280, height: 720, triggers: [{ id: 'tp', event: 'onKeyPress', key: 'p', conditions: [], actions: [{ type: 'playAudio', blockId: 'a1' }] }, { id: 'tq', event: 'onKeyPress', key: 'q', conditions: [], actions: [{ type: 'pauseAudio', blockId: 'a1' }] }, { id: 'ts', event: 'onKeyPress', key: 's', conditions: [], actions: [{ type: 'stopMedia', blockId: 'a1' }] }, { id: 'tx', event: 'onKeyPress', key: 'x', conditions: [], actions: [{ type: 'exitCourse' }] }, { id: 'tz', event: 'onKeyPress', key: 'z', conditions: [], actions: [{ type: 'pauseTimeline' }] }, { id: 'tr', event: 'onKeyPress', key: 'r', conditions: [], actions: [{ type: 'resumeTimeline' }] }, { id: 'tj', event: 'onKeyPress', key: 'j', conditions: [], actions: [{ type: 'seekTimeline', seconds: 2.5 }] }, { id: 'tm', event: 'onMediaEnd', sourceBlockId: 'a1', conditions: [], actions: [{ type: 'pauseTimeline' }] }], timeline: { duration: 5, autoAdvance: false, captionsVtt: 'WEBVTT\n\n00:00:00.100 --> 00:00:00.900\nA short tone\n' }, layers: [{ id: 'l1', name: 'Base layer', visibleByDefault: true, blocks: [{ id: 'a1', type: 'audio', name: 'Narration', x: 20, y: 20, w: 240, h: 44, timing: { start: 0.5 }, props: { src, controls: false, autoplay: true, label: 'Narration', hideInPlayer: true } }] }] }] }), wav);
 await ed.waitForTimeout(300);
 await ed.getByRole('button', { name: /^File/ }).click();
 const [adl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
@@ -113,6 +113,24 @@ await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Na
 await ed.waitForSelector('.story-report'); await ed.locator('.story-report .btn-accent').click();
 const aAfter = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const a = s.layers[0].blocks.find((b) => b.type === 'audio'); return { audio: !!a && String(a.props.src).startsWith('data:audio/'), start: a?.timing?.start, cc: s.timeline?.captionsVtt ?? '' }; });
 check('the clip comes back as an audio block at the same start', aAfter.audio && Math.abs((aAfter.start ?? 0) - 0.5) < 0.01, JSON.stringify({ audio: aAfter.audio, start: aAfter.start }));
+{
+  // Play / Pause / Stop media name the sound by its id, as Storyline writes them; Exit course is exitProject.
+  const sndG = /<sound g="([^"]+)"/.exec(aSlide)?.[1];
+  check('play, pause and stop media point at the sound', !!sndG && aSlide.includes(`action="playMedia" actSubType="audio"`) && aSlide.includes(`<audio playG="${sndG}" />`) && aSlide.includes(`<audio pauseG="${sndG}" />`) && aSlide.includes(`<audio stopG="${sndG}" />`));
+  check('exit course is written as exitProject', aSlide.includes('action="exitProject"'));
+  const acts = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const a = s.layers[0].blocks.find((b) => b.type === 'audio'); return s.triggers.filter((t) => t.event === 'onKeyPress').map((t) => [t.key, t.actions[0].type, t.actions[0].blockId ? t.actions[0].blockId === a?.id : null]).sort(); });
+  eq('they come back as play, pause, stop and exit', acts.filter((x) => 'pqsx'.includes(x[0])), [['p', 'playAudio', true], ['q', 'pauseAudio', true], ['s', 'stopMedia', true], ['x', 'exitCourse', null]]);
+  // Pause, resume and jump to a time are Storyline's own actions on the
+  // slide's timeline, and "media completes" sits on the sound itself.
+  const sldG = /<sld [^>]*?\bg="([^"]+)"/.exec(aSlide)?.[1];
+  check('pause and resume timeline name the slide', !!sldG && aSlide.includes('action="PauseTimeline" actSubType="me"') && aSlide.includes(`pauseG="${sldG}"`) && aSlide.includes('action="ResumeTimeline" actSubType="me"') && aSlide.includes(`resumeG="${sldG}"`));
+  check('jump to time seeks the slide timeline to 2.5 s', aSlide.includes('action="SeekTimeline" actSubType="me"') && aSlide.includes(`<SeekTimeline target="${sldG}" timeSeconds="2.5"`));
+  const sound = /<sound [\s\S]*?<\/sound>/.exec(aSlide)?.[0] ?? '';
+  check('the media-completes trigger is on the sound', /<trigLst><trig [^>]*><data enabled="true" event="OnMediaComplete" action="PauseTimeline"/.test(sound), sound.slice(0, 300));
+  eq('they come back as pause, resume and jump', acts.filter((x) => 'zrj'.includes(x[0])).map((x) => x.slice(0, 2)).sort(), [['j', 'seekTimeline'], ['r', 'resumeTimeline'], ['z', 'pauseTimeline']]);
+  const back = await ed.evaluate(() => { const s = window.__forgeStore.getState().project.slides[0]; const a = s.layers[0].blocks.find((b) => b.type === 'audio'); return { seek: s.triggers.find((t) => t.key === 'j')?.actions[0].seconds, media: s.triggers.filter((t) => t.event === 'onMediaEnd').map((t) => [t.sourceBlockId === a?.id, t.actions[0].type]) }; });
+  eq('the jump keeps its time, and media completes comes back on the audio', [back.seek, back.media], [2.5, [[true, 'pauseTimeline']]]);
+}
 check('the captions come back on the slide', aAfter.cc.includes('A short tone') && aAfter.cc.startsWith('WEBVTT'), aAfter.cc.slice(0, 80));
 
 await browser.close();
