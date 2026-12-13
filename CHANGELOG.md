@@ -4633,3 +4633,8 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Save as Storyline: a show/hide toggle now saves as working Storyline triggers instead of a JavaScript note. Storyline has no toggle action (none in 5,248 Storyline files on this computer), so the toggle becomes five triggers in a row on the same event, using a number variable MidlineToggle: set it to 1 when the trigger's own conditions pass, to 2 if the object is hidden, hide on 1, show on 2, then back to 0. The save report says so.
 - Checked: the saved test file opens in real Storyline. Not yet checked in Storyline's published player. Opening the file again in Midline brings back the five triggers, not one toggle.
 
+# 0.2.161-alpha
+
+- Opening Storyline files: Storyline's check mark shape (the result-slide icon) now comes in with the outline Storyline's published player draws, read from a published copy of a client course, instead of an approximate check and an import note. Matched to one sample (cx = cy = 0.25).
+- Checked in Storyline's published player (scratch copies): 0.2.159's restart the timeline and restart this slide, and 0.2.160's show/hide toggle, all work as in Midline.
+
