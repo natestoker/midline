@@ -1982,7 +1982,7 @@ export class Runtime {
         return (c.operator ?? 'eq') === 'ne' ? !match : match;
       }
       const actual = c.builtIn ? this.builtInValue(c.builtIn) : c.score ? (this.scoreOf(c.quizId) ?? 0) : this.snapshot.variables[c.variableId];
-      const expected = c.value !== undefined ? c.value : c.equals;
+      const expected = c.compareVariableId ? this.snapshot.variables[c.compareVariableId] : c.value !== undefined ? c.value : c.equals;
       const s = (v: unknown) => String(v ?? '').toLowerCase();
       switch (c.operator ?? 'eq') {
         case 'eq': return actual === expected;

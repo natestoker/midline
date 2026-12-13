@@ -47,6 +47,7 @@ const project = {
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't12', event: 'onClick', sourceBlockId: 'b-arrow', conditionLogic: 'and', conditions: [{ variableId: 'v-n', operator: 'ne', value: 3 }, { variableId: 'v-n', operator: 'lte', value: 9 }, { variableId: 'v-n', operator: 'between', value: 2, value2: 8 }, { variableId: 'v-n', operator: 'gte', compareVariableId: 'v-amt' }], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't9', event: 'onClick', sourceBlockId: 'b-card2', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'multiply', value: 3 }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', value: 2.5 }] },
       { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
       { id: 't11', event: 'onClick', sourceBlockId: 'b-leaf', conditions: [], actions: [{ type: 'openUrl', url: 'https://example.com/plan.pdf' }] },
@@ -275,6 +276,16 @@ eq('the near-white half turns see-through and the red half stays', alpha, [0, 25
 const ft = by('Flashy')?.timing;
 eq('the scripted animations come back as animations', [ft?.animIn?.type, ft?.animInStack?.map((a) => a.type), ft?.animOut?.type], ['fade', ['spin'], 'zoomOut']);
 check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId === by('Flashy')?.id));
+{
+  // Storyline's own names: noteq, lte, btw, and dataType="var" against another variable.
+  const xml = Object.keys(zip.files).filter((f) => /^story\/slides\/slide\d*\.xml$/.test(f));
+  const all = (await Promise.all(xml.map((f) => zip.file(f).async('string')))).join('');
+  check('not equal, at most and between are written as Storyline writes them', /op="noteq"[^>]*floatVal1="3"/.test(all) && /op="lte"[^>]*floatVal1="9"/.test(all) && /op="btw"[^>]*floatVal1="2" floatVal2="8"/.test(all));
+  check('a comparison with another variable is written against that variable', /op="gte"[^>]*dataType="var"/.test(all));
+  const conds = s.triggers.find((t) => t.event === 'onClick' && t.sourceBlockId === by('Arrow')?.id)?.conditions ?? [];
+  const amt = back.variables.find((v) => v.name === 'Amount')?.id;
+  eq('the conditions come back unchanged', conds.map((c) => [c.operator, c.value, c.value2, c.compareVariableId === amt ? 'Amount' : c.compareVariableId]), [['ne', 3, undefined, undefined], ['lte', 9, undefined, undefined], ['between', 2, 8, undefined], ['gte', undefined, undefined, 'Amount']]);
+}
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
 const slot = (back.resources ?? []).find((r) => r.title === 'Plan.pdf');

@@ -4391,3 +4391,14 @@ Characters: a color per part, a credit link, and an easy way back into the build
 - **Back into the builder.** Double-click a character on the slide, or use Edit character in its Character section, to change its body, face, hair or colors. Double-clicking any other picture still replaces it with a file.
 - **Credit link.** The Character builder and the Character section credit Open Peeps by Pablo Stanley with a link to openpeeps.com, for anyone who wants to support the artist. Open Peeps is CC0, so nothing is added to the published course; the picture's Credit line is filled in as before.
 - The 3D model and pin color labels and the States hint now say "color".
+
+# 0.2.136-alpha
+
+Storyline files: key triggers, "not equal to" and comparisons with another variable, checked against a client course.
+
+- **"Not equal to" kept its meaning.** Opening a Storyline file read every "not equal to" condition as "equal to", which turned the trigger's logic around without a word in the report. Storyline writes it as noteq, used about 10,900 times across Nathan's files. It now comes in as "is not". "Between" came in as "equal to" too and is now "between", with both numbers.
+- **Comparing with another variable.** A condition can now compare a variable with another variable's current value instead of a fixed one, like Storyline's "Score is greater than or equal to PassMark". In the trigger panel, pick the other variable under Compare with. Storyline files bring these in (before, they compared with 0), and Save as Storyline writes them back.
+- **Save as Storyline writes every comparison.** Triggers with "is not", "at most" or "between" conditions were left out of the saved file. They are now written with Storyline's own names (noteq, lte, btw).
+- **Every key a trigger can use.** Key press triggers on keys like `, 1, period, slash, Enter, Tab, Escape, Page Down or F5 were left out of the saved file, and the same keys from a Storyline file came in under names Midline's player did not know. Keys now go both ways under the names Storyline uses (D1, Oemtilde, Return), including the numbered codes Storyline writes for some arrows (524325 is Left). The 1 key used to be saved as plain "1", which Storyline does not read as the 1 key.
+- **Subtract.** Storyline writes Subtract as "minus"; it now comes in as a subtraction instead of a JavaScript stand-in.
+- **Checked in real Storyline.** A file with 22 key triggers opened and published, and each key published with the right key code. A file with "Score is at least PassMark", "is not 9", "between 2 and 8" and "at most 8" conditions opened, published and played the same as in Midline. A client course opened in Midline and saved again now keeps all 37 of its key triggers.

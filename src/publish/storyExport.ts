@@ -1,3 +1,4 @@
+import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
@@ -1338,7 +1339,8 @@ export function randomExpr(a: number, b: number): string {
   return hi < lo ? '' : `${lo} + Math.floor(Math.random() * ${hi - lo + 1})`;
 }
 
-const COND_OPS: Record<string, string> = { eq: 'eq', lt: 'lt', gt: 'gt', gte: 'gte' };
+// Storyline's own names (see storyImport OPS): noteq, lte and btw are as it writes them.
+const COND_OPS: Record<string, string> = { eq: 'eq', ne: 'noteq', lt: 'lt', gt: 'gt', gte: 'gte', lte: 'lte', between: 'btw' };
 function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | null {
   let out = '';
   for (const c of conds) {
@@ -1364,10 +1366,13 @@ function condXml(ctx: Ctx, conds: Condition[], logic: 'and' | 'or'): string | nu
       continue;
     }
     if (!v || !op) return null;
+    const other = c.compareVariableId ? ctx.project.variables.find((x) => x.id === c.compareVariableId) : undefined;
+    if (c.compareVariableId && (!other || op === 'btw')) return null;
     const value = c.value ?? c.equals;
     const num = v.type === 'number' ? Number(value) || 0 : 0;
-    const boolVal = v.type === 'boolean' && value ? 'True' : '';
-    out += `<trigCond ${gv()} lightBox="false" op="${op}" strVal1="${v.type === 'string' ? xa(String(value ?? '')) : ''}" strVal2="" floatVal1="${n(num)}" floatVal2="0" boolVal="${boolVal}" varG="${ctx.varG.get(v.id)}" varG2="${ZERO}" dataType="value" andOr="${logic}"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
+    const num2 = op === 'btw' ? Number(c.value2) || 0 : 0;
+    const boolVal = v.type === 'boolean' && value && !other ? 'True' : '';
+    out += `<trigCond ${gv()} lightBox="false" op="${op}" strVal1="${v.type === 'string' && !other ? xa(String(value ?? '')) : ''}" strVal2="" floatVal1="${other ? 0 : n(num)}" floatVal2="${n(num2)}" boolVal="${boolVal}" varG="${ctx.varG.get(v.id)}" varG2="${other ? ctx.varG.get(other.id) : ZERO}" dataType="${other ? 'var' : 'value'}" andOr="${logic}"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>`;
   }
   return out;
 }
@@ -1401,7 +1406,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
     const ownCond = condXml(ctx, t.conditions, t.conditionLogic ?? 'and');
     const cond = ownCond === null || !hsVarG ? ownCond
       : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
-    if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or an operator other than =, <, >) was left out'); continue; }
+    if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or a text comparison such as contains) was left out'); continue; }
     // An action aimed at a group plays on each block written in its place.
     const spread = t.actions.flatMap((a): Action[] => {
       if (a.type !== 'playMotion' && a.type !== 'pulseBlock') return [a];
@@ -1451,9 +1456,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
           break;
         case 'onKeyPress': {
           const k = t.key ?? '';
-          const keys = ({ ArrowRight: 'Right', ArrowLeft: 'Left', ArrowUp: 'Up', ArrowDown: 'Down' } as Record<string, string>)[k] ?? (/^[a-z0-9]$/i.test(k) ? k.toUpperCase() : '');
-          if (keys) slideTrigs += trigXml(slideG, { ...base, event: 'OnKeyPress', keys });
-          else warn(ctx, `a key-press trigger on "${k}" was left out: only arrow keys, letters and digits have a confirmed form`);
+          const keys = toStoryKey(k);
+          if (keys) slideTrigs += trigXml(slideG, { ...base, event: 'OnKeyPress', keys: xa(keys) });
+          else warn(ctx, `a key-press trigger on "${k}" was left out: Storyline has no name for that key`);
           break;
         }
         case 'onAnimationComplete': if (src) push(blockTrigs, t.sourceBlockId!, trigXml(src, { ...base, event: 'OnAnimationComplete' })); break;

@@ -964,6 +964,9 @@ export interface Condition {
   operator?: ConditionOperator;
   value?: VariableValue;
   value2?: VariableValue; // upper bound for 'between'
+  // Compare with another variable's current value instead of `value`
+  // (Storyline's "Score >= PassMark": dataType="var").
+  compareVariableId?: string;
   equals?: VariableValue;
 }
 

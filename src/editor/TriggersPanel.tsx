@@ -603,6 +603,10 @@ export function TriggersPanel() {
     const value = c.value !== undefined ? c.value : c.equals;
     if (op === 'isEmpty' || op === 'notEmpty') return { text: `${vname} ${opLabel}`, bad: false };
     if (op === 'between') return { text: `${vname} between ${val(c.value)} and ${val(c.value2)}`, bad: false };
+    if (c.compareVariableId) {
+      const other = variables.find((x) => x.id === c.compareVariableId);
+      return other ? { text: `${vname} ${opLabel} ${variableLabel(project, other)}`, bad: false } : { text: `${vname} ${opLabel} a deleted variable`, bad: true };
+    }
     return { text: `${vname} ${opLabel} ${val(value)}`, bad: false };
   };
 
@@ -807,9 +811,17 @@ export function TriggersPanel() {
                     ariaLabel="Comparison"
                     value={c.operator ?? 'eq'}
                     options={OPERATORS.filter((op) => op.types.includes(variable?.type ?? 'string')).map((op) => ({ value: op.value, label: op.label }))}
-                    onChange={(v) => edit(t.id, (x) => { x.conditions[ci].operator = v as ConditionOperator; })}
+                    onChange={(v) => edit(t.id, (x) => { x.conditions[ci].operator = v as ConditionOperator; if (v === 'between' || v === 'isEmpty' || v === 'notEmpty') delete x.conditions[ci].compareVariableId; })}
                   />
-                  {c.operator !== 'isEmpty' && c.operator !== 'notEmpty' && (
+                  {variable && c.operator !== 'isEmpty' && c.operator !== 'notEmpty' && c.operator !== 'between' && (
+                    <SelectInput
+                      ariaLabel="Compare with"
+                      value={c.compareVariableId ?? ''}
+                      options={[{ value: '', label: 'a value' }, ...variables.filter((x) => x.id !== variable.id && x.type === variable.type).map((x) => ({ value: x.id, label: `the variable ${variableLabel(project, x)}` }))]}
+                      onChange={(v) => edit(t.id, (x) => { if (v) x.conditions[ci].compareVariableId = v; else delete x.conditions[ci].compareVariableId; })}
+                    />
+                  )}
+                  {c.operator !== 'isEmpty' && c.operator !== 'notEmpty' && !(c.compareVariableId && c.operator !== 'between') && (
                     <div className="tp-form-row">
                       <ValueInput
                         variable={variable}

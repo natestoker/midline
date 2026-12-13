@@ -1,3 +1,4 @@
+import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
@@ -1423,7 +1424,9 @@ async function importShapes(
 }
 
 // ---------- triggers ----------
-const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte' };
+// Storyline writes "not equal to" as noteq and "between" as btw (counted in
+// Nathan's files: noteq 10,902, btw 3).
+const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between' };
 
 function varValue(v: Variable, other: Element | undefined, strAttr: string, numAttr: string): VariableValue {
   if (v.type === 'boolean') return (other?.getAttribute('boolVal') ?? '').toLowerCase() === 'true';
@@ -1496,7 +1499,8 @@ function convertTrigger(
       const op = other?.getAttribute('op') ?? 'ass';
       if (!v) actions = unsupported('it changes a built-in Storyline variable');
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
-      else if (v.type === 'number' && (op === 'add' || op === 'sub')) actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'sub' ? -1 : 1) }];
+      // Storyline writes Subtract as "minus" (seen in a client course); "sub" kept too.
+      else if (v.type === 'number' && (op === 'add' || op === 'sub' || op === 'minus') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'add' ? 1 : -1) }];
       else if (v.type === 'number' && (op === 'mult' || op === 'div') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'mathVariable', variableId: v.id, op: op === 'mult' ? 'multiply' : 'divide', value: num(other, 'dblVal') }];
       else if (v.type === 'boolean' && (op === 'not' || op === 'tog')) actions = [{ type: 'mathVariable', variableId: v.id, op: 'toggle' }];
       else actions = unsupported(`variable operation "${op}" on ${v.name}`);
@@ -1601,13 +1605,21 @@ function convertTrigger(
     const st = kid(c, 'shapeState');
     const stIds = targets(st?.getAttribute('shapeG'));
     const v = ctx.varByG.get(c.getAttribute('varG') ?? '');
-    const operator = OPS[c.getAttribute('op') ?? 'eq'] ?? 'eq';
+    const rawOp = c.getAttribute('op') ?? 'eq';
+    const operator = OPS[rawOp] ?? 'eq';
+    if (!OPS[rawOp] && !kid(c, 'shapeState')) ctx.note(slideName, `a condition with the comparison "${rawOp}" was read as "equal to"`);
+    // dataType="var": compared with another variable (varG2), not a value.
+    const otherVar = c.getAttribute('dataType') === 'var' ? ctx.varByG.get(c.getAttribute('varG2') ?? '') : undefined;
     if (stIds.length) {
       conditions.push({ variableId: '', blockId: stIds[0], blockState: stateOf(st?.getAttribute('name')) ?? 'normal', operator: /^(ne|noteq)$/.test(st?.getAttribute('op') ?? '') ? 'ne' : 'eq' });
     } else if (v) {
       const value: VariableValue = v.type === 'boolean' ? (c.getAttribute('boolVal') ?? '').toLowerCase() === 'true' || num(c, 'floatVal1') === 1
         : v.type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
-      conditions.push({ variableId: v.id, operator, value });
+      if (otherVar) conditions.push({ variableId: v.id, operator, compareVariableId: otherVar.id });
+      else {
+        if (c.getAttribute('dataType') === 'var') ctx.note(slideName, `a condition comparing ${v.name} with a Storyline built-in variable was read as a comparison with a value`);
+        conditions.push({ variableId: v.id, operator, value, ...(operator === 'between' ? { value2: num(c, 'floatVal2') } : {}) });
+      }
     } else if (ctx.scoreVars.get(c.getAttribute('varG') ?? '') === 'score') {
       // "Score at least the pass mark", or a score against a number.
       const againstPass = ctx.scoreVars.get(c.getAttribute('varG2') ?? '') === 'pass';
@@ -1690,9 +1702,11 @@ function convertTrigger(
       return [one({ event: 'onVariableChange', ...(v ? { watchVariableId: v.id } : {}) })];
     }
     case 'OnKeyPress': {
-      const key = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
-      const named = ({ Right: 'ArrowRight', Left: 'ArrowLeft', Up: 'ArrowUp', Down: 'ArrowDown', Space: ' ' } as Record<string, string>)[key];
-      return key && key !== 'None' ? [one({ event: 'onKeyPress', key: named ?? (key.length === 1 ? key.toLowerCase() : key) })] : [];
+      const raw = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
+      if (!raw || raw === 'None') return [];
+      const { key, combo } = fromStoryKey(raw);
+      if (combo) ctx.note(slideName, `a key-press trigger on "${raw}" uses Shift, Ctrl or Alt, which Midline triggers cannot hold yet; it is kept for Save as Storyline but does not fire in Midline's player`);
+      return [one({ event: 'onKeyPress', key })];
     }
     case 'OnNextButtonClick': case 'OnPrevButtonClick':
       // The player's own Next and Back already do this.

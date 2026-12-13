@@ -74,26 +74,27 @@ function makeNames(slide: Slide, project: Project) {
 export function describeCondition(c: Condition, slide: Slide, project: Project): string {
   const { blockName, varName } = makeNames(slide, project);
   const value = c.value ?? c.equals;
+  const q = (x: unknown) => (c.compareVariableId && x === value ? varName(c.compareVariableId) : quote(x as never));
   if (c.blockId) {
     return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
   }
   const quiz = c.score && c.quizId ? project.quizzes?.find((q) => q.id === c.quizId) : undefined;
   const subject = c.builtIn ? c.builtIn : c.score ? (c.quizId ? `the score of ${quiz ? quiz.name : 'a deleted quiz'}` : 'the score') : varName(c.variableId);
   switch (c.operator ?? 'eq') {
-    case 'eq': return `${subject} is ${quote(value)}`;
-    case 'ne': return `${subject} is not ${quote(value)}`;
-    case 'gt': return `${subject} is more than ${quote(value)}`;
-    case 'lt': return `${subject} is less than ${quote(value)}`;
-    case 'gte': return `${subject} is at least ${quote(value)}`;
-    case 'lte': return `${subject} is at most ${quote(value)}`;
-    case 'contains': return `${subject} contains ${quote(value)}`;
-    case 'notContains': return `${subject} does not contain ${quote(value)}`;
-    case 'startsWith': return `${subject} starts with ${quote(value)}`;
-    case 'endsWith': return `${subject} ends with ${quote(value)}`;
-    case 'between': return `${subject} is between ${quote(value)} and ${quote(c.value2)}`;
+    case 'eq': return `${subject} is ${q(value)}`;
+    case 'ne': return `${subject} is not ${q(value)}`;
+    case 'gt': return `${subject} is more than ${q(value)}`;
+    case 'lt': return `${subject} is less than ${q(value)}`;
+    case 'gte': return `${subject} is at least ${q(value)}`;
+    case 'lte': return `${subject} is at most ${q(value)}`;
+    case 'contains': return `${subject} contains ${q(value)}`;
+    case 'notContains': return `${subject} does not contain ${q(value)}`;
+    case 'startsWith': return `${subject} starts with ${q(value)}`;
+    case 'endsWith': return `${subject} ends with ${q(value)}`;
+    case 'between': return `${subject} is between ${q(value)} and ${quote(c.value2)}`;
     case 'isEmpty': return `${subject} is empty`;
     case 'notEmpty': return `${subject} is not empty`;
-    default: return `${subject} ${String(c.operator)} ${quote(value)}`;
+    default: return `${subject} ${String(c.operator)} ${q(value)}`;
   }
 }
 
