@@ -7,7 +7,7 @@ import { getEngine, webglAvailable, type EngineViewer } from '../../three/engine
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
 import { describeAction } from '../../engine/describeTrigger';
-import { MODEL_ACCEPT, embeddedBytes, formatFromName, lookOf } from './shared';
+import { MODEL_ACCEPT, embeddedBytes, formatFromName, hasPosition, lookOf } from './shared';
 import { addHotspotAction, addViewButton, deleteHotspot, hotspotTriggers, removeHotspotAction, slideOfBlock } from './edit';
 import { moveEnd, sortedMoves } from './cameraTrack';
 import { DEFAULT_PIN_COLOR, pinClass, pinVars } from './pinLook';
@@ -43,7 +43,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
     const host = hostRef.current;
     if (!props.src || !host || !engine || !webglAvailable()) { setStatus('idle'); return; }
     setStatus('loading');
-    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true, hotspotLayer: pinLayerRef.current ?? undefined });
+    const v = engine.createViewer(host, lookOf(props), { startView: props.startView, allowOrbit: true, allowZoom: true, allowPan: true, hotspotLayer: pinLayerRef.current ?? undefined });
     viewerRef.current = v;
     v.setHotspots(props.hotspots);
     let live = true;
@@ -144,7 +144,7 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
           >
             <div ref={hostRef} className="model-prop-host" />
             <div ref={pinLayerRef} className="m3d-hotspots" aria-hidden="true">
-              {props.hotspots.map((h, i) => (
+              {props.hotspots.map((h, i) => hasPosition(h) && (
                 <span key={h.id} data-hotspot-id={h.id} className={`m3d-pin preview ${pinClass(props.pinStyle)} ${pickedId === h.id ? 'picked' : ''}`}><PinFace look={props.pinStyle} index={i} title={h.title} /></span>
               ))}
             </div>
@@ -198,6 +198,8 @@ export function Model3dProperties({ block, onUpdateProps }: PropertiesRendererPr
       <h4 className="panel-subtitle">Interaction and motion</h4>
       <CheckboxInput label="Learner can turn it" checked={props.allowOrbit} onChange={(v) => set((p) => { p.allowOrbit = v; })} />
       <CheckboxInput label="Learner can zoom" checked={props.allowZoom} onChange={(v) => set((p) => { p.allowZoom = v; })} />
+      <CheckboxInput label="Learner can move it side to side" checked={props.allowPan ?? false} onChange={(v) => set((p) => { if (v) p.allowPan = true; else delete p.allowPan; })} />
+      <p className="hint">Right-drag or Shift-drag moves it, or two fingers on a touch screen, or Ctrl and the arrow keys.</p>
       <CheckboxInput label="Show reset and pause buttons" checked={props.showControls} onChange={(v) => set((p) => { p.showControls = v; })} />
       {(props.allowOrbit || props.allowZoom) && (
         <CheckboxInput label="Show a view cube and zoom buttons" checked={props.showNavCube ?? false} onChange={(v) => set((p) => { if (v) p.showNavCube = true; else delete p.showNavCube; })} />
@@ -288,7 +290,7 @@ function HotspotCard({ block, h, index, open, set }: {
     setKind('');
   };
 
-  const summary = [h.popup !== false ? 'popup' : '', h.audio ? 'audio' : '', actionCount ? `${actionCount} action${actionCount > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') || 'does nothing yet';
+  const summary = !hasPosition(h) ? 'not on the model' : [h.popup !== false ? 'popup' : '', h.audio ? 'audio' : '', actionCount ? `${actionCount} action${actionCount > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ') || 'does nothing yet';
 
   return (
     <div className={`m3d-hs-card ${open ? 'open' : ''}`} data-hotspot-card={h.id}>
@@ -415,6 +417,7 @@ function PinLook({ props, set }: { props: Model3dProps; set: (fn: (p: Model3dPro
       <Field label="Size"><SelectInput value={st.size ?? 'medium'} options={PIN_SIZES} ariaLabel="Pin size" onChange={(v) => put('size', v === 'medium' ? undefined : v as 'small' | 'large')} /></Field>
       <Field label="Shape"><SelectInput value={st.shape ?? 'circle'} options={PIN_SHAPES} ariaLabel="Pin shape" onChange={(v) => put('shape', v === 'circle' ? undefined : v as 'square' | 'diamond')} /></Field>
       <Field label="Popup opens"><SelectInput value={st.popup ?? 'beside'} options={[{ value: 'beside', label: 'Beside the hotspot' }, { value: 'corner', label: 'In the bottom corner' }]} ariaLabel="Popup opens" onChange={(v) => put('popup', v === 'beside' ? undefined : 'corner')} /></Field>
+      <Field label="Opened hotspots"><SelectInput value={st.viewed ?? 'both'} options={[{ value: 'both', label: 'Check on the pin and a count' }, { value: 'check', label: 'Check on the pin' }, { value: 'count', label: 'A count, like 2 of 5 viewed' }, { value: 'off', label: 'Only the pin color' }]} ariaLabel="Opened hotspots" onChange={(v) => put('viewed', v === 'both' ? undefined : v as 'check' | 'count' | 'off')} /></Field>
       <Field label="The pin shows"><SelectInput value={st.label ?? 'number'} options={PIN_LABELS} ariaLabel="The pin shows" onChange={(v) => put('label', v === 'number' ? undefined : v as 'name' | 'numberName' | 'plus' | 'dot')} /></Field>
     </div>
   );

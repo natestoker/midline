@@ -29,6 +29,9 @@ export interface EngineViewerOptions {
   startView: ModelView;
   allowOrbit?: boolean;
   allowZoom?: boolean;
+  // Slide the model side to side and up and down (right-drag, Shift-drag,
+  // two fingers, or pan()). Absent = off.
+  allowPan?: boolean;
   hotspotLayer?: HTMLElement; // children with data-hotspot-id are positioned
   onFrame?: () => void;
 }
@@ -36,7 +39,10 @@ export interface EngineViewerOptions {
 export interface EngineViewer {
   load(): Promise<{ clips: string[] }>;
   setLook(look: ModelLook): void;
-  setInteraction(orbit: boolean, zoom: boolean): void;
+  setInteraction(orbit: boolean, zoom: boolean, pan?: boolean): void;
+  // Slide the view by a step across the screen (keyboard access): dx right,
+  // dy up, in parts of the view's width. Does nothing when panning is off.
+  pan?(dx: number, dy: number): void;
   setAutoRotate(on: boolean, degPerSec?: number): void;
   readonly autoRotating: boolean;
   playAnimation(name?: string, loop?: boolean): void;
@@ -87,6 +93,11 @@ export interface SurfaceSpot { position: Vec3; normal: Vec3; gap: number; aim: {
 
 declare global {
   interface Window { __midlineThree?: MidlineThreeEngine; __midlineEngineSource?: () => Promise<string> }
+}
+
+// Three finite numbers. The engine skips hotspots and points that are not.
+export function isVec3(p: unknown): p is Vec3 {
+  return Array.isArray(p) && p.length === 3 && p.every((n) => typeof n === 'number' && Number.isFinite(n));
 }
 
 export function getEngine(): MidlineThreeEngine | null {

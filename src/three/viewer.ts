@@ -16,6 +16,7 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { isVec3 } from './engineApi';
 import type { EngineViewer, EngineViewerOptions, ModelFormat, ModelLook, ModelPart, ModelView, PosterResult, SurfaceHit, SurfaceSpot, Vec3 } from './engineApi';
 
 const FOV = 35;
@@ -27,6 +28,9 @@ const BASE_DIST = 1.02 / Math.sin(THREE.MathUtils.degToRad(FOV / 2));
 // spot on the surface it looks at) can close in much further.
 export const MIN_ZOOM = 0.45;
 export const MIN_FOCUS_ZOOM = 0.08;
+// How far from the model's centre panning may take the focus point (the
+// model fits a ball of radius 1).
+const PAN_LIMIT = 1.2;
 export const MAX_ZOOM = 3;
 const hasTarget = (v: { target?: Vec3 }) => Array.isArray(v.target) && v.target.some((n) => Math.abs(n) > 1e-4);
 export function clampZoom(v: { zoom: number; target?: Vec3 }): number {
@@ -254,7 +258,7 @@ export function renderPoster(look: ModelLook, view: ModelView, width: number, he
     const url = r.domElement.toDataURL('image/png');
     scene.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
-    const pins = hotspots.map((hs) => {
+    const pins = hotspots.filter((hs) => isVec3(hs.position)).map((hs) => {
       const world = pivot.localToWorld(new THREE.Vector3(...hs.position));
       // Behind the model from this view: something else is hit first.
       const dir = world.clone().sub(cam.position);
@@ -436,6 +440,7 @@ export function surfaceSpots(look: ModelLook, points: Vec3[], zoom = 0.3, parts?
       return soup.count ? soup : whole;
     };
     return points.map((pt, i) => {
+      if (!isVec3(pt)) return null;
       const near = nearestOnSurface(soupFor(parts?.[i]), new THREE.Vector3(...pt));
       if (!near) return null;
       const local = pivot.worldToLocal(near.point.clone());
@@ -560,7 +565,11 @@ export class Viewer implements EngineViewer {
     this.controls.enablePan = false;
     this.controls.minDistance = BASE_DIST * MIN_ZOOM;
     this.controls.maxDistance = BASE_DIST * MAX_ZOOM;
-    this.setInteraction(opts.allowOrbit ?? true, opts.allowZoom ?? true);
+    this.controls.screenSpacePanning = true;
+    this.setInteraction(opts.allowOrbit ?? true, opts.allowZoom ?? true, opts.allowPan ?? false);
+    // Panning slides the focus point; keep it near the model so it can't be
+    // lost off the side, and let the camera come close round it.
+    this.controls.addEventListener('change', () => this.keepNear());
     // Any drag or wheel cancels a running view tween.
     this.controls.addEventListener('start', () => { this.tween = null; });
     this.place(opts.startView);
@@ -591,9 +600,36 @@ export class Viewer implements EngineViewer {
     applyLighting(this.scene, this.renderer, look, this.env);
   }
 
-  setInteraction(orbit: boolean, zoom: boolean) {
+  setInteraction(orbit: boolean, zoom: boolean, pan = this.controls.enablePan) {
     this.controls.enableRotate = orbit;
     this.controls.enableZoom = zoom;
+    this.controls.enablePan = pan;
+  }
+
+  private keepNear() {
+    const t = this.controls.target;
+    const len = t.length();
+    if (len > PAN_LIMIT) {
+      const back = t.clone().multiplyScalar(PAN_LIMIT / len - 1);
+      t.add(back);
+      this.camera.position.add(back);
+    }
+    if (len > 0.001) this.controls.minDistance = BASE_DIST * MIN_FOCUS_ZOOM;
+  }
+
+  pan(dx: number, dy: number) {
+    if (!this.controls.enablePan) return;
+    this.tween = null;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const h = 2 * dist * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const w = h * this.camera.aspect;
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrix, 1);
+    const move = right.multiplyScalar(-dx * w).add(up.multiplyScalar(-dy * h));
+    this.controls.target.add(move);
+    this.camera.position.add(move);
+    this.keepNear();
+    this.controls.update();
   }
 
   setAutoRotate(on: boolean, degPerSec = 20) {
@@ -657,7 +693,7 @@ export class Viewer implements EngineViewer {
   }
   resetModel() { if (this.pivot) { this.spin = null; this.pivot.rotation.set(0, 0, 0); } }
 
-  setHotspots(list: { id: string; position: Vec3 }[]) { this.hotspots = list; this.occluded.clear(); }
+  setHotspots(list: { id: string; position: Vec3 }[]) { this.hotspots = list.filter((h) => isVec3(h.position)); this.occluded.clear(); }
 
   // Point on the model under a client position, in model space, or null.
   pick(clientX: number, clientY: number): Vec3 | null {
