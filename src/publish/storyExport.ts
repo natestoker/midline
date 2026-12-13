@@ -1,6 +1,6 @@
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
-import { isBlended, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
+import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
 import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
@@ -1450,6 +1450,23 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     // Everything below has no Storyline action, so it travels as an Execute
     // JavaScript trigger: working script where one exists, otherwise a comment
     // that says what the trigger did, so the logic is not lost.
+    // Set score: Storyline has no action for it, so a script hands the score
+    // to the LMS through the functions Storyline's own published SCORM/AICC
+    // files define (SetScore, SetPassed, SetFailed in lms/API.js and
+    // scormdriver.js, reached from the player as lms.js does: lmsAPI = parent).
+    // Passed/failed is written only when finishing needs a pass, as Midline's
+    // own SCORM tracking does.
+    case 'setScore': {
+      const score = Math.max(0, Math.min(100, Number(a.score) || 0));
+      const gated = completionNeedsPass(ctx.project);
+      const pass = passingScoreOf(ctx.project);
+      return { action: 'executeJavaScript', js: [
+        '// From Midline: set score. Reports the score to the LMS (published for LMS only).',
+        'var w = window, api = null;',
+        'for (var i = 0; i < 4 && w; i++) { if (typeof w.SetScore === "function") { api = w; break; } if (w === w.parent) break; w = w.parent; }',
+        `if (api) { api.SetScore(${score}, 100, 0);${gated ? ` if (${score} >= ${pass}) { api.SetPassed(); } else { api.SetFailed(); }` : ''} }`,
+      ].join('\n') };
+    }
     case 'executeJs':
       // Scripts that use Storyline's own API travel as they are; only Midline's
       // forge object needs a note.

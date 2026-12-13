@@ -4658,3 +4658,7 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 - Opening Storyline files: CloseWindow came in as "exit course". It is Storyline's "Close lightbox" and now comes in as close lightbox. SetFocus now comes in as set focus on its object.
 - Set score still has no Storyline action: Storyline's list of trigger actions has none.
 
+# 0.2.166-alpha
+
+- Save as Storyline: set score now reports the score to the LMS instead of saving as a note. Storyline has no set-score action, so it is an Execute JavaScript trigger that calls SetScore(score, 100, 0), the function Storyline's own published LMS files define (lms/API.js, scormdriver.js) and its lms.js calls. When finishing the course needs a pass, it also calls SetPassed or SetFailed against the passing score, as Midline's own SCORM tracking does. In a course published for the Web (no LMS) the script does nothing. Opening the file brings it back as set score. The file opened in real Storyline; it has not been run against a real LMS.
+
