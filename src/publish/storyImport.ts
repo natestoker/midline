@@ -1424,6 +1424,15 @@ async function importShapes(
 }
 
 // ---------- triggers ----------
+// The layer a trigger belongs to: its own layer, or the layer holding the
+// object it sits on.
+function ownLayerId(owner: { kind: 'slide' | 'layer' | 'shape'; g: string }, ownerBlocks: string[], ctx: Ctx): string | undefined {
+  if (owner.kind === 'layer') return ctx.layerByG.get(owner.g);
+  if (owner.kind !== 'shape' || !ctx.currentSlide || !ownerBlocks.length) return undefined;
+  const inside = (blocks: Block[]): boolean => blocks.some((b) => ownerBlocks.includes(b.id) || (b.type === 'group' && inside((b.props as { blocks?: Block[] }).blocks ?? [])));
+  return ctx.currentSlide.layers.find((l, i) => i > 0 && inside(l.blocks))?.id;
+}
+
 // Storyline writes "not equal to" as noteq and "between" as btw (counted in
 // Nathan's files: noteq 10,902, btw 3).
 const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between' };
@@ -1490,7 +1499,11 @@ function convertTrigger(
     case 'showSubSlide': case 'hideSubSlide': {
       const lay = kid(data, 'sldLayer');
       const lg = lay?.getAttribute('showG') ?? lay?.getAttribute('hideG') ?? (owner.kind === 'layer' ? owner.g : null);
-      const id = lg ? ctx.layerByG.get(lg) : undefined;
+      // actSubType="me" is "this layer": the layer the trigger sits in. Its
+      // hideG can name the slide master's copy of a feedback layer, which is
+      // not imported (seen on a client course's quiz slides).
+      const own = data.getAttribute('actSubType') === 'me' ? ownLayerId(owner, ownerBlocks, ctx) : undefined;
+      const id = (lg ? ctx.layerByG.get(lg) : undefined) ?? own;
       actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported('the layer was not found');
       break;
     }

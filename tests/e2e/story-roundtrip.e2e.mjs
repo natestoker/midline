@@ -47,6 +47,7 @@ const project = {
       { id: 't2', event: 'onStateAll', watchBlockIds: ['b-card1', 'b-card2'], watchState: 'selected', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't4', event: 'onClick', sourceBlockId: 'b-btn', conditionLogic: 'and', conditions: [{ variableId: '', blockId: 'b-card1', blockState: 'selected', operator: 'eq' }, { variableId: '', blockId: 'b-card2', blockState: 'selected', operator: 'ne' }], actions: [{ type: 'markCorrect' }, { type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't8', event: 'onSubmit', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
+      { id: 't13', event: 'onClick', sourceBlockId: 'b-pop', conditions: [], actions: [{ type: 'hideLayer', layerId: 'l2' }] },
       { id: 't12', event: 'onClick', sourceBlockId: 'b-arrow', conditionLogic: 'and', conditions: [{ variableId: 'v-n', operator: 'ne', value: 3 }, { variableId: 'v-n', operator: 'lte', value: 9 }, { variableId: 'v-n', operator: 'between', value: 2, value2: 8 }, { variableId: 'v-n', operator: 'gte', compareVariableId: 'v-amt' }], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't9', event: 'onClick', sourceBlockId: 'b-card2', conditions: [], actions: [{ type: 'mathVariable', variableId: 'v-n', op: 'multiply', value: 3 }, { type: 'mathVariable', variableId: 'v-n', op: 'divide', value: 2.5 }] },
       { id: 't10', event: 'onClick', sourceBlockId: 'b-star', conditions: [], actions: [{ type: 'openFile', resourceId: 'r2' }] },
@@ -216,7 +217,11 @@ const slideFile = names.find((f) => /^story\/slides\/slide\.xml$/.test(f));
 // The leaf's link becomes a file on the author's computer, the way a
 // Storyline author's Jump to file is saved.
 const withKey = (await zip.file(slideFile).async('string')).replace(/(<pic [^>]*name="Logo"[^>]*?) assetG=/, '$1 clrKey="FFFFFEFA" assetG=')
-  .replace('open="https://example.com/plan.pdf"', 'open="C:\\Users\\someone\\Docs\\Plan.pdf"');
+  .replace('open="https://example.com/plan.pdf"', 'open="C:\\Users\\someone\\Docs\\Plan.pdf"')
+  // "Hide this layer" pointing at the slide master's copy of the layer, as a
+  // client course's feedback layers do.
+  .replace(/(action="hideSubSlide" actSubType=")[^"]*("(?:(?!<\/trig>).)*?<sldLayer )showG="[^"]+" hideG="[^"]+"/gs, '$1me$2hideG="0f0f0f0f-0000-4000-8000-000000000000"');
+check('the test hide trigger now names a layer that is not in the file', withKey.includes('actSubType="me"') && withKey.includes('hideG="0f0f0f0f-'));
 check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
 zip.file(slideFile, withKey);
@@ -286,6 +291,7 @@ check('and not as a JavaScript trigger', !s.triggers.some((t) => t.sourceBlockId
   const amt = back.variables.find((v) => v.name === 'Amount')?.id;
   eq('the conditions come back unchanged', conds.map((c) => [c.operator, c.value, c.value2, c.compareVariableId === amt ? 'Amount' : c.compareVariableId]), [['ne', 3, undefined, undefined], ['lte', 9, undefined, undefined], ['between', 2, 8, undefined], ['gte', undefined, undefined, 'Amount']]);
 }
+eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) => t.sourceBlockId === s.layers.find((l) => l.name === 'Popup')?.blocks.find((b) => b.name === 'Pop')?.id).flatMap((t) => t.actions).map((a) => [a.type, s.layers.find((l) => l.id === a.layerId)?.name]), [['hideLayer', 'Popup']]);
 eq('multiply and divide come back as variable math', s.triggers.filter((t) => t.event === 'onClick' && t.sourceBlockId === by('Card two')?.id).flatMap((t) => t.actions).map((a) => [a.type, a.op, a.value]), [['mathVariable', 'multiply', 3], ['mathVariable', 'divide', 2.5]]);
 const leafActs = s.triggers.filter((t) => t.sourceBlockId === by('Leaf')?.id).flatMap((t) => t.actions);
 const slot = (back.resources ?? []).find((r) => r.title === 'Plan.pdf');
