@@ -96,6 +96,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
   reviewResults: 'quizId?',
   resetQuiz: 'quizId?',
   printResults: 'quizId?',
+  printSlide: '',
   markCorrect: '',
   markIncorrect: '',
   submitQuestion: '',

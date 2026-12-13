@@ -4563,6 +4563,11 @@ Characters: save a character to your library and use it again on any slide, in a
 
 - **Videos from websites, both ways.** A Storyline "video from website" (an embed code) came in missing. It now comes in as a Midline video when it is YouTube or Vimeo, and as a web object showing the site's player for any other site (checked on a template with YouTube and Vidcast videos). Save as Storyline used to leave a YouTube or Vimeo video as an outlined box; it now writes Storyline's own web video. Checked in real Storyline: the saved file opened, published, and the YouTube video showed in Storyline's player. Storyline calls the file corrupt when such a video is set to play "when clicked", so it is always written as automatic; whether it starts on its own travels in the video's address (autoplay), both ways.
 
+# 0.2.149-alpha
+
+- **Print slide.** A new trigger action, "print slide", prints the page as it is, like Storyline's Print slide. Storyline's own Print slide action now comes in as it (it used to be kept as a JavaScript trigger), and Save as Storyline writes Storyline's own action. Checked with the real-open test: a saved file with a Print slide button opened in Storyline.
+
 # 0.2.150-alpha
 
 - **"Enters the slide" trigger.** A new trigger event fires when an object moves onto the slide's visible area, for example on a motion path from off the slide, like Storyline's "object enters the slide". Storyline's own trigger now comes in as it (it used to be switched off), and Save as Storyline writes Storyline's own event; a saved file with it opened in Storyline. An object already on the slide when it starts doesn't count as entering it. That follows the trigger's name; it isn't yet checked in Storyline's player.
+

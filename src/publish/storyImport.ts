@@ -1898,6 +1898,7 @@ function convertTrigger(
       break;
     }
     case 'PrintQuizResultsSL': actions = [{ type: 'printResults' }]; break;
+    case 'PrintSlide': actions = [{ type: 'printSlide' }]; break;
     // A Storyline placeholder that does nothing.
     case 'noAction': return [];
     case 'Emphasize': {

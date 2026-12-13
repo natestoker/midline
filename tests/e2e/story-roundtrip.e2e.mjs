@@ -60,6 +60,7 @@ const project = {
       { id: 't18', event: 'onDoubleClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: true }] },
       { id: 't19', event: 'onRightClick', sourceBlockId: 'b-math', conditions: [], actions: [{ type: 'setVariable', variableId: 'v-done', value: false }] },
       { id: 't15', event: 'onClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'sendEmail', to: 'team@example.com' }, { type: 'sendEmail', to: 'help@example.com', subject: 'A question & more', body: 'Hi there' }] },
+      { id: 't15p', event: 'onDoubleClick', sourceBlockId: 'b-mail', conditions: [], actions: [{ type: 'printSlide' }] },
       { id: 't3', event: 'onHover', sourceBlockId: 'b-card1', conditions: [], actions: [{ type: 'pulseBlock', blockId: 'b-star', emphasis: 'pulse' }] }
     ],
     layers: [{
@@ -232,6 +233,7 @@ check('the text field keeps its fill, no line, font, colour and margins', field.
   check('the field\'s lose-focus trigger is saved after its built-in one', /<\/textEntryTrig><trig [^>]*><data enabled="true" event="OnLostFocus"/.test(field), field.slice(0, 200));
   check('clicks outside is saved on the object\'s layer, naming the object in clickLst', /<sldLayer [^>]*>[\s\S]*event="OnClicksOutSide"[^>]*>[\s\S]*?<clickLst><g>[0-9a-f-]{36}<\/g><\/clickLst>/.test(xml), (xml.match(/event="OnClicksOutSide"/g) || []).length);
   check('math by another variable is Storyline\'s own form', ['add', 'minus', 'mult', 'div'].every((op) => new RegExp(`var1G="[0-9a-f-]{36}" op="${op}" varVal1="" useVar="true"`).test(xml)) && /op="add" varVal1="" useVar="false" dblVal="5"/.test(xml), '');
+  check('print slide is Storyline\'s own action', /action="PrintSlide" actSubType="me"/.test(xml));
   check('send email is Storyline\'s own action: a plain address, or a mailto link with its subject and body', xml.includes('action="sendEmail"') && xml.includes('email="team@example.com"') && xml.includes('email="mailto:help@example.com?subject=A%20question%20%26%20more&amp;body=Hi%20there"'), (xml.match(/email="[^"]+"/g) || []).join(' '));
   check('copying a variable is saved as Storyline\'s own assignment', !!typedG && !!shownG && field.includes(`varG="${shownG}" var1G="${typedG}" op="ass" varVal1="" useVar="true"`), field.slice(field.indexOf('</textEntryTrig>'), field.indexOf('</textEntryTrig>') + 900));
 }
@@ -320,6 +322,7 @@ const by = (name) => blocks.find((b) => b.name === name);
   const dead = s.triggers.filter((t) => t.event === 'onVariableChange' && !t.watchVariableId);
   eq('a "variable changes" trigger on a deleted variable comes back switched off', dead.map((t) => t.enabled), [false]);
   const mails = s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'sendEmail');
+  eq('print slide comes back', s.triggers.filter((t) => t.sourceBlockId === by('Mailer')?.id).flatMap((t) => t.actions).filter((a) => a.type === 'printSlide').length, 1);
   eq('the two emails come back with address, subject and body', mails.map((a) => [a.to, a.subject, a.body]), [['team@example.com', undefined, undefined], ['help@example.com', 'A question & more', 'Hi there']]);
   eq('starting states come back: Disabled and a named state', [by('Gauge')?.initialState, by('Light')?.initialState], ['disabled', 'custom:Fill 35']);
   {
