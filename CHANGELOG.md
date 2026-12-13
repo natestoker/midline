@@ -4597,3 +4597,8 @@ Characters: save a character to your library and use it again on any slide, in a
 
 - **Text conditions that ignore case.** A trigger condition can now test whether a text variable equals, or does not equal, a value with upper and lower case treated the same ("= (ignore case)" and "not = (ignore case)" in the conditions list). Storyline has these as its own comparisons, and about 1,000 of them are in local Storyline files: opening a Storyline file used to read them as an exact "equal to" (so "paris" no longer matched "Paris") and say so in the import report. They now come in as ignore-case tests and save back as Storyline's own.
 - Checked by opening, in a real Storyline, a course with every animation type in all 8 directions (entrance and exit), all 40 shape kinds, all 30 block types, and one with every trigger event, every action and every comparison: both open.
+
+# 0.2.156-alpha
+
+- **"Jump to next scene" and "previous scene" open from Storyline.** Storyline writes these with no target, so opening the file kept them as JavaScript notes saying the scene was not found. They now come in as Go to scene, naming the scene after (or before) the one the slide is in. From the last scene, "next scene" is still noted, since there is nowhere to go.
+- Found by importing 30 sample courses again: their reports now list only things deleted in the original files (variables, slides and scenes the triggers still name), plus one slider state look and one check mark outline.

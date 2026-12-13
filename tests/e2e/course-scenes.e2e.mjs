@@ -130,5 +130,21 @@ eq('Jump to scene opens as Go to scene Practice', await ed.evaluate(() => {
   return a ? p.scenes.find((sc) => sc.id === a.sceneId)?.name : null;
 }), 'Practice');
 
+// Storyline's "Jump to next scene" has no target: actSubType="next", an empty <scene />.
+for (const n of Object.keys(zip.files).filter((x) => /^story\/slides\/slide\w*\.xml$/.test(x))) {
+  const x = await read(n);
+  if (x.includes('action="jumpToScene"')) zip.file(n, x.replace(/action="jumpToScene" actSubType="spec"([\s\S]*?)<scene jumpG="[^"]+" \/>/, 'action="jumpToScene" actSubType="next"$1<scene />'));
+}
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Scenes3.story', mimeType: 'application/octet-stream', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+await ed.waitForSelector('.story-report');
+const nextReport = await ed.locator('.story-report').innerText();
+await ed.locator('.story-report .btn-accent').click();
+eq('Jump to next scene, from the first scene, opens as Go to scene Practice', await ed.evaluate(() => {
+  const p = window.__forgeStore.getState().project;
+  const a = p.slides[0].triggers.flatMap((t) => t.actions).find((x) => x.type === 'goToScene');
+  return a ? p.scenes.find((sc) => sc.id === a.sceneId)?.name : null;
+}), 'Practice');
+check('and the report does not call it missing', !/scene it jumps to was not found/.test(nextReport), nextReport.slice(0, 300));
+
 await browser.close();
 finish();
