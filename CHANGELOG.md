@@ -4635,6 +4635,25 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 # 0.2.161-alpha
 
+- Opening Storyline files: Storyline's check mark shape (the result-slide icon) now comes in with the outline Storyline's published player draws, read from a published copy of a client course, instead of an approximate check and an import note. Matched to one sample (cx = cy = 0.25).
+- Checked in Storyline's published player (scratch copies): 0.2.159's restart the timeline and restart this slide, and 0.2.160's show/hide toggle, all work as in Midline.
+
+# 0.2.162-alpha
+
+- Sliders: a slider's look can hold a track picture (trackImage), stretched over the track, as Storyline draws a picture fill on a slider's track (tile="false" in Nathan's files). Midline's player draws it, and Save as Storyline carries it into the slider's web object page.
+- Opening Storyline files: a slider's track picture now comes in instead of being dropped. When the picture's bytes are missing from the package (as in one client template, saved with an empty image), the report says so and the track keeps its colors.
+- A hover color on a slider's track now changes only the color, so a track picture stays under the pointer.
+
+# 0.2.163-alpha
+
+- Opening Storyline files: a show/hide toggle that Midline saved as five triggers (with the MidlineToggle variable, 0.2.160) folds back into one toggle trigger, and the helper variable is dropped when nothing else uses it. A toggle now survives a full trip to Storyline and back.
+
+# 0.2.164-alpha
+
+- Opening Storyline files: text tests Midline saved to Storyline (contains, does not contain, starts with, ends with, is empty, is not empty, 0.2.157) fold back into the original conditions. The Execute JavaScript trigger and the MidlineTest variables are dropped. The compared text comes back in lower case, which means the same thing, since Midline's text tests ignore case.
+
+# 0.2.165-alpha
+
 The three design follow-ups from the launch review, left until after the alpha milestone.
 
 - **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.

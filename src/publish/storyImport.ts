@@ -682,12 +682,15 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
   }
-  if (tag === 'checkMark') {
-    // Storyline's check mark (its result-slide icon). Its exact outline isn't
-    // known yet, so it is drawn as a standard check of the same thickness
-    // (cx, a share of the box: 0.25 by default).
-    const k = Math.max(5, Math.min(40, num(geom, 'cx', 0.25) * 56));
-    return { nodes: [{ x: 0, y: 55 }, { x: k, y: 55 - k }, { x: 38, y: 100 - 2 * k - 7 }, { x: 100 - k, y: 0 }, { x: 100, y: k }, { x: 38, y: 100 }], note: 'a check mark shape was drawn as a standard check; its outline may differ slightly from Storyline\'s' };
+  if (tag === 'checkMark' && size && size.w > 0 && size.h > 0) {
+    // Storyline's check mark (its result-slide icon), matched to its
+    // published outline (31 x 26 with cx = cy = 0.25: M27.75,0 L7.75,18.2
+    // 3.25,15.6 0,18.85 7.75,26 31,3.25). The bottom point sits cx across;
+    // the stroke ends are cy / 2 of the height thick, measured across and
+    // down; the inner corner is 0.7 down and the left end 0.6 to 0.6 + cy / 2.
+    const cx = num(geom, 'cx', 0.25), t = (num(geom, 'cy', 0.25) * size.h) / 2;
+    const px = (x: number) => r(Math.max(0, Math.min(100, (x / size.w) * 100))), py = (y: number) => r(Math.max(0, Math.min(100, (y / size.h) * 100)));
+    return { nodes: [{ x: 0, y: py(0.6 * size.h + t) }, { x: px(t), y: 60 }, { x: r(cx * 100), y: 70 }, { x: px(size.w - t), y: 0 }, { x: 100, y: py(t) }, { x: r(cx * 100), y: 100 }] };
   }
   if (tag === 'cloudCallout') {
     // Storyline's published player draws a cloud callout as the cloud alone,
@@ -1628,11 +1631,14 @@ async function importShapes(
         // the track (checked in Storyline's published player).
         const sl = made[made.length - 1].props as SliderProps;
         sl.bare = true;
-        const { look, thumbImageG, trackPicture, perState } = sliderLookOf(shape, theme);
-        // A picture fill on the slider paints its thumb with that picture.
+        const { look, thumbImageG, trackImageG, perState } = sliderLookOf(shape, theme);
+        // A picture fill on the slider paints its thumb with that picture;
+        // one on its track paints the track, stretched to it.
         const thumbImage = await mediaDataUrl(ctx, thumbImageG);
-        if (look || thumbImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}) };
-        if (trackPicture || (thumbImageG && !thumbImage)) ctx.note(slideName, `"${name ?? 'Slider'}": its ${trackPicture ? 'track' : 'thumb'} picture was not kept; it came in with plain colors`);
+        const trackImage = await mediaDataUrl(ctx, trackImageG);
+        if (look || thumbImage || trackImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}), ...(trackImage ? { trackImage } : {}) };
+        const lost = [thumbImageG && !thumbImage ? 'thumb' : '', trackImageG && !trackImage ? 'track' : ''].filter(Boolean);
+        if (lost.length) ctx.note(slideName, `"${name ?? 'Slider'}": its ${lost.join(' and ')} picture was not found in the file; it came in with plain colors`);
         if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
       }
     } else if (tag === 'marker') {
@@ -2226,20 +2232,20 @@ function tableOf(shape: Element): Element | undefined {
 // A slider's thumb and track colors: from the slider itself when it sets
 // them, else from its Normal state's inner slider. Says too when a picture
 // fill was dropped and when its states have looks of their own.
-function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackPicture: boolean; perState: boolean } {
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackImageG?: string; perState: boolean } {
   const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
   const states = kids(kid(shape, 'stateLst'), 'state');
   const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
   const named = (n: string) => innerOf(states.find((s) => s.getAttribute('name') === n));
   const normal = named('Normal') ?? innerOf(states[0]);
   const src = explicit(kid(shape, 'bG')) || !normal ? shape : normal;
-  let trackPicture = false;
+  let trackImageG: string | undefined;
   let thumbImageG: string | undefined;
   const lookOf = (el: Element): SliderLook => {
     const thumb = paintFrom(kid(el, 'bG'), theme);
     const track = paintFrom(kid(kid(el, 'track'), 'bg'), theme);
     if (thumb.fillImageG && !thumbImageG) thumbImageG = thumb.fillImageG;
-    if (track.fillImageG) trackPicture = true;
+    if (track.fillImageG && !trackImageG) trackImageG = track.fillImageG;
     const l: SliderLook = {};
     if (thumb.fill) l.thumb = thumb.fill;
     if (thumb.border) { l.thumbLine = thumb.border; l.thumbLineWidth = thumb.borderWidth; }
@@ -2261,7 +2267,7 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
   }
   // States other than these three have no slider form in Midline.
   const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
-  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackPicture, perState };
+  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackImageG, perState };
 }
 
 const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
@@ -2282,6 +2288,99 @@ function notesOf(sld: Element): string {
   return Array.from(doc.getElementsByTagName('Block'))
     .map((b) => kids(b, 'Span').map((s) => s.getAttribute('Text') ?? '').join(''))
     .join('\n').trim();
+}
+
+// A show/hide toggle Midline saved to Storyline comes back as five triggers
+// on the same event, driven by the number variable MidlineToggle: set it to
+// 1 (with the toggle's own conditions), to 2 when the object is hidden, hide
+// on 1, show on 2, then 0. Folded back into one toggle here, and the helper
+// variable is dropped when nothing else uses it.
+function collapseMidlineToggles(slides: Slide[], variables: Variable[]): void {
+  const tv = variables.find((v) => v.name === 'MidlineToggle');
+  if (!tv) return;
+  const setsT = (t: Trigger | undefined, n: number) => !!t && t.actions.length === 1 && t.actions[0].type === 'setVariable' && (t.actions[0] as { variableId: string }).variableId === tv.id && Number((t.actions[0] as { value: unknown }).value) === n;
+  const isT = (c: Condition, n: number) => c.variableId === tv.id && !c.blockId && (c.operator ?? 'eq') === 'eq' && Number(c.value ?? c.equals) === n;
+  const sets = (t: Trigger, state: string) => t.actions.length === 1 && t.actions[0].type === 'setState' && (t.actions[0] as { state: string }).state === state ? (t.actions[0] as { blockId: string }).blockId : undefined;
+  let left = false;
+  for (const slide of slides) {
+    const out: Trigger[] = [];
+    const ts = slide.triggers;
+    for (let i = 0; i < ts.length; i++) {
+      const [a, b, c, d, e] = ts.slice(i, i + 5);
+      const same = (t?: Trigger) => !!t && t.event === a.event && t.sourceBlockId === a.sourceBlockId && t.key === a.key && t.layerId === a.layerId && t.watchVariableId === a.watchVariableId;
+      const x = c && sets(c, 'hidden');
+      if (setsT(a, 1) && [b, c, d, e].every(same) && x && setsT(b, 2) && setsT(e, 0) && (e.conditions?.length ?? 0) === 0
+        && b.conditions?.length === 2 && b.conditions.some((k) => isT(k, 1)) && b.conditions.some((k) => k.blockId === x && k.blockState === 'hidden' && (k.operator ?? 'eq') === 'eq')
+        && c.conditions?.length === 1 && isT(c.conditions[0], 1) && sets(d, 'normal') === x && d.conditions?.length === 1 && isT(d.conditions[0], 2)) {
+        out.push({ ...a, actions: [{ type: 'toggleBlock', blockId: x === a.sourceBlockId ? 'self' : x }] });
+        i += 4;
+        continue;
+      }
+      out.push(ts[i]);
+    }
+    slide.triggers = out;
+    if (out.some((t) => t.actions.some((ac) => JSON.stringify(ac).includes(tv.id)) || (t.conditions ?? []).some((k) => k.variableId === tv.id) || t.watchVariableId === tv.id)) left = true;
+  }
+  if (!left) variables.splice(variables.indexOf(tv), 1);
+}
+
+// Text tests Midline saved to Storyline (0.2.157): an Execute JavaScript
+// trigger that sets MidlineTestN variables, then the real trigger checking
+// MidlineTestN is true. Folded back into the original contains / starts
+// with / ends with / empty conditions, and the script and helper variables
+// are dropped.
+function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void {
+  const byName = (n: string) => variables.find((v) => v.name === n || v.name.replace(/[^A-Za-z0-9_]/g, '_') === n);
+  const str = /"(?:[^"\\]|\\.)*"/.source;
+  const getv = `low\\(p\\.GetVar\\((${str})\\)\\)`;
+  const operand = `(${str}|${getv})`;
+  const rules: Array<[RegExp, Condition['operator']]> = [
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) !== -1$`), 'contains'],
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) === -1$`), 'notContains'],
+    [new RegExp(`^${getv}\\.indexOf\\(${operand}\\) === 0$`), 'startsWith'],
+    [new RegExp(`^ends\\(${getv}, ${operand}\\)$`), 'endsWith'],
+  ];
+  const used = new Set<string>();
+  for (const slide of slides) {
+    const drop = new Set<Trigger>();
+    slide.triggers.forEach((t, i) => {
+      const code = t.actions.length === 1 && t.actions[0].type === 'executeJs' ? (t.actions[0] as { code: string }).code : '';
+      if (!code.startsWith('// From Midline: works out a text test')) return;
+      const tests = new Map<string, Condition>();
+      for (const m of code.matchAll(/^p\.SetVar\(("MidlineTest\d+"), (.+)\);$/gm)) {
+        const name = JSON.parse(m[1]) as string, expr = m[2];
+        let cond: Condition | null = null;
+        const em = /^(!?)empty\(p\.GetVar\(("(?:[^"\\]|\\.)*")\)\)$/.exec(expr);
+        if (em) { const v = byName(JSON.parse(em[2])); if (v) cond = { variableId: v.id, operator: em[1] ? 'notEmpty' : 'isEmpty', value: '' }; }
+        for (const [re, op] of rules) {
+          const r = re.exec(expr);
+          if (!r || cond) continue;
+          const v = byName(JSON.parse(r[1]));
+          const otherName = r[3];
+          const other = otherName ? byName(JSON.parse(otherName)) : undefined;
+          if (v && (!otherName || other)) cond = other ? { variableId: v.id, operator: op, compareVariableId: other.id } : { variableId: v.id, operator: op, value: JSON.parse(r[2]) as string };
+        }
+        if (!cond) return;
+        tests.set(name, cond);
+      }
+      const next = slide.triggers[i + 1];
+      const ids = new Map([...tests.keys()].map((n) => [byName(n)?.id ?? '', n]));
+      if (!next || !tests.size || ids.has('') || next.event !== t.event || next.sourceBlockId !== t.sourceBlockId || next.key !== t.key) return;
+      const conds = next.conditions ?? [];
+      if (!conds.some((c) => ids.has(c.variableId))) return;
+      next.conditions = conds.map((c) => (ids.has(c.variableId) ? tests.get(ids.get(c.variableId)!)! : c));
+      drop.add(t);
+      for (const id of ids.keys()) used.add(id);
+    });
+    if (drop.size) slide.triggers = slide.triggers.filter((t) => !drop.has(t));
+  }
+  // Drop a helper variable only when nothing is left pointing at it.
+  const json = JSON.stringify(slides);
+  for (const id of used) {
+    if (json.includes(`"${id}"`)) continue;
+    const at = variables.findIndex((v) => v.id === id);
+    if (at >= 0) variables.splice(at, 1);
+  }
 }
 
 export async function importStory(file: File | Blob, fileName = 'course.story'): Promise<StoryImportResult> {
@@ -2689,6 +2788,8 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const lmsSlide = ctx.slideByG.get(Array.from(story.getElementsByTagName('quizMgr'))[0]?.getAttribute('lmsResultSlideG') ?? '');
   const lmsQuiz = quizzes.length === 1 ? quizzes[0] : quizzes.find((q) => lmsSlide && q.resultSlideId === lmsSlide);
 
+  collapseMidlineToggles(slides, variables);
+  collapseMidlineTextTests(slides, variables);
   return {
     project: {
       id: uid('prj'),
