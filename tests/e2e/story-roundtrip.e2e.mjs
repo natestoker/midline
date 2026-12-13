@@ -79,6 +79,7 @@ const project = {
         shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
         shape('b-cloud', 'Thought', 1300, 600, 358, 150, {}),
+        { id: 'b-yt', type: 'video', name: 'Tour video', x: 1300, y: 300, w: 480, h: 270, props: { src: 'https://www.youtube.com/watch?v=tZ7ySrDVqOs&t=4', controls: true, autoplay: false, loop: false } },
         { id: 'b-web', type: 'code', name: 'Mini site', x: 1300, y: 780, w: 320, h: 200, props: { html: '', css: '', js: '', web: { kind: 'folder', name: 'mini', entry: 'index.html', files: { 'index.html': 'data:text/html;base64,' + Buffer.from('<p>Hi from the folder</p><script src="app.js"></script>').toString('base64'), 'app.js': 'data:text/javascript;base64,' + Buffer.from('document.title = "mini";').toString('base64') } } } },
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
@@ -128,6 +129,7 @@ const zip = await JSZip.loadAsync(readFileSync(path));
 const text = async (p) => (await zip.file(p).async('string')).replace(/^\uFEFF/, '');
 const names = Object.keys(zip.files);
 const xml = (await Promise.all(names.filter((f) => /^story\/slides\/slide\w*\.xml$/.test(f)).map(text))).join('');
+check('a YouTube video is written as Storyline\'s own web video with its embed code', /<video [^>]*name="Web Video"[^>]*vidSrcType="online"/.test(xml) && /<embed>&lt;iframe [^<]*youtube-nocookie\.com\/embed\/tZ7ySrDVqOs/.test(xml), (xml.match(/<embed>[^<]{0,200}/) || [''])[0]);
 const un = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const btnTrigs = () => /<roundRect [^>]*name="Start"[\s\S]*?<\/trigLst>/.exec(xml)?.[0] ?? '';
 const g = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
@@ -337,6 +339,12 @@ const by = (name) => blocks.find((b) => b.name === name);
     const w = by('Mini site');
     const back = w?.props.web;
     eq('a folder web object comes back as a web object with its files', [w?.type, back?.kind, back?.entry, Object.keys(back?.files ?? {}).sort(), back?.files?.['app.js'] ? Buffer.from(back.files['app.js'].split(',')[1], 'base64').toString() : ''], ['code', 'folder', 'index.html', ['app.js', 'index.html'], 'document.title = "mini";']);
+  }
+  {
+    // A YouTube video goes out as Storyline's own web video (an embed code)
+    // and comes back as a video block playing the same video.
+    const yt = by('Tour video');
+    eq('a YouTube video comes back as a video of the same YouTube video', [yt?.type, /youtube(-nocookie)?\.com\/embed\/tZ7ySrDVqOs/.test(yt?.props.src ?? ''), yt?.props.autoplay], ['video', true, false]);
   }
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],

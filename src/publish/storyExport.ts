@@ -459,6 +459,7 @@ interface Ctx {
   looseFiles: Map<string, Uint8Array>; // media files with no asset entry (web object thumbnails)
   slideRelIds: Map<string, string>;    // media file -> the rel id a slide must use for it
   blockVideo: Map<string, VideoAsset>;
+  webVideos: Map<string, string>;     // block id -> YouTube or Vimeo embed address
   question: { layers: string } | null; // the quiz question on the slide being written, if any
   extraLayers: string;   // layers made for tabs on this slide
   addedLayers: number;   // how many layers this slide has gained
@@ -860,6 +861,30 @@ function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number, trigs = ''): str
     .replace('<trigLst />', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />');
 }
 
+// A video from a website (YouTube, Vimeo): Storyline's own web video, an
+// iframe embed code inside a <video> with vidSrcType="online", in the form
+// Storyline 360 writes it (from a course made in Storyline, Dec 2026).
+// play is always "auto": play="click" made Storyline call the file
+// corrupt (found with the real-open test). The site's own player waits for
+// a click unless its address asks to autoplay.
+const WEB_VIDEO_BG = `<bG shine="false" penAlign="Inset"><noFill /><noLine /><gradOvrlyFill type="lin" style="lin" rot="true" angle="90" blendMode="ovrly" alpha="1" scale="1" reverse="false" adjustY="0" overlayFillType="None"><centerPt x="1" y="1" /><fillRect l="0" t="0" r="0" b="0" /><stops><stop g="01507569-39d2-4d71-8784-b4d89d5ef641" verG="6ad5ecd4-9606-4c33-b3aa-b469de4522e3" pos="0"><clr><schemeClr val="accent1" /><tint val="66000" /><satMod val="160000" /></clr></stop><stop g="4529de13-d8f3-4560-9323-753bdbf9b05f" verG="c8929321-69f8-4caa-ba4b-0e08861a3d64" pos="50"><clr><schemeClr val="accent1" /><tint val="44500" /><satMod val="160000" /></clr></stop><stop g="9fd42624-5700-4636-a378-15191e10f251" verG="db0483db-920d-490c-a140-6ff3cdd15b48" pos="100"><clr><schemeClr val="accent1" /><tint val="23500" /><satMod val="160000" /></clr></stop></stops></gradOvrlyFill><shdw sz="100" blur="5" angle="90" dist="5"><preset val="noShdw" mode="noShdw" /><clr><srgbClr val="000000" /><alpha val="42745" /></clr></shdw><reflection type="none" /><glow type="none" spread="0"><clr><srgbClr val="7CA6EC" /></clr></glow><softEdge type="none" spread="0" /><foreClr><srgbClr val="000000" /></foreClr></bG>`;
+const WEB_VIDEO_TEXT = `<text>&lt;Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"&gt;
+  &lt;Content&gt;
+    &lt;Block&gt;
+      &lt;Style /&gt;
+    &lt;/Block&gt;
+  &lt;/Content&gt;
+&lt;/Document&gt;</text>`;
+function webVideoXml(ctx: Ctx, b: Block, url: string, z: number, totalMs: number, trigs = ''): string {
+  const p = b.props as unknown as { controls?: boolean; loop?: boolean };
+  const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
+  const w = Math.max(1, Math.round(b.w)), h = Math.max(1, Math.round(b.h));
+  const iframe = `<iframe width="${w}" height="${h}" src="${url.replace(/&/g, '&amp;').replace(/"/g, '%22')}" title="${xa(b.name || 'Video')}" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen=""></iframe>`;
+  const embed = xa(iframe);
+  const fresh = (x: string) => x.replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`);
+  return `<video g="${ctx.blockG.get(b.id)!}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="${xa(b.name || 'Video')}" id="-1" name="Web Video" state="107271" zOrder="${z}" editCtx="Normal" initState="" handCur="true" rot="-1" acc="true" assetG="${ZERO}" autoFit="none" shdw="false" wrap="true" scrollOverflow="false" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="t" textDir="horz" ansG="${guid()}" canDel="true" canCopy="true" codec="unk" play="auto" vol="50" mute="false" showCtrls="${p.controls === false ? 'false' : 'true'}" full="false" loop="${p.loop ? 'true' : 'false'}" rew="false" thumbType="int" mode="vid" compressOnPublish="true" vidDispMode="sld" brwsrDispMode="none" vidSrcType="online" vidG="${ZERO}" flvG="${ZERO}" srcG="${ZERO}" thumbG="${ZERO}" origThumbG="${ZERO}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="4"><vidTmCtx ${gv()} start="${start}" dur="${Math.max(250, totalMs - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst><childLst />${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst />${fresh(WEB_VIDEO_BG)}<sldSz w="${ctx.w}" h="${ctx.h}" /><loc l="${n(b.x)}" t="${n(b.y)}" r="${n(b.x + b.w)}" b="${n(b.y + b.h)}" /><animEffect />${hLink}${WEB_VIDEO_TEXT}${propBag()}${DIAL}<langText /><langAltText /><textMargin l="10" t="5" r="10" b="5" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="+minor" fontSz="12" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><localizedPlainText /><movie dur="0" fps="-1"><sz w="${w}" h="${h}" /></movie><embed>${embed}</embed><url>${embed}</url></video>`;
+}
+
 // The sound object on a slide or layer: off-stage at the bottom left, the way
 // Storyline places it.
 // g: an audio block's own id, so Play / Pause / Stop media triggers can name it.
@@ -890,7 +915,7 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     const vp = b.props as unknown as { src?: string; captionsVtt?: string };
     if (!vp.src) continue;
     const ext = videoEmbed(vp.src);
-    if (ext) { warn(ctx, `a ${ext.kind === 'youtube' ? 'YouTube' : 'Vimeo'} video was left as an outlined box; add it in Storyline with Insert > Video > Video from Website`); continue; }
+    if (ext) { ctx.webVideos.set(b.id, videoEmbed(vp.src, { controls: (b.props as unknown as VideoProps).controls, autoplay: (b.props as unknown as VideoProps).autoplay, loop: (b.props as unknown as VideoProps).loop })!.url); continue; }
     const v = await videoFor(ctx, vp.src, b.name || 'Video', vp.captionsVtt ?? null);
     if (!v) { warn(ctx, 'a video is not MP4 (or could not be read) and was left as an outlined box; insert it again in Storyline'); continue; }
     ctx.blockVideo.set(b.id, v);
@@ -2339,6 +2364,8 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     const vid = ctx.blockVideo.get(b.id);
     if (vid) { out += videoXml(ctx, b, vid, z++, blockTrigs.get(b.id) ?? ''); continue; }
+    const webVid = ctx.webVideos.get(b.id);
+    if (webVid) { out += webVideoXml(ctx, b, webVid, z++, totalMs, blockTrigs.get(b.id) ?? ''); continue; }
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); continue; }
@@ -2683,7 +2710,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const first = project.slides[0];
   const ctx: Ctx = {
     project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
