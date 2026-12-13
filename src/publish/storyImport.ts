@@ -1914,7 +1914,16 @@ function convertTrigger(
       break;
     }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
-    case 'ExitCourse': case 'closeWindow': case 'CloseWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    case 'ExitCourse': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    // CloseWindow is Storyline's "Close lightbox" (its own English text for
+    // the action, in its program files), not an exit.
+    case 'closeWindow': case 'CloseWindow': actions = [{ type: 'closeLightbox' }]; break;
+    // Set focus: the object is the shape's setFocusShapeGuid.
+    case 'SetFocus': case 'setFocus': {
+      const ids = targets(kid(data, 'shape')?.getAttribute('setFocusShapeGuid'));
+      actions = ids.length ? [{ type: 'setFocus', blockId: ids[0] }] : unsupported('the object it sets focus on was not found');
+      break;
+    }
     // "Send email to": an address, or a whole mailto: link with a subject and
     // body (both seen in client courses).
     case 'sendEmail': {
@@ -1954,6 +1963,9 @@ function convertTrigger(
       // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
       // and so on), so the script comes in as it is. Only object ids differ:
       // Storyline's ids are not in the file, so object() needs names.
+      // Midline's own set score (0.2.166) comes back as set score.
+      const ms = js.startsWith('// From Midline: set score.') ? /api\.SetScore\((\d+(?:\.\d+)?), 100, 0\)/.exec(js) : null;
+      if (ms) { actions = [{ type: 'setScore', score: Number(ms[1]) }]; break; }
       actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }

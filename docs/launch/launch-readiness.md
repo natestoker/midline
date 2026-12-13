@@ -89,7 +89,7 @@ near-white swatch for dark text.
 4. **Version numbers are crowded.** Open PRs claim 0.2.132 (#149), 0.2.133
    (#150), 0.2.134 (#151, already used on main), 0.2.135 (#152) and 0.2.136
    (#154); this batch is 0.2.137. Renumber on merge where they clash.
-5. Design follow-ups the review raised: done in 0.2.165. Quiz block buttons
+5. Design follow-ups the review raised: done in 0.2.168. Quiz block buttons
    share one primary and one secondary style, the timeline opens taller
    (about five rows on a 900px window), and Story view sizes its cards to
    fill the dialog for short courses.

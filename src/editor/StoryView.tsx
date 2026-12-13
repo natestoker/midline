@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
@@ -133,7 +133,8 @@ export function StoryView() {
 
   const scroller = useRef<HTMLDivElement>(null);
   const [fitTo, setFitTo] = useState({ w: 1200, h: 700 });
-  useEffect(() => {
+  // Measured before the first paint, so the cards never show at a guessed size.
+  useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
     const fit = () => setFitTo({ w: el.clientWidth, h: el.clientHeight });

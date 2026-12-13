@@ -4654,6 +4654,21 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 # 0.2.165-alpha
 
+- Save as Storyline: set focus, close lightbox and reset object are now Storyline's own actions instead of notes. Set focus is Storyline's SetFocus action and close lightbox its CloseWindow action (the names and their English labels, "Set focus" and "Close lightbox", come from Storyline's own program files; none of the 5,248 Storyline files on this computer used either). Reset object changes the object back to its starting state (Normal, Disabled, Selected, Visited or a state of its own). A file using all three opened in real Storyline; the published player was not checked.
+- Opening Storyline files: CloseWindow came in as "exit course". It is Storyline's "Close lightbox" and now comes in as close lightbox. SetFocus now comes in as set focus on its object.
+- Set score still has no Storyline action: Storyline's list of trigger actions has none.
+
+# 0.2.166-alpha
+
+- Save as Storyline: set score now reports the score to the LMS instead of saving as a note. Storyline has no set-score action, so it is an Execute JavaScript trigger that calls SetScore(score, 100, 0), the function Storyline's own published LMS files define (lms/API.js, scormdriver.js) and its lms.js calls. When finishing the course needs a pass, it also calls SetPassed or SetFailed against the passing score, as Midline's own SCORM tracking does. In a course published for the Web (no LMS) the script does nothing. Opening the file brings it back as set score. The file opened in real Storyline; it has not been run against a real LMS.
+
+# 0.2.167-alpha
+
+- Save as Storyline: a state look that fades the object (opacity, for example a faded Disabled look) used to be dropped, so the state looked the same as Normal in Storyline. Storyline has no fade for a whole object, so the opacity now fades the state's fill (a 50% fade saves as a half see-through fill). Text and outline stay solid.
+- Checked in Storyline's published player (scratch course with a lightbox): set focus moved keyboard focus to its object, close lightbox closed the lightbox, and reset put a Disabled button back to Disabled after it had been made Normal.
+
+# 0.2.168-alpha
+
 The three design follow-ups from the launch review, left until after the alpha milestone.
 
 - **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.
