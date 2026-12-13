@@ -7,7 +7,8 @@ import { ATTEMPT_EXT, VERBS, xapiInteractionObject } from './xapi';
 // endpoint, fetch, actor, registration and activityId in the query string.
 // The AU swaps the one-time fetch URL for an auth token, reads the
 // LMS.LaunchData state document (context template, launch mode, mastery
-// score, return URL), then sends statements in a fixed order: initialized
+// score, return URL) and the learner's cmi5LearnerPreferences agent profile
+// (cmi5 section 11: the AU MUST read it on startup), then sends statements in a fixed order: initialized
 // first, terminated last. Statements go out one at a time, in the order the
 // events happened; a failed LRS never stops playback.
 
@@ -51,6 +52,18 @@ interface Pending {
 
 const API_HEADERS = { 'X-Experience-API-Version': '1.0.3' };
 
+// cmi5 9.1.0.0-1: the AU gives every statement its own UUID id.
+export function statementId(): string {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export class Cmi5Adapter implements TrackingAdapter {
   private launch: Cmi5Launch | null = null;
   private title = 'Midline course';
@@ -59,6 +72,7 @@ export class Cmi5Adapter implements TrackingAdapter {
   private launchMode: LaunchMode = 'Normal';
   private masteryScore: number | null = null;
   private returnURL = '';
+  private prefs: { languagePreference?: string; audioPreference?: 'on' | 'off' } = {};
   private ok = false;
   private chain: Promise<unknown> = Promise.resolve();
   private ready: Promise<boolean> = Promise.resolve(false);
@@ -74,6 +88,7 @@ export class Cmi5Adapter implements TrackingAdapter {
   // Read-only views for tests and the Preview LMS panel.
   get mode(): LaunchMode { return this.launchMode; }
   get mastery(): number | null { return this.masteryScore; }
+  get learnerPreferences(): { languagePreference?: string; audioPreference?: 'on' | 'off' } { return this.prefs; }
 
   initialize(courseTitle: string): ResumeData | null {
     this.title = courseTitle;
@@ -107,11 +122,32 @@ export class Cmi5Adapter implements TrackingAdapter {
       if (data?.launchMode === 'Browse' || data?.launchMode === 'Review') this.launchMode = data.launchMode;
       if (typeof data?.masteryScore === 'number') this.masteryScore = data.masteryScore;
       if (typeof data?.returnURL === 'string') this.returnURL = data.returnURL;
+      await this.readLearnerPreferences();
       this.ok = true;
       return true;
     } catch (err) {
       console.warn('Midline cmi5 launch failed; statements disabled.', err);
       return false;
+    }
+  }
+
+  // cmi5 section 11: read the learner's preferences before the first
+  // statement. No document (404) is normal; a failed read never stops the
+  // course from reporting.
+  private async readLearnerPreferences(): Promise<void> {
+    const l = this.launch!;
+    try {
+      const url = `${l.endpoint}/agents/profile?` + new URLSearchParams({
+        agent: JSON.stringify(l.actor),
+        profileId: 'cmi5LearnerPreferences'
+      });
+      const res = await fetch(url, { headers: { ...API_HEADERS, Authorization: `Basic ${this.token}` } });
+      if (!res.ok) return;
+      const doc = await res.json();
+      if (typeof doc?.languagePreference === 'string') this.prefs.languagePreference = doc.languagePreference;
+      if (doc?.audioPreference === 'on' || doc?.audioPreference === 'off') this.prefs.audioPreference = doc.audioPreference;
+    } catch (err) {
+      console.warn('Midline cmi5: learner preferences could not be read.', err);
     }
   }
 
@@ -160,6 +196,7 @@ export class Cmi5Adapter implements TrackingAdapter {
     if (Object.keys(ca).length) ctx.contextActivities = ca;
     if (p.mastery && this.masteryScore !== null) ctx.extensions = { ...(ctx.extensions ?? {}), [MASTERY_EXT]: this.masteryScore };
     return {
+      id: statementId(),
       actor: l.actor,
       verb: p.verb,
       object: p.object ?? { objectType: 'Activity', id: l.activityId, definition: { name: { 'en-US': this.title } } },
@@ -283,7 +320,10 @@ export class Cmi5Adapter implements TrackingAdapter {
   saveResume(state: ResumeData): void {
     const encoded = encodeResume(state);
     try { localStorage.setItem(this.localKey(), encoded); } catch { /* private mode */ }
-    if (!this.launch || !this.ok) return;
+    // cmi5 8.1.2.0-2: the token ends with the session, so nothing goes to
+    // the LRS after terminated (closing the window after Exit course saves
+    // again; that copy stays local).
+    if (!this.launch || !this.ok || this.terminated) return;
     const l = this.launch;
     const url = `${l.endpoint}/activities/state?` + new URLSearchParams({
       stateId: 'resume', activityId: l.activityId, agent: JSON.stringify(l.actor), registration: l.registration

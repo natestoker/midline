@@ -28,10 +28,12 @@ export function TabsView({ props, accent }: { props: TabsProps; accent: string }
   const cur = props.panels[Math.min(active, props.panels.length - 1)];
   return (
     <div className="tabs-block" style={{ fontSize: props.fontSize }} onClick={(e) => e.stopPropagation()}>
-      <div className="tabs-strip">
+      <div className="tabs-strip" role="tablist">
         {props.panels.map((p, i) => (
           <button
             key={p.id}
+            role="tab"
+            aria-selected={i === active}
             className={`tab-btn ${i === active ? 'active' : ''}`}
             style={{ ...labelStyleCss(props.labelStyle), ...(i === active ? { color: props.labelStyle?.color ?? color, borderBottomColor: color } : {}) }}
             onClick={() => setActive(i)}
@@ -40,7 +42,7 @@ export function TabsView({ props, accent }: { props: TabsProps; accent: string }
           </button>
         ))}
       </div>
-      {cur && <div className="tab-panel" dangerouslySetInnerHTML={{ __html: cur.html }} />}
+      {cur && <div className="tab-panel" role="tabpanel" aria-label={cur.label} dangerouslySetInnerHTML={{ __html: cur.html }} />}
     </div>
   );
 }

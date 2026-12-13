@@ -28,7 +28,7 @@ import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor } from './accessibility';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
 import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
-import { blockDisplayName } from '../shared/blockName';
+import { blockAccessibleName, blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
 import { gsap } from 'gsap';
@@ -1333,7 +1333,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                     aria-disabled={disabled || (choice && !choiceOpen) || undefined}
                     aria-description={answerMark === true ? (choice ? L.correctAnswer : L.placedCorrectly) : answerMark === false && (on || !choice) ? (choice ? L.notCorrectAnswer : L.notPlacedCorrectly) : undefined}
                     aria-hidden={(acc.hidden && !draggable && !choice && !clickable) || undefined}
-                    aria-label={acc.label ?? ((clickable || draggable || choice) ? blockDisplayName(block) : undefined)}
+                    aria-label={acc.label ?? ((clickable || draggable || choice) ? blockAccessibleName(block) : undefined)}
                     onKeyDown={
                       clickable || draggable
                         ? (e) => {
