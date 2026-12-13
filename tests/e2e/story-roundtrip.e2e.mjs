@@ -78,6 +78,7 @@ const project = {
         shape('b-xsign', 'X sign', 900, 300, 319, 138, {}),
         shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
+        shape('b-cloud', 'Thought', 1300, 600, 358, 150, {}),
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
@@ -260,7 +261,7 @@ check('the test file now has a freeform', withFree.includes('<freeForm ') && wit
 // Storyline presets Midline draws as outlines, with the settings and box
 // (319 x 138) of a test file published from Storyline.
 const asPreset = (xml, name, tag, geom) => xml.replace(new RegExp(`<rect (g="[^"]+"[^>]*name="${name}"[^>]*>)([\\s\\S]*?)<\\/rect>`), (_, head, body) => `<${tag} ${head}<prstGeom>${geom}</prstGeom>${body}</${tag}>`);
-const withShapes0 = asPreset(asPreset(asPreset(withFree, 'X sign', 'multiply', '<multiply vertexSet="false" cy="0.3" />'), 'Equals', 'equal', '<equal vertexSet="false" equalH="0.5" spaceH="0.125" />'), 'Half frame', 'halfFrame', '<halfFrame vertexSet="false" cx="0.34" cy="0.34" />');
+const withShapes0 = asPreset(asPreset(asPreset(asPreset(withFree, 'Thought', 'cloudCallout', '<cloudCallout vertexSet="false"><v x="0.9" y="1.15" /></cloudCallout>'), 'X sign', 'multiply', '<multiply vertexSet="false" cy="0.3" />'), 'Equals', 'equal', '<equal vertexSet="false" equalH="0.5" spaceH="0.125" />'), 'Half frame', 'halfFrame', '<halfFrame vertexSet="false" cx="0.34" cy="0.34" />');
 // An open Storyline freeform: three points, not back on the first.
 const withShapes = withShapes0.replace(/<rect (g="[^"]+"[^>]*name="Pen line"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="0.5" /><pt x="0.5" y="0" /><pt x="1" y="1" /></pts></freeForm>`);
 check('a 3 px outline is saved 3 wide at scale 1, as Storyline draws it', /name="Zigzag"[\s\S]*?<lineStyle w="3" scale="1" [^>]*><arrow scale="1">/.test(withShapes0));
@@ -320,6 +321,13 @@ const by = (name) => blocks.find((b) => b.name === name);
   {
     const sl = by('Slide me');
     eq('a Storyline slider keeps its thumb and track colors and comes in bare', [sl?.props.bare, sl?.props.look], [true, { thumb: '#3DFF8A', thumbLine: '#020B06', thumbLineWidth: 12, track: 'transparent' }]);
+  }
+  {
+    // Storyline's player draws a cloud callout as the cloud alone (no tail
+    // bubbles): its outline starts at the top bump, 60.2% across and 1.6% down.
+    const cl = by('Thought');
+    const n0 = cl?.props.nodes?.[0];
+    check('a cloud callout comes in as Storyline\'s cloud outline, with no tail', cl?.props.kind === 'cloud' && cl.props.nodes?.length > 20 && Math.abs(n0.x - 60.2) < 0.1 && Math.abs(n0.y - 1.6) < 0.1 && !cl.props.tail, JSON.stringify(cl?.props).slice(0, 300));
   }
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],

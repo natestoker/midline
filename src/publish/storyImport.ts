@@ -656,7 +656,13 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     if (kind) return { kind };
     if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
   }
-  if (tag === 'cloudCallout') return { kind: 'cloud', note: 'a cloud callout came in as a cloud without its tail' };
+  if (tag === 'cloudCallout') {
+    // Storyline's published player draws a cloud callout as the cloud alone,
+    // with no thought bubbles toward its tip, so Midline does the same with
+    // the outline the player drew (scaled to the box).
+    const nodes = cloudCalloutNodes();
+    return nodes ? { kind: 'cloud', nodes } : { kind: 'cloud' };
+  }
   if (tag === 'pentagonArrow' && size && size.w > 0 && size.h > 0) {
     // Storyline's Pentagon arrow: the point is cx times the height deep
     // (cx 0.25 on a 246 x 121 shape published a 30.25 deep point).
@@ -2142,6 +2148,20 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
   };
   const perState = src !== shape && states.some((s) => s.getAttribute('name') !== 'Normal' && innerOf(s) && key(innerOf(s)) !== key(normal));
   return { look: Object.keys(look).length ? look : undefined, picture: Boolean(thumb.fillImageG || track.fillImageG), perState };
+}
+
+// The outline Storyline's player drew for a 1432 x 602 cloud callout (a
+// client portfolio, published from Storyline 360). It is the cloud body
+// only; the player draws no tail bubbles.
+const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
+let cloudNodesMemo: PathNode[] | null | undefined;
+function cloudCalloutNodes(): PathNode[] | null {
+  if (cloudNodesMemo !== undefined) return cloudNodesMemo;
+  try {
+    const sub = parsePathData(CLOUD_CALLOUT_D)[0];
+    cloudNodesMemo = sub ? normalizeNodes(sub.nodes, { minX: 0, minY: 0, maxX: 1432, maxY: 602 }) : null;
+  } catch { cloudNodesMemo = null; }
+  return cloudNodesMemo;
 }
 
 function notesOf(sld: Element): string {
