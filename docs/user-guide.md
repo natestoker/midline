@@ -1,0 +1,202 @@
+# Midline user guide
+
+Midline builds interactive e-learning in your browser: slides with layers, a
+timeline and triggers, plus ready-made blocks for quizzes, drag and drop,
+flashcards, scenarios and more. It publishes a course to SCORM, xAPI, cmi5,
+AICC or a single web page. Nothing is uploaded anywhere. Your project lives in
+the browser you work in, and in the files you save.
+
+Open it at https://natestoker.github.io/midline/, or open `dist/index.html`
+straight from disk. Both are the same one-file app and both work offline.
+
+## Getting started
+
+1. **Open Midline.** The Welcome dialog offers two ways in. *Explore the demo
+   course* opens a six-slide phishing course that uses most features (layers,
+   a quiz, drag and drop, triggers and variables). *Start building* gives you
+   a blank course.
+2. **Add a slide.** Use **+** at the top of the Slides panel on the left.
+   Right-click a slide for duplicate, delete, scenes and masters.
+3. **Put things on it.** The **Insert** tab adds text, shapes, pictures,
+   video, audio, buttons, quiz questions and widgets. Drag on the slide to
+   move, the handles to resize. Double-click text to type in it.
+4. **Make it do something.** Select a button and open **Triggers** on the
+   right. Click **+ Add** and read the trigger as a sentence: *When Start
+   button is clicked, go to slide 2.* Pick the event, the action and its
+   target from the lists.
+5. **Animate it.** The **Animate** tab sets entrance, exit, emphasis and
+   motion paths. The **Timeline** under the slide sets when each object
+   appears: drag a bar to move it, drag its ends to trim it.
+6. **Try it.** **Preview** (top right) plays the course in the real player.
+   Use the Desktop, Tablet and Phone buttons to check other screens. Turn on
+   **Why?** to see which triggers ran and why one didn't.
+7. **Publish.** **Publish** packages the course. Pick a target (Web, SCORM
+   1.2, SCORM 2004, xAPI, cmi5, AICC, Storyline web object or Rise), choose a
+   completion rule, read the checks list, and click the Publish button. You
+   get a ZIP (or one HTML file for Web) to upload to your LMS.
+
+**Save your work.** Midline autosaves to this browser and the status next to
+the title says *All changes saved*. Browser storage can be cleared, so also
+use **File > Save** (Ctrl+S) to keep a `.json` project file. That file opens
+in any copy of Midline.
+
+## The screen
+
+| Area | What it is for |
+| --- | --- |
+| Top bar | Course title, save status, **Report** (everything to fix before publishing), **Comments**, command search (Ctrl+K), undo and redo, Help, **Course** settings, **File**, **Preview**, **Publish** |
+| Ribbon | The Insert, Arrange, Animate, View and Format tabs. The arrow at its right edge collapses it |
+| Slides panel (left) | Every slide as a thumbnail, grouped into scenes. Drag to reorder |
+| Layers panel (left) | The slide's base layer and its extra layers. The eye hides a layer while you edit; Alt+click it to show only that layer |
+| Slide (center) | The canvas. Right-click for cut, copy, paste, order and guides |
+| Timeline (bottom) | When each object on the current layer appears and leaves, cue points, narration and Sync to narration |
+| Right panel | **Inspect**, **Triggers**, **Variables** and **AI** |
+| Status bar | Slide number, project name, version, selection, slide size and zoom |
+
+## Ribbon tabs
+
+### Insert
+
+- **Text:** text box, table, and markers (callouts, a mouse pointer, zoom
+  regions).
+- **Shapes:** rectangles, ellipses, stars, arrows and the rest of the preset
+  shapes; lines and arrows; an SVG file as shapes; a custom shape drawn with
+  the pen tool; **All shapes** for the full list.
+- **Media:** **Image** (a file, the free media library, or a character built
+  from Open Peeps parts), **Video** (a file, a link, or a screen recording),
+  **Audio** (a file, a recording, or text to speech).
+- **Interactive:** button, hotspot, and the question types: quiz (pick one
+  or pick many), true/false, matching, fill in the blank and its variants,
+  drag and drop, flashcards, sequence, labeled graphic, scenario and survey.
+- **Widgets:** panels (tabs, accordion, scrolling panel), statement,
+  progress, timer, code, slider and dial, checklist, score and results.
+
+New questions create a variable that turns true when they are answered
+correctly, so a trigger can react to them.
+
+### Arrange
+
+Appears useful once something is selected. Align to the slide, to each
+other or to a key object; distribute; group and ungroup (Ctrl+G and
+Ctrl+Shift+G); bring forward or send back; lock. The format painter copies
+one object's look to others (Ctrl+Shift+C, then Ctrl+Shift+V). Size and
+position are on the Format tab and in the inspector.
+
+### Animate
+
+With an object selected: an **Entrance** effect (Fade, Fly In, Zoom, Spin and
+16 more), extra effects stacked on top with **+ Layer effect**, an **Exit**,
+a looping **Emphasis** (Pulse, Glow, Shake...) and a **Motion path** (line,
+arc, circle, curve or freeform). Start time, duration, direction and easing
+are set in the inspector's Animate tab or by dragging the bar on the
+timeline.
+
+### View
+
+Grid and snap to grid, vertical and horizontal guides, **Story View** (the
+whole course as a branching map of real slide thumbnails), and the editor
+theme: follow the system, light or dark. The theme only changes the editor.
+Published courses always look the way you designed them.
+
+### Format
+
+Appears when one object is selected. Its label or text, size, fill, outline,
+font and weight, corner radius, position (X, Y, W, H) and turn, alt text,
+and the format painter. Every setting here is also in the inspector.
+
+## Right panel
+
+- **Inspect.** The switcher at the top chooses **Object**, **Slide** or
+  **Course**. Object shows everything about the selection, with sub-tabs for
+  Design, Animate, States and Interactions. Slide covers the name, master,
+  transition, what happens on revisit, lightbox, size, background, player
+  buttons for this slide, phone layout, freeform question and speaker notes.
+  Course shows counts and opens the course-wide settings. Type in **Find a
+  setting** to filter.
+- **Triggers.** Every trigger on the slide as a sentence. *Whole slide* or
+  *This object*, optional grouping by object. Each trigger has an event,
+  optional conditions (variables, object states, the score, built-in values
+  like the slide number) and one or more actions. Order matters: a trigger
+  that leaves the slide stops the ones after it, as in Storyline.
+- **Variables.** True/false, number and text variables, with their start
+  values and where each one is used.
+- **AI.** An assistant that edits the course from a plain request ("add a
+  quiz slide about passwords", "tidy this layout"). It uses an AI service you
+  choose and pay for yourself (Claude, Gemini, OpenRouter, or Ollama running
+  on your own computer); Midline does not supply one. See
+  [ai-assistant.md](ai-assistant.md).
+
+## Course settings
+
+**Course** in the top bar: theme (accent color, brand swatches, heading and
+body fonts, default transition), player (navigation buttons and their
+labels, menu, seekbar, captions, volume, speed, text size, presenter card,
+player language), resources, glossary, pronunciation for text to speech,
+question banks and quizzes.
+
+## Preview
+
+**Preview project** plays from the first slide, **Preview this slide** from
+the current one, **Phone: this slide** at phone size. In Preview:
+
+- **Live values** shows every variable as it changes.
+- **Why?** lists each trigger that ran, was off, or failed a condition (and
+  which one), and clicks that hit nothing.
+- **Console** shows messages from your Execute JavaScript actions.
+
+## Publish and checks
+
+The **Report** button in the top bar and the checks list in Publish are the
+same list: things to fix (a trigger aimed at a deleted slide, a slide no one
+can reach, missing alt text, low contrast, resume data too big for SCORM 1.2)
+and things to check. **Run the autopilot** in Publish plays the course twice,
+every answer right and every answer wrong, and reports where a learner could
+get stuck, whether completion and resume work, and which slides are never
+reached.
+
+Completion rules: all slides viewed, a number of slides viewed, an explicit
+*Complete course* action, passed quiz, or viewed and passed. The pass mark
+and attempts are in Course settings > Quizzes.
+
+Other ways out: **Publish to video** (an MP4 or WebM of the course playing),
+**File > Word storyboard**, and **File > Save as Storyline (.story)**.
+
+## Bringing work in
+
+- **File > Import PPTX:** slides, text with its fonts and colors, pictures,
+  shapes, animations and links.
+- **File > Open Storyline (.story):** slides, layers, states, triggers,
+  variables, timing, masters and quizzes. A report lists anything that did
+  not convert. See [storyline-import.md](storyline-import.md).
+- **File > Import questions:** Excel or CSV. See
+  [question-import.md](question-import.md).
+- **File > Translate:** export every learner-facing string as CSV or XLIFF
+  1.2, translate it, and import it back.
+
+## Keyboard shortcuts
+
+| Keys | Does |
+| --- | --- |
+| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+K | Search commands |
+| Ctrl+H | Find and replace |
+| F7 | Spelling |
+| Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste onto the selected layer |
+| Ctrl+D | Duplicate |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste an object's look |
+| Delete | Delete the selection |
+| Arrow keys / Shift+Arrow keys | Nudge 1 / 16 pixels |
+| Ctrl+G / Ctrl+Shift+G | Group / ungroup |
+| Shift+click | Add to or take from the selection |
+| Double-click a group | Select an object inside it |
+| Alt+click a layer eye | Show only that layer |
+| Esc | Close Preview, Story view or a dialog |
+| Shift+? | The full list, in the app |
+
+## Limits worth knowing
+
+- Media is stored inside the project, so big video makes big files. Publish
+  shows the package size and can compress media for you.
+- Midline is an alpha. Keep a saved project file, and report what breaks at
+  https://github.com/natestoker/midline/issues.

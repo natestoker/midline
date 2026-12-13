@@ -412,7 +412,7 @@ export function runChecks(authored: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 1.2 limits' : 'SCORM 1.2 caps resume data at 4,096 characters',
-      detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,096 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
     });
   }
 
@@ -422,7 +422,7 @@ export function runChecks(authored: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 2004 2nd edition limits' : 'SCORM 2004 2nd edition caps resume data at 4,000 characters',
-      detail: `This course would use about ${used.toLocaleString()} in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,000 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
     });
   }
 

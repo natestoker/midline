@@ -187,9 +187,14 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     const measure = () => {
       // A video is the slide and nothing else: no margin around it.
       const pad = videoMode ? 0 : window.innerWidth < 640 ? 8 : 32;
+      // The area's own padding (room kept for the menu button and the
+      // Resources / Glossary tabs) is not space the slide can use.
+      const cs = getComputedStyle(el);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       const s = Math.min(
-        (el.clientWidth - pad) / slide.width,
-        (el.clientHeight - pad) / slide.height
+        (el.clientWidth - padX - pad) / slide.width,
+        (el.clientHeight - padY - pad) / slide.height
       );
       // "Optimal size" never enlarges the slide past its authored size.
       setScale(Math.max(0.1, Math.min(s, sizeCapRef.current)));
@@ -600,7 +605,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const completedSlidesRef = useRef(new Set<string>());
   if (timelineEnded && hasTimeline) completedSlidesRef.current.add(slide.id);
   const resources = project.resources ?? [];
-  const glossary = project.glossary ?? [];
+  // A term added but not yet named stays out of the learner's list.
+  const glossary = (project.glossary ?? []).filter((g) => g.term.trim());
 
   // Captions for the current slide (auto-baked from narration, or authored).
   const cues = useMemo(() => parseVtt(slide.timeline?.captionsVtt), [slide.timeline?.captionsVtt]);
@@ -948,7 +954,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     (navOpen ? ' nav-open' : '') + (rail ? ' rail' : '') + (narrow ? ' phone' : '') +
     (a11yOn.reduceMotion ? ' reduce-motion' : '') + (a11yOn.bigCaptions ? ' big-captions' : '') +
     (a11yOn.textSize > 1 ? ' learner-text' : '') + (a11yOn.textSpacing ? ' learner-spacing' : '') +
-    (videoMode ? ' player-video' : '');
+    (videoMode ? ' player-video' : '') + (debug ? ' debug' : '');
 
   // Live state inspector (Preview only). Reads straight from the runtime on
   // every render - useSyncExternalStore above re-renders us on any state
@@ -1143,7 +1149,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             </div>
           )}
           <div
-            className={`player-stage-area${reflow ? ' reflow' : ''}`}
+            className={`player-stage-area${reflow ? ' reflow' : ''}${!narrow && !rail && !reflow && !videoMode && (slide.nav?.menu !== false || resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0) ? ' clear-top' : ''}`}
             ref={stageAreaRef}
             // Swipes reach the player instead of scrolling the page: sideways
             // always, up and down only when a trigger listens for them (and

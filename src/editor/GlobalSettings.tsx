@@ -515,7 +515,7 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
             <SelectInput
               value={firstText.fontFamily ?? ''}
               options={[
-                { value: '', label: 'JetBrains Mono (default)' },
+                { value: '', label: 'Course font (default)' },
                 ...themeFontOptions(useProjectStore.getState().project.theme),
                 ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: `${f.family} (System)` })),
                 ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: `${f.family} (${f.category})` }))
@@ -665,7 +665,7 @@ export function ResourcesEditor() {
 export function GlossaryEditor() {
   const glossary = useProjectStore((s) => s.project.glossary) ?? [];
   const mutate = useProjectStore((s) => s.mutate);
-  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: 'Term', definition: '' }]; });
+  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: '', definition: '' }]; });
   const update = (id: string, patch: Partial<{ term: string; definition: string }>) =>
     mutate((p) => { const g = p.glossary?.find((x) => x.id === id); if (g) Object.assign(g, patch); });
   const remove = (id: string) => mutate((p) => { if (p.glossary) p.glossary = p.glossary.filter((x) => x.id !== id); });
@@ -674,7 +674,7 @@ export function GlossaryEditor() {
       {glossary.map((g) => (
         <div key={g.id} className="mini-card">
           <Row>
-            <Field label="Term"><TextInput value={g.term} onChange={(v) => update(g.id, { term: v })} /></Field>
+            <Field label="Term"><TextInput value={g.term} placeholder="For example, Phishing" onChange={(v) => update(g.id, { term: v })} /></Field>
             <button className="btn btn-ghost btn-icon btn-danger" title="Remove" onClick={() => remove(g.id)}>x</button>
           </Row>
           <Field label="Definition">

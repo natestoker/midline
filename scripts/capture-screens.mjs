@@ -8,13 +8,16 @@ import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(new URL('..', import.meta.url).pathname);
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = join(root, 'dist');
 // SCREENS_THEME=light writes the light editor theme to docs/design/screens-light.
 // The default is the dark theme, into docs/design/screens.
 const THEME = process.env.SCREENS_THEME === 'light' ? 'light' : 'dark';
-const out = join(root, THEME === 'light' ? 'docs/design/screens-light' : 'docs/design/screens');
+// SCREENS_OUT overrides the folder (for a review pass that should not touch
+// the committed screenshots).
+const out = process.env.SCREENS_OUT ? resolve(process.env.SCREENS_OUT) : join(root, THEME === 'light' ? 'docs/design/screens-light' : 'docs/design/screens');
 mkdirSync(out, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -119,4 +122,4 @@ await playerShots('pl-phone', { width: 390, height: 844 }, true);
 
 await browser.close(); server.close();
 import('node:fs').then(({ writeFileSync }) => writeFileSync(join(out, '_index.json'), JSON.stringify(shots, null, 2)));
-console.log(`${shots.length} screenshots in docs/design/screens`);
+console.log(`${shots.length} screenshots in ${out}`);
