@@ -90,7 +90,7 @@ function buildCommands(): Command[] {
   add('Course', 'Review comments', () => ui.setTool('comments'), { hint: 'Send a review copy, bring comments in, reply and resolve', words: 'review 360 reviewer feedback comment notes sme' });
   add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
-  ([['theme', 'Course theme and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['pronunciation', 'Pronunciation: how the voice says a word'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])
+  ([['theme', 'Course theme: colors, fonts and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['pronunciation', 'Pronunciation: how the voice says a word'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])
     .forEach(([sec, label]) => add('Course settings', label, () => ui.setCourseSettings(sec)));
   add('Course settings', 'Pass marks and time limits', () => ui.setCourseSettings('quizzes'), { words: 'several quizzes quiz timer timed exam pretest score' });
 

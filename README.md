@@ -1,13 +1,16 @@
 # Midline
 
-**Status: Alpha 0.2** (`0.2.0-alpha`). An early release for people who want
+**Status: Alpha** (`0.2.137-alpha`). An early release for people who want
 to try it and report what breaks. Formats and features can still change.
 
 Versions follow [semantic versioning](https://semver.org): each alpha release
-bumps the last number (`0.2.1-alpha`, `0.2.2-alpha` ...). Beta starts at
-`0.3.0-beta.1` once the beta checklist in [ROADMAP.md](ROADMAP.md) passes,
-planned for around `0.2.20-alpha`. Releases up to v6.57 used internal build
+bumps the last number. Beta (`0.3.0-beta.1`) starts once the beta checklist
+in [ROADMAP.md](ROADMAP.md) passes. Releases up to v6.57 used internal build
 numbers; see [CHANGELOG.md](CHANGELOG.md).
+
+New here? Read the [user guide](docs/user-guide.md). For how Midline compares
+with Storyline, Rise, Lectora, iSpring and the newer tools, see
+[docs/launch/comparison.md](docs/launch/comparison.md).
 
 Formerly eLearnForge. A few internal storage names still use the old name so
 nothing saved before the rename is lost.
@@ -41,18 +44,37 @@ to `main`, after the tests pass.
 
 ## What it does
 
-- **Authoring:** slides with layers (including modal layers), lightbox slides, question banks, 26 block types
-  (text, media, quizzes, drag and drop, matching, flashcards, scenarios,
-  results, code...), a per-slide and per-layer timeline with GSAP animation,
-  narration (recorded, uploaded or synthesized in the browser), and PowerPoint
-  import.
-- **Logic:** triggers on slides (when X happens, if conditions, then actions),
-  variables, block states, Execute JavaScript, key presses.
-- **Scoring:** pass mark, pass-gated completion rules, score calculated from
-  answers, max attempts.
-- **Publish:** web (single HTML), SCORM 1.2, SCORM 2004 4th edition,
-  xAPI, cmi5, Storyline web object, Rise code block. A checks list and size estimate
-  run before publishing.
+- **Authoring:** slides with layers (including modal layers), scenes, slide
+  and feedback masters, lightbox slides, a per-slide and per-layer timeline
+  with entrance, exit, emphasis and motion-path animation, and block types
+  for text, tables, shapes, pictures, characters, video (with trimming and
+  screen recording), audio (with an editor), 3D models with hotspots,
+  buttons, hotspots, panels, sliders, dials, timers, checklists, code and
+  results.
+- **Questions:** pick one and pick many, true/false, matching, fill in the
+  blank, word bank, numeric entry, drag and drop, sequence, hotspot, essay,
+  survey and freeform questions on any slide, with question banks, several
+  quizzes, attempts, a quiz timer, review and blended results.
+- **Logic:** triggers on slides (when X happens, if conditions, then
+  actions) written as plain sentences, variables and built-in values, object
+  states, Execute JavaScript and Storyline's JavaScript API, key presses,
+  and a Why? panel in Preview that says why a trigger did or did not run.
+- **Checks:** an issues list while you work, publish checks (Logic Guard,
+  contrast, alt text, reachability, resume size), an autopilot that plays
+  the course right and wrong, and a course report.
+- **Narration and AI:** text to speech in the browser (Kokoro), captions from
+  speech, sync to narration, and an optional AI assistant that edits the
+  course on the AI service each author chooses (including a model on your
+  own computer). Midline does not supply or require one.
+- **Import:** PowerPoint, Storyline `.story` files, questions from Excel or
+  CSV, translations as CSV or XLIFF.
+- **Publish:** web (single HTML), SCORM 1.2, SCORM 2004 (2nd to 4th
+  edition), xAPI, cmi5, AICC, Storyline web object, Rise code block, video,
+  a Word storyboard, and Save as Storyline `.story`. SCORM was checked
+  against scorm-again, Moodle and SCORM Cloud; xAPI against a real LRS.
+- **Player:** keyboard and screen-reader support (axe-clean, tested with
+  Orca), a phone layout that reflows text and quiz slides, captions, learner
+  text size, and player labels in 18 languages including right to left.
 
 Version-by-version detail is in [CHANGELOG.md](CHANGELOG.md).
 

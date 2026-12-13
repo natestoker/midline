@@ -74,26 +74,27 @@ function makeNames(slide: Slide, project: Project) {
 export function describeCondition(c: Condition, slide: Slide, project: Project): string {
   const { blockName, varName } = makeNames(slide, project);
   const value = c.value ?? c.equals;
+  const q = (x: unknown) => (c.compareVariableId && x === value ? varName(c.compareVariableId) : quote(x as never));
   if (c.blockId) {
     return `${blockName(c.blockId)} ${c.operator === 'ne' ? 'is not' : 'is'} ${c.blockState ?? 'visited'}`;
   }
   const quiz = c.score && c.quizId ? project.quizzes?.find((q) => q.id === c.quizId) : undefined;
   const subject = c.builtIn ? c.builtIn : c.score ? (c.quizId ? `the score of ${quiz ? quiz.name : 'a deleted quiz'}` : 'the score') : varName(c.variableId);
   switch (c.operator ?? 'eq') {
-    case 'eq': return `${subject} is ${quote(value)}`;
-    case 'ne': return `${subject} is not ${quote(value)}`;
-    case 'gt': return `${subject} is more than ${quote(value)}`;
-    case 'lt': return `${subject} is less than ${quote(value)}`;
-    case 'gte': return `${subject} is at least ${quote(value)}`;
-    case 'lte': return `${subject} is at most ${quote(value)}`;
-    case 'contains': return `${subject} contains ${quote(value)}`;
-    case 'notContains': return `${subject} does not contain ${quote(value)}`;
-    case 'startsWith': return `${subject} starts with ${quote(value)}`;
-    case 'endsWith': return `${subject} ends with ${quote(value)}`;
-    case 'between': return `${subject} is between ${quote(value)} and ${quote(c.value2)}`;
+    case 'eq': return `${subject} is ${q(value)}`;
+    case 'ne': return `${subject} is not ${q(value)}`;
+    case 'gt': return `${subject} is more than ${q(value)}`;
+    case 'lt': return `${subject} is less than ${q(value)}`;
+    case 'gte': return `${subject} is at least ${q(value)}`;
+    case 'lte': return `${subject} is at most ${q(value)}`;
+    case 'contains': return `${subject} contains ${q(value)}`;
+    case 'notContains': return `${subject} does not contain ${q(value)}`;
+    case 'startsWith': return `${subject} starts with ${q(value)}`;
+    case 'endsWith': return `${subject} ends with ${q(value)}`;
+    case 'between': return `${subject} is between ${q(value)} and ${quote(c.value2)}`;
     case 'isEmpty': return `${subject} is empty`;
     case 'notEmpty': return `${subject} is not empty`;
-    default: return `${subject} ${String(c.operator)} ${quote(value)}`;
+    default: return `${subject} ${String(c.operator)} ${q(value)}`;
   }
 }
 
@@ -140,10 +141,13 @@ export function describeAction(a: Action, slide: Slide, project: Project): strin
       case 'resetVariable': return `reset ${varName(a.variableId)}`;
       case 'mathVariable': {
         const v = varName(a.variableId);
+        const by = a.fromVariableId ? varName(a.fromVariableId) : String(a.value ?? 0);
         switch (a.op) {
-          case 'multiply': return `multiply ${v} by ${a.value ?? 0}`;
-          case 'divide': return `divide ${v} by ${a.value ?? 0}`;
-          case 'modulus': return `set ${v} to the remainder after dividing it by ${a.value ?? 0}`;
+          case 'add': return `add ${by} to ${v}`;
+          case 'subtract': return `subtract ${by} from ${v}`;
+          case 'multiply': return `multiply ${v} by ${by}`;
+          case 'divide': return `divide ${v} by ${by}`;
+          case 'modulus': return `set ${v} to the remainder after dividing it by ${by}`;
           case 'random': return `set ${v} to a random whole number from ${a.value ?? 0} to ${a.max ?? a.value ?? 0}`;
           case 'toggle': return `switch ${v} between true and false`;
           case 'copy': return `set ${v} to the value of ${varName(a.fromVariableId)}`;
@@ -216,6 +220,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onMediaEnd': return `when ${src} finishes playing`;
       case 'onLoseFocus': return `when ${src} loses focus`;
       case 'onRightClick': return `when ${src} is right-clicked`;
+      case 'onClickOutside': return `when the learner clicks outside ${src}`;
       case 'onMouseLeaveSlide': return 'when the pointer leaves the slide';
       case 'onSwipe': return `when the learner swipes ${t.swipeDir ?? 'left'}`;
       case 'onTimelineTime': return `when the timeline reaches ${Number((t.time ?? 0).toFixed(2))}s`;

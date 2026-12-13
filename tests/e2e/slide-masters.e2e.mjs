@@ -69,11 +69,15 @@ eq('master objects cannot be selected on a slide', (await sel()).blockId, null);
 await ed.locator('[data-block-id="own1"]').click();
 eq('the slide\'s own objects still can', (await sel()).blockId, 'own1');
 
+// Masters start folded so they do not crowd the slides; a click opens them.
+eq('masters start folded', await ed.locator('.slides-list .masters-run .slide-item').count(), 0);
+await ed.getByRole('button', { name: 'Show the masters' }).click();
 // The slide list: three numbered slides, then the Masters group.
 const items = ed.locator('.slides-list .slide-item');
 eq('the list shows three slides and one master', [await items.count(), await ed.locator('.slides-list .masters-run .slide-item').count()], [4, 1]);
 eq('slides are numbered 1 to 3 and the master is marked M', await ed.locator('.slides-list .slide-num').allTextContents(), ['1', '2', '3', 'M']);
 check('the master says how many slides use it', (await ed.locator('.masters-run .template-usage').textContent()) === '2 slides', await ed.locator('.masters-run .template-usage').textContent());
+await ed.locator('.slides-list').evaluate((n) => { n.scrollTop = 0; });
 await ed.waitForTimeout(700);
 eq('a thumbnail shows the master\'s objects too', await items.nth(0).locator('.slide-preview-stage > div').count(), 3);
 eq('axe: slide list with masters', await axeViolations(ed, '.slides-list'), []);

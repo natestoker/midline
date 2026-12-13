@@ -7,7 +7,8 @@ import { AnimatePanel } from './AnimatePanel';
 import { BlockAudioSection } from './BlockAudioSection';
 
 import { Section } from './Section';
-import type { Block } from '../schema/types';
+import type { Block, ImageProps } from '../schema/types';
+import { CharacterSection } from './CharacterSection';
 // The block editing home: a tabbed right-side panel restoring the original
 // Properties / Effects / Animate split. The ribbon keeps quick actions; the
 // deep editing (block options, shadow/reflection/states, entrance/exit
@@ -84,6 +85,12 @@ function PropertiesTab() {
           onChange={(v) => updateBlock(block.id, (b) => { b.name = v || undefined; })}
         />
       </Field>
+
+      {block.type === 'image' && (block.props as ImageProps).character && (
+        <Section id="character" title="Character" keywords="character person open peeps skin hair beard facial hair glasses clothes shirt pants scrubs colors recolor credit artist edit reconfigure" defaultOpen>
+          <CharacterSection key={block.id} block={block} />
+        </Section>
+      )}
 
       {/* The block's own options come first and open; the rest fold away. */}
       <Section id={`options.${block.type}`} title={`${def.label} options`} keywords="text label style font color fill border autofit shrink columns direction rotate stacked right-to-left rtl" defaultOpen>

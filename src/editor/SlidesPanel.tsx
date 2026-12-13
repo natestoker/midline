@@ -34,8 +34,6 @@ export function SlidesPanel() {
   const deleteTemplate = useProjectStore((s) => s.deleteTemplate);
   const mutate = useProjectStore((s) => s.mutate);
   const record = useProjectStore((s) => s.record);
-  const layersCollapsed = useUiStore((s) => s.layersCollapsed);
-  const toggleLayersCollapsed = useUiStore((s) => s.toggleLayersCollapsed);
 
   const saveTemplate = (slideId: string, fallback: string) => {
     const name = window.prompt('Template name', fallback);
@@ -98,6 +96,17 @@ export function SlidesPanel() {
 
   const real = realSlides(project);
   const masters = masterSlides(project);
+  // Masters start folded so they do not crowd the slides; a master being
+  // edited keeps them open.
+  const [mastersShown, setMastersShown] = useState(() => { try { return localStorage.getItem('midline.mastersOpen') === '1'; } catch { return false; } });
+  const editingMaster = masters.some((m) => m.id === selection.slideId);
+  const mastersOpen = mastersShown || editingMaster;
+  const toggleMasters = () => {
+    const v = !mastersOpen;
+    setMastersShown(v);
+    try { localStorage.setItem('midline.mastersOpen', v ? '1' : '0'); } catch { /* ignore */ }
+    if (!v && editingMaster) { const first = realSlides(project)[0]; if (first) useProjectStore.getState().select({ slideId: first.id, layerId: first.layers[0].id, blockId: null, blockIds: [] }); }
+  };
   const item = (slide: Slide) => {
           const i = slides.indexOf(slide);
           const active = slide.id === selection.slideId;
@@ -171,15 +180,6 @@ export function SlidesPanel() {
       <div className="panel-header">
         <span>Slides</span>
         <span style={{ display: 'flex', gap: 2 }}>
-          {layersCollapsed && (
-            <button
-              className="btn btn-ghost btn-icon"
-              title="Show the layers panel"
-              onClick={toggleLayersCollapsed}
-            >
-              {'\u25a4'}
-            </button>
-          )}
           <button className="btn btn-ghost btn-icon" title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
           <button className="btn btn-ghost btn-icon" title="Add slide" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
         </span>
@@ -218,12 +218,16 @@ export function SlidesPanel() {
         })}
         <div className="masters-run" role="group" aria-label="Slide masters">
           <div className="masters-header">
-            <span className="masters-name">Masters</span>
+            <button className="btn btn-ghost btn-icon" aria-expanded={mastersOpen} aria-label={mastersOpen ? 'Fold the masters' : 'Show the masters'} onClick={toggleMasters}>
+              <Lucide name={mastersOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+            </button>
+            <button className="masters-name masters-toggle" onClick={toggleMasters} title="Masters hold objects that show on every slide that uses them, such as a logo or a background">Masters</button>
             {masters.length > 0 && <span className="masters-count">{masters.length}</span>}
             <button className="btn btn-ghost btn-icon" title="New master: objects on it show on every slide that uses it" aria-label="New master" onClick={addMaster}><Lucide name="plus" size={13} /></button>
             <button className="btn btn-ghost btn-icon" title="New feedback master: the shared look of Correct, Incorrect and other feedback layers" aria-label="New feedback master" onClick={addFeedbackMaster}><Lucide name="message-square" size={13} /></button>
           </div>
-          {masters.map(item)}
+          {mastersOpen && masters.length === 0 && <p className="masters-hint">A master holds objects that show on every slide that uses it, such as a logo or a background. Add one with +, then pick it under Slide, Master.</p>}
+          {mastersOpen && masters.map(item)}
         </div>
       </div>
       {templates && templates.length > 0 && (

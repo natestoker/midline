@@ -112,6 +112,10 @@ export function PenEditor() {
       ? s.project.slides.flatMap((sl) => sl.layers.flatMap((l) => walkBlocks(l.blocks))).find((b) => b.id === penEditor.blockId)
       : undefined
   );
+  // An open line (Storyline's open freeform) keeps its ends apart: no
+  // closing segment, no fill, and two points are enough.
+  const openLine = penEditor?.mode === 'shape' && !!(block?.props as ShapeProps | undefined)?.openPath;
+  const minNodes = openLine ? 2 : 3;
 
   // For a hotspot, the slide it sits on is shown behind the drawing, so the
   // outline can be traced over whatever it covers. Only for an object placed
@@ -214,7 +218,7 @@ export function PenEditor() {
     if (freehand || cls.contains('pen-node') || cls.contains('pen-handle')) return;
     const p = toLocal(e);
     if (nodes.length >= 2) {
-      const hit = nearestOnPath(nodes, p, 3.5);
+      const hit = nearestOnPath(nodes, p, 3.5, openLine);
       if (hit) {
         edit((ns) => insertOnSegment(ns, hit.seg, hit.t));
         setSel(hit.seg + 1);
@@ -343,8 +347,9 @@ export function PenEditor() {
         sp.points = undefined;
         sp.smooth = undefined;
       }
-      if (nodes.length < 3) {
+      if (nodes.length < minNodes) {
         sp.nodes = undefined;
+        sp.openPath = undefined;
         return;
       }
       // Trim to content: normalize the drawing (handles included) to its
@@ -378,7 +383,7 @@ export function PenEditor() {
   const imgProps = penEditor.mode === 'imageClip' ? (block.props as ImageProps) : null;
   const imgSrc = imgProps?.src ?? null;
   const selNode = sel !== null ? nodes[sel] : null;
-  const d = nodes.length >= 2 ? pathFromNodes(nodes, nodes.length >= 3) : '';
+  const d = nodes.length >= 2 ? pathFromNodes(nodes, nodes.length >= 3 && !openLine) : '';
   const { w: EW, h: EH } = editSize(block.w, block.h);
   const toSvgX = (v: number) => (v / 100) * EW;
   const toSvgY = (v: number) => (v / 100) * EH;
@@ -430,8 +435,8 @@ export function PenEditor() {
             <g transform={`scale(${EW / 100} ${EH / 100})`}>
               <path
                 d={d}
-                fill={nodes.length >= 3 ? 'rgba(var(--accent-rgb), 0.1)' : 'none'}
-                style={{ stroke: 'var(--accent)', fill: nodes.length >= 3 ? 'rgba(var(--accent-rgb), 0.1)' : 'none' }}
+                fill={nodes.length >= 3 && !openLine ? 'rgba(var(--accent-rgb), 0.1)' : 'none'}
+                style={{ stroke: 'var(--accent)', fill: nodes.length >= 3 && !openLine ? 'rgba(var(--accent-rgb), 0.1)' : 'none' }}
                 strokeWidth={1.5}
                 vectorEffect="non-scaling-stroke"
               />
@@ -543,7 +548,7 @@ export function PenEditor() {
           <span>Arrows nudge a point · Del removes it · Ctrl+Z undoes</span>
           <span className="pen-foot-actions">
             <button className="btn" onClick={close}>Cancel</button>
-            <button className="btn btn-accent" onClick={apply} disabled={nodes.length > 0 && nodes.length < 3}>
+            <button className="btn btn-accent" onClick={apply} disabled={nodes.length > 0 && nodes.length < minNodes}>
               {nodes.length === 0 ? (penEditor.mode === 'imageClip' ? 'Remove custom clip' : penEditor.mode === 'hotspot' ? 'Back to a rectangle' : 'Remove custom shape') : 'Apply'}
             </button>
           </span>
@@ -554,10 +559,10 @@ export function PenEditor() {
 }
 
 // Closest point on the path outline within `threshold` (0..100 units).
-function nearestOnPath(nodes: PathNode[], p: { x: number; y: number }, threshold: number):
+function nearestOnPath(nodes: PathNode[], p: { x: number; y: number }, threshold: number, open = false):
   { seg: number; t: number } | null {
   const n = nodes.length;
-  const segs = n >= 3 ? n : n - 1; // closed once it's a real polygon
+  const segs = n >= 3 && !open ? n : n - 1; // closed once it's a real polygon, unless an open line
   let best: { seg: number; t: number; d: number } | null = null;
   for (let s = 0; s < segs; s++) {
     const a = nodes[s], b = nodes[(s + 1) % n];

@@ -23,6 +23,16 @@ await page.getByRole('button', { name: 'Notes' }).click();
 check('the Notes tab shows this slide\'s notes', (await page.locator('.player-info-panel').innerText()).includes('Notes for slide 1.'));
 await page.keyboard.press('Escape');
 
+// The menu button and the Notes tab float above the slide, never on it.
+{
+  const st = await page.locator('.player-stage').boundingBox();
+  const overlaps = async (sel) => {
+    const b = await page.locator(sel).first().boundingBox();
+    return b && b.x < st.x + st.width && b.x + b.width > st.x && b.y < st.y + st.height && b.y + b.height > st.y;
+  };
+  eq('the menu button and info tabs do not cover the slide', [await overlaps('.player-hamburger'), await overlaps('.player-info-tabs')], [false, false]);
+}
+
 // Speed: two seconds of wall time at 2x moves the clock about four seconds.
 await page.locator('.player-play').click(); await page.waitForTimeout(150);
 if (!(await page.locator('.player-play[aria-label="Pause"]').count())) { await page.locator('.player-play').click(); }
