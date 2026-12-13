@@ -2,7 +2,7 @@ import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { SliderProps,
+import type { SliderProps, CodeProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -14,6 +14,7 @@ import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOT
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
+import { mimeOf } from '../shared/webFolder';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { storylinePathShape } from './storyPathShapes';
 import { readAnimationScript, readMotionScript, restoreAnimations } from './storyAnimJs';
@@ -1266,7 +1267,10 @@ async function importShapes(
       ctx.blocksByG.set(g, []);
       continue;
     }
-    if (tag === 'pic' || tag === 'svgimage') {
+    // A Storyline character is a picture of its pose: the pose image is an
+    // ordinary picture in the package (photoConfig names the character and
+    // pose), so it comes in as one.
+    if (tag === 'pic' || tag === 'svgimage' || tag === 'char') {
       const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
       // "Set Transparent Color": one colour of the picture is see-through.
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
@@ -1611,6 +1615,35 @@ async function importShapes(
         ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {})
       };
       made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
+    } else if (tag === 'web') {
+      // A web object: an address, or a folder Storyline packed into the file
+      // as a zip (the asset). Comes in as a code block that is a web object.
+      const url = kid(shape, 'url')?.textContent?.trim() ?? '';
+      let web: CodeProps['web'] | undefined;
+      if (/^https?:\/\//i.test(url)) web = { kind: 'url', url };
+      else {
+        const path = ctx.mediaByAsset.get(shape.getAttribute('assetG') ?? '');
+        const bytes = path ? await ctx.zip.file(path)?.async('uint8array') : undefined;
+        if (bytes) {
+          try {
+            const inner = await JSZip.loadAsync(bytes);
+            const files: Record<string, string> = {};
+            for (const f of Object.values(inner.files)) {
+              if (f.dir) continue;
+              files[f.name] = `data:${mimeOf(f.name)};base64,${await f.async('base64')}`;
+            }
+            const segs = url.split(/[\\/]/).filter(Boolean);
+            const page = segs.length ? segs[segs.length - 1] : '';
+            const entry = page && files[page] ? page : files['index.html'] ? 'index.html' : Object.keys(files).find((f) => /\.html?$/i.test(f)) ?? '';
+            if (entry) web = { kind: 'folder', name: segs.length > 1 ? segs[segs.length - 2] : (name ?? 'Web object'), entry, files };
+          } catch { /* not a zip: falls through to the note */ }
+        }
+      }
+      if (web) made.push({ id: uid('blk'), type: 'code', ...box, ...common, name: name ?? 'Web object', props: { html: '', css: '', js: '', web } } as Block);
+      else {
+        ctx.note(slideName, `"${name ?? 'Web object'}": its page was not in the file, so a placeholder marks its position`);
+        made.push({ id: uid('blk'), type: 'shape', ...box, ...common, name: `${name ?? tag} (not converted)`, props: { kind: 'rectangle', fill: '#ffffff', noFill: true, borderColor: '#c2410c', borderWidth: 1, cornerRadius: 4 } } as Block);
+      }
     } else {
       // Web objects, sliders, dials, quiz widgets: keep a labelled
       // placeholder where the object was, so nothing silently disappears.

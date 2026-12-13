@@ -79,6 +79,7 @@ const project = {
         shape('b-equals', 'Equals', 900, 450, 319, 138, {}),
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
         shape('b-cloud', 'Thought', 1300, 600, 358, 150, {}),
+        { id: 'b-web', type: 'code', name: 'Mini site', x: 1300, y: 780, w: 320, h: 200, props: { html: '', css: '', js: '', web: { kind: 'folder', name: 'mini', entry: 'index.html', files: { 'index.html': 'data:text/html;base64,' + Buffer.from('<p>Hi from the folder</p><script src="app.js"></script>').toString('base64'), 'app.js': 'data:text/javascript;base64,' + Buffer.from('document.title = "mini";').toString('base64') } } } },
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
         shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
@@ -239,7 +240,8 @@ const story = await text('story/story.xml');
 const rels = await text('story/_rels/story.xml.rels');
 const bin = item ? /<media g="([^"]+)"[^>]*type="Unknown" displayName="Handout\.unknown"/.exec(story)?.[1] : null;
 check('a packed resource is an item with an asset', Boolean(item) && bin === item[1]);
-const binFile = names.find((f) => /^story\/media\/R\w+\.bin$/.test(f));
+// (a web object's zip is a .bin too, but the slide lists it, not story.xml)
+const binFile = names.find((f) => /^story\/media\/R\w+\.bin$/.test(f) && rels.includes(`Target="/${f}"`));
 check('its file is in the package and story.xml points at it', Boolean(binFile) && rels.includes(`Target="/${binFile}"`) && (await text('[Content_Types].xml')).includes('Extension="bin"'), binFile);
 check('a web link is an item with only a url', /<item guid="[^"]+" url="https:\/\/example\.com\/midline"[^>]*title="Midline">/.test(props));
 check('every GUID a trigger points at exists', [...xml.matchAll(/(?:setStateG|moveG|motionPathG|ShapeGuid)="([^"]+)"/g)].every((m) => xml.includes(` g="${m[1]}"`)));
@@ -328,6 +330,13 @@ const by = (name) => blocks.find((b) => b.name === name);
     const cl = by('Thought');
     const n0 = cl?.props.nodes?.[0];
     check('a cloud callout comes in as Storyline\'s cloud outline, with no tail', cl?.props.kind === 'cloud' && cl.props.nodes?.length > 20 && Math.abs(n0.x - 60.2) < 0.1 && Math.abs(n0.y - 1.6) < 0.1 && !cl.props.tail, JSON.stringify(cl?.props).slice(0, 300));
+  }
+  {
+    // A folder web object goes out as Storyline's <web> with the folder
+    // zipped inside, and comes back as the same web object.
+    const w = by('Mini site');
+    const back = w?.props.web;
+    eq('a folder web object comes back as a web object with its files', [w?.type, back?.kind, back?.entry, Object.keys(back?.files ?? {}).sort(), back?.files?.['app.js'] ? Buffer.from(back.files['app.js'].split(',')[1], 'base64').toString() : ''], ['code', 'folder', 'index.html', ['app.js', 'index.html'], 'document.title = "mini";']);
   }
   const tbl = by('Table me');
   eq('a Storyline table comes in as a table with its cells, header and fills', [tbl?.type, tbl?.props.headerRow, tbl?.props.banded, tbl?.props.cols, tbl?.props.rows?.map((r) => r.map((cc) => [cc.text, !!cc.bold, cc.fill, cc.color]))],
