@@ -1,3 +1,4 @@
+import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
@@ -5,9 +6,10 @@ import type {
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
+import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, themeCssColor, themeRef, variantHex } from '../shared/theme';
 import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
@@ -57,8 +59,12 @@ export interface StoryImportResult {
 const kids = (el: Element | null | undefined, tag?: string): Element[] =>
   el ? Array.from(el.children).filter((c) => !tag || c.localName === tag) : [];
 const kid = (el: Element | null | undefined, tag: string): Element | undefined => kids(el, tag)[0];
+// A missing or empty attribute gives the fallback (Number(null) is 0, which
+// used to hide every fallback but 0).
 const num = (el: Element | null | undefined, attr: string, fallback = 0): number => {
-  const v = Number(el?.getAttribute(attr));
+  const raw = el?.getAttribute(attr);
+  if (raw == null || raw.trim() === '') return fallback;
+  const v = Number(raw);
   return Number.isFinite(v) ? v : fallback;
 };
 function parseXml(text: string): Document {
@@ -101,7 +107,7 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
   if (text?.font) look.fontFamily = text.font;
   if (text?.letterSpacing) look.letterSpacing = text.letterSpacing;
   if (text) {
-    const named = (text.font ? weightFromName(text.font) : null) ?? 400;
+    const named = (text.font ? weightFromName(plainFamily(text.font, theme)) : null) ?? 400;
     look.fontWeight = /<strong>/.test(text.html) ? Math.max(700, named) : named;
   }
   const fl = Array.from(face?.getElementsByTagName('loc') ?? []).pop();
@@ -122,9 +128,13 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
 // A named text style from the slide master (<textStyle lev="H1">): what a
 // paragraph with StyleKey="H1" starts from before its spans override it.
 interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number }
-interface Theme { colors: Record<string, string>; major: string; minor: string; styles?: Record<string, TextStyleDef> }
+// refColors / refFonts: this master's theme is the project's theme, so its
+// scheme colors and +major / +minor fonts come in as theme references
+// (shared/theme.ts) instead of fixed values. A master with a theme of its
+// own has its colors and fonts written out.
+interface Theme { colors: Record<string, string>; major: string; minor: string; styles?: Record<string, TextStyleDef>; refColors?: boolean; refFonts?: boolean }
 const DEFAULT_THEME: Theme = {
-  colors: { dk1: '#000000', lt1: '#FFFFFF', dk2: '#1F497D', lt2: '#EEECE1', accent1: '#4F81BD', accent2: '#C0504D', accent3: '#9BBB59', accent4: '#8064A2', accent5: '#4BACC6', accent6: '#F79646', hlink: '#0000FF' },
+  colors: { ...STORYLINE_THEME_COLORS },
   major: 'Open Sans', minor: 'Open Sans'
 };
 
@@ -165,13 +175,28 @@ function mixHex(hex: string, to: number, t: number): string {
 }
 
 // <clr><srgbClr val/> | <schemeClr val/> then modifiers (tint, shade, alpha)
+// The Office aliases for the theme's own colors.
+const SCHEME_ALIAS: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
+// Storyline's picker variant (<grad val="8"/>, or ",08" on text): 6 to 10 are
+// the five tints and shades under a theme color, top to bottom. Anything
+// else is the color itself.
+const variantRow = (v: number) => (v >= 6 && v <= 10 ? v - 5 : 0);
+
 function colorOf(clr: Element | undefined, theme: Theme): string | null {
   if (!clr) return null;
   let hex: string | null = null;
   const rgb = kid(clr, 'srgbClr')?.getAttribute('val');
   if (rgb) hex = `#${rgb}`;
-  const scheme = kid(clr, 'schemeClr')?.getAttribute('val');
-  if (!hex && scheme) hex = theme.colors[scheme] ?? null;
+  const rawScheme = kid(clr, 'schemeClr')?.getAttribute('val');
+  const scheme = rawScheme ? SCHEME_ALIAS[rawScheme] ?? rawScheme : null;
+  const row = variantRow(num(kid(clr, 'grad'), 'val', 0));
+  if (!hex && scheme) {
+    // A plain theme color (with or without a picker variant) stays a
+    // reference, so the course follows the theme as it does in Storyline.
+    const mods = kids(clr).filter((k) => k.localName !== 'schemeClr' && k.localName !== 'grad');
+    if (theme.refColors && isThemeSlot(scheme) && !mods.length) return themeRef(scheme, row);
+    hex = theme.colors[scheme] ? variantHex(theme.colors[scheme], row) : null;
+  }
   if (!hex) return null;
   const tint = kid(clr, 'tint'); // percent * 1000 of the colour kept, rest white
   if (tint) hex = mixHex(hex, 255, 1 - num(tint, 'val', 100000) / 100000);
@@ -189,15 +214,33 @@ function colorOf(clr: Element | undefined, theme: Theme): string | null {
 }
 
 // Text colours are "#RRGGBB" or "accent1,00" (a theme colour and a variant).
+// A theme color comes back as a reference ("theme:accent1/2") when the
+// master's theme is the project's.
 function textColor(v: string | null, theme: Theme): string | null {
   if (!v) return null;
-  const name = v.split(',')[0].trim();
-  if (name.startsWith('#')) return name.slice(0, 7);
-  // Windows system colours and the Office aliases for the theme's own.
+  const [rawName, suffix] = v.split(',').map((x) => x.trim());
+  if (rawName.startsWith('#')) return rawName.slice(0, 7);
+  // Windows system colours.
   const SYSTEM: Record<string, string> = { windowtext: '#000000', window: '#FFFFFF', windowText: '#000000' };
-  const ALIAS: Record<string, string> = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
-  return SYSTEM[name] ?? theme.colors[ALIAS[name] ?? name] ?? null;
+  if (SYSTEM[rawName]) return SYSTEM[rawName];
+  const name = SCHEME_ALIAS[rawName] ?? rawName;
+  const row = variantRow(Number(suffix ?? 0) || 0);
+  if (theme.refColors && isThemeSlot(name)) return themeRef(name, row);
+  return theme.colors[name] ? variantHex(theme.colors[name], row) : null;
 }
+// A color as rich-text CSS: references as CSS variables with the hex as
+// fallback (shared/theme.ts).
+function cssColor(c: string, theme: Theme): string {
+  const ref = parseThemeRef(c);
+  return ref ? themeCssColor(ref, { accent: '', colors: theme.colors as ThemeColors }) : c;
+}
+// +major / +minor: the theme's heading and body fonts.
+function themeFamily(family: string, theme: Theme): string {
+  if (family === '+major' || family === '+mj-lt') return theme.refFonts ? THEME_HEADING_FONT : theme.major;
+  if (family === '+minor' || family.startsWith('+')) return theme.refFonts ? THEME_BODY_FONT : theme.minor;
+  return family;
+}
+const plainFamily = (family: string, theme: Theme) => realFont(family, { accent: '', fonts: { heading: theme.major, body: theme.minor } });
 
 interface Paint { fill: string | null; fillImageG: string | null; border: string | null; borderWidth: number }
 function paintOf(shape: Element, theme: Theme): Paint {
@@ -214,8 +257,11 @@ function paintOf(shape: Element, theme: Theme): Paint {
   const line = kid(bG, 'solidLine') ?? kid(bG, 'gradLine');
   if (line && !kid(bG, 'noLine')) {
     out.border = colorOf(kid(line, 'clr'), theme) ?? colorOf(kid(kids(kid(line, 'stops'), 'stop')[0], 'clr'), theme);
-    const w = num(kid(bG, 'lineStyle'), 'w', 0);
-    out.borderWidth = out.border ? Math.max(1, Math.round((w || 0.75) * PT_TO_PX)) : 0;
+    // Storyline's player draws the line w x scale slide pixels wide (a
+    // client course's w 5 and w 11 lines published at 5 and 11 px).
+    const ls = kid(bG, 'lineStyle');
+    const w = num(ls, 'w', 0) * num(ls, 'scale', 1);
+    out.borderWidth = out.border ? Math.max(1, Math.round(w || 1)) : 0;
   }
   return out;
 }
@@ -305,24 +351,23 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       // Character spacing, in points (Storyline's Font > Character Spacing).
       const spPt = st?.getAttribute('Spacing') != null ? num(st, 'Spacing', 0) : base.spacing ?? 0;
       const spacing = spPt ? Number((spPt * PT_TO_PX * fontScale).toFixed(2)) : 0;
-      if (family === '+major') family = theme.major;
-      else if (family === '+minor' || family.startsWith('+')) family = theme.minor;
+      family = themeFamily(family, theme);
       if (!firstSize && px) { firstSize = px; firstColor = color; firstFont = family || null; firstSpacing = spacing; }
       // A run with a colour but no size of its own (a button state's label
       // face) still sets the text's colour.
       else if (!firstSize && !firstColor && color) firstColor = color;
       if (px && px !== firstSize) css += `font-size: ${px}px;`;
-      if (color && color !== firstColor) css += `color: ${color};`;
+      if (color && color !== firstColor) css += `color: ${cssColor(color, theme)};`;
       if (firstSpacing !== null && spacing !== firstSpacing) css += `letter-spacing: ${spacing}px;`;
       if (family && family !== firstFont) {
         css += `font-family: ${fontStack(family)};`;
         // Keep a weight family's weight for the stand-in ("Gotham Black").
         // Always written: the box's own weight comes from its first font.
-        const named = weightFromName(family) ?? 400;
+        const named = weightFromName(plainFamily(family, theme)) ?? 400;
         const boldSpan = st?.getAttribute('FontIsBold') === 'True' || (st?.getAttribute('FontIsBold') == null && base.bold);
         css += `font-weight: ${boldSpan ? Math.max(700, named) : named};`;
       }
-      if (family) { fonts.add(family); const sub = substituteFont(family); if (sub) fonts.add(sub); }
+      if (family) { const real = plainFamily(family, theme); fonts.add(real); const sub = substituteFont(real); if (sub) fonts.add(sub); }
       // Each paragraph's last run ends in a line-feed; it is the paragraph
       // break, not an extra line.
       const isLast = span === spans[spans.length - 1];
@@ -370,7 +415,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
   });
   if (listOpen) parts.push(`</${listOpen}>`);
   if (!any) return null;
-  lineHeight = Number((lineMult * singleLineHeight(firstFont)).toFixed(2));
+  lineHeight = Number((lineMult * singleLineHeight(firstFont ? plainFamily(firstFont, theme) : firstFont)).toFixed(2));
   if (atLeastPt && firstSize) {
     const lh = (atLeastPt * PT_TO_PX * fontScale) / firstSize;
     // "At least" only matters once it beats the font's own spacing; an
@@ -417,6 +462,7 @@ interface PickQuestion {
 
 interface Ctx {
   picks: Map<string, PickQuestion>;    // interaction g -> question
+  inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
   fileSlots: Map<string, string>;      // Jump to file name -> resource id waiting for the file
   zip: JSZip;
   warnings: string[];
@@ -429,6 +475,9 @@ interface Ctx {
   varByG: Map<string, Variable>;
   // Built-in variables (Project.Progress ...) by g, for conditions.
   builtInByG?: Map<string, string>;
+  // Every variable the file lists (g to name), built-ins included, to tell
+  // a built-in apart from a reference to a deleted variable.
+  varNameByG?: Map<string, string>;
   // Scene g to Midline scene id (filled before triggers are read).
   sceneByG?: Map<string, string>;
   captions: string | null;             // caption text of the last sound read (WebVTT)
@@ -556,8 +605,59 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // - callouts: <v x y> is the tail tip as a fraction of the size, measured
 //   from the centre. A tip inside the body hides the tail entirely, so the
 //   shape draws as its plain body.
-function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string } | null {
+function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
+  // Shapes Midline has no preset for, drawn from the settings Storyline keeps
+  // in <prstGeom>. Multiply, equal, half frame and the hexagon were matched
+  // against the outlines in Storyline's published output.
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  if (tag === 'multiply' && size && size.w > 0 && size.h > 0) {
+    // A square X at 45 degrees, centered and sized from the shorter side
+    // (published: arm 0.7 x cy of that side thick, reaching 0.35 of it
+    // from the center along each diagonal).
+    const ss = Math.min(size.w, size.h), t = 0.7 * num(geom, 'cy', 0.3) * ss, L = 0.35 * ss;
+    const a = L / Math.SQRT2, b = t / (2 * Math.SQRT2), e = t / Math.SQRT2;
+    const u: Array<[number, number]> = [[a - b, -a - b], [0, -e], [-(a - b), -a - b], [-a - b, -(a - b)], [-e, 0], [-a - b, a - b], [-(a - b), a + b], [0, e], [a - b, a + b], [a + b, a - b], [e, 0], [a + b, -(a - b)]];
+    return { nodes: u.map(([x, y]) => ({ x: r(((size.w / 2 + x) / size.w) * 100), y: r(((size.h / 2 + y) / size.h) * 100) })) };
+  }
+  if (tag === 'equal') {
+    // Two bars, centered: each is half of equalH tall and spaceH apart (both
+    // fractions of the height), spanning 14.5% to 85.5% of the width.
+    const bar = num(geom, 'equalH', 0.5) / 2, gap = num(geom, 'spaceH', 0.125);
+    const top = Math.max(0, (1 - 2 * bar - gap) / 2);
+    const rect = (y0: number, y1: number) => [{ x: 14.5, y: r(y0 * 100) }, { x: 85.5, y: r(y0 * 100) }, { x: 85.5, y: r(y1 * 100) }, { x: 14.5, y: r(y1 * 100) }];
+    return { nodes: rect(top, top + bar), rings: [rect(top + bar + gap, Math.min(1, top + 2 * bar + gap))] };
+  }
+  if (tag === 'halfFrame' && size && size.w > 0 && size.h > 0) {
+    // An L, as PowerPoint draws it: the top leg is cy and the left leg cx
+    // times the shorter side thick, and both open ends are cut along the
+    // box's diagonal.
+    const ss = Math.min(size.w, size.h);
+    const x1 = Math.min(size.w, num(geom, 'cx', 0.33) * ss), y1 = Math.min(size.h, num(geom, 'cy', 0.33) * ss);
+    const x2 = size.w - (y1 * size.w) / size.h, y2 = size.h - (x1 * size.h) / size.w;
+    const px = (x: number) => r((x / size.w) * 100), py = (y: number) => r((y / size.h) * 100);
+    return { nodes: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: px(x2), y: py(y1) }, { x: px(x1), y: py(y1) }, { x: px(x1), y: py(y2) }, { x: 0, y: 100 }] };
+  }
+  if (tag === 'polygon') {
+    const n = Math.round(num(geom, 'sides', 6));
+    if (n === 6 && size && size.w > 0 && size.h > 0) {
+      // A hexagon with flat top and bottom; its slanted sides start offset
+      // times the height in from each end (offset 0.25 on 232 x 167
+      // published 41.75).
+      const o = Math.min(50, ((num(geom, 'offset', 0.25) * size.h) / size.w) * 100);
+      return { nodes: [{ x: 0, y: 50 }, { x: r(o), y: 0 }, { x: r(100 - o), y: 0 }, { x: 100, y: 50 }, { x: r(100 - o), y: 100 }, { x: r(o), y: 100 }] };
+    }
+    const kind = ({ 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon', 10: 'decagon', 12: 'dodecagon' } as Record<number, ShapeKind>)[n];
+    if (kind) return { kind };
+    if (n >= 3 && n <= 40) return { nodes: Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return { x: r(50 + 50 * Math.cos(a)), y: r(50 + 50 * Math.sin(a)) }; }) };
+  }
+  if (tag === 'cloudCallout') return { kind: 'cloud', note: 'a cloud callout came in as a cloud without its tail' };
+  if (tag === 'pentagonArrow' && size && size.w > 0 && size.h > 0) {
+    // Storyline's Pentagon arrow: the point is cx times the height deep
+    // (cx 0.25 on a 246 x 121 shape published a 30.25 deep point).
+    const tip = Math.min(100, ((num(geom, 'cx', 0.5) * size.h) / size.w) * 100);
+    return { nodes: [{ x: 0, y: 0 }, { x: 100 - tip, y: 0 }, { x: 100, y: 50 }, { x: 100 - tip, y: 100 }, { x: 0, y: 100 }] };
+  }
   if ((tag === 'roundSameSideCorner' || tag === 'roundSameCorner') && size && size.w > 0 && size.h > 0) {
     // Two corner radii as fractions of the short side: r for the top pair,
     // l for the bottom pair (r="0.5" l="0" is an arch).
@@ -573,11 +673,41 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     } catch { /* fall through to the rounded rectangle */ }
   }
   if (tag === 'mergedShape' && geom) {
-    const pts = kids(kid(geom, 'pathPoints'), 'pt').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) }));
-    const raw = kid(geom, 'pathTypes')?.textContent?.trim() ?? '';
+    return gdiOutline(kids(kid(geom, 'pathPoints'), 'pt').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(geom, 'pathTypes')?.textContent?.trim() ?? '');
+  }
+  if (tag === 'star' && geom) {
+    return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
+  }
+  const callout = ({ origOvalCallout: ['ellipse', 'calloutEllipse'], origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
+  if (callout) {
+    const v = geom ? kid(geom, 'v') : null;
+    // The tip, as a fraction of the body's width and height from its top
+    // left corner (checked against a published course). A tip inside the
+    // body means no tail.
+    const vx = num(v, 'x', 0.2), vy = num(v, 'y', 1.3);
+    if (vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1) return { kind: callout[0] };
+    // Midline's callout body fills y 0..70 of the block, so the block is
+    // made taller (calloutBody) and the tip scaled to match.
+    return { kind: callout[1], tail: { x: Number((vx * 100).toFixed(2)), y: Number((vy * 70).toFixed(2)) }, calloutBody: true };
+  }
+  return null;
+}
+
+// An outline as GDI+ points and one type byte per point (base64): Storyline's
+// merged shapes and the pieces of a picture imported as vectors
+// (importedVector) both keep their outline this way.
+type ShapeGeo = { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean };
+function gdiOutline(pts: { x: number; y: number }[], raw: string): ShapeGeo | null {
+  {
     let types: number[] = [];
     try { types = Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { types = []; }
     if (pts.length < 2 || types.length !== pts.length) return null;
+    // One open figure of straight segments (no point closes it): an open
+    // line, as Midline saves one.
+    if (types[0] === 0 && types.slice(1).every((t) => t === 1)) {
+      const b = boundsOf(pts.map((q) => ({ x: q.x, y: q.y })));
+      return { kind: 'rectangle', nodes: normalizeNodes(pts.map((q) => ({ x: q.x, y: q.y })), b), open: true };
+    }
     let d = '';
     for (let i = 0; i < pts.length; i++) {
       const t = types[i] & 0x07;
@@ -594,7 +724,9 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     // (holes, separate parts) beside it, all scaled by the bounds of every
     // point so they sit where they did.
     const area = (n: PathNode[]) => { const b = boundsOf(n); return (b.maxX - b.minX) * (b.maxY - b.minY); };
-    const closed = subs.filter((x) => x.nodes.length >= 3);
+    // Two nodes can still close a shape when the sides are curves (a lens
+    // of two Beziers, seen in a client course's imported art).
+    const closed = subs.filter((x) => x.nodes.length >= 3 || x.nodes.length === 2);
     if (!closed.length) return null;
     const main = closed.reduce((a, b) => (area(b.nodes) > area(a.nodes) ? b : a));
     const bounds = boundsOf(closed.flatMap((x) => x.nodes));
@@ -602,22 +734,22 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     const rings = closed.filter((x) => x !== main).map((x) => normalizeNodes(x.nodes, bounds));
     return { kind: 'rectangle', nodes, ...(rings.length ? { rings } : {}) };
   }
-  if (tag === 'star' && geom) {
-    return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
-  }
-  const callout = ({ roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
-  if (callout) {
-    const v = geom ? kid(geom, 'v') : null;
-    // The tip, as a fraction of the body's width and height from its top
-    // left corner (checked against a published course). A tip inside the
-    // body means no tail.
-    const vx = num(v, 'x', 0.2), vy = num(v, 'y', 1.3);
-    if (vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1) return { kind: callout[0] };
-    // Midline's callout body fills y 0..70 of the block, so the block is
-    // made taller (calloutBody) and the tip scaled to match.
-    return { kind: callout[1], tail: { x: Number((vx * 100).toFixed(2)), y: Number((vy * 70).toFixed(2)) }, calloutBody: true };
-  }
-  return null;
+}
+
+// A freeform drawn in Storyline: <pts> holds its outline as points from 0
+// to 1 across its box, straight segments only (all 2,098 freeforms in
+// Nathan's files). A closed outline (last point back on the first) becomes a
+// custom shape; an open one (49 in his files, none filled) becomes an open
+// line through the same points.
+function freeformNodes(tag: string, shape: Element): { nodes: PathNode[]; open: boolean } | null {
+  if (tag !== 'freeForm') return null;
+  const pts = kids(kid(shape, 'pts'), 'pt').map((pt) => ({ x: Number(pt.getAttribute('x')), y: Number(pt.getAttribute('y')) }));
+  if (pts.length < 2 || pts.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
+  const first = pts[0], last = pts[pts.length - 1];
+  const closed = Math.abs(first.x - last.x) <= 1e-6 && Math.abs(first.y - last.y) <= 1e-6;
+  if (closed && pts.length < 4) return null;
+  const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ x: Math.round(p.x * 100000) / 1000, y: Math.round(p.y * 100000) / 1000 }));
+  return { nodes, open: !closed };
 }
 
 const SHAPE_TAGS: Record<string, string> = {
@@ -625,6 +757,8 @@ const SHAPE_TAGS: Record<string, string> = {
   pentagon: 'pentagon', hexagon: 'hexagon', octagon: 'octagon', star5: 'star5', rightArrow: 'rightArrow', leftArrow: 'leftArrow',
   upArrow: 'upArrow', downArrow: 'downArrow', chevron: 'chevron', parallelogram: 'parallelogram', trapezoid: 'trapezoid',
   heart: 'heart', cloud: 'cloud', plus: 'plus',
+  // Storyline's own element names for shapes Midline has (seen in client courses).
+  smileyFace: 'smiley', rightTriangle: 'rtTriangle', moon: 'moon', cloudCallout: 'cloud', stripedRightArrow: 'stripedRightArrow', notchedRightArrow: 'notchedRightArrow',
   // Corner variants with no exact match land as their nearest shape.
   snipSingleCorner: 'rect', snipSameSideCorner: 'rect', snipDiagonalCorner: 'rect',
   roundSingleCorner: 'roundRect', roundSameSideCorner: 'roundRect', roundDiagonalCorner: 'roundRect',
@@ -1063,7 +1197,8 @@ async function importShapes(
     // Storyline shows typeName in its timeline and keeps an internal name
     // beside it; the one the author sees is the one to keep.
     const name = shape.getAttribute('typeName')?.trim() || shape.getAttribute('name') || undefined;
-    for (const t of kids(kid(shape, 'trigLst'), 'trig')) shapeTriggers.push({ owner: g, el: t });
+    // A text entry's built-in trigger (textEntryTrig) names the variable it writes.
+    for (const t of [...kids(kid(shape, 'trigLst'), 'trig'), ...kids(kid(shape, 'trigLst'), 'textEntryTrig')]) shapeTriggers.push({ owner: g, el: t });
 
     // A group is only a wrapper: its children are separate shapes in the same
     // list, already in slide coordinates.
@@ -1203,7 +1338,8 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
-    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom')) {
+    // A slider or dial also carries a prstGeom; it is not a drawn shape.
+    } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = paintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
@@ -1211,9 +1347,14 @@ async function importShapes(
       const host = textHostOf(shape);
       const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
       const isBox = tag === 'textBox';
-      const geo = specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const free = freeformNodes(tag, shape);
+      // A picture imported as vectors arrives as pieces, each an outline in
+      // <points> and <types> scaled to its own box.
+      const vec = tag === 'importedVector' ? gdiOutline(kids(kid(shape, 'points'), 'point').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(shape, 'types')?.textContent?.trim() ?? '') : null;
+      const geo = free ? { nodes: free.nodes } : vec ?? specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
-      const visible = (paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
+      const open = !!free?.open || !!geo?.open;
+      const visible = (!open && paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
       if (!isBox && !SHAPE_TAGS[tag] && !geo) ctx.note(slideName, `shape type "${tag}" imported as a rectangle`);
       if (geo?.note) ctx.note(slideName, geo.note);
       if (paint.fillImageG) {
@@ -1227,7 +1368,8 @@ async function importShapes(
           id: uid('blk'), type: 'shape', ...box, ...(geo?.calloutBody ? { h: Math.round(box.h / 0.7) } : {}), ...common,
           props: {
             kind, fill: paint.fill && paint.fill !== 'transparent' ? paint.fill : '#ffffff',
-            ...(paint.fill === 'transparent' || !paint.fill ? { noFill: true } : {}),
+            ...(paint.fill === 'transparent' || !paint.fill || open ? { noFill: true } : {}),
+            ...(open ? { openPath: true } : {}),
             borderColor: paint.border ?? 'transparent', borderWidth: paint.borderWidth, cornerRadius: radius,
             ...(geo?.nodes ? { nodes: geo.nodes } : {}), ...(geo?.rings ? { rings: geo.rings } : {}), ...(geo?.tail ? { tail: geo.tail } : {})
           }
@@ -1254,7 +1396,7 @@ async function importShapes(
           }
         } as Block);
       }
-    } else if (tag === 'clkAreaRect' || tag === 'clkAreaOval' || tag === 'clkAreaFreeform') {
+    } else if (tag.startsWith('clkArea')) {
       // A Storyline hotspot: an invisible click area.
       made.push({ id: uid('blk'), type: 'hotspot', ...box, ...common, props: { showHint: false, tooltip: name ?? '' } } as Block);
     } else if (tag === 'linePath' || tag === 'arcPath' || tag === 'shapePath' || tag === 'turnPath' || tag === 'customPath') {
@@ -1326,7 +1468,10 @@ async function importShapes(
     } else if (tag === 'textEntry') {
       // A standalone text entry field: it writes what the learner types into
       // the variable named by createVarG.
-      const v = ctx.varByG.get(shape.getAttribute('createVarG') ?? '');
+      // The variable its built-in trigger (textEntryTrig) sets is the one it
+      // writes; createVarG is the variable Storyline first made for it.
+      const own = kid(kid(kids(kid(shape, 'trigLst'), 'textEntryTrig')[0] ?? null, 'data'), 'other')?.getAttribute('varG') ?? '';
+      const v = ctx.varByG.get(own) ?? ctx.varByG.get(shape.getAttribute('createVarG') ?? '');
       // The field's own words ("Type your idea here") are its starting
       // prompt; Midline shows them as the placeholder.
       const text = parseText(kid(shape, 'text')?.textContent, theme, ctx.fonts);
@@ -1345,7 +1490,8 @@ async function importShapes(
           inset: insetOf(kid(shape, 'textMargin'))
         }
       } as Block);
-      if (!v && shape.getAttribute('createVarG')) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
+      ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
+      if (!v && (own || shape.getAttribute('createVarG'))) ctx.note(slideName, `"${name}": the variable it fills was not found, so it keeps its own`);
     } else if (tag === 'slider' || tag === 'dial') {
       // Sliders and dials come in as Midline's slider block (a dial is its
       // knob form), bound to the variable they write. Field names are from
@@ -1365,6 +1511,7 @@ async function importShapes(
           ...(v && v.type === 'number' ? { variableId: v.id } : {})
         }
       } as Block);
+      ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
       ctx.note(slideName, `"${name ?? tag}" came in as Midline's ${tag === 'dial' ? 'dial' : 'slider'}; its custom artwork was not kept`);
     } else if (tag === 'marker') {
@@ -1423,7 +1570,18 @@ async function importShapes(
 }
 
 // ---------- triggers ----------
-const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte' };
+// The layer a trigger belongs to: its own layer, or the layer holding the
+// object it sits on.
+function ownLayerId(owner: { kind: 'slide' | 'layer' | 'shape'; g: string }, ownerBlocks: string[], ctx: Ctx): string | undefined {
+  if (owner.kind === 'layer') return ctx.layerByG.get(owner.g);
+  if (owner.kind !== 'shape' || !ctx.currentSlide || !ownerBlocks.length) return undefined;
+  const inside = (blocks: Block[]): boolean => blocks.some((b) => ownerBlocks.includes(b.id) || (b.type === 'group' && inside((b.props as { blocks?: Block[] }).blocks ?? [])));
+  return ctx.currentSlide.layers.find((l, i) => i > 0 && inside(l.blocks))?.id;
+}
+
+// Storyline writes "not equal to" as noteq and "between" as btw (counted in
+// Nathan's files: noteq 10,902, btw 3).
+const OPS: Record<string, ConditionOperator> = { eq: 'eq', ne: 'ne', neq: 'ne', noteq: 'ne', lt: 'lt', gt: 'gt', lte: 'lte', gte: 'gte', le: 'lte', ge: 'gte', btw: 'between' };
 
 function varValue(v: Variable, other: Element | undefined, strAttr: string, numAttr: string): VariableValue {
   if (v.type === 'boolean') return (other?.getAttribute('boolVal') ?? '').toLowerCase() === 'true';
@@ -1460,6 +1618,7 @@ function convertTrigger(
   const shapeEl = kid(data, 'shape');
   const enabled = data.getAttribute('enabled') !== 'false';
   const ownerBlocks = owner.kind === 'shape' ? ctx.blocksByG.get(owner.g) ?? [] : [];
+  const field = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'textEntry');
   const unsupported = (why: string): Action[] => {
     ctx.note(slideName, `trigger kept as JavaScript: ${why}`);
     return [{ type: 'executeJs', code: `// Imported from Storyline, not converted: ${describe(data)}\n// ${why}` }];
@@ -1487,16 +1646,37 @@ function convertTrigger(
     case 'showSubSlide': case 'hideSubSlide': {
       const lay = kid(data, 'sldLayer');
       const lg = lay?.getAttribute('showG') ?? lay?.getAttribute('hideG') ?? (owner.kind === 'layer' ? owner.g : null);
-      const id = lg ? ctx.layerByG.get(lg) : undefined;
+      // actSubType="me" is "this layer": the layer the trigger sits in. Its
+      // hideG can name the slide master's copy of a feedback layer, which is
+      // not imported (seen on a client course's quiz slides).
+      const own = data.getAttribute('actSubType') === 'me' ? ownLayerId(owner, ownerBlocks, ctx) : undefined;
+      const id = (lg ? ctx.layerByG.get(lg) : undefined) ?? own;
       actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported('the layer was not found');
       break;
     }
     case 'adjustVar': {
       const v = ctx.varByG.get(other?.getAttribute('varG') ?? '');
       const op = other?.getAttribute('op') ?? 'ass';
-      if (!v) actions = unsupported('it changes a built-in Storyline variable');
+      if (!v) { const nm = ctx.varNameByG?.get(other?.getAttribute('varG') ?? ''); actions = unsupported(nm ? `it changes Storyline's built-in ${nm}` : 'it changes a variable that is no longer in the file (deleted in Storyline)'); }
+      // "Set X to the value of variable Y": useVar with Y in var1G.
+      else if (op === 'ass' && other?.getAttribute('useVar') === 'true') {
+        const from = ctx.varByG.get(other.getAttribute('var1G') ?? '');
+        actions = from ? [{ type: 'mathVariable', variableId: v.id, op: 'copy', fromVariableId: from.id }] : unsupported(`it sets ${v.name} from a variable that was not found`);
+      }
+      // The field's built-in trigger (textEntryTrig, type internalEdit):
+      // "set this variable to what was typed". It names the variable the
+      // field writes, so the field is bound to it and no trigger is made.
+      else if (field && data.parentElement?.localName === 'textEntryTrig') { (field.props as { variableId?: string }).variableId = v.id; actions = []; }
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
-      else if (v.type === 'number' && (op === 'add' || op === 'sub')) actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'sub' ? -1 : 1) }];
+      // Storyline writes Subtract as "minus" (seen in a client course); "sub" kept too.
+      // Add, subtract, multiply or divide by another variable: useVar with
+      // the other variable in var1G (seen in client game courses).
+      else if (v.type === 'number' && ['add', 'sub', 'minus', 'mult', 'div'].includes(op) && other?.getAttribute('useVar') === 'true') {
+        const from = ctx.varByG.get(other.getAttribute('var1G') ?? '');
+        const mop = op === 'add' ? 'add' : op === 'mult' ? 'multiply' : op === 'div' ? 'divide' : 'subtract';
+        actions = from ? [{ type: 'mathVariable', variableId: v.id, op: mop, fromVariableId: from.id }] : unsupported(`it changes ${v.name} by a variable that was not found`);
+      }
+      else if (v.type === 'number' && (op === 'add' || op === 'sub' || op === 'minus') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'adjustVariable', variableId: v.id, delta: num(other, 'dblVal') * (op === 'add' ? 1 : -1) }];
       else if (v.type === 'number' && (op === 'mult' || op === 'div') && other?.getAttribute('useVar') !== 'true') actions = [{ type: 'mathVariable', variableId: v.id, op: op === 'mult' ? 'multiply' : 'divide', value: num(other, 'dblVal') }];
       else if (v.type === 'boolean' && (op === 'not' || op === 'tog')) actions = [{ type: 'mathVariable', variableId: v.id, op: 'toggle' }];
       else actions = unsupported(`variable operation "${op}" on ${v.name}`);
@@ -1525,6 +1705,9 @@ function convertTrigger(
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
+      // "Submit interaction" naming no question, or one deleted from the
+      // file, does nothing in Storyline either.
+      if (!q && (!submitG || submitG === ZERO_G || !data.ownerDocument?.querySelector(`[g="${submitG}"]`))) { ctx.note(slideName, 'a "submit interaction" action that names no question (or a deleted one) was left out: it does nothing in Storyline either'); return []; }
       if (!q) { actions = unsupported('it submits a question type that is not converted yet'); break; }
       // Marked below: the one trigger becomes a "right answer" and a "wrong answer" trigger.
       actions = [{ type: 'executeJs', code: '// submit' }];
@@ -1559,7 +1742,21 @@ function convertTrigger(
       break;
     }
     case 'CompleteCourse': actions = [{ type: 'completeCourse' }]; break;
-    case 'ExitCourse': case 'closeWindow': actions = [{ type: 'exitCourse' }]; break;
+    case 'ExitCourse': case 'closeWindow': case 'CloseWindow': case 'exitProject': actions = [{ type: 'exitCourse' }]; break;
+    // "Send email to": an address, or a whole mailto: link with a subject and
+    // body (both seen in client courses).
+    case 'sendEmail': {
+      const raw = other?.getAttribute('email')?.trim() ?? '';
+      if (!raw) { actions = unsupported('an email action with no address'); break; }
+      const [addr, query = ''] = raw.replace(/^mailto:/i, '').split('?');
+      const q = new URLSearchParams(query);
+      const dec = (x: string | null) => { if (!x) return undefined; try { return decodeURIComponent(x); } catch { return x; } };
+      actions = [{ type: 'sendEmail', to: dec(addr) ?? addr, ...(q.get('subject') ? { subject: q.get('subject')! } : {}), ...(q.get('body') ? { body: q.get('body')! } : {}) }];
+      break;
+    }
+    case 'PrintQuizResultsSL': actions = [{ type: 'printResults' }]; break;
+    // A Storyline placeholder that does nothing.
+    case 'noAction': return [];
     case 'Emphasize': {
       const ids = targets(kid(data, 'emphasisAnimationData')?.getAttribute('ShapeGuid'));
       actions = ids.length ? ids.slice(0, 1).map((blockId) => ({ type: 'pulseBlock', blockId, emphasis: 'pulse' } as Action)) : [];
@@ -1587,8 +1784,33 @@ function convertTrigger(
       actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }
-    case 'pauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;
-    case 'resumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
+    // Storyline writes these capitalized (PauseTimeline, ResumeTimeline,
+    // SeekTimeline in 5,000+ files on this machine); the lower-case forms are
+    // kept too. Midline's actions work on the slide's timeline.
+    case 'pauseTimeline': case 'PauseTimeline': actions = [{ type: 'pauseTimeline' }]; break;
+    case 'SeekTimeline': case 'seekTimeline': {
+      // A seek to a cue point stores the cue's time too.
+      const seek = kid(data, 'SeekTimeline');
+      actions = [{ type: 'seekTimeline', seconds: Math.max(0, Math.round(num(seek, 'timeSeconds', 0) * 1000) / 1000) }];
+      if (seek?.getAttribute('useRelativeTime') === 'true') ctx.note(slideName, 'a "jump to time" by a relative amount came in as a jump to its stored time');
+      break;
+    }
+    case 'playMedia': case 'pauseMedia': case 'stopMedia': {
+      // <audio playG> / <video pauseG> / <audio stopG> name the object;
+      // actSubType says which element. A Stop media with nothing named
+      // (5,458 in Nathan's files) stops every audio and video on the slide.
+      const verb = action === 'playMedia' ? 'play' : action === 'pauseMedia' ? 'pause' : 'stop';
+      const el = kid(data, sub === 'video' ? 'video' : 'audio');
+      const ids = targets(el?.getAttribute(`${verb}G`));
+      const type = verb === 'play' ? 'playAudio' : verb === 'pause' ? 'pauseAudio' : 'stopMedia';
+      if (ids.length) actions = ids.map((blockId) => ({ type, blockId }) as Action);
+      else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
+        actions = slideBlocksDeep(ctx.currentSlide).filter((b) => b.type === 'audio' || b.type === 'video').map((b) => ({ type: 'stopMedia', blockId: b.id }) as Action);
+        if (!actions.length) return [];
+      } else actions = unsupported('the audio or video it plays was not found');
+      break;
+    }
+    case 'resumeTimeline': case 'ResumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
     default: actions = unsupported(`action "${action}" has no equivalent`);
   }
   if (!actions.length) return [];
@@ -1601,13 +1823,21 @@ function convertTrigger(
     const st = kid(c, 'shapeState');
     const stIds = targets(st?.getAttribute('shapeG'));
     const v = ctx.varByG.get(c.getAttribute('varG') ?? '');
-    const operator = OPS[c.getAttribute('op') ?? 'eq'] ?? 'eq';
+    const rawOp = c.getAttribute('op') ?? 'eq';
+    const operator = OPS[rawOp] ?? 'eq';
+    if (!OPS[rawOp] && !kid(c, 'shapeState')) ctx.note(slideName, `a condition with the comparison "${rawOp}" was read as "equal to"`);
+    // dataType="var": compared with another variable (varG2), not a value.
+    const otherVar = c.getAttribute('dataType') === 'var' ? ctx.varByG.get(c.getAttribute('varG2') ?? '') : undefined;
     if (stIds.length) {
       conditions.push({ variableId: '', blockId: stIds[0], blockState: stateOf(st?.getAttribute('name')) ?? 'normal', operator: /^(ne|noteq)$/.test(st?.getAttribute('op') ?? '') ? 'ne' : 'eq' });
     } else if (v) {
       const value: VariableValue = v.type === 'boolean' ? (c.getAttribute('boolVal') ?? '').toLowerCase() === 'true' || num(c, 'floatVal1') === 1
         : v.type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
-      conditions.push({ variableId: v.id, operator, value });
+      if (otherVar) conditions.push({ variableId: v.id, operator, compareVariableId: otherVar.id });
+      else {
+        if (c.getAttribute('dataType') === 'var') ctx.note(slideName, `a condition comparing ${v.name} with a Storyline built-in variable was read as a comparison with a value`);
+        conditions.push({ variableId: v.id, operator, value, ...(operator === 'between' ? { value2: num(c, 'floatVal2') } : {}) });
+      }
     } else if (ctx.scoreVars.get(c.getAttribute('varG') ?? '') === 'score') {
       // "Score at least the pass mark", or a score against a number.
       const againstPass = ctx.scoreVars.get(c.getAttribute('varG2') ?? '') === 'pass';
@@ -1620,7 +1850,8 @@ function convertTrigger(
         : type === 'number' ? num(c, 'floatVal1') : c.getAttribute('strVal1') ?? '';
       conditions.push({ variableId: '', builtIn: name, operator, value });
     } else {
-      ctx.note(slideName, 'a trigger condition on a built-in Storyline variable was dropped');
+      const nm = ctx.varNameByG?.get(c.getAttribute('varG') ?? '');
+      ctx.note(slideName, nm ? `a trigger condition on Storyline's built-in ${nm} was dropped` : 'a trigger condition on a variable that is no longer in the file (deleted in Storyline) was dropped');
     }
   }
 
@@ -1648,6 +1879,15 @@ function convertTrigger(
     }
     case 'OnMouseOver': case 'OnHover': case 'OnMouseHover': return perSource('onHover', ownerBlocks);
     case 'OnDoubleClick': return perSource('onDoubleClick', ownerBlocks);
+    case 'OnRightClick': return perSource('onRightClick', ownerBlocks);
+    case 'OnLostFocus': case 'OnLoseFocus': return perSource('onLoseFocus', ownerBlocks);
+    // "When the user clicks outside" an object: the trigger sits on the slide
+    // or layer and names the object in clickLst.
+    case 'OnClicksOutSide': {
+      const ids = kids(kid(data, 'clickLst'), 'g').flatMap((c) => targets(c.textContent));
+      return ids.length ? perSource('onClickOutside', ids) : [];
+    }
+    case 'OnMediaComplete': return perSource('onMediaEnd', ownerBlocks);
     case 'OnDrop': case 'OnDragOver': {
       // The owner is the dragged object; shape > dropLst names the targets.
       const ev = event === 'OnDrop' ? 'onDropOn' : 'onDragOver';
@@ -1685,14 +1925,30 @@ function convertTrigger(
       ctx.note(slideName, 'a "when state changes" trigger on a custom state was dropped');
       return [];
     }
+    case 'OnSliderMoves': case 'OnDialTurns': {
+      // "When the slider moves": the slider writes its variable as it moves,
+      // so this is a "variable changes" trigger on that variable.
+      const slider = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'slider');
+      const vid = (slider?.props as { variableId?: string } | undefined)?.variableId;
+      if (!vid) { ctx.note(slideName, 'a "when the slider moves" trigger was switched off: its slider\'s variable was not found'); return [one({ event: 'onSlideLoad', enabled: false })]; }
+      return [one({ event: 'onVariableChange', watchVariableId: vid })];
+    }
     case 'OnVarChange': case 'OnVariableChange': case 'OnVariableValueChange': {
-      const v = ctx.varByG.get(other?.getAttribute('varChangeG') ?? other?.getAttribute('varG') ?? '');
-      return [one({ event: 'onVariableChange', ...(v ? { watchVariableId: v.id } : {}) })];
+      const g = other?.getAttribute('varChangeG') ?? other?.getAttribute('varG') ?? '';
+      const v = ctx.varByG.get(g);
+      if (v) return [one({ event: 'onVariableChange', watchVariableId: v.id })];
+      // Without its variable the trigger would watch every variable (a
+      // blank watch means "any"), so it comes in switched off.
+      const nm = ctx.varNameByG?.get(g);
+      ctx.note(slideName, nm ? `a "when ${nm} changes" trigger was switched off: Midline does not track that built-in variable` : 'a "when a variable changes" trigger was switched off: its variable is no longer in the file (deleted in Storyline)');
+      return [one({ event: 'onVariableChange', enabled: false })];
     }
     case 'OnKeyPress': {
-      const key = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
-      const named = ({ Right: 'ArrowRight', Left: 'ArrowLeft', Up: 'ArrowUp', Down: 'ArrowDown', Space: ' ' } as Record<string, string>)[key];
-      return key && key !== 'None' ? [one({ event: 'onKeyPress', key: named ?? (key.length === 1 ? key.toLowerCase() : key) })] : [];
+      const raw = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
+      if (!raw || raw === 'None') return [];
+      const { key, combo } = fromStoryKey(raw);
+      if (combo) ctx.note(slideName, `a key-press trigger on "${raw}" uses Shift, Ctrl or Alt, which Midline triggers cannot hold yet; it is kept for Save as Storyline but does not fire in Midline's player`);
+      return [one({ event: 'onKeyPress', key })];
     }
     case 'OnNextButtonClick': case 'OnPrevButtonClick':
       // The player's own Next and Back already do this.
@@ -1804,7 +2060,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -1824,6 +2080,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   // Variables: only the author's own. Built-ins (Player., Project. ...) stay behind.
   const variables: Variable[] = [];
   for (const v of kids(kid(story, 'varLst'), 'var')) {
+    (ctx.varNameByG ??= new Map()).set(v.getAttribute('g') ?? '', v.getAttribute('name') ?? '');
     if (v.getAttribute('type') === 'builtIn') {
       const name = v.getAttribute('name') ?? '';
       if (builtInDef(name)) (ctx.builtInByG ??= new Map()).set(v.getAttribute('g') ?? '', name);
@@ -1908,13 +2165,15 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   // and a background that slides inherit.
   interface Master { el: Element; theme: Theme }
   const layouts = new Map<string, { el: Element; master: Master | null }>();
-  let theme = DEFAULT_THEME;
+  // A copy: refColors / refFonts are set on it below.
+  const DEFAULT_COPY: Theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors } };
+  let theme = DEFAULT_COPY;
   for (const path of Object.keys(zip.files).filter((p) => /^story\/slideMasters\/[^/]+\.xml$/.test(p)).sort()) {
     const t = await readText(zip, path);
     if (!t) continue;
     const doc = parseXml(t);
     const master: Master = { el: doc.documentElement, theme: readTheme(doc) };
-    if (theme === DEFAULT_THEME && t.includes('<clrLst')) theme = master.theme;
+    if (theme === DEFAULT_COPY && t.includes('<clrLst')) theme = master.theme;
     const rels = await readText(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'));
     if (!rels) continue;
     for (const r of Array.from(parseXml(rels).getElementsByTagName('Relationship'))) {
@@ -1936,6 +2195,27 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+  }
+
+  // The course theme: the one on the master most slides use. Masters that
+  // share its colors (or fonts) keep theme references; others are written
+  // out as fixed values.
+  {
+    const uses = new Map<Theme, number>();
+    for (const { el } of parsed) {
+      const t = layouts.get(el.getAttribute('layoutG') ?? '')?.master?.theme;
+      if (t) uses.set(t, (uses.get(t) ?? 0) + 1);
+    }
+    const best = [...uses.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (best) theme = best;
+    const sameColors = (t: Theme) => THEME_SLOTS.every((k) => (t.colors[k] ?? '').toUpperCase() === (theme.colors[k] ?? '').toUpperCase());
+    const all = new Set<Theme>([theme, ...[...layouts.values()].map((l) => l.master?.theme).filter((t): t is Theme => !!t)]);
+    for (const t of all) {
+      t.refColors = sameColors(t);
+      t.refFonts = t.major === theme.major && t.minor === theme.minor;
+    }
+    ctx.fonts.add(theme.major); ctx.fonts.add(theme.minor);
+    for (const f of [theme.major, theme.minor]) { const sub = substituteFont(f); if (sub) ctx.fonts.add(sub); }
   }
 
   // Scenes: kept when the file has more than one (a single scene is just
@@ -2185,6 +2465,13 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.
+      // The file's theme colors and fonts, so references follow them and
+      // changing the theme here recolors the course as Storyline would.
+      theme: {
+        accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
+        colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
+        fonts: { heading: theme.major, body: theme.minor }
+      },
       completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}), ...(exactScore ? { exactScore: true } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
       fonts: [...ctx.fonts]
     },

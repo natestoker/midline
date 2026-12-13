@@ -139,7 +139,10 @@ if (project) {
   eq('layout artwork sits under the slide, locked', [blocks[0].name, blocks[0].locked], ['Footer', true]);
   const title = by('Title');
   check('text keeps its words, weight and size', /<strong>Storyline menu<\/strong>/.test(title.props.html) && title.props.fontSize === 24, JSON.stringify(title.props));
-  eq('theme font and alignment', [title.props.fontFamily, title.props.align, title.props.valign], ['Lato', 'center', 'center']);
+  // Theme fonts and colors come in as references to the file's theme.
+  eq('theme font and alignment', [title.props.fontFamily, title.props.align, title.props.valign], ['theme:heading', 'center', 'center']);
+  eq('the file\'s theme fonts load into the project', project.theme?.fonts, { heading: 'Lato', body: 'Lato' });
+  eq('the file\'s theme colors load into the project', [project.theme?.colors?.accent1, project.theme?.colors?.accent2, project.theme?.colors?.lt1], ['#123ABC', '#CC2255', '#FFFFFF']);
   eq('entrance animation and timing', [title.timing.animIn.type, title.timing.animIn.duration], ['fade', 0.5]);
   const pic = by('Logo');
   check('the picture is found by its checksum', pic.type === 'image' && pic.props.src.startsWith('data:image/png;base64,'), pic.type);
@@ -148,10 +151,10 @@ if (project) {
   eq('an entry with no hash falls back to the file of the same size', by('Seal')?.props.src, b64(png3));
   eq('picture rotation, alt text and start time', [pic.rotation, pic.props.alt, pic.timing.start], [90, 'Company logo', 0.5]);
   const go = by('Go');
-  eq('a filled shape keeps fill, outline and corner shape', [go.type, go.props.kind, go.props.fill, go.props.borderColor, go.props.borderWidth], ['shape', 'roundedRectangle', '#123ABC', '#000000', 2]);
-  eq('states become state styles', [go.stateStyles.hover.fill, go.stateStyles.visited.fill], ['#00AA00', '#CC2255']);
+  eq('a filled shape keeps fill, outline and corner shape', [go.type, go.props.kind, go.props.fill, go.props.borderColor, go.props.borderWidth], ['shape', 'roundedRectangle', 'theme:accent1', '#000000', 2]);
+  eq('states become state styles', [go.stateStyles.hover.fill, go.stateStyles.visited.fill], ['#00AA00', 'theme:accent2']);
   const goText = by('Go text');
-  eq('shape text is white from the theme', goText.props.color, '#FFFFFF');
+  eq('shape text is white from the theme', goText.props.color, 'theme:lt1');
   check('the unknown object leaves a placeholder', Boolean(by('Volume slider (not converted)')));
   eq('layers come across, hidden to start', s1.layers.slice(1).map((l) => [l.name, l.visibleByDefault]), [['More info', false]]);
   eq('notes', s1.notes, 'Say hello.');

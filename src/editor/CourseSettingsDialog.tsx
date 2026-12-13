@@ -3,7 +3,8 @@ import { realSlides } from '../engine/masters';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
-import type { PlayerSettings, PlayerTab, Presenter, Project } from '../schema/types';
+import type { PlayerSettings, PlayerTab, Presenter, Project, ThemeSlot } from '../schema/types';
+import { THEME_PRESETS, THEME_SLOTS, THEME_SLOT_LABELS, themeColorsOf } from '../shared/theme';
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
@@ -90,11 +91,51 @@ function ThemeSection() {
       }
     });
   };
+  const colors = themeColorsOf(project.theme);
+  const presetId = THEME_PRESETS.find((pr) => THEME_SLOTS.every((k) => pr.colors[k].toLowerCase() === colors[k].toLowerCase()))?.id ?? '';
+  const applyPreset = (id: string) => {
+    const pr = THEME_PRESETS.find((x) => x.id === id);
+    if (!pr) return;
+    ensureFont(pr.fonts.heading); ensureFont(pr.fonts.body);
+    mutate((p) => {
+      p.theme = { ...p.theme, accent: pr.colors.accent1.toLowerCase(), colors: { ...pr.colors }, name: pr.name, fonts: { ...pr.fonts } };
+      const google = [pr.fonts.heading, pr.fonts.body].filter((f) => GOOGLE_FONTS.some((g) => g.family === f));
+      if (google.length) p.fonts = [...new Set([...(p.fonts ?? []), ...google])];
+    });
+  };
+  const setSlot = (slot: ThemeSlot, v: string) => mutate((p) => {
+    const before = themeColorsOf(p.theme);
+    const next = { ...before, [slot]: v.toUpperCase() };
+    // The accent follows Accent 1 while the two are the same color.
+    const accent = slot === 'accent1' && p.theme?.accent?.toLowerCase() === before.accent1.toLowerCase() ? v.toLowerCase() : p.theme?.accent ?? '#3ddc97';
+    p.theme = { ...p.theme, accent, colors: next, name: undefined };
+  });
   return (
     <>
+      <Section label="Theme colors">
+        <Line label="Preset" hint="Sets all twelve theme colors and both theme fonts.">
+          <SelectInput
+            ariaLabel="Theme preset"
+            value={presetId}
+            options={[{ value: '', label: project.theme?.colors ? 'Custom' : 'Choose a preset' }, ...THEME_PRESETS.map((pr) => ({ value: pr.id, label: pr.name }))]}
+            onChange={applyPreset}
+          />
+        </Line>
+        <p className="cs-hint">Objects that use a theme color change when you change it here. Saved to and opened from Storyline files.</p>
+        <div className="cs-theme-colors">
+          {THEME_SLOTS.map((slot) => (
+            <div key={slot} className="cs-theme-slot">
+              <span className="cs-theme-slot-name">{THEME_SLOT_LABELS[slot]}</span>
+              <ColorInput themeRefs={false} themeMenu={false} ariaLabel={`Theme color ${THEME_SLOT_LABELS[slot]}`} value={colors[slot].toLowerCase()} onChange={(v) => setSlot(slot, v)} />
+            </div>
+          ))}
+        </div>
+      </Section>
       <Section label="Accent">
         <Line label="Accent color" hint="Recolors the editor and the player. Kept readable automatically.">
           <ColorInput
+            themeRefs={false}
+            ariaLabel="Accent color"
             value={project.theme?.accent ?? '#3ddc97'}
             onChange={(v) => mutate((p) => { p.theme = { ...p.theme, accent: v }; })}
           />
@@ -370,7 +411,7 @@ function PlayerSection() {
           <div className="cs-line">
             <div className="cs-line-text"><b>Focus outline color</b><span>The ring round whatever has keyboard focus</span></div>
             <div className="cs-line-control">
-              <ColorInput ariaLabel="Focus outline color" value={player.focusColor ?? '#3ddc97'} onChange={(v) => set((pl) => { pl.focusColor = v.toLowerCase() === '#3ddc97' ? undefined : v; })} />
+              <ColorInput themeRefs={false} ariaLabel="Focus outline color" value={player.focusColor ?? '#3ddc97'} onChange={(v) => set((pl) => { pl.focusColor = v.toLowerCase() === '#3ddc97' ? undefined : v; })} />
               {player.focusColor && <button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.focusColor = undefined; })}>Default</button>}
             </div>
           </div>
@@ -381,11 +422,11 @@ function PlayerSection() {
           <Line label="Caption size">{select(String(player.captionStyle?.size ?? 17), [['14', 'Small'], ['17', 'Medium'], ['22', 'Large'], ['28', 'Extra large']], (v) => setCap({ size: v === '17' ? undefined : Number(v) }))}</Line>
           <div className="cs-line">
             <div className="cs-line-text"><b>Text color</b></div>
-            <div className="cs-line-control"><ColorInput ariaLabel="Caption text color" value={player.captionStyle?.color ?? '#ffffff'} onChange={(v) => setCap({ color: v.toLowerCase() === '#ffffff' ? undefined : v })} /></div>
+            <div className="cs-line-control"><ColorInput themeRefs={false} ariaLabel="Caption text color" value={player.captionStyle?.color ?? '#ffffff'} onChange={(v) => setCap({ color: v.toLowerCase() === '#ffffff' ? undefined : v })} /></div>
           </div>
           <div className="cs-line">
             <div className="cs-line-text"><b>Caption box color</b></div>
-            <div className="cs-line-control"><ColorInput ariaLabel="Caption box color" value={player.captionStyle?.background ?? '#000000'} onChange={(v) => setCap({ background: v.toLowerCase() === '#000000' ? undefined : v })} /></div>
+            <div className="cs-line-control"><ColorInput themeRefs={false} ariaLabel="Caption box color" value={player.captionStyle?.background ?? '#000000'} onChange={(v) => setCap({ background: v.toLowerCase() === '#000000' ? undefined : v })} /></div>
           </div>
           <Line label="Caption box opacity">{select(String(player.captionStyle?.opacity ?? 0.78), [['0', 'None'], ['0.5', '50%'], ['0.78', '78%'], ['1', 'Solid']], (v) => setCap({ opacity: v === '0.78' ? undefined : Number(v) }))}</Line>
         </Section>
@@ -411,7 +452,7 @@ function PlayerSection() {
             <div className="cs-line-text"><b>Accent</b><span>{player.accent ? 'A color just for the player.' : 'Uses the course accent (Theme).'}</span></div>
             <div className="cs-line-control cs-accent-override">
               {player.accent
-                ? <><ColorInput value={player.accent} onChange={(v) => set((pl) => { pl.accent = v; })} /><button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = undefined; })}>Use course accent</button></>
+                ? <><ColorInput themeRefs={false} value={player.accent} onChange={(v) => set((pl) => { pl.accent = v; })} /><button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = undefined; })}>Use course accent</button></>
                 : <button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = project.theme?.accent ?? '#3ddc97'; })}>Use a different color</button>}
             </div>
           </div>
@@ -570,7 +611,7 @@ function GlossarySection() {
   const mutate = useProjectStore((s) => s.mutate);
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
-  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: 'Term', definition: '' }]; });
+  const add = () => mutate((p) => { p.glossary = [...(p.glossary ?? []), { id: uid('gls'), term: '', definition: '' }]; });
   const update = (id: string, patch: Partial<{ term: string; definition: string }>) =>
     mutate((p) => { const g = p.glossary?.find((x) => x.id === id); if (g) Object.assign(g, patch); });
   const parsed = text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -622,12 +663,12 @@ function GlossarySection() {
         {glossary.map((g) => (
           <div key={g.id} className="cs-item">
             <div className="cs-item-fields">
-              <label className="cs-field"><span>Term</span><TextInput value={g.term} onChange={(v) => update(g.id, { term: v })} /></label>
+              <label className="cs-field"><span>Term</span><TextInput value={g.term} placeholder="For example, Phishing" onChange={(v) => update(g.id, { term: v })} /></label>
               <label className="cs-field"><span>Definition</span>
                 <textarea className="input textarea" rows={2} value={g.definition} onChange={(e) => update(g.id, { definition: e.target.value })} />
               </label>
             </div>
-            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${g.term}`} title="Remove"
+            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${g.term || 'this term'}`} title="Remove"
               onClick={() => mutate((p) => { if (p.glossary) p.glossary = p.glossary.filter((x) => x.id !== g.id); })}><Lucide name="trash-2" size={15} /></button>
           </div>
         ))}

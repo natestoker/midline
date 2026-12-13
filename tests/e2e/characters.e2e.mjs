@@ -35,6 +35,9 @@ eq('the parts are Body, Face, Hair, Facial hair and Glasses', await dialog.getBy
 check('bodies are grouped standing, sitting, head and shoulders', /Standing[\s\S]*Sitting[\s\S]*Head and shoulders/.test(await dialog.locator('.char-grid').innerText()));
 check('there are 65 bodies to choose from', (await dialog.locator('.char-opt').count()) === 65);
 eq('the dialog passes axe', await axeViolations(ed, '[role="dialog"]'), []);
+const link = dialog.getByRole('link', { name: /Visit Open Peeps to support the artist/ });
+eq('the builder credits Open Peeps with a link', [await link.getAttribute('href'), await link.getAttribute('target')], ['https://www.openpeeps.com', '_blank']);
+eq('it offers a color per part', await dialog.locator('.char-colors legend').allInnerTexts(), ['Lines', 'Clothes and hands', 'Skin', 'Hair']);
 
 // ---- picking parts -----------------------------------------------------------------
 await dialog.getByRole('button', { name: 'Wheelchair' }).click();
@@ -46,8 +49,8 @@ await dialog.getByRole('button', { name: 'Next face' }).click();
 check('Next face moves to another face', (await dialog.locator('.char-current').innerText()) !== faceBefore);
 await dialog.getByRole('tab', { name: 'Glasses' }).click();
 await dialog.getByRole('button', { name: 'Glass round', exact: true }).click();
-await dialog.getByRole('button', { name: 'Fill #fde68a' }).click();
-eq('a fill swatch is marked', await dialog.getByRole('button', { name: 'Fill #fde68a' }).getAttribute('aria-pressed'), 'true');
+await dialog.getByRole('button', { name: 'Clothes and hands #fde68a' }).click();
+eq('a fill swatch is marked', await dialog.getByRole('button', { name: 'Clothes and hands #fde68a' }).getAttribute('aria-pressed'), 'true');
 check('the preview uses the fill color', (await dialog.locator('.char-preview').innerHTML()).includes('#fde68a'));
 if (process.env.CHAR_SHOT) await ed.screenshot({ path: process.env.CHAR_SHOT });
 const box = await dialog.locator('.char-preview svg').getAttribute('viewBox');
@@ -92,6 +95,51 @@ eq('one undo brings the old character back', (await blocks())[0].character.parts
 await ed.keyboard.press('Control+y');
 await ed.waitForTimeout(200);
 
+// ---- per-part colors in the inspector ---------------------------------------------------
+const section = ed.locator('[data-section="character"]');
+await section.getByLabel('Hair color', { exact: true }).waitFor({ timeout: 8000 });
+check('selecting a character shows its Character section, open', await section.isVisible());
+for (const name of ['Lines color', 'Clothes and hands color', 'Skin color', 'Hair color', 'Glasses color']) check(`the section has ${name}`, (await section.getByLabel(name, { exact: true }).count()) === 1);
+check('no facial hair color without a beard', (await section.getByLabel('Facial hair color', { exact: true }).count()) === 0);
+const sLink = section.getByRole('link', { name: /Visit Open Peeps to support the artist/ });
+eq('the section credits Open Peeps with a link', await sLink.getAttribute('href'), 'https://www.openpeeps.com');
+const before = (await blocks())[0];
+const setHex = async (label, hex) => {
+  const box = section.getByLabel(`${label} (hex)`);
+  await box.fill(hex);
+  await box.press('Enter');
+  await ed.waitForTimeout(250);
+};
+await setHex('Hair color', '#a0522d');
+await setHex('Skin color', '#8d5a3b');
+await setHex('Clothes and hands color', '#86efac');
+list = await blocks();
+eq('the colors are saved on the character', [list[0].character.colors.hair, list[0].character.colors.skin, list[0].character.colors.fill], ['#a0522d', '#8d5a3b', '#86efac']);
+const recolored = svgOf(list[0].src);
+check('the picture is redrawn with each color', ['#a0522d', '#8d5a3b', '#86efac'].every((h) => recolored.includes(`fill="${h}"`)));
+check('the hair color is only on the hair', /data-part="hair"[^]*#a0522d/.test(recolored) && !/data-part="body"[^]*?#a0522d[^]*data-part="hair"/.test(recolored));
+eq('the frame and size stay the same', [/viewBox="([^"]+)"/.exec(recolored)[1], list[0].w, list[0].h], [/viewBox="([^"]+)"/.exec(svgOf(before.src))[1], before.w, before.h]);
+check('the canvas shows the new picture', await ed.locator(`[data-block-id="${pic.id}"] img`).evaluate((i, src) => i.getAttribute('src') === src, list[0].src));
+eq('the inspector passes axe', await axeViolations(ed, '[data-section="character"]'), []);
+
+// ---- double-click reopens the builder -----------------------------------------------------
+await ed.locator(`[data-block-id="${pic.id}"]`).dblclick();
+const again = ed.getByRole('dialog', { name: 'Edit character' });
+await again.locator('.char-preview svg').waitFor();
+check('double-clicking a character reopens the builder', await again.isVisible());
+const bodyLabel = { 'standing/WalkingWB': 'Walking A', 'sitting/Wheelchair': 'Wheelchair' }[(await blocks())[0].character.parts.pose];
+eq('on its body', await again.getByRole('button', { name: bodyLabel, exact: true }).getAttribute('aria-pressed'), 'true');
+eq('with its colors', await again.getByRole('button', { name: 'Skin #8d5a3b' }).getAttribute('aria-pressed'), 'true');
+await again.getByRole('tab', { name: 'Facial hair' }).click();
+await again.getByRole('button', { name: 'Full', exact: true }).click();
+check('a beard adds its own color, following the hair', await again.getByRole('button', { name: 'Facial hair #a0522d' }).getAttribute('aria-pressed') === 'true');
+await again.getByRole('button', { name: 'Facial hair #b91c1c' }).click();
+await ed.waitForTimeout(450);
+await again.getByRole('button', { name: 'Save changes' }).click();
+list = await blocks();
+eq('the builder saves the beard color', [list[0].character.parts.facialHair, list[0].character.colors.facialHair, list[0].character.colors.hair], ['Full', '#b91c1c', '#a0522d']);
+check('and draws it', /data-part="facialHair"[^]*#b91c1c/.test(svgOf(list[0].src)));
+
 // ---- command search and Random -------------------------------------------------------------
 await ed.keyboard.press('Control+k');
 await ed.keyboard.type('character');
@@ -111,6 +159,7 @@ const pl = await playerPage(browser, project);
 const pimg = pl.locator('img').first();
 await pimg.waitFor();
 check('the player shows the character', await pimg.evaluate((i) => i.complete && i.naturalWidth > 0));
+check('with its part colors', await pimg.evaluate((i) => atob(i.src.split(',')[1]).includes('#b91c1c') && atob(i.src.split(',')[1]).includes('#86efac')));
 
 // ---- Save as Storyline ---------------------------------------------------------------------
 await ed.getByRole('button', { name: /^File/ }).click();
@@ -118,6 +167,22 @@ const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-i
 const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
 const pngs = Object.keys(zip.files).filter((n) => /^story\/media\/.*\.png$/.test(n));
 check('the .story holds the character as a PNG picture', pngs.length >= 1, pngs.join(','));
+// The PNG is drawn from the recolored SVG: look for the clothes color.
+const greenish = await ed.evaluate(async (b64s) => {
+  let best = 0;
+  for (const b64 of b64s) {
+    const img = new Image();
+    await new Promise((res) => { img.onload = res; img.onerror = res; img.src = `data:image/png;base64,${b64}`; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x86) < 12 && Math.abs(d[i + 1] - 0xef) < 12 && Math.abs(d[i + 2] - 0xac) < 12 && d[i + 3] > 200) n++;
+    best = Math.max(best, n);
+  }
+  return best;
+}, await Promise.all(pngs.map((n) => zip.file(n).async('base64'))));
+check('the Storyline picture carries the part colors', greenish > 50, greenish);
 const report = await ed.locator('[role="dialog"]').innerText().catch(() => '');
 check('the report does not complain about the picture', !/picture|image/i.test(report.split('\n').filter((l) => /could not|left out|not saved/i.test(l)).join(' ')), report.slice(0, 400));
 

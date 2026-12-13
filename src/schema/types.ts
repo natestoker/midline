@@ -186,6 +186,7 @@ export interface ShapeProps {
   tail?: { x: number; y: number };
   kind: ShapeKind;
   fill: string;
+  openPath?: boolean;  // `nodes` are an open line (Storyline's open freeform): no closing segment, no fill
   noFill?: boolean;    // render with no fill (transparent) while keeping `fill`
   borderColor: string;
   borderWidth: number; // 0 = no border
@@ -903,6 +904,7 @@ export type TriggerEvent =
   | 'onMediaEnd'           // the source audio or video block plays to its end
   | 'onLoseFocus'          // keyboard focus leaves the source block (a text field, say)
   | 'onRightClick'         // source block right-clicked (or long-pressed on touch)
+  | 'onClickOutside'       // a click lands anywhere on the slide outside the source block
   | 'onMouseLeaveSlide'    // the pointer leaves the slide
   | 'onSwipe'              // a touch swipe on the slide (Trigger.swipeDir); replaces swipe navigation
   | 'onTimelineTime';      // the slide timeline reaches Trigger.time seconds
@@ -964,6 +966,9 @@ export interface Condition {
   operator?: ConditionOperator;
   value?: VariableValue;
   value2?: VariableValue; // upper bound for 'between'
+  // Compare with another variable's current value instead of `value`
+  // (Storyline's "Score >= PassMark": dataType="var").
+  compareVariableId?: string;
   equals?: VariableValue;
 }
 
@@ -1035,7 +1040,9 @@ export type ActionType = Action['type'];
 
 export type SwipeDir = 'left' | 'right' | 'up' | 'down';
 
-export type VariableMathOp = 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
+// add, subtract, multiply, divide and modulus use `value`, or the value of
+// fromVariableId when it is set ("add Bonus to Score").
+export type VariableMathOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'modulus' | 'random' | 'toggle' | 'copy';
 
 export interface Trigger {
   id: string;
@@ -1497,11 +1504,16 @@ export interface Project {
   quizzes?: Quiz[];
   variables: Variable[];
   completion?: CompletionSettings; // absent in v1 projects -> allSlides
-  // accent: default color for new shapes/buttons. palette: extra brand colors
-  // ("theme colors") offered as one-click swatches in every color picker.
+  // accent: default color for new shapes/buttons. colors: the named theme
+  // colors (Storyline's Text/Background dark and light 1 and 2, Accent 1 to
+  // 6, hyperlink and followed hyperlink); any color in the project can point
+  // at one ("theme:accent1", "theme:accent1/3" for a tint or shade, see
+  // shared/theme.ts). Absent in older projects. palette: extra brand colors
+  // offered as one-click swatches in every color picker.
   // fonts: the theme's heading and body fonts (Storyline's theme fonts).
-  // Text with no font of its own uses body; its headings use heading.
-  theme?: { accent: string; palette?: string[]; fonts?: ThemeFonts };
+  // Text with no font of its own uses body; its headings use heading. A
+  // font family of "theme:heading" or "theme:body" follows them.
+  theme?: { accent: string; colors?: Partial<ThemeColors>; name?: string; palette?: string[]; fonts?: ThemeFonts };
   player?: PlayerSettings;
   fonts?: string[]; // google font families used (for publish <link>s)
   // Fonts embedded from an imported PowerPoint: family name + a data-URL
@@ -1536,6 +1548,8 @@ export interface Project {
 }
 
 export interface ThemeFonts { heading?: string; body?: string }
+export type ThemeSlot = 'dk1' | 'lt1' | 'dk2' | 'lt2' | 'accent1' | 'accent2' | 'accent3' | 'accent4' | 'accent5' | 'accent6' | 'hlink' | 'folHlink';
+export type ThemeColors = Record<ThemeSlot, string>;
 
 // A named, reusable text style. Applying it copies these props onto a text
 // block and wraps its content in `tag`.

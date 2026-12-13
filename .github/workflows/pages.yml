@@ -41,6 +41,12 @@ jobs:
       # lightbox, phone layout, media compression). They gate the deploy.
       - run: npx playwright install --with-deps chromium
       - run: node scripts/run-e2e.mjs
+      # Cross-browser smoke (ROADMAP beta checklist): open the editor from
+      # disk, play the demo in Preview, publish a web file and open it, with
+      # no page or console errors. WebKit stands in for Safari.
+      - run: npx playwright install --with-deps firefox webkit
+      - run: node scripts/browser-smoke.mjs firefox
+      - run: node scripts/browser-smoke.mjs webkit
       - uses: actions/configure-pages@v5
         with:
           enablement: true

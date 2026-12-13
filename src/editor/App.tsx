@@ -1,6 +1,6 @@
 import { copySelectedStyle, pasteStyle, watchPainter } from './formatPainter';
 import { realSlides } from '../engine/masters';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
 import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
@@ -321,14 +321,55 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
   );
 }
 
+// The device sizes Preview shows, in CSS pixels, held upright.
+const DEVICES = { phone: { w: 390, h: 844, label: 'Phone' }, tablet: { w: 820, h: 1180, label: 'Tablet' } } as const;
+
+// A device at its real size, scaled down as a whole to fit the window. The
+// player inside measures its own box, which a transform does not change, so
+// it lays out exactly as it would on the device: nothing is cut off and the
+// layout is the one a learner on that device gets.
+function DeviceFrame({ kind, turned, children }: { kind: 'phone' | 'tablet'; turned: boolean; children: ReactNode }) {
+  const d = DEVICES[kind];
+  const w = turned ? d.h : d.w;
+  const h = turned ? d.w : d.h;
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const aw = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const ah = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - 28;
+      setFit(Math.max(0.1, Math.min(1, aw / w, ah / h)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [w, h]);
+  return (
+    <div className="preview-device-area" ref={areaRef}>
+      <div className="preview-device-box" style={{ width: w * fit, height: h * fit }}>
+        <div className={`preview-phone-frame ${kind}`} style={{ width: w, height: h, transform: `scale(${fit})` }}>{children}</div>
+      </div>
+      <div className="preview-device-label">
+        {d.label} {turned ? 'on its side' : 'upright'} · {w} × {h}{fit < 1 ? ` · shown at ${Math.round(fit * 100)}%` : ''}
+      </div>
+    </div>
+  );
+}
+
 function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSlideId: string | null }) {
   // Snapshot the project once on open so authoring edits mid-preview cannot
   // desync a live runtime.
   const [snapshot] = useState(() => structuredClone(useProjectStore.getState().project));
   const phone = useUiStore((s) => s.previewPhone);
   const setPhone = useUiStore((s) => s.setPreviewPhone);
-  // Tablet is a local choice: a portrait tablet frame around the same player.
+  // Tablet is a local choice: a tablet frame around the same player.
   const [tablet, setTablet] = useState(false);
+  // Turned on its side: the same device, width and height swapped.
+  const [turned, setTurned] = useState(false);
   const device = phone ? 'phone' : tablet ? 'tablet' : 'desktop';
   const pick = (d: 'desktop' | 'tablet' | 'phone') => { setPhone(d === 'phone'); setTablet(d === 'tablet'); };
   // Why? panel link: close Preview and open that trigger in the Triggers tab.
@@ -344,21 +385,24 @@ function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSli
   return (
     <div className="preview-overlay dark-scope" style={deriveAccent(snapshot.theme?.accent) as unknown as CSSProperties}>
       <div className="preview-chrome">
-        <span>Preview{phone ? ' · phone (390 × 780)' : tablet ? ' · tablet (820 × 1180)' : ''}</span>
+        <span>Preview</span>
         <span className="preview-actions">
           <span className="preview-devices" role="group" aria-label="Preview size">
             {(['desktop', 'tablet', 'phone'] as const).map((d) => (
               <button key={d} className="btn btn-ghost" aria-pressed={device === d} onClick={() => pick(d)}>{d === 'desktop' ? 'Desktop' : d === 'tablet' ? 'Tablet' : 'Phone'}</button>
             ))}
           </span>
+          {device !== 'desktop' && (
+            <button className="btn btn-ghost" aria-pressed={turned} onClick={() => setTurned((t) => !t)} title="Turn the device between upright and on its side">
+              Rotate
+            </button>
+          )}
           <button className="btn btn-ghost" onClick={onClose}>Close (Esc)</button>
         </span>
       </div>
-      {phone
-        ? <div className="preview-phone"><div className="preview-phone-frame">{player}</div></div>
-        : tablet
-        ? <div className="preview-phone"><div className="preview-phone-frame tablet">{player}</div></div>
-        : player}
+      {device === 'desktop'
+        ? player
+        : <DeviceFrame kind={device} turned={turned}>{player}</DeviceFrame>}
     </div>
   );
 }
