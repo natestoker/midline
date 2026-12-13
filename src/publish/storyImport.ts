@@ -511,7 +511,12 @@ interface Ctx {
 // 2026), so it comes in as no easing.
 function gsapEase(type: string | null, dir: string | null): string {
   if (dir === 'none') return 'none';
-  const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quart: 'power3', quint: 'power4', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
+  // Storyline's codes, as its files write them (5,277 files scanned, Dec
+  // 2026: lin, cubic, quar, quad, bnce, quin, back); the published player
+  // names them linear, quadradic, cubic, quartic, quintic and bounce. A
+  // cubic ease-in-out path measured in the published player fits GSAP's
+  // power2.inOut within 0.2% of its length.
+  const base = ({ lin: 'none', quad: 'power1', cubic: 'power2', quar: 'power3', quart: 'power3', quin: 'power4', quint: 'power4', sine: 'sine', circ: 'circ', back: 'back', bnce: 'bounce', bounce: 'bounce' } as Record<string, string>)[type ?? ''] ?? 'power2';
   if (base === 'none') return 'none';
   return `${base}.${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}`;
 }

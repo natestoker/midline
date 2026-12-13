@@ -342,7 +342,13 @@ function resourceIcon(): string {
 // A line motion path is an object of its own that draws nothing: it names the
 // shape it moves, and its <loc> is the move (r - l across, b - t down). A Move
 // trigger plays it.
-const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quart', power4: 'quint', sine: 'sine', expo: 'expo', circ: 'circ', back: 'back', elastic: 'elastic', bounce: 'bounce' };
+// Storyline's own easing codes on a motion path. Each was opened in a real
+// Storyline (Dec 2026): lin, quad, cubic, quar, quin, bnce, sine and circ
+// open; quart, back, elastic, elas and expo make it call the whole file
+// corrupt. Midline's ease families without a Storyline code are saved as the
+// nearest one that opens (and reported).
+const EASE_OUT: Record<string, string> = { power1: 'quad', power2: 'cubic', power3: 'quar', power4: 'quin', sine: 'sine', circ: 'circ', bounce: 'bnce', expo: 'quin' };
+const EASE_NEAREST: Record<string, string> = { expo: 'a quintic one', back: 'a cubic one', elastic: 'a cubic one' };
 // An arc path is a box w long and h deep that starts at its top-left corner:
 // rot turns the box about its center so that corner stays on the object and
 // the far top corner is where the object ends. h = b - t is signed: its sign
@@ -396,7 +402,8 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
   // "back.out(1.7)": the family, then the direction with its parameters.
   const [name, rawDir = ''] = (m.ease || 'power2.inOut').split('.');
   const dir = rawDir.replace(/\(.*$/, '');
-  const type = EASE_OUT[name];
+  const type = EASE_OUT[name] ?? (name === 'back' || name === 'elastic' ? 'cubic' : undefined);
+  if (EASE_NEAREST[name]) warn(ctx, `"${b.name ?? b.type}": its ${name} easing has no Storyline form, so its motion path was saved with ${EASE_NEAREST[name]}`);
   const ease = type ? `easingDir="${dir === 'in' ? 'in' : dir === 'out' ? 'out' : 'inOut'}" easingType="${type}"` : 'easingDir="none" easingType="lin"';
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   const end = b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs;

@@ -4580,3 +4580,9 @@ Characters: save a character to your library and use it again on any slide, in a
 # 0.2.152-alpha
 
 - **"Enters the slide" now matches Storyline's player.** Checked in a course published from Storyline: an object already on the slide counts as entering it when the slide starts, and one moving in from off the slide counts when it crosses the edge. Midline had skipped the first case, so a trigger on an object that starts on the slide never fired.
+
+# 0.2.153-alpha
+
+- **Saving motion-path easing no longer breaks the Storyline file.** Save as Storyline wrote easing names Storyline doesn't use (quart, quint, bounce, back, elastic, expo). Storyline calls the whole file corrupt for quart, back, elastic and expo, so a course with a path set to back or elastic easing, both in the easing menu, couldn't be opened. Midline now writes Storyline's own codes (quar, quin, bnce, sine, circ). Each was opened in a real Storyline and plays as the right curve in its published player. Back and elastic, which Storyline paths don't have, are saved as cubic, expo as quintic, and the save report names each one.
+- **Opening Storyline files keeps quartic, quintic and bounce easing.** Storyline's short codes (quar, quin, bnce) weren't recognised, so those paths came in as cubic.
+- Checked: a cubic ease-in-out path in Storyline's published player follows Midline's curve to within 0.2% of its length.
