@@ -72,7 +72,7 @@ export function TextProperties({ block, onUpdateProps }: PropertiesRendererProps
           value={props.fontFamily ?? ''}
           disabled={overridesFontFamily}
           options={[
-            { value: '', label: 'JetBrains Mono (default)' },
+            { value: '', label: 'Course font (default)' },
             ...SYSTEM_FONTS.map((f) => ({ value: f.family, label: `${f.family} (System)` })),
             ...GOOGLE_FONTS.map((f) => ({ value: f.family, label: `${f.family} (${f.category})` }))
           ]}

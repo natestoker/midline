@@ -67,6 +67,14 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
   await pg.locator('button:has-text("Next")').first().tap(); await pg.waitForTimeout(600);
   eq('the hotspot slide is not reflowed', await pg.locator('.player-stage.reflow').count(), 0);
   check('it explains the wide layout', /Turn your phone sideways/.test(await pg.locator('.player-fit-hint').innerText()));
+  // The hint floats over the stage area; in the flex row it pushed the
+  // scaled slide off to the left and cut it off.
+  {
+    const s = await pg.locator('.player-stage').boundingBox();
+    const a = await pg.locator('.player-stage-area').boundingBox();
+    const left = s.x - a.x, right = a.x + a.width - (s.x + s.width);
+    check('with the hint showing, the slide is centered and whole', left >= 0 && right >= 0 && Math.abs(left - right) <= 2, JSON.stringify({ left, right }));
+  }
   await pg.locator('.player-fit-hint button').tap(); await pg.waitForTimeout(200);
   eq('the hint can be dismissed', await pg.locator('.player-fit-hint').count(), 0);
   await pg.context().close();
@@ -138,6 +146,36 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
   await ed.locator('.menu-item', { hasText: 'Phone: this slide' }).click();
   await ed.waitForTimeout(1200);
   eq('forcing Wide layout turns reflow off for that slide', await ed.locator('.preview-phone-frame .player-stage.reflow').count(), 0);
+  await ed.context().close();
+}
+// ---- Editor: Tablet and Phone show the whole device, scaled to fit, and Rotate turns it
+{
+  const ed = await editorPage(browser, { width: 1280, height: 720 });
+  await ed.getByRole('button', { name: /Preview/ }).first().click();
+  await ed.locator('.menu-item', { hasText: 'Preview project' }).click();
+  await ed.waitForTimeout(800);
+  const device = () => ed.evaluate(() => {
+    const f = document.querySelector('.preview-phone-frame').getBoundingClientRect();
+    return { w: f.width, h: f.height, top: f.top, bottom: f.bottom, vh: innerHeight, cls: document.querySelector('.player').className };
+  });
+  await ed.locator('.preview-devices button', { hasText: 'Tablet' }).click();
+  await ed.waitForTimeout(600);
+  let d = await device();
+  check('the tablet keeps its shape (820 by 1180), not cut to the window', Math.abs(d.h / d.w - 1180 / 820) < 0.01, JSON.stringify(d));
+  check('the whole tablet is on screen', d.top >= 0 && d.bottom <= d.vh, JSON.stringify(d));
+  await ed.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await ed.waitForTimeout(600);
+  d = await device();
+  check('Rotate turns the tablet on its side', Math.abs(d.w / d.h - 1180 / 820) < 0.01, JSON.stringify(d));
+  await ed.locator('.preview-devices button', { hasText: 'Phone' }).click();
+  await ed.waitForTimeout(600);
+  d = await device();
+  check('a phone on its side gets the side rail', / rail/.test(d.cls), d.cls);
+  await ed.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await ed.waitForTimeout(600);
+  d = await device();
+  check('an upright phone gets the phone layout', / phone/.test(d.cls), d.cls);
+  check('the whole phone is on screen', d.top >= 0 && d.bottom <= d.vh, JSON.stringify(d));
   await ed.context().close();
 }
 

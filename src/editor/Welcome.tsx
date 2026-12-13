@@ -64,8 +64,9 @@ export function Welcome() {
         </div>
         <div className="welcome-steps">
           {STEPS.map((s, i) => (
-            <div key={s.title} className="welcome-step">
+            <div key={s.title} className={`welcome-step${i === 0 ? ' lead' : ''}`}>
               <span className="welcome-step-num">{i + 1}</span>
+              {i === 0 && <span className="welcome-step-tag">Start here</span>}
               <b>{s.title}</b>
               <p>{s.body}</p>
             </div>
