@@ -72,6 +72,7 @@ const project = {
         shape('b-half', 'Half frame', 900, 600, 319, 138, {}),
         shape('b-zig', 'Zigzag', 300, 600, 200, 80, { nodes: [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }], openPath: true, noFill: true, borderColor: '#223344', borderWidth: 3 }),
         shape('b-penline', 'Pen line', 520, 600, 200, 80, { borderColor: '#334455', borderWidth: 2 }),
+        shape('b-vec', 'Vector piece', 740, 600, 100, 50, {}),
         shape('b-mover', 'Mover', 40, 200, 80, 40, {}, { motion: { preset: 'line', vector: { x: 104.4, y: 0 }, start: 0, duration: 2, ease: 'power2.inOut', trigger: true } }),
         shape('b-auto', 'Auto mover', 40, 260, 80, 40, {}, { motion: { preset: 'line', vector: { x: -60, y: 20 }, start: 1.5, duration: 0.5, ease: 'none' } }),
         // Codex on #22: the block's own start is not added to the motion's, and an ease's parameters do not hide its direction.
@@ -237,12 +238,16 @@ const withShapes0 = asPreset(asPreset(asPreset(withFree, 'X sign', 'multiply', '
 // An open Storyline freeform: three points, not back on the first.
 const withShapes = withShapes0.replace(/<rect (g="[^"]+"[^>]*name="Pen line"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<freeForm ${head}${body}<pts><pt x="0" y="0.5" /><pt x="0.5" y="0" /><pt x="1" y="1" /></pts></freeForm>`);
 check('a 3 px outline is saved 3 wide at scale 1, as Storyline draws it', /name="Zigzag"[\s\S]*?<lineStyle w="3" scale="1" [^>]*><arrow scale="1">/.test(withShapes0));
+// A piece of a picture imported into Storyline as vectors: its outline in
+// <points> (any units) and GDI+ types in <types>, scaled to its box. This
+// diamond is four straight sides, the last point closing the figure.
+const withVector = (xml) => xml.replace(/<rect (g="[^"]+"[^>]*name="Vector piece"[^>]*>)([\s\S]*?)<\/rect>/, (_, head, body) => `<importedVector ${head}${body}<points><point x="800" y="500" /><point x="810" y="505" /><point x="800" y="510" /><point x="790" y="505" /></points><types>${btoa(String.fromCharCode(0, 1, 1, 0x81))}</types><fillMode>Winding</fillMode></importedVector>`);
 check('an open line is saved as a figure Storyline leaves open', (() => { const m = /name="Zigzag"[\s\S]*?<pathTypes>([^<]+)<\/pathTypes>/.exec(withShapes0); return !!m && [...atob(m[1])].map((c) => c.charCodeAt(0)).join(',') === '0,1,1'; })());
 check('the test file now has multiply, equal and half frame', ['<multiply g=', '<equal g=', '<halfFrame g='].every((t) => withShapes.includes(t)));
 check('the test hide trigger now names a layer that is not in the file', withKey.includes('actSubType="me"') && withKey.includes('hideG="0f0f0f0f-'));
 check('the test link became a local file', withKey.includes('Docs\\Plan.pdf'));
 check('the test picture took the transparent colour', withKey.includes('clrKey="FFFFFEFA"'));
-zip.file(slideFile, withShapes);
+zip.file(slideFile, withVector(withShapes));
 const keyed = await zip.generateAsync({ type: 'nodebuffer' });
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Round trip.story', mimeType: 'application/octet-stream', buffer: keyed });
 await ed.waitForSelector('.story-report');
@@ -324,6 +329,7 @@ eq('"hide this layer" hides the layer the button is on', s.triggers.filter((t) =
     check(`a Storyline ${name.toLowerCase()} comes back with Storyline's corners (worst ${worst.toFixed(2)} px)`, pts.length === corners.length && worst < 0.1);
   }
 }
+eq('a piece of an imported vector picture comes back as its outline', by('Vector piece')?.props.nodes?.map((n) => [Math.round(n.x), Math.round(n.y)]), [[50, 0], [100, 50], [50, 100], [0, 50]]);
 eq('the outline comes back 3 px wide', by('Zigzag')?.props.borderWidth, 3);
 eq('an open line comes back open, through the same points', [by('Zigzag')?.props.openPath, by('Zigzag')?.props.nodes?.map((n) => [Math.round(n.x), Math.round(n.y)])], [true, [[0, 100], [50, 0], [100, 100]]]);
 eq('an open Storyline freeform comes back as an open line', [by('Pen line')?.props.openPath, by('Pen line')?.props.noFill, by('Pen line')?.props.nodes], [true, true, [{ x: 0, y: 50 }, { x: 50, y: 0 }, { x: 100, y: 100 }]]);

@@ -632,8 +632,32 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     } catch { /* fall through to the rounded rectangle */ }
   }
   if (tag === 'mergedShape' && geom) {
-    const pts = kids(kid(geom, 'pathPoints'), 'pt').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) }));
-    const raw = kid(geom, 'pathTypes')?.textContent?.trim() ?? '';
+    return gdiOutline(kids(kid(geom, 'pathPoints'), 'pt').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(geom, 'pathTypes')?.textContent?.trim() ?? '');
+  }
+  if (tag === 'star' && geom) {
+    return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
+  }
+  const callout = ({ origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
+  if (callout) {
+    const v = geom ? kid(geom, 'v') : null;
+    // The tip, as a fraction of the body's width and height from its top
+    // left corner (checked against a published course). A tip inside the
+    // body means no tail.
+    const vx = num(v, 'x', 0.2), vy = num(v, 'y', 1.3);
+    if (vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1) return { kind: callout[0] };
+    // Midline's callout body fills y 0..70 of the block, so the block is
+    // made taller (calloutBody) and the tip scaled to match.
+    return { kind: callout[1], tail: { x: Number((vx * 100).toFixed(2)), y: Number((vy * 70).toFixed(2)) }, calloutBody: true };
+  }
+  return null;
+}
+
+// An outline as GDI+ points and one type byte per point (base64): Storyline's
+// merged shapes and the pieces of a picture imported as vectors
+// (importedVector) both keep their outline this way.
+type ShapeGeo = { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean };
+function gdiOutline(pts: { x: number; y: number }[], raw: string): ShapeGeo | null {
+  {
     let types: number[] = [];
     try { types = Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { types = []; }
     if (pts.length < 2 || types.length !== pts.length) return null;
@@ -667,22 +691,6 @@ function specialGeometry(tag: string, prst: Element | null, size?: { w: number; 
     const rings = closed.filter((x) => x !== main).map((x) => normalizeNodes(x.nodes, bounds));
     return { kind: 'rectangle', nodes, ...(rings.length ? { rings } : {}) };
   }
-  if (tag === 'star' && geom) {
-    return { kind: 'star', nodes: starNodes(num(geom, 'points', 5), num(geom, 'radius', 0.38)) };
-  }
-  const callout = ({ origRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], roundRectCallout: ['roundedRectangle', 'calloutRoundRect'], rectCallout: ['rectangle', 'calloutRectangle'], ellipseCallout: ['ellipse', 'calloutEllipse'], wedgeRoundRectCallout: ['roundedRectangle', 'calloutRoundRect'], wedgeRectCallout: ['rectangle', 'calloutRectangle'], wedgeEllipseCallout: ['ellipse', 'calloutEllipse'] } as Record<string, [ShapeKind, ShapeKind]>)[tag];
-  if (callout) {
-    const v = geom ? kid(geom, 'v') : null;
-    // The tip, as a fraction of the body's width and height from its top
-    // left corner (checked against a published course). A tip inside the
-    // body means no tail.
-    const vx = num(v, 'x', 0.2), vy = num(v, 'y', 1.3);
-    if (vx >= 0 && vx <= 1 && vy >= 0 && vy <= 1) return { kind: callout[0] };
-    // Midline's callout body fills y 0..70 of the block, so the block is
-    // made taller (calloutBody) and the tip scaled to match.
-    return { kind: callout[1], tail: { x: Number((vx * 100).toFixed(2)), y: Number((vy * 70).toFixed(2)) }, calloutBody: true };
-  }
-  return null;
 }
 
 // A freeform drawn in Storyline: <pts> holds its outline as points from 0
@@ -1286,7 +1294,7 @@ async function importShapes(
           ...(lineStart ? { lineStart } : {}), ...(lineEnd ? { lineEnd } : {})
         }
       } as Block);
-    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape)) {
+    } else if (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector') {
       const paint = paintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
@@ -1295,7 +1303,10 @@ async function importShapes(
       const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
       const isBox = tag === 'textBox';
       const free = freeformNodes(tag, shape);
-      const geo = free ? { nodes: free.nodes } : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      // A picture imported as vectors arrives as pieces, each an outline in
+      // <points> and <types> scaled to its own box.
+      const vec = tag === 'importedVector' ? gdiOutline(kids(kid(shape, 'points'), 'point').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(shape, 'types')?.textContent?.trim() ?? '') : null;
+      const geo = free ? { nodes: free.nodes } : vec ?? specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
       const open = !!free?.open || !!geo?.open;
       const visible = (!open && paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
