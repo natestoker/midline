@@ -4580,3 +4580,14 @@ Characters: save a character to your library and use it again on any slide, in a
 # 0.2.152-alpha
 
 - **"Enters the slide" now matches Storyline's player.** Checked in a course published from Storyline: an object already on the slide counts as entering it when the slide starts, and one moving in from off the slide counts when it crosses the edge. Midline had skipped the first case, so a trigger on an object that starts on the slide never fired.
+
+# 0.2.153-alpha
+
+Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's cmi5 conformance suite. Both found real problems, fixed here.
+
+- **cmi5: conformant in ADL's test suite.** A Midline cmi5 package of the demo course was imported, launched, played and finished in ADL's CATAPULT Content Test Suite, with a real LRS behind it. It was rated "conformant". On the way, the suite found three places where Midline broke the cmi5 spec:
+  - **Learner preferences** (requirement 11.0.0.0-3). The course must read the learner's `cmi5LearnerPreferences` document when it starts, and Midline never did, so the suite rejected every statement. It now reads it before its first statement, keeps the language and audio preferences, and carries on if there is none.
+  - **Statement ids** (9.1.0.0-1). Every statement now gets its own UUID, as cmi5 requires.
+  - **Nothing after Terminated** (8.1.2.0-2). Closing the window after Exit course saved resume data to the LRS with a token that had already ended. That copy now stays in the browser.
+- **Screen readers: clickable objects say what they show.** A button reading "Start the course" was announced by its object name, "Start button button". Buttons and clickable text are now named by their visible words (WCAG 2.5.3, label in name). Hotspots and pictures keep their object names.
+- **Tabs blocks** are announced as tabs, with the selected one marked. The **ribbon tabs** say which one is open. The toolbar logo no longer reads as "M Midline".
