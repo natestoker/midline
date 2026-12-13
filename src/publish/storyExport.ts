@@ -418,14 +418,17 @@ function linePathXml(ctx: Ctx, b: Block, pathG: string, z: number, totalMs: numb
 // side it comes from (entrance) or goes to (exit); Midline's direction is
 // the way the object travels on entrance, and an exit runs it backwards, so
 // the same side mapping serves both (checked by the import reading it back).
-function effectXml(a: AnimSpec): string {
+function effectXml(a: AnimSpec, exit = false): string {
   const dur = `PT${n(a.duration || 0.75)}S`;
   const common = `dur="${dur}" lvl="none" easingDir="none" easingType="lin"`;
   const side = (d: string | undefined, fallback: string) => ({ up: 'b', down: 't', left: 'r', right: 'l' } as Record<string, string>)[d ?? ''] ?? fallback;
   switch (a.type) {
     case 'slide': case 'slideUp': case 'slideDown': case 'slideLeft': case 'slideRight':
-      return `<fly dur="${dur}" lvl="none" easingDir="out" easingType="cubic" dir="${side(a.direction ?? ({ slideDown: 'down', slideLeft: 'left', slideRight: 'right' } as Record<string, string>)[a.type], 'b')}" />`;
-    case 'rise': return `<float ${common} dir="${a.direction === 'down' ? 'desc' : 'asc'}" />`;
+      // Storyline's own fly entrances ease out and its fly exits ease in.
+      return `<fly dur="${dur}" lvl="none" easingDir="${exit ? 'in' : 'out'}" easingType="cubic" dir="${side(a.direction ?? ({ slideDown: 'down', slideLeft: 'left', slideRight: 'right' } as Record<string, string>)[a.type], 'b')}" />`;
+    // Storyline's float directions are "asc" and "des"; "desc" makes it
+    // call the whole file corrupt (checked in a real Storyline, Dec 2026).
+    case 'rise': return `<float ${common} dir="${a.direction === 'down' ? 'des' : 'asc'}" />`;
     case 'wipe': case 'wipeUp': return `<wipe ${common} dir="none" wd="${side(a.direction, a.type === 'wipeUp' ? 'b' : 'l')}" />`;
     case 'grow': return `<growShrink ${common} dir="none" />`;
     case 'zoom': return `<zoom ${common} vp="shp" />`;
@@ -442,7 +445,7 @@ function animXml(timing: BlockTiming | undefined): string {
   const on = (a: AnimSpec | undefined) => (a && a.type !== 'none' ? a : undefined);
   const entr = on(timing?.animIn), exit = on(timing?.animOut);
   if (!entr && !exit) return '<animEffect />';
-  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit)}</exit>` : ''}</animEffect>`;
+  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit, true)}</exit>` : ''}</animEffect>`;
 }
 
 // ---------- export context ----------
