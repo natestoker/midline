@@ -23,7 +23,7 @@ const opts = (id: string) => g.slots.find((s) => s.id === id)!.options.map((o) =
 
 // ---- the set ---------------------------------------------------------------------------
 eq('Midline people comes first in the builder', characterGenerators()[0], { id: 'midline', name: 'Midline people' });
-eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Top', 'Bottom', 'Facial hair', 'Glasses']);
+eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses']);
 eq('seven poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips']);
 eq('six faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry']);
 
@@ -36,6 +36,21 @@ for (const pose of opts('pose')) for (const expression of opts('expression')) fo
 }
 eq('every pose, face, top and bottom draws without gaps', bad, '');
 for (const hair of opts('hair')) yes(`hair ${hair} draws`, !/NaN|undefined/.test(g.render({ ...base, parts: { ...base.parts, hair } })));
+
+// ---- necklines -------------------------------------------------------------------------
+eq('four necklines', opts('neckline'), ['crew', 'vneck', 'scoop', 'collar']);
+const neckOf = (neckline: string, top = 'tshirt') => part(g.render({ ...base, parts: { ...base.parts, neckline, top } }), 'neck');
+yes('each neckline draws differently', new Set(opts('neckline').map((n) => neckOf(n))).size === 4);
+yes('a blazer has no neckline of its own', neckOf('vneck', 'blazer') === neckOf('scoop', 'blazer'));
+yes('a character saved before necklines gets a crew neck', part(g.render({ ...base, parts: { ...base.parts, neckline: undefined as unknown as string } }), 'neck') === neckOf('crew'));
+
+// ---- the far (darker) arm is behind the body unless it crosses the front ------------------
+const order = (pose: string) => { const s = g.render({ ...base, parts: { ...base.parts, pose } }); return { far: part(s, 'farArm'), top: s.indexOf('data-part="top"'), farAt: s.indexOf('data-part="farArm"') }; };
+for (const pose of ['standing', 'pointing', 'waving', 'presenting', 'handsOnHips']) {
+  const o = order(pose);
+  yes(`${pose}: the far arm is drawn behind the body`, o.far.includes('stroke=') && o.farAt < o.top);
+}
+for (const pose of ['armsCrossed', 'thinking']) yes(`${pose}: the far arm crosses in front`, !order(pose).far.includes('stroke='));
 
 // ---- no outlines: shapes are filled, not stroked (except limbs and features) -------------
 const s0 = g.render(base);

@@ -4834,3 +4834,8 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.190-alpha
 
 - **Midline people: a dark ear line and no light jaw line.** The thin light line along the jaw and neck is gone. The line inside the ear is now the same darker skin tone as the nose line, and sits where it shows under every hair style. Characters already on slides keep their picture until they are edited or recolored.
+
+# 0.2.191-alpha
+
+- **Midline people: the far arm is behind the body.** The arm on the side turned away (the darker one) is now drawn behind the shirt, as it would be, except in Arms crossed and Thinking, where it reaches across the front.
+- **Necklines.** A new Neckline part for t-shirts and long sleeves: Crew, V-neck, Scoop and Collar. Each opening is edged with a band one tone darker than the top; a collar adds two lighter points. Random picks one. Characters made before this keep a crew neck (now with the band).

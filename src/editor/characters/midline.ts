@@ -81,6 +81,7 @@ const HAIR: Record<string, string> = {
   short: 'Short', sidePart: 'Side part', long: 'Long', bun: 'Bun', curly: 'Curly', coily: 'Coily', buzz: 'Buzz cut', none: 'None'
 };
 const TOPS: Record<string, string> = { tshirt: 'T-shirt', longSleeve: 'Long sleeves', blazer: 'Blazer' };
+const NECKLINES: Record<string, string> = { crew: 'Crew', vneck: 'V-neck', scoop: 'Scoop', collar: 'Collar' };
 const BOTTOMS: Record<string, string> = { pants: 'Pants', skirt: 'Skirt', shorts: 'Shorts' };
 const FACIAL: Record<string, string> = { none: 'None', beard: 'Beard', mustache: 'Mustache' };
 const GLASSES: Record<string, string> = { none: 'None', round: 'Round', square: 'Square' };
@@ -257,6 +258,25 @@ function glassesMarkup(style: string, color: string): string {
   return pair + `<path d="M200 121 Q206 117 212 121" fill="none" ${frame}/><path d="M166 121 L150 118" fill="none" ${frame} stroke-linecap="round"/>`;
 }
 
+// The opening at the neck of a t-shirt or long sleeves: skin showing
+// through, edged with a band one tone darker than the top. A collar adds
+// two flat points in the top's color.
+function necklineMarkup(neck: string, c: { top: string; skin: string }): string {
+  const band = `fill="none" stroke="${shade(c.top, 0.22)}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
+  switch (neck) {
+    case 'vneck':
+      return `<path d="M178 236 L205 292 L232 236 Z" fill="${c.skin}"/><path d="M178 237 L205 292 L232 237" ${band}/>`;
+    case 'scoop':
+      return `<path d="M160 237 Q205 306 250 237 Z" fill="${c.skin}"/><path d="M160 238 Q205 306 250 238" ${band}/>`;
+    case 'collar':
+      return `<path d="M181 236 Q205 262 229 236 Z" fill="${c.skin}"/><path d="M181 237 Q205 262 229 237" ${band}/>` +
+        `<path d="M234 229 L207 261 L244 272 Q247 246 234 229 Z" fill="${shade(c.top, -0.08)}"/>` +
+        `<path d="M176 229 L203 261 L166 272 Q163 246 176 229 Z" fill="${shade(c.top, -0.2)}"/>`;
+    default:
+      return `<path d="M181 236 Q205 258 229 236 Z" fill="${c.skin}"/><path d="M181 237 Q205 258 229 237" ${band}/>`;
+  }
+}
+
 function torsoMarkup(top: string, c: { top: string; shirt: string; skin: string }): string {
   const far = shade(c.top, 0.16);
   // The front, then the side turned away in a darker tone.
@@ -326,6 +346,7 @@ export const midlinePeople: CharacterGenerator = {
     { id: 'expression', label: 'Face', options: opts(EXPRESSIONS), thumbView: () => HEAD_VIEW },
     { id: 'hair', label: 'Hair', options: opts(HAIR), thumbView: () => '100 -20 200 230' },
     { id: 'top', label: 'Top', options: opts(TOPS), thumbView: () => '20 200 360 340' },
+    { id: 'neckline', label: 'Neckline', options: opts(NECKLINES), thumbView: () => '110 150 190 170' },
     { id: 'bottom', label: 'Bottom', options: opts(BOTTOMS), thumbView: () => '60 440 280 430' },
     { id: 'facialHair', label: 'Facial hair', options: opts(FACIAL), thumbView: () => HEAD_VIEW },
     { id: 'glasses', label: 'Glasses', options: opts(GLASSES), thumbView: () => HEAD_VIEW }
@@ -340,7 +361,7 @@ export const midlinePeople: CharacterGenerator = {
     { id: 'glasses', label: 'Glasses', swatches: GLASSES_COLORS, fallback: GLASSES_COLORS[0], applies: (c) => (c.parts.glasses ?? 'none') !== 'none' }
   ],
   defaults: () => ({
-    parts: { pose: 'standing', expression: 'happy', hair: 'short', top: 'tshirt', bottom: 'pants', facialHair: 'none', glasses: 'none' },
+    parts: { pose: 'standing', expression: 'happy', hair: 'short', top: 'tshirt', neckline: 'crew', bottom: 'pants', facialHair: 'none', glasses: 'none' },
     colors: { skin: SKIN[2], hair: HAIR_COLORS[2], top: TOP_COLORS[0], bottom: BOTTOM_COLORS[0], shoes: SHOE_COLORS[0] }
   }),
   random(rand = Math.random) {
@@ -350,6 +371,7 @@ export const midlinePeople: CharacterGenerator = {
         expression: pick(['happy', 'neutral'], rand),
         hair: pick(Object.keys(HAIR).filter((h) => h !== 'none'), rand),
         top: pick(Object.keys(TOPS), rand),
+        neckline: pick(Object.keys(NECKLINES), rand),
         bottom: pick(Object.keys(BOTTOMS), rand),
         // Most people get no beard and no glasses.
         facialHair: rand() < 0.75 ? 'none' : pick(['beard', 'mustache'], rand),
@@ -380,18 +402,24 @@ export const midlinePeople: CharacterGenerator = {
     // Brows follow the hair, darkened so light hair still shows a brow.
     const brow = shade(hair, lum(hair) > 0.55 ? 0.5 : 0.15);
     const arm = (side: 'left' | 'right') => armMarkup(pose[side], side === 'left' ? SHOULDER_L : SHOULDER_R, top, side === 'right', c);
-    const backArms = (pose.left.front ? '' : arm('left')) + (pose.right.front ? '' : arm('right'));
+    // The far arm (the darker one) is behind the body, unless it reaches
+    // across the front of it (arms crossed, a hand to the chin).
+    const farAcross = pose.right.front || pose.right.wrist[0] < 236;
+    const farBehind = farAcross ? '' : arm('right');
+    const backArms = pose.left.front ? '' : arm('left');
+    const crossing = farAcross && !pose.right.front ? arm('right') : '';
     const frontArms = (pose.left.front ? arm('left') : '') + (pose.right.front ? arm('right') : '');
-    const neckline = top === 'blazer' ? '' : `<path d="M180 234 Q204 264 228 234 Z" fill="${skin}"/>`;
+    const neckline = top === 'blazer' ? '' : necklineMarkup(own(NECKLINES, p.neckline, 'crew'), { top: c.top, skin });
     return '<g>' +
       `<g data-part="hairBack" transform="${HEAD}">${hairBack(hairStyle, hair)}</g>` +
+      `<g data-part="farArm">${farBehind}</g>` +
       `<g data-part="legs">${legsMarkup(bottom, pose.legs ?? LEGS, c)}</g>` +
       `<g data-part="top">${torsoMarkup(top, c)}</g>` +
       // The neck, with the jaw's shadow across its full width (drawn here on
       // the neck, not on the larger head, so its edges match the neck's).
       `<g data-part="neck"><path d="M184 168 L226 168 L228 242 L182 242 Z" fill="${skin}"/>` +
       `<path d="M184 170 L226 170 L226.6 214 Q206 222 184.5 206 Z" fill="${shade(skin, 0.16)}"/>${neckline}</g>` +
-      `<g data-part="arms">${backArms}</g>` +
+      `<g data-part="arms">${crossing}${backArms}</g>` +
       `<g transform="${HEAD}"><g data-part="head">` +
       `<ellipse cx="149" cy="128" rx="13" ry="18" fill="${shade(skin, 0.05)}"/>` +
       `<path d="${FACE}" fill="${skin}"/>` +
