@@ -5780,6 +5780,16 @@ input.char-saved-name { text-align: left; }
 .cs-theme-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cs-theme-slot-name { font-size: var(--fs-sm); color: var(--text-soft); }
 
+/* Symbols (engine/symbols.ts): the banner over the stage while one is open,
+   and a copy whose symbol is gone. */
+.symbol-banner { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); background: var(--well); border-bottom: 1px solid var(--border); color: var(--text); font-size: var(--fs-sm); }
+.symbol-banner-text { flex: 1; min-width: 0; }
+.symbol-missing { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border); color: var(--muted); font-size: var(--fs-sm); }
+.symbol-props .symbol-name { font-weight: 600; }
+.symbol-words { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
+.symbol-word { display: flex; flex-direction: column; gap: var(--sp-1); align-items: flex-start; }
+.symbol-word .field { width: 100%; }
+
 /* One primary and one secondary style for the buttons inside quiz and
    result blocks (design review, launch 0.2.137): Submit / Check are the
    accent pill, Try again / Restart / Review are the outline pill. Later in

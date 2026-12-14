@@ -8,8 +8,8 @@ const page = await editorPage(browser);
 async function insert(label) {
   await page.locator('.ribbon-tab', { hasText: 'Insert' }).click();
   // Some inserts sit in a ribbon menu: Tabs under Panels, the slider bar
-  // under Slider.
-  const inMenu = { Tabs: ['Panels', 'Tabs'], Slider: ['Slider', 'Slider bar'] }[label];
+  // under Slider, Results and Score under Results.
+  const inMenu = { Tabs: ['Panels', 'Tabs'], Slider: ['Slider', 'Slider bar'], Results: ['Results', 'Results'], Score: ['Results', 'Score or value'] }[label];
   if (inMenu) {
     await page.locator('.rbn-mbtn', { hasText: inMenu[0] }).click();
     await page.getByRole('menuitem', { name: inMenu[1], exact: true }).click();

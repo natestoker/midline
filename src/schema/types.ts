@@ -8,7 +8,8 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor' | 'zoomRegion' | 'model3d';
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor' | 'zoomRegion' | 'model3d'
+  | 'symbol';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
 
@@ -282,6 +283,22 @@ export interface CodeProps {
   // cookies and the player). Off by default: it runs locked down.
   webTrusted?: boolean;
 }
+
+// A linked copy of a symbol (Flash's symbols, Figma's components). The
+// symbol itself is a slide with masterKind 'symbol' (see engine/symbols.ts);
+// its base-layer objects and their triggers show in every copy, so editing
+// the symbol changes them all. The player, checks and exporters never see a
+// copy: resolveMasters turns each into a plain group first.
+export interface SymbolProps {
+  symbolId: string;
+  // The symbol's size when this copy last matched it. The copy's own w and h
+  // over these give its scale, and they move together when the symbol grows.
+  baseW: number;
+  baseH: number;
+  // This copy's own words, by the id of the object in the symbol.
+  overrides?: Record<string, SymbolOverride>;
+}
+export interface SymbolOverride { html?: string; label?: string; text?: string }
 
 export interface GroupProps {
   blocks: Block[];
@@ -695,7 +712,7 @@ export type BlockProps =
   | TextProps | ImageProps | StatementProps | MultipleChoiceProps
   | ButtonProps | HotspotProps | ShapeProps | VideoProps | AudioProps
   | MatchingProps
-  | TextEntryProps | CodeProps | GroupProps
+  | TextEntryProps | CodeProps | GroupProps | SymbolProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
   | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps | ZoomRegionProps | Model3dProps;
@@ -1134,8 +1151,9 @@ export interface Slide {
   // The master this slide takes its backdrop objects from.
   masterId?: string;
   // On a master: 'feedback' makes it a feedback master, the shared design of
-  // feedback layers. Layers use one with Layer.masterId.
-  masterKind?: 'feedback';
+  // feedback layers. Layers use one with Layer.masterId. 'symbol' makes it a
+  // symbol: its base-layer objects are placed as linked copies (SymbolProps).
+  masterKind?: 'feedback' | 'symbol';
   triggers: Trigger[];
   timeline?: SlideTimeline; // absent = static slide, no clock or controls
   notes?: string;           // speaker notes (PPTX import lands here)

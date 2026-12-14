@@ -1,3 +1,5 @@
+import { symbolSlides } from '../../engine/symbols';
+import { saveSelectionAsSymbol } from '../symbolNav';
 import { makeDial, makeEssay, makeHowMany, makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../../state/projectStore';
@@ -56,7 +58,8 @@ const ICON_NAMES: Record<string, string> = {
   varDisplay: 'hash',
   labeledGraphic: 'map-pin',
   scenario: 'git-fork',
-  model3d: 'box'
+  model3d: 'box',
+  symbol: 'component'
 };
 
 // One icon family (Lucide) across the editor.
@@ -125,6 +128,8 @@ function MenuBtn({ icon, label, items }: { icon: string; label: string; items: {
 
 export function RibbonInsert() {
   const addBlock = useProjectStore((s) => s.addBlock);
+  const project = useProjectStore((s) => s.project);
+  const symbols = symbolSlides(project).filter((s) => s.id !== useProjectStore.getState().selection.slideId);
   // With a 3D model selected, Hotspot means a pin on the model, not a flat
   // click area dropped on top of it.
   const insertHotspot = () => {
@@ -332,12 +337,22 @@ export function RibbonInsert() {
               { label: 'Dial', onClick: () => addBlock('slider', makeDial) }
             ]} />
             <MBtn icon="checklist" label="Checklist" onClick={() => addBlock('checklist')} />
-            <MBtn icon="varDisplay" label="Score" onClick={() => addBlock('varDisplay')} />
-            <MBtn icon="results" label="Results" onClick={() => addBlock('results')} />
+            <MenuBtn icon="results" label="Results" items={[
+              { label: 'Results', onClick: () => addBlock('results') },
+              { label: 'Score or value', onClick: () => addBlock('varDisplay') }
+            ]} />
+            <MenuBtn icon="symbol" label="Symbol" items={[
+            ...symbols.map((s) => ({ label: s.name, onClick: () => { useProjectStore.getState().insertSymbol(s.id); } })),
+            { label: 'Save selection as symbol', onClick: () => {
+              if (!useProjectStore.getState().selection.blockId) { useUiStore.getState().setToast({ message: 'Select the objects to reuse first, then save them as a symbol.' }); return; }
+              saveSelectionAsSymbol();
+            } }
+          ]} />
           </div>
         </div>
         <span className="ribbon-group-title">Widgets</span>
       </div>
+
     </>
   );
 }

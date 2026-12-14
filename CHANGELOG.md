@@ -4789,3 +4789,17 @@ The three design follow-ups from the launch review, left until after the alpha m
 - Open Storyline: a scrolling panel comes in as a Midline scrolling panel at its own size, with its objects inside. Before, it was not read at all.
 - Open Storyline: a shape turned into a dial (Convert to Dial) comes in as a dial that turns a picture of the shape, in its colors, bound to its variable. It saves back as a picture dial.
 - Learned from a sample made in a scratch Storyline project: a scrolling panel is a `dragDropPnl` naming its objects in `childLst`, and each object names the panel as `parentG`, in slide coordinates. A shape dial is the shape with `dialData dialType="Dial"`. The sample and its Midline round trip both open in Storyline.
+
+# 0.2.185-alpha
+
+Symbols: build something once and reuse it across the course.
+
+- **Save as symbol.** Select a button, a picture, a group or several objects, and pick Save as symbol on the Arrange tab (or in Ctrl+K). They become a symbol, and a linked copy takes their place. Their click triggers, and state triggers that watch only them, go into the symbol with them. A trigger on the slide that named one of them now names the copy.
+- **Place copies anywhere.** Insert > Symbol (in Widgets) lists the course's symbols. Each copy can sit anywhere on any slide, layer or master, at its own size. The Slides panel has a Symbols list that says how many copies each symbol has.
+- **Edit once, every copy changes.** Double-click a copy, or click the symbol in the Symbols list, to open it on its own stage with the full editor: states, triggers and timing. A banner says how many copies will change, and Back returns to the slide. When the symbol grows or shrinks, every copy keeps its scale.
+- **Each copy is its own.** A copy has its own state, visibility and answers. A trigger in the symbol acts on the objects of the copy it's in. A copy can also have its own words: the inspector lists each text and button label in the symbol, and new words keep the symbol's text style. "Use the symbol's words" puts them back.
+- **Detach** turns a copy into plain objects that later changes don't reach, with its triggers moved onto the slide. Deleting a symbol detaches all its copies, so nothing on the slides is lost.
+- Only a symbol's base layer is part of it; triggers that show its other layers are left out. A symbol can hold copies of other symbols, and one that contains itself stops instead of looping.
+- Preview, the published course, the checks, Test course and Save as Storyline see each copy as a plain group of objects, the same way slide masters are folded into slides. Storyline has no symbols, so a saved file has the objects of each copy, with its own words. Not yet opened in Storyline: "Symbols - two copies.story" is waiting on that test.
+- To make room on the Insert tab at 1280 px, Score moved into the Results menu (Results, Score or value).
+- Ungroup on the Arrange tab works for groups again. It only looked at the old grouping flag, so it stayed greyed out for every group made since groups became their own objects.

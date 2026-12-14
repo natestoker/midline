@@ -69,7 +69,7 @@ is still self-contained; the bundler does that.
   image), layers, triggers and a timeline. The first layer is the base layer.
 - **Blocks** are positioned in slide pixels with `x, y, w, h`. Text blocks pad
   their content by 8px.
-- **Block types (26):** text, image, shape, button, statement, video, audio,
+- **Block types (27, with symbol):** text, image, shape, button, statement, video, audio,
   hotspot, labeledGraphic, tabs, flashcards, checklist, code, timer, progress,
   varDisplay, slider, scenario, results, group, and the questions:
   multipleChoice, matching, dragDrop, sequence, fillBlank, textEntry.
@@ -80,6 +80,35 @@ is still self-contained; the bundler does that.
   and PPTX Narrator (preset shapes, clip masks, custom polygons). If a
   rendering capability exists in that lineage, it is fair game here; do not
   defer a feasible feature with complexity excuses.
+
+## Symbols (0.2.185-alpha)
+
+Reusable objects, like Flash movie clips. Code: `src/engine/symbols.ts`,
+`src/blocks/symbol/`, `src/editor/symbolNav.ts`, `SymbolBanner.tsx`.
+
+- A **symbol** is a slide with `master: true, masterKind: 'symbol'`; it is
+  edited on its own stage like a slide master. A **copy** is a block
+  `type: 'symbol'` with `SymbolProps` (`symbolId`, `baseW`, `baseH`,
+  `overrides[objectId].html|label|text` for its own words).
+- `slideMasters` / `masterOf` skip any slide with a `masterKind`, so a
+  symbol is never offered as a slide master. Code that lists masters must
+  do the same.
+- `resolveSymbols` runs first inside `resolveMasters`, so the player,
+  checks, Test course and Save as Storyline only ever see a plain `group`.
+  Child ids are `<copyId>__<objectId>`, trigger ids `<copyId>__<triggerId>`,
+  remapped by exact id. Only the base layer is used; triggers touching the
+  symbol's other layers are dropped. Nested copies expand to depth 6 with
+  a cycle guard.
+- Copies scale by `w / baseW`. `syncSymbolSizes` runs in `mutate` so copies
+  keep their scale when the symbol's size changes.
+- Deleting a symbol detaches every copy (`detachInstance`). `makeSymbol`
+  moves the selection's own triggers into the symbol and points the host
+  slide's other references at the copy.
+- In the player, group children carry `data-child-id`, not `data-block-id`.
+  A hidden state is opacity 0, which Playwright `isVisible` still counts as
+  visible; compare computed opacity.
+- Storyline has no symbols: each copy is saved as its objects. Nathan's
+  open of "Symbols - two copies.story" is still the check for that.
 
 ## Trigger engine
 
@@ -210,6 +239,9 @@ lasting ones into `story-file-internals`.
 
 - Shift-click multi-select, marquee select, `Ctrl+G` / `Ctrl+Shift+G`,
   double-click into a shape inside a group.
+- Groups are `type: 'group'` blocks; `groupId` is the old flag. Anything
+  that asks "is this grouped?" must check both (Ungroup on the Arrange tab
+  only checked `groupId` and stayed greyed out until 0.2.185).
 - Timeline start-trim and end-trim handles; the left edge trims without moving
   the object.
 - Real decoded audio waveforms on the canvas chip and the timeline bar.

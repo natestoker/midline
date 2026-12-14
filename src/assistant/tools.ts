@@ -119,7 +119,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
 
 const BLOCK_TYPES = Object.keys(DEFAULT_BLOCK_SIZE) as BlockType[];
 // A group holds other blocks; the assistant edits the members, not the box.
-const ADDABLE: BlockType[] = BLOCK_TYPES.filter((t) => t !== 'group');
+const ADDABLE: BlockType[] = BLOCK_TYPES.filter((t) => t !== 'group' && t !== 'symbol');
 const CONDITION_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'notContains', 'startsWith', 'endsWith', 'between', 'isEmpty', 'notEmpty', 'eqIgnoreCase', 'neIgnoreCase'];
 // Arrays in block props whose items each need an id of their own.
 const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels', 'hotspots', 'views']);

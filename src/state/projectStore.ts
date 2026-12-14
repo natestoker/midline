@@ -8,6 +8,7 @@ import {
 } from '../schema/factory';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { FEEDBACK_SLOT_NAME, feedbackMasters, keepMastersLast, realSlides, slideMasters } from '../engine/masters';
+import { detachInstance, isSymbolSlide, makeSymbol, newInstance, symbolInstances, symbolSlides, syncSymbolSizes } from '../engine/symbols';
 
 // History design note (open question #1 from the brief):
 // snapshot history behind a single record() gate. Every user-visible mutation
@@ -123,6 +124,11 @@ interface ProjectStore {
   duplicateBlocks: () => void;
   groupBlocks: () => void;
   ungroupBlocks: () => void;
+  // Symbols (engine/symbols.ts): turn the selected objects into a symbol and
+  // leave a linked copy in their place; place a copy; unlink a copy.
+  saveAsSymbol: (name?: string) => string | undefined;
+  insertSymbol: (symbolId: string) => string | undefined;
+  detachSymbol: (blockId: string) => void;
   updateBlock: (blockId: string, fn: (b: Block) => void, history?: boolean) => void;
 }
 
@@ -195,6 +201,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const draft = structuredClone(s.project);
       fn(draft);
       keepMastersLast(draft);
+      syncSymbolSizes(draft);
       return { project: draft, dirty: s.dirty + 1 };
     });
   },
@@ -387,6 +394,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     // otherwise fall into the scene before it.
     get().mutate((p) => {
       pinScenes(p);
+      // Copies of a deleted symbol keep their objects, unlinked.
+      if (isSymbolSlide(target)) for (const { block } of symbolInstances(p, slideId)) detachInstance(p, block.id, uid);
       p.slides = p.slides.filter((s) => s.id !== slideId);
       // Slides that used a deleted master go back to having none.
       if (target.master) for (const s of p.slides) {
@@ -740,6 +749,43 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     if (newSel.length) {
       get().select({ blockId: newSel[newSel.length - 1], blockIds: newSel.slice(0, -1) });
     }
+  },
+
+  saveAsSymbol: (name) => {
+    const { selection, project } = get();
+    const slide = project.slides.find((s) => s.id === selection.slideId);
+    const layer = slide?.layers.find((l) => l.id === selection.layerId) ?? slide?.layers[0];
+    if (!slide || !layer) return undefined;
+    const ids = selectedIds(selection).filter((id) => layer.blocks.some((b) => b.id === id));
+    if (!ids.length) return undefined;
+    const label = (name ?? '').trim() || `Symbol ${symbolSlides(project).length + 1}`;
+    const instId = uid('blk');
+    let made: string | undefined;
+    get().mutate((p) => { made = makeSymbol(p, slide.id, layer.id, ids, label, createSlide(label), instId); });
+    if (made) get().select({ blockId: made, blockIds: [] });
+    return made;
+  },
+
+  insertSymbol: (symbolId) => {
+    const { selection, project } = get();
+    const symbol = project.slides.find((s) => s.id === symbolId);
+    if (!isSymbolSlide(symbol) || selection.slideId === symbolId) return undefined;
+    const inst = newInstance(symbol!, uid('blk'));
+    get().mutate((p) => {
+      const slide = p.slides.find((s) => s.id === selection.slideId) ?? p.slides[0];
+      const layer = slide.layers.find((l) => l.id === selection.layerId) ?? slide.layers[0];
+      // A second copy on the same spot steps down and right, so it shows.
+      while (layer.blocks.some((b) => b.x === inst.x && b.y === inst.y && b.type === 'symbol')) { inst.x += 20; inst.y += 20; }
+      layer.blocks.push(inst);
+    });
+    get().select({ blockId: inst.id, blockIds: [] });
+    return inst.id;
+  },
+
+  detachSymbol: (blockId) => {
+    let ids: string[] = [];
+    get().mutate((p) => { ids = detachInstance(p, blockId, uid); });
+    if (ids.length) get().select({ blockId: ids[ids.length - 1], blockIds: ids.slice(0, -1) });
   },
 
   updateBlock: (blockId, fn, history = true) => {

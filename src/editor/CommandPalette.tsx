@@ -1,3 +1,5 @@
+import { symbolSlides } from '../engine/symbols';
+import { openSymbol, saveSelectionAsSymbol } from './symbolNav';
 import { armPainter, copySelectedStyle, pasteStyle } from './formatPainter';
 import { makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +40,7 @@ function buildCommands(): Command[] {
   const add = (group: string, label: string, run: () => void, extra: Partial<Command> = {}) =>
     out.push({ id: `${group}:${label}`, label, group, run, ...extra });
 
-  (Object.keys(BLOCKS) as BlockType[]).filter((t) => t !== 'group').forEach((t) =>
+  (Object.keys(BLOCKS) as BlockType[]).filter((t) => t !== 'group' && t !== 'symbol').forEach((t) =>
     add('Insert', `Insert ${BLOCKS[t].label.toLowerCase()}`, () => { ui.setRibbonTab('insert'); ps.addBlock(t); }, { words: ALSO[t] }));
 
   add('Insert', 'Insert true/false question', () => { ui.setRibbonTab('insert'); ps.addBlock('multipleChoice', makeTrueFalse); }, { words: 'quiz true false yes no' });
@@ -61,6 +63,11 @@ function buildCommands(): Command[] {
   add('Edit', 'Duplicate selected blocks', () => ps.duplicateBlocks());
   add('Edit', 'Group selected blocks', () => ps.groupBlocks(), { keys: 'Ctrl+G' });
   add('Edit', 'Ungroup', () => ps.ungroupBlocks(), { keys: 'Ctrl+Shift+G' });
+  add('Edit', 'Save selection as symbol', () => saveSelectionAsSymbol(), { hint: 'Reuse the selected objects anywhere; change the symbol and every copy changes', words: 'symbol movie clip component reuse reusable library linked copy instance master' });
+  for (const sym of symbolSlides(ps.project)) {
+    add('Insert', `Symbol: ${sym.name}`, () => ps.insertSymbol(sym.id), { hint: 'Place a linked copy on this slide', words: 'symbol movie clip component reuse copy instance' });
+    add('Edit', `Edit symbol: ${sym.name}`, () => openSymbol(sym.id), { words: 'symbol movie clip component' });
+  }
 
   add('Arrange', 'Bring to front', () => ps.selection.blockId && ps.moveBlockZ(ps.selection.blockId, 'front'));
   add('Arrange', 'Send to back', () => ps.selection.blockId && ps.moveBlockZ(ps.selection.blockId, 'back'));
