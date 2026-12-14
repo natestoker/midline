@@ -10,15 +10,18 @@ Articulate Rise and Storyline**: Rise-style prebuilt **blocks** on a
 Storyline-style **canvas with layers and a trigger engine**. React,
 TypeScript, Vite, Zustand, compiled to a **single offline-capable HTML file**.
 
-**Current state: 0.2.114-alpha on `main`** (12 December 2026; PRs up to
-#129 merged). PR #131 (0.2.115, every Storyline motion path in, curve and
-freeform out as native paths) is open. `CHANGELOG.md`'s tail is the truth;
-this paragraph goes stale fast. Several sessions often work on the repo at
-once: two PRs can claim the same version, so the one merged second takes
-the next number and its changelog entry moves after the other's (merge
-`origin/main` into the branch, take main's `package*.json` and
-`dist/index.html`, bump, rebuild, re-run the suites). PRs get an automatic
-Codex review on GitHub when the quota allows; read it before merging.
+**Current state: 0.2.184-alpha on `main`** (13 December 2026; PRs up to
+#200 merged). `CHANGELOG.md`'s tail is the truth; this paragraph goes stale
+fast. Several sessions often work on the repo at once: two PRs can claim the
+same version, so the one merged second takes the next number and its
+changelog entry moves after the other's (merge `origin/main` into the
+branch, take main's `package*.json` and `dist/index.html`, bump, rebuild,
+re-run the suites). Write the changelog as UTF-8; one merge script once
+saved a character in the wrong encoding. When several sessions share the
+main folder, do the work in a separate worktree and update local `main`
+with `git fetch origin main:main` instead of switching its branch. PRs get
+an automatic Codex review on GitHub when the quota allows; read it before
+merging.
 
 **Versions** (from 0.2.0-alpha, which was v6.57): semantic versioning in
 `package.json`. Each release bumps the last number (`0.2.3-alpha`,
@@ -114,7 +117,7 @@ Both show a report listing anything that did not convert. The format rules
 live in the `story-file-internals` and `story-file-writing` skills; read those
 before touching `storyImport.ts` or `storyExport.ts`.
 
-- **Import** reads slides, masters and layouts, theme colours and fonts, text,
+- **Import** reads slides, masters and layouts, theme colors and fonts, text,
   pictures, shapes, video and audio with captions, states, layers, timing and
   entrances, variables and triggers. Freeform pick questions keep their own
   shapes; form questions and the other freeform types become native quiz
@@ -126,25 +129,40 @@ before touching `storyImport.ts` or `storyExport.ts`.
   variables, triggers, backgrounds, and quiz blocks as freeform Pick One, Pick
   Many and Drag and Drop questions. Tabs become a button and a layer per
   panel.
-- Audio is written (MP3 plus captions) but not yet confirmed in Storyline.
-- **Not written yet:** fill-in-the-blank, sliders, flashcards, scenario,
-  result slides, video.
+- Audio, video (MP4, edits dropped with a note), fill-in and numeric entry,
+  hotspot questions, result slides, sliders (with pictures, hover and
+  disabled looks), dials (built-in, picture and shape), check boxes and
+  radio buttons, tables, scrolling panels, groups (with alt text, button
+  sets, states and their own motion paths), web objects and 3D models are
+  written as Storyline's own objects. The save report names anything saved
+  as an outlined box, a script or a note.
+- Import also brings in characters (as their pose picture), web objects
+  (packed folders kept), tables, starting states, cloud callouts, vector
+  pictures and open freeform lines. Missing settings take Storyline's
+  defaults, not 0.
+- Outline widths: Storyline draws an outline `w` pixels wide; both
+  directions use that number as is.
 - Font sizes scale with slide width on both sides
   (`pt = px * 0.75 * 960 / slideWidth`).
-- **Checked in real Storyline (Dec 2026)**, all listed in `story-file-internals`:
-  - Motion paths: line, arc (Storyline's flat-top 8-segment shape, any depth),
-    circle and oval, square, triangle, trapezoid, turn, freeform, scribble and
-    curve all import (`storyPathShapes.ts` for the newer kinds). Export writes
-    line, arc, circle, curve and freeform as native paths; loops are an
-    OnAnimationComplete Move trigger. `easingDir="none"` = no easing.
-  - Pick One answers, quiz single-answer choices and button sets carry
-    `grpId="Pick One"`.
+- **Checked in real Storyline (Dec 2026)**, details in `story-file-internals`:
+  - Motion paths: every Storyline kind imports (`storyPathShapes.ts`);
+    export writes line, arc, circle, curve and freeform as native paths,
+    loops as an OnAnimationComplete Move. `easingDir="none"` = even speed.
+    Only lin, quad, cubic, quar, quin, bnce, sine and circ are valid easing
+    codes; anything else makes the file corrupt.
+  - Pick One answers, quiz choices and button sets carry `grpId="Pick One"`.
   - Object names go in `typeName` with `id="-1"`.
+  - Score: Midline rounds, so it saves `roundUpScorePercent="true"`.
+  - Actions Storyline lacks travel as Execute JavaScript (toggle visibility,
+    text tests, set score); each was played in the published course.
   - 3D models save as a web object that talks to Storyline through
     variables (done variable, a command variable for views and spins).
   - Entrance and emphasis effects Storyline lacks play from an Execute
     JavaScript trigger (`storyAnimJs.ts`). Seeking re-runs it, so the rest
     pose is written into the script and a per-object token keeps one loop.
+  - A round trip of 30 sample courses opens in Storyline; the notes left
+    are real problems in the source files (deleted variables, missing
+    slides, file actions with no file).
 - Client `.story` files are real courses. Keep them out of the repo.
 - A change to the export is not done until a person has opened the result in
   Storyline. Send a small ladder of test files and wait for the answer.
@@ -153,17 +171,25 @@ before touching `storyImport.ts` or `storyExport.ts`.
 
 Unit and browser tests only prove Midline agrees with itself. To prove
 Storyline agrees:
-1. Save a small test project as `.story` into the session scratch folder.
-2. Open it in Storyline 360 by computer use (Ctrl+O, type the name). When
-   switching files choose **Don't Save**. Never save in Storyline, and never
-   open the user's own files except as copies in scratch.
-3. Publish > Web, with the folder set to scratch every time (it resets, and
-   the default Review 360 tab uploads).
+1. Save a small test project as `.story` into the session scratch folder
+   (a temporary `tests/e2e/zz-tmp-*.e2e.mjs` that sets the project and
+   copies the download out works well; delete it before committing).
+2. Run the real-open probe on a copy (`storyline-file-safety`): about 40 s,
+   prints OPENED or CORRUPT, and closes only the Storyline it started. Do
+   this for every new XML form; it catches values Storyline refuses.
+3. To see it play, open the copy in Storyline (`Start-Process` on the
+   file), Publish > Web: click the Web tab first (the dialog opens on
+   Review 360, which uploads), set the folder to scratch every time, and
+   close the copy by stopping the PIDs you started. Never save in
+   Storyline and never open the user's own files except as scratch copies.
 4. Read the published `html5/data/js/<slide>.js` (`globalProvideData('slide',
    '...')`, decode with unicode_escape) or serve the folder on 127.0.0.1 and
-   drive the player in the built-in browser. Compare numbers, not looks:
-   Storyline's editor does not draw motion path lines when many objects are
-   selected.
+   drive the player in the built-in browser (`storyline-published-qa`).
+   Compare numbers, not looks.
+5. When a format is unknown and no local file has it, make the sample:
+   a new, empty Storyline project saved only to scratch, with just the
+   object in question. That is how scrolling panels and shape dials were
+   learned.
 Write findings to `_rt/storyline-findings-*.md` (git-ignored) and fold the
 lasting ones into `story-file-internals`.
 
