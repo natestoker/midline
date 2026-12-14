@@ -1,6 +1,6 @@
 // Dials: the slider block's knob form. Turning it with the pointer and the
 // keys, binding it to a course variable, Insert > Slider > Dial, Save as
-// Storyline (a web object that sets the bound variable), and Open Storyline
+// Storyline (Storyline's own dial, bound to the variable), and Open Storyline
 // reading <dial> and <slider> objects.
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,14 +78,33 @@ await ed.waitForTimeout(200);
 await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
-check('the save report says how dials were saved', (await ed.locator('.story-report').innerText()).includes('dials were saved as a slider bar inside a web object'));
+const saveReport = await ed.locator('.story-report').innerText();
+check('the save report no longer says dials became web objects', !saveReport.includes('web object'), saveReport.slice(0, 300));
+check('the report says the dial label and value readout were left out', saveReport.includes('dial labels and value readouts were left out'));
 await ed.locator('.story-report .btn-accent').click();
-const out = await JSZip.loadAsync(readFileSync(await dl.path()));
-// Web objects are zipped folders stored as story/media/*.bin.
-const zips = Object.keys(out.files).filter((k) => /^story\/media\/.*\.bin$/i.test(k));
-let page = '';
-for (const z of zips) { try { const inner = await JSZip.loadAsync(await out.file(z).async('uint8array')); const ix = inner.file('index.html'); if (ix) page += await ix.async('string'); } catch { /* not a zip */ } }
-check('the web object sets the bound variable by name', page.includes('sl.set("Speed"'), zips.join(','));
+const savedPath = await dl.path();
+const out = await JSZip.loadAsync(readFileSync(savedPath));
+const sx = (await Promise.all(Object.keys(out.files).filter((k) => /^story\/slides\/slide\w*\.xml$/.test(k)).map((k) => out.file(k).async('string')))).join('');
+const story = await out.file('story/story.xml').async('string');
+const speedG = /<var g="([^"]+)"[^>]*name="Speed"/.exec(story)?.[1];
+const dialHead = /<dial g="[^"]+"[^>]*>/.exec(sx)?.[0] ?? '';
+const dialData = /<dialData dialType="BuiltInDial"[^>]*>(<values[^>]*>)/.exec(sx);
+check('the dial is a Storyline dial', dialHead.includes('typeName="Speed dial"'), dialHead.slice(0, 200));
+check('it writes the Speed variable', !!speedG && dialData?.[0].includes(`varG="${speedG}"`), dialData?.[0]);
+check('its range, step and turn come from the block', /increment="5"/.test(dialData?.[0] ?? '') && /rotation="270"/.test(dialData?.[0] ?? '') && dialData?.[1] === '<values start="0" end="100" />', dialData?.[0]);
+// Storyline takes the pointer as drawn to be at the variable's start (Speed
+// starts at 20): -135 + 20% of 270 = -81 degrees, so the dial turns to 279.
+check('it is turned to where its starting value sits on a sweep centered on 12 o\'clock', dialHead.includes('rot="279"'), dialHead);
+check('its states carry its range and name for screen readers', !/<values start="0" end="12"\/>/.test(sx) && /<dial g="[^"]+"[^>]*name="Speed dial"[^>]*state="40967"/.test(sx));
+check('no web object stands in for it', !Object.keys(out.files).some((k) => /^story\/media\/.*\.bin$/i.test(k)));
+check('no placeholders are left', !sx.includes('@@'));
+// And back: it opens as the same dial, upright.
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(savedPath);
+await ed.waitForSelector('.story-report');
+await ed.locator('.story-report .btn-accent').click();
+await ed.waitForTimeout(300);
+const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const b = p.slides[0].layers[0].blocks.find((x) => x.type === 'slider'); return [b.name, b.props.kind, b.props.min, b.props.max, b.props.step, b.props.sweep, p.variables.find((v) => v.id === b.props.variableId)?.name, b.rotation ?? null]; });
+eq('it opens again as the same dial, upright', back, ['Speed dial', 'dial', 0, 100, 5, 270, 'Speed', null]);
 
 // ---- Open Storyline: <dial> and <slider> -------------------------------------------------------
 const tm = '<tmCtxLst version="2"><tmCtx start="0" dur="5000" untilEnd="true" /></tmCtxLst>';
