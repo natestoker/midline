@@ -4875,4 +4875,4 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 # 0.2.198-alpha
 
-- **Midline people: Thinking redrawn.** The far arm folds across the chest, the near elbow rests on it, and the near forearm comes up at an angle so the fist sits under the chin. Both arms keep their lengths.
+- **Midline people: the Thinking pose is removed.** It never looked right. A character saved in it now draws Standing, and the next time it is edited in the builder its Thinking state goes away. Thirty-six poses, 45 states per character.

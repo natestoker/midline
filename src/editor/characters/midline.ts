@@ -50,13 +50,6 @@ export const POSES: Record<string, Pose> = {
     left: { elbow: [76, 318], wrist: [62, 208], hand: 'open' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
-  thinking: {
-    label: 'Thinking',
-    // The far arm folds across the chest; the near elbow rests on it and the
-    // near fist comes up under the chin.
-    left: { elbow: [166, 318], wrist: [206, 218], hand: 'fist', front: true, fore: true },
-    right: { elbow: [256, 388], wrist: [176, 332], hand: 'hidden', fore: true }
-  },
   armsCrossed: {
     label: 'Arms crossed',
     left: { elbow: [142, 388], wrist: [246, 366], hand: 'hidden', fore: true },
