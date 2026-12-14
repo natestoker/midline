@@ -1296,6 +1296,10 @@ async function importShapes(
     }
 
     let box = drawnBoxOf(shape);
+    // Storyline can turn any picture or shape into a dial (Convert to Dial);
+    // Midline's dial has no artwork of its own, so the picture comes in still.
+    const asDial = tag !== 'dial' ? kid(shape, 'dialData') : null;
+    if (asDial && asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None') ctx.note(slideName, `"${shape.getAttribute('typeName') || shape.getAttribute('name') || tag}" is a picture or shape turned into a dial in Storyline; it came in as a still ${tag === 'pic' ? 'picture' : 'shape'}, without turning`);
     const rot = Number(shape.getAttribute('rot'));
     let rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
     // Sideways text (Text Direction > Rotate 270 / 90) in a plain text box:
@@ -1649,14 +1653,18 @@ async function importShapes(
       // knob form), bound to the variable they write. Field names are from
       // CourseCraft's census: slider > track@start/end and @varG; dial >
       // dialData@increment/@rotation/@varG > values@start/end.
-      const data = tag === 'dial' ? shape.getElementsByTagName('dialData')[0] : undefined;
+      // The dial's own dialData; each of its states holds a copy of the dial
+      // with a blank one, which comes first in the file.
+      const data = tag === 'dial' ? (kid(shape, 'dialData') ?? shape.getElementsByTagName('dialData')[0]) : undefined;
       const range = tag === 'dial' ? (data ? kid(data, 'values') : undefined) : kid(shape, 'track');
       const v = ctx.varByG.get((data ?? shape).getAttribute('varG') ?? '');
       const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
       const step = tag === 'dial' ? num(data ?? null, 'increment', 1) : num(kid(shape, 'ticks') ?? null, 'step', 1);
       const start = typeof v?.defaultValue === 'number' ? v.defaultValue : min;
       made.push({
-        id: uid('blk'), type: 'slider', ...box, ...common, name: name ?? (tag === 'dial' ? 'Dial' : 'Slider'),
+        // A dial's turn says where its pointer starts, not how it is drawn:
+        // Midline's dial is always upright and centers its sweep on 12 o'clock.
+        id: uid('blk'), type: 'slider', ...box, ...common, ...(tag === 'dial' ? { rotation: undefined } : {}), name: name ?? (tag === 'dial' ? 'Dial' : 'Slider'),
         props: {
           label: '', min, max, step: step > 0 ? step : 1, defaultValue: Math.max(Math.min(min, max), Math.min(Math.max(min, max), start)), showValue: false,
           ...(tag === 'dial' ? { kind: 'dial', sweep: Math.max(30, Math.min(360, num(data ?? null, 'rotation', 270))) } : {}),
@@ -1665,7 +1673,7 @@ async function importShapes(
       } as Block);
       ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
-      if (tag === 'dial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
+      if (tag === 'dial' && data?.getAttribute('dialType') !== 'BuiltInDial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
       else {
         // A slider draws just its track and thumb. Its own colors are on the
         // slider itself or, when it has states, on each state's inner slider:

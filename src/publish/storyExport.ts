@@ -19,6 +19,7 @@ import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
 import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
+import { DIAL_TPL } from './storyDialTemplate';
 import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
@@ -2579,6 +2580,45 @@ function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string
     .replace('@@TRACK@@', track).replace('@@TRACKW@@', n(Math.max(0, Math.round(look.trackLineWidth ?? 1))));
 }
 
+// A dial as Storyline's own (DIAL_TPL): it writes its variable as the
+// learner turns it. Midline centers the turn on 12 o'clock. Storyline takes
+// the dial's pointer, as drawn, to be at the variable's starting value, so
+// the dial is turned to where that value sits on Midline's sweep (checked in
+// Storyline's published player: a 0 to 10 dial over 180 degrees read 5 at
+// 12 o'clock).
+function dialXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): string {
+  const p = b.props as SliderProps;
+  const min = Number(p.min ?? 0), max = Number(p.max ?? 10), step = Number(p.step ?? 1) || 1;
+  const sweep = Math.max(30, Math.min(360, Number(p.sweep ?? 270)));
+  const bound = ctx.project.variables.find((v) => v.id === p.variableId && v.type === 'number');
+  // A bound dial starts from its variable, as in Midline's player.
+  const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), Number(bound ? bound.defaultValue : p.defaultValue ?? min) || 0));
+  const varG = (bound ? ctx.varG.get(bound.id) : undefined) ?? ensureVar(ctx, sliderVariableName(b.id), 'num', String(start)) ?? ZERO;
+  if (p.label?.trim() || p.showValue) warn(ctx, 'dial labels and value readouts were left out: a Storyline dial draws only its knob');
+  const ids = new Map<string, string>();
+  const fresh = (old: string) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return old; if (!ids.has(old)) ids.set(old, guid()); return ids.get(old)!; };
+  const g = ctx.blockG.get(b.id)!;
+  const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
+  const turn = ((Math.round(at * 1000) / 1000) % 360 + 360) % 360;
+  const rot = turn === 0 ? '-1' : n(turn);
+  const head0 = head(b, g, z, '107271', 'Dial').replace(/ rot="[^"]*"/, ` rot="${rot}"`);
+  const data = `<dialData dialType="BuiltInDial" varG="${varG}" defVarG="${varG}" updateAction="drag" increment="${n(step)}" rotation="${n(sweep)}" rotationIndicatorOffsetDegrees="0" indicatorPaintMode="Always"><values start="${n(min)}" end="${n(max)}" /><rotationPoint xOffset="0" yOffset="0" /></dialData>`;
+  return DIAL_TPL
+    .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => ` ${k}="${fresh(old)}"`)
+    .replace('@@HEAD@@', `${head0} autoFit="def" shdw="none" wrap="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" style="def"`)
+    .replace('@@TM@@', tmCtx('txtTmCtx', b, totalMs))
+    .replace('@@ANIM@@', animXml(splitAnimations(b.timing).native))
+    .replace('@@TRIGS@@', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst/>')
+    .replace('@@LOC@@', locXml(ctx, b))
+    .replace('@@DIAL@@', data)
+    // Each state holds the dial again; the player reads its range and name
+    // from those copies for screen readers, so they get the dial's own.
+    .replace(/<dialData dialType="None"([^>]*)><values start="[^"]*" end="[^"]*"\/>/g, (_m, attrs) => `<dialData dialType="None"${attrs}><values start="${n(min)}" end="${n(max)}"/>`)
+    .replace(/(<dial g="[^"]+"[^>]*?) name="Dial"/g, `$1 name="${xa(b.name || 'Dial')}"`)
+    .replace(/@@SW@@/g, String(ctx.w)).replace(/@@SH@@/g, String(ctx.h)).replace(/@@W@@/g, n(b.w)).replace(/@@H@@/g, n(b.h))
+    .replace(/@@CLR@@/g, hex6(p.color ?? ctx.project.theme?.accent, '3DDC97'));
+}
+
 // A check box or radio button (a Midline button drawn as one) as
 // Storyline's own control (CHECKBOX_TPL / RADIO_TPL): it toggles its
 // Selected state when clicked, and radios with the same button set take
@@ -2719,6 +2759,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'button' && (b.props as ButtonProps).control) {
       out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+      return;
+    }
+    if (b.type === 'slider' && (b.props as SliderProps).kind === 'dial') {
+      out += dialXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
       return;
     }
     if (b.type === 'slider' && (b.props as SliderProps).kind !== 'dial') {

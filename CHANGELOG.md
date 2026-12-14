@@ -4732,3 +4732,12 @@ The three design follow-ups from the launch review, left until after the alpha m
 - A button drawn as a check box or radio button now saves as Storyline's own check box or radio button, copied from ones Storyline made, with its five states (Normal, Hover, Down, Disabled, Selected) and the label in the block's words, font, size, weight and color. Radio buttons with the same button set share Storyline's group, so picking one clears the others. Before, they saved as plain buttons with a Selected state added, and the report said so.
 - Checked in Storyline: a saved course opened and published; in the published player the check box ticked and cleared, its click trigger set a variable, and the Yes and No radio buttons took turns. A course with 113 Storyline check boxes and radio buttons (team-slides) opened in Midline, saved again and opened in Storyline with all of them as Storyline controls.
 - Opening a Storyline file reads check box and radio labels from their own state elements (checkShapeState and radioShapeState), which it missed before, so labels came in as the object's name.
+
+# 0.2.178-alpha
+
+## Save as Storyline: dials are Storyline's own
+
+- A dial now saves as Storyline's own dial (Insert > Dial, copied from one Storyline made) instead of a slider bar inside a web object. It writes its variable, with the block's range, step, turn and color. Storyline takes the pointer as drawn to sit at the variable's starting value, so the dial is turned to where that value falls on Midline's sweep, which stays centered on 12 o'clock.
+- Checked in Storyline's published player: a 0 to 100 dial over 270 degrees, starting at 20, read 50 at 12 o'clock and 85 at 3 o'clock; a 0 to 10 dial over 180 degrees read 10 at 3 o'clock, the same as Midline. Screen readers hear the dial's name and range (they heard "Dial 2, range from 0 to 12" in the first try).
+- Opening a Storyline file reads a dial's own settings, not the blank copy inside its states, and keeps the dial upright. Storyline's built-in dial no longer gets a "custom artwork was not kept" note. A picture or shape turned into a dial in Storyline still comes in as a still picture, and the report now says so.
+- Checked: a client course with a Storyline dial (Safe-Guard Dent and Ding) opened in Midline, saved again and opened in Storyline.
