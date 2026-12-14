@@ -1,7 +1,7 @@
 // Midline people: Midline's own character set, drawn in code in Nathan's
 // persona style (see the nathan-art-style skill): flat color, no outlines,
 // a second darker tone for the side turned away, dot eyes, a nose drawn as
-// one line and a white rim line along the jaw. Every part (skin, hair, top, bottom,
+// one line, matched by a line inside the ear. Every part (skin, hair, top, bottom,
 // shoes) takes its own color.
 //
 // One figure in several poses and expressions. Poses and expressions are
@@ -395,9 +395,8 @@ export const midlinePeople: CharacterGenerator = {
       `<g transform="${HEAD}"><g data-part="head">` +
       `<ellipse cx="149" cy="128" rx="13" ry="18" fill="${shade(skin, 0.05)}"/>` +
       `<path d="${FACE}" fill="${skin}"/>` +
-      // The white rim line along the near jaw and inside the ear.
-      `<path d="M151 152 Q164 184 208 192" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>` +
-      `<path d="M152 118 Q142 128 151 140" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></g>` +
+      // The ear's inner line, in the nose's darker skin tone.
+      `<path d="M145 120 Q135 129 143 139" fill="none" stroke="${shade(skin, 0.45)}" stroke-width="2.6" stroke-linecap="round"/></g>` +
       `<g data-part="facialHair">${facialHairMarkup(own(FACIAL, p.facialHair, 'none'), hair)}</g>` +
       `<g data-part="face">${faceMarkup(expr, brow, skin)}</g>` +
       `<g data-part="hair">${hairFront(hairStyle, hair)}</g>` +

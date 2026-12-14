@@ -93,8 +93,8 @@ the inspector section `CharacterSection.tsx`, the library `library.ts`.
   the chin. Fixed frame `MIDLINE_VIEW` (generator `viewBox`). Drawn in
   Nathan's own persona style (0.2.189-alpha; the `nathan-art-style` user
   skill describes it): no outlines, the side turned away one tone darker
-  (`shade`), dot eyes, a nose drawn as one line and a white rim line on the
-  jaw. No loose echo strokes: Nathan dropped them (they don't follow the
+  (`shade`), dot eyes, a nose drawn as one line and a matching dark line inside
+  the ear (no light jaw line since 0.2.190-alpha). No loose echo strokes: Nathan dropped them (they don't follow the
   hair or face well on generated parts).
   The palette is his, measured from his files; keep new parts in it.
   Draw anything that must line up with the neck or body (the jaw shadow)

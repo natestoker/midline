@@ -42,7 +42,8 @@ const s0 = g.render(base);
 yes('no black outlines', !/stroke="#000000"/.test(s0) && !/stroke="#1b1b1b"/.test(s0));
 
 // ---- Nathan's persona style ------------------------------------------------------------
-yes('the white rim line runs along the jaw', part(s0, 'head').includes('stroke="#ffffff"'));
+yes('no white line along the jaw or ear', !part(s0, 'head').includes('stroke="#ffffff"'));
+yes('the ear line is the nose line color', (part(s0, 'head').match(/M145 120 Q135 129 143 139" fill="none" stroke="(#[0-9a-f]{6})"/)?.[1] ?? 'x') === (/M214 112[^>]*stroke="(#[0-9a-f]{6})"/.exec(s0)?.[1] ?? 'y'));
 yes('the side turned away is a darker tone of the top', (part(s0, 'top').match(/fill="#[0-9a-f]{6}"/g) ?? []).length >= 2);
 yes('coily hair is one of the styles', opts('hair').includes('coily'));
 
