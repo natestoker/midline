@@ -1,7 +1,7 @@
 // Midline people: Midline's own character set. Every pose and face draws,
 // each part takes its own color, every picture shares one frame, and poses
 // and faces become the picture's states (made, replaced and left out).
-import { midlinePeople as g, MIDLINE_VIEW } from '../src/editor/characters/midline';
+import { midlinePeople as g, MIDLINE_VIEW, POSES as POSES_FOR_TEST, solveArm, UPPER_ARM, FOREARM } from '../src/editor/characters/midline';
 import { applyCharacter, characterColorsFor, characterGenerators, characterPicture, characterStates, type CharacterChoice } from '../src/editor/characters/generators';
 import { cleanChoice } from '../src/editor/characters/library';
 
@@ -24,7 +24,7 @@ const opts = (id: string) => g.slots.find((s) => s.id === id)!.options.map((o) =
 // ---- the set ---------------------------------------------------------------------------
 eq('Midline people comes first in the builder', characterGenerators()[0], { id: 'midline', name: 'Midline people' });
 eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Brows', 'Nose', 'Mouth', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses']);
-eq('twenty-eight poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips', 'thumbsUp', 'shrug', 'raisedHand', 'handsClasped', 'pointLeft', 'pointUpLeft', 'pointUp', 'pointDown', 'celebrate', 'clipboard', 'stop', 'peace', 'okSign', 'thumbsDown', 'fistPump', 'oneMoment', 'pointSelf', 'handOnHeart', 'facepalm', 'shh', 'phone']);
+eq('thirty-seven poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips', 'thumbsUp', 'shrug', 'raisedHand', 'handsClasped', 'pointLeft', 'pointUpLeft', 'pointUp', 'pointDown', 'celebrate', 'clipboard', 'stop', 'peace', 'okSign', 'thumbsDown', 'fistPump', 'oneMoment', 'pointSelf', 'handOnHeart', 'facepalm', 'shh', 'handsUp', 'armsOpen', 'twoThumbs', 'pointRight', 'hipPoint', 'handToEar', 'headScratch', 'salute', 'mug', 'phone']);
 eq('eleven faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry', 'laughing', 'excited', 'wink', 'smirk', 'sad']);
 eq('thirteen hair styles', opts('hair'), ['short', 'sidePart', 'pixie', 'bob', 'long', 'ponytail', 'bun', 'curly', 'coily', 'locs', 'buzz', 'receding', 'none']);
 const faceOf = (parts: Record<string, string>) => part(g.render({ ...g.defaults(), parts: { ...g.defaults().parts, ...parts } }), 'face');
@@ -36,6 +36,24 @@ for (const expression of ['happy', 'laughing', 'excited', 'surprised']) yes(`ful
   const gestures = ['stop', 'peace', 'okSign', 'thumbsDown', 'oneMoment'];
   const drawn = new Set(gestures.map(handOf));
   eq('each gesture pose draws differently', drawn.size, gestures.length);
+}
+{
+  // Arms keep one length in every pose: an arm in the picture plane has its
+  // full upper arm and forearm; one reaching toward the viewer may look
+  // shorter, never longer.
+  const src = POSES_FOR_TEST;
+  const bad: string[] = [];
+  for (const [id, pose] of Object.entries(src)) {
+    for (const side of ['left', 'right'] as const) {
+      const sh: [number, number] = side === 'left' ? [150, 262] : [250, 262];
+      const a = solveArm(sh, pose[side]);
+      const up = Math.hypot(a.elbow[0] - sh[0], a.elbow[1] - sh[1]);
+      const fore = Math.hypot(a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]);
+      const ok = pose[side].fore ? up <= UPPER_ARM + 1 && fore <= FOREARM + 1 : Math.abs(up - UPPER_ARM) < 1 && Math.abs(fore - FOREARM) < 1;
+      if (!ok) bad.push(`${id} ${side} ${Math.round(up)}/${Math.round(fore)}`);
+    }
+  }
+  eq('every arm keeps its length', bad, []);
 }
 yes('a character saved before face styles keeps its face', faceOf({ brows: undefined as unknown as string, nose: undefined as unknown as string, mouth: undefined as unknown as string }) === faceOf({ brows: 'natural', nose: 'line', mouth: 'medium' }));
 
@@ -101,7 +119,7 @@ eq('every picture uses one frame', characterPicture(g, { ...base, parts: { ...ba
 
 // ---- states ----------------------------------------------------------------------------
 const states = characterStates(g, base);
-eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Thumbs up', 'Shrug', 'Raised hand', 'Hands clasped', 'Pointing left', 'Pointing up left', 'Pointing up', 'Pointing down', 'Celebrating', 'Holding a clipboard', 'Stop', 'Peace sign', 'OK sign', 'Thumbs down', 'Fist pump', 'One finger up', 'Pointing at self', 'Hand on heart', 'Facepalm', 'Shh', 'On the phone', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry', 'Laughing', 'Excited', 'Wink', 'Smirk', 'Sad']);
+eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Thumbs up', 'Shrug', 'Raised hand', 'Hands clasped', 'Pointing left', 'Pointing up left', 'Pointing up', 'Pointing down', 'Celebrating', 'Holding a clipboard', 'Stop', 'Peace sign', 'OK sign', 'Thumbs down', 'Fist pump', 'One finger up', 'Pointing at self', 'Hand on heart', 'Facepalm', 'Shh', 'Hands up', 'Arms open', 'Two thumbs up', 'Pointing right', 'Hand on hip, pointing', 'Listening', 'Scratching head', 'Salute', 'Holding a mug', 'On the phone', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry', 'Laughing', 'Excited', 'Wink', 'Smirk', 'Sad']);
 yes('a state shows only its part changed', (() => {
   const w = svgOf(states.Waving);
   return w.includes(`viewBox="${MIDLINE_VIEW}"`) && w === svgOf(characterPicture(g, { ...base, parts: { ...base.parts, pose: 'waving' } }).src);
@@ -111,8 +129,8 @@ eq('turned off, there are none', characterStates(g, { ...base, states: false }),
 const block: { props: Record<string, unknown>; customStates?: Record<string, { src?: string; fill?: string }>; initialState?: string } = { props: { src: '' } };
 const pic = characterPicture(g, base);
 applyCharacter(block, g, base, pic.src, pic.view);
-eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 37);
-eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 37);
+eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 46);
+eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 46);
 block.customStates!.Mine = { fill: '#ff0000' };
 block.customStates!.Waving.fill = '#00ff00';
 block.initialState = 'custom:Neutral';
