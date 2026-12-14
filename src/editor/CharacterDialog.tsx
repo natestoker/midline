@@ -228,7 +228,7 @@ function Inner({ editing }: { editing: boolean }) {
         <div className="char-main">
           {gens.length > 1 && (
             <label className="char-gen">Characters from
-              <select value={genId} onChange={(e) => { setGen(null); setChoice(null); setGenId(e.target.value); rememberSet(e.target.value); }}>
+              <select className="input input-inline char-gen-select" value={genId} onChange={(e) => { setGen(null); setChoice(null); setGenId(e.target.value); rememberSet(e.target.value); }}>
                 {gens.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
