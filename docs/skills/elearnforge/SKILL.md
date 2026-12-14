@@ -90,7 +90,12 @@ the inspector section `CharacterSection.tsx`, the library `library.ts`.
 - **Midline people** (`midline.ts`, id `midline`, listed first) is Midline's
   own flat set: limbs are round-capped strokes between joints, so a pose is
   just elbow, wrist, knee and ankle points. Head parts are scaled 1.12 round
-  the chin. Fixed frame `MIDLINE_VIEW` (generator `viewBox`).
+  the chin. Fixed frame `MIDLINE_VIEW` (generator `viewBox`). Drawn in
+  Nathan's own persona style (0.2.189-alpha; the `nathan-art-style` user
+  skill describes it): no outlines, the side turned away one tone darker
+  (`shade`), dot eyes, a nose drawn as one line, a white rim line on the jaw,
+  and tapered echo strokes (`taper`) beside the hair and far shoulder.
+  The palette is his, measured from his files; keep new parts in it.
 - **Open Peeps** (`openPeeps.ts`) is CC0 art with one fill and one ink
   shape per body, plus traced skin and shoe shapes (`openPeepsFills.json`).
 - `stateSlots` (pose, expression) make every other option a custom state

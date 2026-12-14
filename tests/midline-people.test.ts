@@ -41,6 +41,13 @@ for (const hair of opts('hair')) yes(`hair ${hair} draws`, !/NaN|undefined/.test
 const s0 = g.render(base);
 yes('no black outlines', !/stroke="#000000"/.test(s0) && !/stroke="#1b1b1b"/.test(s0));
 
+// ---- Nathan's persona style ------------------------------------------------------------
+yes('the white rim line runs along the jaw', part(s0, 'head').includes('stroke="#ffffff"'));
+yes('a tapered echo stroke sits beside the far shoulder in the top color', part(s0, 'echo').includes(`fill="${base.colors.top}"`));
+yes('and beside the hair in the hair color', part(s0, 'hairBack').includes(`fill="${base.colors.hair}"`));
+yes('the side turned away is a darker tone of the top', (part(s0, 'top').match(/fill="#[0-9a-f]{6}"/g) ?? []).length >= 2);
+yes('coily hair is one of the styles', opts('hair').includes('coily'));
+
 // ---- colors --------------------------------------------------------------------------------
 const colored: CharacterChoice = { parts: { ...base.parts, top: 'blazer', bottom: 'skirt', glasses: 'round', facialHair: 'beard' }, colors: { skin: '#8d5524', hair: '#e3c07a', top: '#7c4dcc', shirt: '#fde68a', bottom: '#1f5f4a', shoes: '#e5484d', glasses: '#2f6fdf' } };
 const sc = g.render(colored);

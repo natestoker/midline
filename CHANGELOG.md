@@ -4823,3 +4823,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.188-alpha
 
 - **Pictures saved to Storyline are easy to click again.** Save as Storyline wrote a flag value on every picture that Storyline itself never uses. In Storyline's editor such a picture took several clicks to select, and a picture with states (a Midline people character) could only be selected by dragging a box round it. Pictures now carry the flags Storyline writes: one for a plain picture, one for a picture with states and one for each state's copy, and each state is marked the way Storyline marks it. A Storyline file opened with these flags made the character clickable. Dial knobs keep the flags their form was confirmed with.
+
+# 0.2.189-alpha
+
+- **Midline people are redrawn in Nathan's own illustration style.** The characters follow his persona portraits: flat color with no outlines, the side of the body turned away one tone darker, the face turned slightly to the side with dot eyes, a nose drawn as one thin line and a shaped mouth (an open smile shows teeth), a thin white line along the jaw and inside the ear, and a loose tapered pen stroke beside the hair and the far shoulder. The color swatches are his palette, measured from his illustrations: seven skin tones, teal, blue, slate, purple, chartreuse, mustard and oxblood tops, denim and charcoal bottoms. There is a new Coily hair style. Characters already on slides keep their picture until they are edited or recolored, then redraw in the new style; saved characters keep their parts and colors.
