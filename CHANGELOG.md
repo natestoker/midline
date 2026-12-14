@@ -4773,3 +4773,10 @@ The three design follow-ups from the launch review, left until after the alpha m
 - A dial can use a picture as its knob: Properties > Knob picture. The whole picture turns as the learner drags it, and "Picture turn" sets which way it faces at 12 o'clock.
 - Open Storyline: a picture turned into a dial (Convert to Dial) now comes in as a picture dial that turns, bound to its variable, instead of a still picture. A Safe-Guard HPP course brought in all 6 of its picture dials this way.
 - Save as Storyline: a picture dial saves as Storyline's own picture dial. Checked in Storyline's published player: the knob started turned to its variable's value, the same as in Midline, and dragging it to 12 o'clock set the variable to the middle of its range. The HPP course saved back with its 6 picture dials and opens in Storyline.
+
+# 0.2.183-alpha
+
+## Save as Storyline: no false note for web objects
+
+- A web page or web folder that came from Storyline is saved back as the same Storyline web object, so the save report no longer lists it under "code, slider and timer blocks were saved as web objects". EVP and Q1 showed that note for their own web objects. The note now names only Midline's code and timer blocks, since sliders save as Storyline's own sliders and dials.
+- Re-ran the 30 sample courses: apart from this, the notes left on opening and saving report real gaps in the source files (deleted variables, missing slides, files with no path) or Midline effects Storyline has no form for.
