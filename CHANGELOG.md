@@ -4757,3 +4757,11 @@ The three design follow-ups from the launch review, left until after the alpha m
 - A trigger that plays a group's motion path now moves the group along its own path. Since 0.2.175 a moving group is saved as one Storyline group with one path, but the trigger was still split into one per child, and the children have no path of their own, so the trigger was left out with "a move along a path that was not saved". Bonita's learning portfolio lost 10 of these and one whole trigger.
 - Checked: Bonita now saves with no such notes and opens in Storyline. In Storyline's published player, a group set to move on a trigger waited, then moved with its label when its button was clicked.
 - Re-ran the 30 sample courses through Midline and back: no errors, and besides Bonita the only changes are notes that went away (sliders, check boxes and radio buttons no longer saved as web objects or plain buttons).
+
+# 0.2.181-alpha
+
+## Save as Storyline: sliders that start disabled, and disabled looks
+
+- A slider that starts disabled now starts disabled in Storyline. Before, it was saved starting in its normal state unless it also had a Disabled look under its states, so it could be dragged from the start. About 130 sliders in the sample files start disabled.
+- A slider's disabled colors now save on a Disabled state, written the way Storyline writes one (a copy of the Hover state under that name, as in dp_t1.story). Opening the file brings them back. The "disabled looks were not saved" note is gone.
+- Checked in Storyline's published player: a slider set to start disabled showed its grey look and could not be dragged; after a button set it back to normal it showed its own colors and dragged from 3 to 8.

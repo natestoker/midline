@@ -18,7 +18,8 @@ const project = {
   player: { next: { show: true, label: 'Next' }, back: { show: true, label: 'Back' }, menu: { show: false } },
   slides: [{ id: 's1', name: 'Pick a level', width: 960, height: 540, layers: [{ id: 'b1', name: 'Base layer', visibleByDefault: true, blocks: [
     { id: 'sl', type: 'slider', name: 'Level slider', x: 120, y: 240, w: 600, h: 40, props: { label: '', min: 0, max: 100, step: 5, defaultValue: 20, showValue: false, bare: true, variableId: 'v1', look: { thumb: '#ff6a00', thumbLine: '#1c211d', thumbLineWidth: 2, track: '#cfe8ff' } } },
-    { id: 'sp', type: 'slider', name: 'Picture slider', x: 120, y: 360, w: 600, h: 40, props: { label: '', min: 0, max: 10, step: 1, defaultValue: 0, showValue: false, bare: true, look: { thumb: '#ffffff', thumbImage: PNG, trackImage: PNG, hover: { thumb: '#2f9e44' } } } },
+    { id: 'sp', type: 'slider', name: 'Picture slider', x: 120, y: 360, w: 600, h: 40, props: { label: '', min: 0, max: 10, step: 1, defaultValue: 0, showValue: false, bare: true, look: { thumb: '#ffffff', thumbImage: PNG, trackImage: PNG, hover: { thumb: '#2f9e44' }, disabled: { thumb: '#adb5bd', track: '#e9ecef' } } } },
+    { id: 'so', type: 'slider', name: 'Locked slider', initialState: 'disabled', x: 120, y: 450, w: 600, h: 40, props: { label: '', min: 0, max: 10, step: 1, defaultValue: 0, showValue: false, bare: true } },
     { id: 't', type: 'text', name: 'Readout', x: 120, y: 160, w: 400, h: 50, props: { html: '<p>Level: %Level%</p>', fontSize: 28, align: 'left', color: '#1c211d' } }
   ] }], triggers: [] }]
 };
@@ -42,10 +43,14 @@ check('its thumb colors', slide.includes('<srgbClr val="FF6A00" /></clr></solidF
 check('its track color', /<track start="0" end="100"><bg clrSchmOvr="lt"><solidFill><clr><srgbClr val="CFE8FF" \/>/.test(slide));
 check('no note says slider pictures or hover looks were dropped', !/slider pictures|hover or disabled looks/.test(report), report);
 const pic = (await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide\w*\.xml$/.test(n)).map((n) => zip.file(n).async('string')))).join('');
-const picSl = /<slider g="[^"]+"[^>]*typeName="Picture slider"[\s\S]*?<\/slider><\/shapeLst>[\s\S]*?<\/slider>/.exec(pic)?.[0] ?? pic.slice(pic.indexOf('typeName="Picture slider"'));
+const picSl = pic.slice(pic.indexOf('typeName="Picture slider"'), pic.indexOf('typeName="Locked slider"'));
+const offSl = pic.slice(pic.indexOf('typeName="Locked slider"'), pic.indexOf('typeName="Readout"'));
+check('a slider that starts disabled starts in its Disabled state', /initState="Disabled"/.test(offSl.slice(0, 600)) && /<state [^>]*name="Disabled"/.test(offSl));
 const fills = [...picSl.matchAll(/<picFill tile="false" assetG="([^"]+)"/g)].map((m) => m[1]);
 check('the thumb and track pictures are picture fills', fills.length >= 2, fills);
 check('they point at pictures in the story', fills.every((g) => story.includes(g)), fills);
+check('a Disabled state carries the disabled colors', /name="Disabled"[\s\S]*?<slider g="[^"]+"[^>]*state="40967"[\s\S]*?<bG><solidFill><clr><srgbClr val="ADB5BD" \/>[\s\S]*?<bg clrSchmOvr="lt"><solidFill><clr><srgbClr val="E9ECEF" \/>/.test(picSl));
+check('the Hover and Disabled states do not share ids', (() => { const d = [...picSl.matchAll(/<state g="([^"]+)"[^>]*name="(Hover|Disabled)"[^>]*defG="([^"]+)"/g)]; return d.length === 2 && d[0][1] !== d[1][1] && d[0][3] !== d[1][3]; })());
 check('the hover color is on the Hover state\'s slider', /name="Hover"[\s\S]*?<slider g="[^"]+"[\s\S]*?<bG><solidFill><clr><srgbClr val="2F9E44" \/>/.test(picSl));
 check('the slider in its Normal state is the slide-sized box at 0,0', /<loc l="0" t="0" r="600" b="40" \/>/.test(slide));
 
@@ -61,4 +66,6 @@ eq('with its colors', [sl?.props.look?.thumb, sl?.props.look?.thumbLine, sl?.pro
 const sp = back.slides[0].layers[0].blocks.find((b) => b.type === 'slider' && b.name === 'Picture slider');
 check('the picture slider comes back with both pictures', /^data:image\//.test(sp?.props.look?.thumbImage ?? '') && /^data:image\//.test(sp?.props.look?.trackImage ?? ''), Object.keys(sp?.props.look ?? {}));
 eq('and its hover color', (sp?.props.look?.hover?.thumb ?? '').toLowerCase(), '#2f9e44');
+eq('the locked slider comes back starting disabled', back.slides[0].layers[0].blocks.find((b) => b.name === 'Locked slider')?.initialState, 'disabled');
+eq('and its disabled colors', [sp?.props.look?.disabled?.thumb, sp?.props.look?.disabled?.track].map((c) => (c ?? '').toLowerCase()), ['#adb5bd', '#e9ecef']);
 await browser.close(); finish();

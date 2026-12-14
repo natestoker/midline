@@ -2557,8 +2557,6 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
   const bound = ctx.project.variables.find((v) => v.id === p.variableId && v.type === 'number');
   const varG = (bound ? ctx.varG.get(bound.id) : undefined) ?? ensureVar(ctx, sliderVariableName(b.id), 'num', String(start)) ?? ZERO;
   const look = p.look ?? {};
-  // Storyline's slider has Normal and Hover states (no Disabled one here).
-  if (look.disabled && Object.keys(look.disabled).length) warn(ctx, 'slider disabled looks were not saved; sliders keep their normal and hover looks');
   if (!p.bare && (p.label?.trim() || p.showValue)) warn(ctx, 'slider labels and value readouts were left out: a Storyline slider draws only its track and thumb');
   const clear = (c: string | undefined) => /^(transparent|none)$/i.test((c ?? '').trim());
   const lineXml = (c: string | undefined, fallback: string) => clear(c) ? '<noLine />' : `<solidLine><clr><srgbClr val="${hex6(c, fallback)}" />${c ? '' : '<alpha val="49803" />'}</clr></solidLine>`;
@@ -2578,23 +2576,42 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
   const ids = new Map<string, string>();
   const fresh = (old: string) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return old; if (!ids.has(old)) ids.set(old, guid()); return ids.get(old)!; };
   const g = ctx.blockG.get(b.id)!;
-  const head0 = head(b, g, z, '107271', 'Slider');
-  // Hover: only what changes, on the Hover state's own slider (where
-  // Storyline keeps it and where opening a file reads it back).
-  const hv = look.hover ?? {};
-  const hoverThumb = `${hv.thumb ? fillXml(hv.thumb, 'FFFFFF') : ''}${hv.thumbLine ? lineXml(hv.thumbLine, '000000') : ''}`;
-  const hoverTrack = `${hv.track ? fillXml(hv.track, 'BABABA') : ''}${hv.trackLine ? lineXml(hv.trackLine, '000000') : ''}`;
-  const withHover = (x: string) => {
-    if (!hoverThumb && !hoverTrack) return x;
-    const at = x.indexOf('name="Hover"');
-    if (at < 0) return x;
-    const end = x.indexOf('</state>', at);
-    let part = x.slice(at, end);
-    if (hoverThumb) part = part.replace(/(<slider g="[^"]+"[\s\S]*?<bG>)/, `$1${hoverThumb}`);
-    if (hoverTrack) part = part.replace(/(<track start="[^"]*" end="[^"]*">)<bg \/>/, `$1<bg clrSchmOvr="lt">${hoverTrack}</bg>`);
-    return x.slice(0, at) + part + x.slice(end);
+  // A slider that starts disabled (about 130 in the sample files) needs a
+  // Disabled state to start in, with or without colors of its own.
+  const startsOff = b.initialState === 'disabled';
+  const head0 = head(b, g, z, '107271', 'Slider').replace(/ initState="[^"]*"/, startsOff ? ' initState="Disabled"' : ' initState=""');
+  // Hover and Disabled: only what changes, on that state's own slider (where
+  // Storyline keeps it and where opening a file reads it back). The template
+  // has a Hover state; a Disabled one is a copy of it under that name, as
+  // Storyline writes it (dp_t1.story: same parts, inner slider state 40967).
+  const paints = (l: NonNullable<SliderProps["look"]>["hover"]) => ({
+    thumb: `${l?.thumb ? fillXml(l.thumb, 'FFFFFF') : ''}${l?.thumbLine ? lineXml(l.thumbLine, '000000') : ''}`,
+    track: `${l?.track ? fillXml(l.track, 'BABABA') : ''}${l?.trackLine ? lineXml(l.trackLine, '000000') : ''}`
+  });
+  const paintState = (state: string, pt: { thumb: string; track: string }) => {
+    let out = state;
+    if (pt.thumb) out = out.replace(/(<slider g="[^"]+"[\s\S]*?<bG>)/, `$1${pt.thumb}`);
+    if (pt.track) out = out.replace(/(<track start="[^"]*" end="[^"]*">)<bg \/>/, `$1<bg clrSchmOvr="lt">${pt.track}</bg>`);
+    return out;
   };
-  return withHover(SLIDER_TPL
+  const withStates = (x: string) => {
+    const at = x.lastIndexOf('<state ', x.indexOf('name="Hover"'));
+    if (at < 0) return x;
+    const end = x.indexOf('</state>', at) + '</state>'.length;
+    const hover = x.slice(at, end);
+    const hp = paints(look.hover), dp = paints(look.disabled);
+    let states = paintState(hover, hp);
+    if (dp.thumb || dp.track || startsOff) {
+      const ids = new Map<string, string>();
+      const disabled = hover
+        .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return ` ${k}="${old}"`; if (!ids.has(old)) ids.set(old, guid()); return ` ${k}="${ids.get(old)}"`; })
+        .replace(' name="Hover"', ' name="Disabled"')
+        .replace(/(<slider g="[^"]+"[^>]*?) state="32775"/, '$1 state="40967"');
+      states += paintState(disabled, dp);
+    }
+    return x.slice(0, at) + states + x.slice(end);
+  };
+  return withStates(SLIDER_TPL
     .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => ` ${k}="${fresh(old)}"`)
     .replace('@@HEAD@@', `${head0} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" style="def" varG="${varG}" defVarG="${varG}" action="drag"`)
     .replace('@@TM@@', tmCtx('txtTmCtx', b, totalMs))
