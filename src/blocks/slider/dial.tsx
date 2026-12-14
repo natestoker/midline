@@ -62,6 +62,8 @@ export function DialFace({ p, value, style }: { p: SliderProps; value: number; s
   const at = angleForValue(value, p.min, p.max, sweep);
   const [ix, iy] = polar(50, 50, 22, at);
   const color = p.color || 'var(--player-accent, var(--accent))';
+  // A picture dial turns the whole picture, as Storyline does.
+  if (p.knobImage) return <img className="dial-picture" src={p.knobImage} alt="" draggable={false} style={{ ...style, transform: `rotate(${at + (p.knobTurn ?? 0)}deg)` }} />;
   return (
     <svg className="dial-face" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style={style}>
       <path d={arcPath(50, 50, 44, start, start + sweep)} fill="none" stroke="rgba(127,127,127,0.3)" strokeWidth="6" strokeLinecap="round" />

@@ -6,6 +6,8 @@ import { labelStyleCss } from '../../shared/labelStyle';
 // the score and the pass or fail message follow the learner as they answer.
 export function ResultsRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as ResultsProps;
+  // The slide's own text and layers show the result.
+  if (props.quiet) return null;
   const quizId = runtime.quizById(props.quizId) ? props.quizId : undefined;
   const score = runtime.scoreOf(quizId);
   const pass = runtime.passMarkOf(quizId);

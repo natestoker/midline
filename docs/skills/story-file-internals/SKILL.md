@@ -207,6 +207,132 @@ the newest run keep a loop. On a layer, the script runs on "transition in" of
 the layer, again each time it reopens; the seekbar keeps showing the base
 timeline and seeking does not re-run layer scripts.
 
+## More checked in Storyline 360 (Dec 13 2026)
+
+How each was checked: a file saved by Midline, or a scratch copy of a
+Storyline-made file, opened in a real Storyline with the real-open probe
+(`storyline-file-safety`: OPENED or CORRUPT), then published to Web and
+played, unless the line says otherwise.
+
+**Values that make Storyline call the whole file corrupt**
+- Motion path `easingType`: lin, quad, cubic, quar, quin, bnce, sine and circ
+  open. quart, back, elastic, elas and expo are corrupt (`back` shows up in
+  real files, but only on non-path animations). The published player names
+  them quadradic (sic), cubic, quartic, quintic, sine, circular, bounce.
+  A cubic inOut line path fits GSAP power2.inOut within 0.2%.
+- Exit fly direction `<float dir>` is `asc` or `des`. `desc` is corrupt.
+  Storyline's own exit flies use `easingDir="in"`.
+- A text "contains" condition: none of 18 guessed op names opened
+  (contains, cont, has, ichas, containsText, contIgnore ...), and no local
+  file has one. The published player does have `has`, `ichas` and a
+  `containstext` statement, so the .story form exists; it needs one
+  condition made in Storyline's editor. Midline saves text tests as an
+  Execute JavaScript trigger that sets a bool first.
+
+**Conditions** (5,279 local files): `op` is eq, noteq, gt, lt, gte, lte,
+btw, eqIgnore (808 uses), noteqIgnore (240). State conditions use
+`op="ass"`.
+
+**Actions.** Articulate.Design.dll lists every trigger action: adjustVar,
+changeShapeState, CloseWindow, CompleteCourse, Emphasize, executeJavaScript,
+SetFocus, exitProject, hideSubSlide, jumpToFileUrl, jumpToScene,
+jumpToSlide, LightboxSlide, Move, noAction, pauseMedia, PauseTimeline,
+playMedia, restartProject, ResumeTimeline, SeekTimeline, sendEmail,
+SendXApiStatement, showSubSlide, stopMedia, submitInteraction,
+SubmitQuizSL, ReviewQuizSL, ResetQuizSL, PrintQuizResultsSL, FinishQuizSL.
+Mind the mixed case (PauseTimeline, but pauseMedia); about 630 timeline
+actions were missed by a lower-case match.
+- `CloseWindow` is "Close lightbox". `SetFocus` names its target in
+  `setFocusShapeGuid` (beside `setStateG`). There is no set-score action.
+- Restart timeline = `SeekTimeline` to 0 s with `modifyPlaybackState="true"`
+  (281 of 283 SeekTimelines have "false"). Restart slide = `jumpToSlide` to
+  the same slide. Both checked in the published player.
+- `jumpToScene` with `actSubType` next / prev and an empty `<scene />` is
+  next / previous scene.
+- A "submit interaction" that names no question does nothing in Storyline.
+
+**Events**
+- Object enters the slide: an object already on the slide fires at slide
+  start (again on Replay); one moving in from off the slide fires when its
+  box first overlaps the slide.
+- Storyline leaves "variable changes" triggers behind when their variable is
+  deleted; they point at nothing.
+
+**Quizzes**
+- Score rounding (read from `html5/lib/scripts/slides.min.js`): with
+  `roundUpScorePercent="true"`, PercentScore = round(pct) and pass =
+  PercentScore >= PassPercent. With "false", PercentScore =
+  floor(100 * pct) / 100 and pass compares the raw score with
+  floor(100 * pass% * maxPoints) / 100. 2 of 3 right against 67% passes with
+  "true" and fails with "false".
+- Numeric entry = `textEntry` / `intrTextEntryBox` with `numeric="true"`,
+  typeName "Numeric Entry", and a number variable with `val=""` and
+  `defaultEmptyIfZero="true"`. Published: starts blank, refuses letters.
+- Hotspot question (`freeHotSpotIntr`): every area (`clkAreaRect` with
+  `scoreData correct=`) is written twice with the same `g`, once in the
+  slide's `shapeLst` and once inside the interaction's `<choices>`, differing
+  only in zOrder. Areas only inside the interaction open but can't be
+  clicked when published. All 4 samples use `subm="plyr"` (player Submit).
+- Attempts are words: "one" to "ten" or "unlimited".
+- Feedback None = `intrProps feedbk="none"`; Submit goes straight on.
+- A rating question has `corPts="0"` (every choice right) and is not scored.
+- A freeform choice can be a group: `intrFreeChoice shpG` = the group,
+  `shpMainGrpG` = the button inside. The player makes it an AccRadio named
+  by the group's alt text, which keyboard-shortcut scripts click.
+- Set score has no action; Midline's script, run under Storyline's own
+  `scormdriver.js` with a fake SCORM 1.2 API, set score.raw and
+  lesson_status as expected. Not tried in a real LMS.
+
+**Groups.** A `<group>` comes BEFORE its children in `shapeLst`. Its zOrder
+is its place among top-level objects; its children's zOrder restarts at 0.
+Child order: tmProps, tmCtxLst, childLst, trigLst, stateLst, bG, sldSz,
+loc, animEffect, hLink, propBag, alt, dialData. A group can carry grpId,
+alt, acc, initState, triggers and animations. A moving group's motion path
+is a top-level path with `shapeG` = the group, and a Move trigger on the
+group must name the group's own path; spreading it to the children drops
+it. A Selected group shows its children's Selected states.
+
+**Controls**
+- Check box / radio: `<checkBox>` / `<radio>` whose `stateLst` holds
+  `checkShapeState` / `radioShapeState` (not `<state>`): Normal, Hover,
+  Down, Disabled, Selected, each repeating the control and its label.
+  Radios in one group share `grpId`.
+- Slider: outer `<slider>` (varG / defVarG, `track start end`, `ticks step`,
+  loc, triggers) plus a Normal state holding an inner
+  `<slider style="mini1">` at 0,0,w,h whose `bG` is the thumb and whose track
+  `bg` is the track, and a Hover state. The state `layoutG`
+  7f817a98-1fec-49af-97a0-9a010cd18ba4 is the same in every file. Disabled
+  = the Hover state copied under name="Disabled" with the inner slider's
+  `state="40967"`; `initState="Disabled"` starts it there (it won't drag
+  until a Change State to Normal). Picture thumb or track = `<picFill
+  tile="false" assetG>` in that `bG`.
+- Dial (Insert > Dial): `<dial>` with `dialData dialType="BuiltInDial"`
+  (varG, increment, `rotation` = sweep, `values start end`) and a `<face>`.
+  The pointer as drawn sits at the variable's STARTING value; to centre the
+  sweep on 12 o'clock set rot = -sweep/2 + (start-min)/(max-min)*sweep.
+- Convert to Dial on a picture or shape: the `<pic>` or shape itself carries
+  `dialData dialType="Dial"`. It turns to the same angle as a built-in dial.
+- Scrolling panel: `<dragDropPnl state="106887" hScroll="false"
+  allowDrop="true" canDel canCopy ansG>` with `<childLst>`, an empty `bG` by
+  default, and a tail ending `<autoScrollMrgn w="0" h="10" /><autoScrollPos
+  x="0" y="0" />`. Its objects follow it, each with `parentG="<panel g>"`
+  right after `acc`, loc in slide coordinates. Published: clipped box,
+  scroll bar, scrolls.
+
+**Other**
+- A web object shows as a grey "Web Object" box in Storyline's editor even
+  when Storyline made it (no `embedRefThumb`); it plays when published.
+- `<checkMark>` (cx = cy = 0.25) at 31x26: M27.75,0 L7.75,18.2 3.25,15.6
+  0,18.85 7.75,26 31,3.25.
+- Office vector EMFs hold GDI records plus EMF+ in comments; the soft shadow
+  is EMF+ only. A bitmap EMF with a mask and a picture of equal size: the
+  picture is the later (SRCAND) one.
+- State opacity is saved as fill alpha; a separate opacity is dropped.
+- "Hide objects on base layer" (`sldLayer tmProps hideAll`) is "false" in all
+  ~19,450 Storyline-made layers on this machine; its "true" form is unconfirmed.
+- No local samples yet: zoom regions, question banks with content, stacked
+  text, drag-over and stop-overlapping triggers.
+
 ## From CourseCraft's format notes (Dec 2026, not yet checked by us)
 
 CourseCraft (github.com/ad1-kamath/coursecraft, MIT/Apache) keeps detailed

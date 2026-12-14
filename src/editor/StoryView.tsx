@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
@@ -19,16 +19,36 @@ const NAME_H = 22;
 
 interface NodePos { slide: Slide; index: number; x: number; y: number; row: number }
 
-export function nodeHeight(slide: Slide | undefined): number {
+const NODE_MAX_W = 340;
+
+export function nodeHeight(slide: Slide | undefined, nodeW = NODE_W): number {
   const ratio = slide ? slide.height / slide.width : 9 / 16;
-  return Math.round((NODE_W - 16) * ratio) + 16 + NAME_H;
+  return Math.round((nodeW - 16) * ratio) + 16 + NAME_H;
+}
+
+// Columns and card width for `count` slides in a width x height area. A
+// short course gets fewer, bigger cards that fill the view (design review:
+// Story view was mostly empty space); a long one falls back to the most
+// columns at the smallest card, and scrolls.
+export function gridFit(width: number, height: number, count: number, first?: Slide): { cols: number; nodeW: number } {
+  const most = gridColumns(width);
+  const n = Math.max(1, count);
+  let best = { cols: most, nodeW: NODE_W };
+  for (let c = 1; c <= Math.min(most, n); c++) {
+    const nodeW = Math.min(NODE_MAX_W, Math.floor((width - PAD * 2 - (c - 1) * GAP_X) / c));
+    if (nodeW < NODE_W) continue;
+    const rows = Math.ceil(n / c);
+    const h = PAD * 2 + rows * nodeHeight(first, nodeW) + (rows - 1) * GAP_Y;
+    if (h <= height && nodeW > best.nodeW) best = { cols: c, nodeW };
+  }
+  return best;
 }
 
 export function gridColumns(width: number): number {
   return Math.max(1, Math.floor((width - PAD * 2 + GAP_X) / (NODE_W + GAP_X)));
 }
 
-function buildGraph(slides: Slide[], cols: number) {
+function buildGraph(slides: Slide[], cols: number, nodeW = NODE_W) {
   const branchEdges: { from: string; to: string }[] = [];
   const seen = new Set<string>();
   slides.forEach((s, i) => {
@@ -47,7 +67,7 @@ function buildGraph(slides: Slide[], cols: number) {
   });
   const seqEdges = slides.slice(0, -1).map((s, i) => ({ from: s.id, to: slides[i + 1].id }));
 
-  const nodeH = nodeHeight(slides[0]);
+  const nodeH = nodeHeight(slides[0], nodeW);
   const pos = new Map<string, NodePos>();
   slides.forEach((s, i) => {
     const row = Math.floor(i / cols);
@@ -55,7 +75,7 @@ function buildGraph(slides: Slide[], cols: number) {
       slide: s,
       index: i,
       row,
-      x: PAD + (i % cols) * (NODE_W + GAP_X),
+      x: PAD + (i % cols) * (nodeW + GAP_X),
       y: PAD + row * (nodeH + GAP_Y)
     });
   });
@@ -64,30 +84,31 @@ function buildGraph(slides: Slide[], cols: number) {
   return {
     pos,
     nodeH,
+    nodeW,
     branchEdges,
     seqEdges,
-    width: PAD * 2 + used * NODE_W + (used - 1) * GAP_X,
+    width: PAD * 2 + used * nodeW + (used - 1) * GAP_X,
     height: PAD * 2 + rows * nodeH + (rows - 1) * GAP_Y
   };
 }
 
 // Next-slide flow: a short arrow along the row, or a step down through the
 // gap between rows when the grid wraps.
-function seqPath(a: NodePos, b: NodePos, h: number): string {
+function seqPath(a: NodePos, b: NodePos, h: number, w = NODE_W): string {
   const y1 = a.y + h / 2;
   const y2 = b.y + h / 2;
-  if (a.row === b.row) return `M ${a.x + NODE_W} ${y1} H ${b.x}`;
-  const out = a.x + NODE_W + GAP_X / 2;
+  if (a.row === b.row) return `M ${a.x + w} ${y1} H ${b.x}`;
+  const out = a.x + w + GAP_X / 2;
   const back = b.x - GAP_X / 2;
   const mid = a.y + h + GAP_Y / 2;
-  return `M ${a.x + NODE_W} ${y1} H ${out} V ${mid} H ${back} V ${y2} H ${b.x}`;
+  return `M ${a.x + w} ${y1} H ${out} V ${mid} H ${back} V ${y2} H ${b.x}`;
 }
 
 // Branches leave and arrive on the top or bottom edge so they stay clear of
 // the next-slide arrows on the sides.
-function branchPath(a: NodePos, b: NodePos, h: number): string {
-  const ax = a.x + NODE_W / 2;
-  const bx = b.x + NODE_W / 2;
+function branchPath(a: NodePos, b: NodePos, h: number, w = NODE_W): string {
+  const ax = a.x + w / 2;
+  const bx = b.x + w / 2;
   if (a.row === b.row) {
     const lift = Math.min(GAP_Y - 8, 18 + Math.abs(bx - ax) / 24);
     return `M ${ax} ${a.y} C ${ax} ${a.y - lift} ${bx} ${b.y - lift} ${bx} ${b.y}`;
@@ -111,11 +132,12 @@ export function StoryView() {
   const setOpen = useUiStore((s) => s.setStoryViewOpen);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const [cols, setCols] = useState(5);
-  useEffect(() => {
+  const [fitTo, setFitTo] = useState({ w: 1200, h: 700 });
+  // Measured before the first paint, so the cards never show at a guessed size.
+  useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const fit = () => setCols(gridColumns(el.clientWidth));
+    const fit = () => setFitTo({ w: el.clientWidth, h: el.clientHeight });
     fit();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(fit);
@@ -123,7 +145,8 @@ export function StoryView() {
     return () => ro.disconnect();
   }, []);
 
-  const graph = useMemo(() => buildGraph(slides, cols), [slides, cols]);
+  const { cols, nodeW } = useMemo(() => gridFit(fitTo.w, fitTo.h, slides.length, slides[0]), [fitTo, slides]);
+  const graph = useMemo(() => buildGraph(slides, cols, nodeW), [slides, cols, nodeW]);
 
   const jump = (slide: Slide) => {
     select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
@@ -156,19 +179,19 @@ export function StoryView() {
               {graph.seqEdges.map((e, i) => {
                 const a = graph.pos.get(e.from); const b = graph.pos.get(e.to);
                 if (!a || !b) return null;
-                return <path key={`s${i}`} d={seqPath(a, b, graph.nodeH)} className="sv-edge seq" markerEnd="url(#sv-arrow-dim)" />;
+                return <path key={`s${i}`} d={seqPath(a, b, graph.nodeH, graph.nodeW)} className="sv-edge seq" markerEnd="url(#sv-arrow-dim)" />;
               })}
               {graph.branchEdges.map((e, i) => {
                 const a = graph.pos.get(e.from); const b = graph.pos.get(e.to);
                 if (!a || !b) return null;
-                return <path key={`b${i}`} d={branchPath(a, b, graph.nodeH)} className="sv-edge branch" markerEnd="url(#sv-arrow)" />;
+                return <path key={`b${i}`} d={branchPath(a, b, graph.nodeH, graph.nodeW)} className="sv-edge branch" markerEnd="url(#sv-arrow)" />;
               })}
             </svg>
             {[...graph.pos.values()].map(({ slide, index, x, y }) => (
               <button
                 key={slide.id}
                 className={`storyview-node ${slide.id === selection.slideId ? 'active' : ''}`}
-                style={{ left: x, top: y, width: NODE_W, height: graph.nodeH }}
+                style={{ left: x, top: y, width: graph.nodeW, height: graph.nodeH }}
                 onClick={() => jump(slide)}
                 onDoubleClick={() => jump(slide)}
                 title={`Go to "${slide.name}"`}

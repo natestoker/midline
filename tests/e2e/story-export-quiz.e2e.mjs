@@ -39,7 +39,9 @@ const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-i
 const path = await dl.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').innerText();
-check('the only note is that three blocks became web objects', /web objects/.test(report) && !/outlined box/.test(report) && (await ed.locator('.story-report-list li').count()) === 1, report);
+// The slider's hover color is saved now (on its Hover state), so only its
+// label is noted.
+check('the notes are the web objects and the slider\'s label', /web objects/.test(report) && /slider labels/.test(report) && !/hover or disabled looks/.test(report) && !/outlined box/.test(report), report);
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));
@@ -74,22 +76,23 @@ check('a text entry block is a Storyline field with its own text variable', !!no
 const pins = [...widgets.matchAll(/<sldLayer g="([^"]+)"[^>]*name="([^"]*)"/g)];
 eq('a labelled graphic has a layer per marker', pins.map((m) => m[2]), ['Sender', 'Link']);
 check('each marker shows its own card', pins.every((m) => widgets.includes(`showG="${m[1]}"`)) && widgets.includes('Hover before you click.'));
-// Code, slider and timer: web objects
+// Slider: Storyline's own slider. Code and timer: web objects.
+const slVar = /<slider [^>]*typeName="Confidence"[^>]*varG="([^"]+)"/.exec(widgets)?.[1];
+check('the slider is a Storyline slider writing a number variable that exists', !!slVar && new RegExp(`<var g="${slVar}"[^>]*name="slider_sl1_value" dataType="num" val="5"`).test(story), slVar);
+check('the slider keeps its range and step', /<track start="0" end="10">/.test(widgets) && /<ticks step="1" style="none" \/><\/slider>/.test(widgets));
+check('the slider keeps its thumb colors and line width', widgets.includes('<solidFill><clr><srgbClr val="3DFF8A" /></clr></solidFill><solidLine><clr><srgbClr val="020B06" /></clr></solidLine><lineStyle w="12"'));
+check('a transparent track has no fill', /<track start="0" end="10"><bg clrSchmOvr="lt"><noFill \/>/.test(widgets));
 const webAssets = [...story.matchAll(/<media g="([^"]+)"[^>]*type="Unknown"/g)].map((m) => m[1]);
-eq('slider, timer and code blocks each become a web object', [(widgets.match(/<web g=/g) ?? []).length, webAssets.length], [3, 3]);
+eq('timer and code blocks each become a web object', [(widgets.match(/<web g=/g) ?? []).length, webAssets.length], [2, 2]);
 check('every web object points at its own zipped page', webAssets.every((g) => widgets.includes(`assetG="${g}"`)));
 const bins = Object.keys(zip.files).filter((n) => n.endsWith('.bin'));
 const pages = await Promise.all(bins.map(async (n) => (await JSZip.loadAsync(await zip.file(n).async('uint8array'))).file('index.html').async('string')));
-check('each zip holds one index.html', bins.length === 3 && pages.every((h) => h.startsWith('<!doctype html>')));
-const sliderPage = pages.find((h) => h.includes('type="range"')) ?? '';
-check('the slider writes its value to a Storyline number variable that exists', /sl\.set\("slider_sl1_value"/.test(sliderPage) && /<var [^>]*name="slider_sl1_value" dataType="num" val="5"/.test(story), sliderPage.slice(-200));
-check('the slider page takes its hover color under the pointer', sliderPage.includes('input:hover::-webkit-slider-thumb{background-color:#A0FFC8;}'));
-check('the slider page draws its own thumb and track', sliderPage.includes('background:#3DFF8A;border:12px solid #020B06') && sliderPage.includes('background:transparent;border:0px solid transparent'), sliderPage.slice(0, 600));
+check('each zip holds one index.html', bins.length === 2 && pages.every((h) => h.startsWith('<!doctype html>')));
 check('the timer sets its done variable at zero', pages.some((h) => h.includes('sl.set("timer_tm1_done", true)')) && /<var [^>]*name="timer_tm1_done" dataType="bool"/.test(story));
 check('the code block page carries the author\'s code', pages.some((h) => h.includes('textContent = "ran"') && h.includes('b{color:#0a7}')));
 const thumbRels = [...widgets.matchAll(/<embedRefThumb>([^<]+)<\/embedRefThumb>/g)].map((m) => m[1]);
 const wRels = await text('story/slides/_rels/slide5.xml.rels');
-check('each web object thumbnail is a picture the slide lists under that id', thumbRels.length === 3 && thumbRels.every((id) => new RegExp(`Target="/story/media/R\\w+\\.jpg" Id="${id}"`).test(wRels)));
+check('each web object thumbnail is a picture the slide lists under that id', thumbRels.length === 2 && thumbRels.every((id) => new RegExp(`Target="/story/media/R\\w+\\.jpg" Id="${id}"`).test(wRels)));
 check('content types cover bin', /Extension="bin" ContentType="application\/unknown"/.test(await text('[Content_Types].xml')));
 check('nothing in the project was left as an outlined box', !(pick + fill + cards + scen + widgets + res).includes('not converted'));
 

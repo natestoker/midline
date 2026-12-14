@@ -4669,6 +4669,129 @@ Two checks from the launch list, run for real: a screen reader (NVDA) and ADL's 
 
 # 0.2.168-alpha
 
+The three design follow-ups from the launch review, left until after the alpha milestone.
+
+- **One style for the buttons inside quiz blocks.** Submit and Check are now the same accent pill in every question type (multiple choice, fill in the blank, sequence, drag and drop, matching). Try again, Restart and the result slide's buttons are the same outline pill. Before, there were five looks: a grey pill, a dark green pill, square accent buttons, an outline button and the editor's own button style in Matching. On a phone they all get the 44px tap target.
+- **The timeline shows more rows.** Its default height now follows the window: about five rows on a 900px-tall window, up to 320px on a tall one, never less than the old 180. A height you set by dragging is kept.
+- **Story view fills the space.** A short course gets fewer, bigger cards (up to 340px wide) laid out to fill the dialog and centered, instead of a row of small cards in the top corner. A long course keeps the small cards in as many columns as fit, and scrolls.
+
+# 0.2.169-alpha
+
+- Opening Storyline files: a freeform Pick One or Pick Many question with a right answer and feedback layers now comes in as the slide's own question (its choices, which are right, its Correct, Incorrect and Try Again layers, and its number of attempts), and its Submit trigger as "submit this slide's question". It used to come in as two triggers that showed the feedback and marked the answer right or wrong. Those played the same in Midline, but Save as Storyline had no form for "mark right or wrong", so a course opened from Storyline and saved back lost its scoring there (267 such actions left out across 30 sample courses). Saved back now, each question is a Storyline question object again: 5 in each quiz template, 63 in Q1.
+- Still triggers: questions with no feedback layers at all (Storyline moves on by itself; one in the samples) and hotspot questions (no confirmed Storyline form yet).
+- Save as Storyline: "when the state of these objects is ..." triggers set to any or none were saved as all. When the action next to them was a change of state, its own stateInclude="all" won. So a Submit button meant to turn on when any answer is picked never turned on in Storyline. Midline's own player was right, which is why it went unnoticed since 0.2.144. Now the trigger's all / any / none is what is saved, and a test checks it.
+- Checked: 30 sample courses opened in Midline and saved back as Storyline files, and real Storyline opened all 30, plus the 8 quiz courses again with the new question import. The Arcade quiz template saved back from Midline and published from Storyline: picking an answer turns Lock in on, submitting the right answer shows CORRECT!, and Storyline's own score (Quiz1.ScorePoints) goes to 10.
+
+# 0.2.170-alpha
+
+- Hotspot questions now go both ways with Storyline. Opening a Storyline hotspot question that is submitted with a Submit button (all 4 in the sample files) brings it in as the slide's own hotspot question, with its areas, right answer, Correct / Incorrect / Try Again layers and attempts. Before, each area graded itself the moment it was clicked, and the Submit button's trigger was dropped. A question graded on click still comes in that way.
+- Save as Storyline writes a hotspot question as Storyline's own (freeHotSpotIntr, copied from the Arcade quiz template). Storyline keeps each area twice with the same id: in the slide's list, where it is drawn and clicked, and inside the question, both with its right / wrong mark. Midline does the same. Every answer must be a hotspot on the base layer; otherwise the save report says why the question was not saved.
+- Attempts: Storyline writes them as words ("one" ... "ten", "unlimited"; its own help text says one through ten). Opening a file read only "one", so a question with two tries came in with Midline's default; it now reads every word. Saving wrote 4 or more tries as unlimited; it now writes "four" ... "ten".
+- Checked in real Storyline: the hotspot test course and the Arcade quiz template opened in Midline and saved back both open. The Arcade template published from Storyline: clicking the Joystick turns FIRE! on, submitting it shows TRY AGAIN, then START shows CORRECT! and the score goes to 10.
+
+# 0.2.171-alpha
+
+- Slide questions can have no feedback, like Storyline's Feedback: None. Tick "No feedback: Submit goes to the next slide" in the question's Feedback section: Submit grades the answer, counts it, and goes to the next slide without a layer.
+- Opening Storyline files: a pick question set to Feedback: None, or one whose feedback layers are gone from the file, now comes in as the slide's own question with no feedback. Before, it came in as "mark right or wrong" triggers, which Save as Storyline cannot write, so the question stopped scoring after a round trip (one in the sample files, in the UNM course).
+- Save as Storyline writes such a question with feedbk="none" and no longer makes up Correct and Incorrect layers for it.
+- Checked in real Storyline: the test course and the UNM course saved back from Midline both open. The test course published from Storyline: picking the answer and pressing Submit goes straight to the next slide, the same as in Midline.
+
+# 0.2.172-alpha
+
+- Opening Storyline files: slides no longer skip themselves in Midline's player. Storyline keeps a hidden placeholder trigger on some slides ("fakeTrigger", type internal: a jump to the next slide as the slide starts), which never fires in Storyline. Midline took it as a real trigger, so those slides went straight on to the next one. It was on 11 slides in the sample files, including every quiz template's Results slide and 10 slides in the UNM course. Now it is left out. Storyline's other built-in triggers (a text entry setting its variable, a question's submit) are real and are kept.
+- Opening a Storyline file closes any report still on screen (from a save or an earlier open), so the report you see is always the new file's.
+- Tests: many browser tests save a course as Storyline and open it again. Because the save report was still open, they could check the course before the opened file had replaced it, so some of those checks did not test anything. With the report closed on open, every one now checks the opened file. One check was wrong as a result: a reset saved to Storyline comes back as a change of state to the object's starting state (Storyline has no reset action), not as a reset.
+
+# 0.2.173-alpha
+
+- Storyline Results slides survive a round trip. A Storyline result slide draws its own score text and shows its own Success and Failure layers; its result object is invisible. Midline used to drop that object on open, so Save as Storyline added a second Results slide at the end, which became the quiz's result slide and did the reporting. Now the result object comes in as a quiet results block (it draws nothing in the editor's slide or the player) that names the slide's pass and fail layers, and Save as Storyline writes Storyline's result object back on that same slide, pointing at those layers. 6 of the 30 sample courses had one.
+- Save as Storyline: a "course score is at least / below N" condition is written as Storyline's quiz score (Quiz1.ScorePercent). Against the pass mark it compares with the quiz's PassPercent, as Storyline's own result slides do. Before, these conditions were not written.
+- Checked in real Storyline: the Arcade quiz template opened in Midline and saved again opens in Storyline and publishes with 12 slides, not 13. In the published course, its Results slide showed "Your score: 22.22%", the pass mark, the points, and its own "GAME OVER" Failure layer for a failing score, with no Midline results card.
+
+# 0.2.174-alpha
+
+- Storyline groups survive a round trip. Opening a Storyline file used to take every group apart into loose objects, so a trigger, a button set or alt text on the group was lost, and Save as Storyline never wrote a group at all. Now a Storyline group of text, pictures, shapes, buttons and hotspots comes in as a Midline group with its name, button set, alt text, starting visibility, timing and triggers, and Save as Storyline writes a Midline group of those objects as Storyline's own group (the group first, its objects after it). A grouped answer is the question's choice itself, as Storyline has it, so the "grouped answer saved as its first object" note no longer comes up. A Selected group shows its objects' Selected looks in the player. Groups that move along a path, scroll, or hold other kinds of objects still save as loose objects.
+- The Arcade template's Shortcut Key question works after a round trip. Its key triggers click the answer named "Answer L:", which is the group's alt text; with the groups taken apart there was nothing by that name.
+- A slide question can have its own points (question panel, Points; 0 = not scored), read from and written to Storyline's points for a right answer. A rating question in Storyline is worth 0 points; Midline used to score it at 10, which changed the course score (the Arcade template showed 20% where Storyline shows 22.22%). Save as Storyline also writes the course's points per question as Storyline's default, not a fixed 10.
+- Checked in real Storyline: the Arcade template opened in Midline and saved again opens and publishes, with its answers as radio buttons named by the groups' alt text; picking Mars and locking in, and pressing L on the Shortcut Key question, both show CORRECT. A Midline group with a button set, alt text and a click trigger opens and publishes; in the published course the trigger ran, the group showed its Selected look, and Submit graded the answer.
+
+# 0.2.175-alpha
+
+- Save as Storyline keeps a group that moves along a motion path as a Storyline group, with one path that names the group, as Storyline's own files do. Before, the group was taken apart and each of its objects got a copy of the path. A group inside a group still comes apart if it has its own path.
+- Checked in real Storyline: a Midline group (a card and its label) on a line path opens and publishes; in the published course the card and the label moved together and ended 500 px along, 13 px apart the whole way. The Bonita sample course now saves all 30 of its groups (26 before) and still opens in Storyline.
+
+# 0.2.176-alpha
+
+- Save as Storyline writes a slider bar as Storyline's own slider instead of a web object, built from a slider Storyline made. It writes its number variable as the learner drags (the bound course variable, or its own), keeps its range and step, and keeps its thumb and track colors and line widths; a transparent track or thumb has no fill. Storyline sliders opened in Midline and saved again stay Storyline sliders: before, every one became a web object (171 in the Radar Control course). Dials are still saved as web objects. A slider's pictures and hover or disabled looks, and a Midline slider's label and value readout, are listed in the report as not saved.
+- Checked in real Storyline: a Midline slider on a Level variable (0 to 100, step 5, orange thumb, light blue track) opens and publishes; in the published course it started at 20 with "Level: 20" and dragging it showed "Level: 75". Radar Control (171 sliders), the Mission Patch simulator and the escape room course saved again open in Storyline with no web objects.
+
+# 0.2.177-alpha
+
+## Save as Storyline: check boxes and radio buttons are Storyline's own
+
+- A button drawn as a check box or radio button now saves as Storyline's own check box or radio button, copied from ones Storyline made, with its five states (Normal, Hover, Down, Disabled, Selected) and the label in the block's words, font, size, weight and color. Radio buttons with the same button set share Storyline's group, so picking one clears the others. Before, they saved as plain buttons with a Selected state added, and the report said so.
+- Checked in Storyline: a saved course opened and published; in the published player the check box ticked and cleared, its click trigger set a variable, and the Yes and No radio buttons took turns. A course with 113 Storyline check boxes and radio buttons (team-slides) opened in Midline, saved again and opened in Storyline with all of them as Storyline controls.
+- Opening a Storyline file reads check box and radio labels from their own state elements (checkShapeState and radioShapeState), which it missed before, so labels came in as the object's name.
+
+# 0.2.178-alpha
+
+## Save as Storyline: dials are Storyline's own
+
+- A dial now saves as Storyline's own dial (Insert > Dial, copied from one Storyline made) instead of a slider bar inside a web object. It writes its variable, with the block's range, step, turn and color. Storyline takes the pointer as drawn to sit at the variable's starting value, so the dial is turned to where that value falls on Midline's sweep, which stays centered on 12 o'clock.
+- Checked in Storyline's published player: a 0 to 100 dial over 270 degrees, starting at 20, read 50 at 12 o'clock and 85 at 3 o'clock; a 0 to 10 dial over 180 degrees read 10 at 3 o'clock, the same as Midline. Screen readers hear the dial's name and range (they heard "Dial 2, range from 0 to 12" in the first try).
+- Opening a Storyline file reads a dial's own settings, not the blank copy inside its states, and keeps the dial upright. Storyline's built-in dial no longer gets a "custom artwork was not kept" note. A picture or shape turned into a dial in Storyline still comes in as a still picture, and the report now says so.
+- Checked: a client course with a Storyline dial (Safe-Guard Dent and Ding) opened in Midline, saved again and opened in Storyline.
+
+# 0.2.179-alpha
+
+## Save as Storyline: slider pictures and hover colors
+
+- A picture on a slider's thumb or track now saves as Storyline's picture fill, pointing at the picture in the story's media, instead of being dropped with a note. Opening the file brings both pictures back.
+- A slider's hover colors (thumb, thumb outline, track, track outline) now save on the slider's Hover state, where Storyline keeps them and where opening a file already read them. Only disabled looks are still left out, since Storyline's slider here has no Disabled state; the report says so.
+- Checked in Storyline's published player: a slider with a checkered thumb picture and a striped track picture drew both and dragged from 2 to 6; its green hover outline is in the published drawing.
+
+# 0.2.180-alpha
+
+## Save as Storyline: "play the path" on a moving group
+
+- A trigger that plays a group's motion path now moves the group along its own path. Since 0.2.175 a moving group is saved as one Storyline group with one path, but the trigger was still split into one per child, and the children have no path of their own, so the trigger was left out with "a move along a path that was not saved". Bonita's learning portfolio lost 10 of these and one whole trigger.
+- Checked: Bonita now saves with no such notes and opens in Storyline. In Storyline's published player, a group set to move on a trigger waited, then moved with its label when its button was clicked.
+- Re-ran the 30 sample courses through Midline and back: no errors, and besides Bonita the only changes are notes that went away (sliders, check boxes and radio buttons no longer saved as web objects or plain buttons).
+
+# 0.2.181-alpha
+
+## Save as Storyline: sliders that start disabled, and disabled looks
+
+- A slider that starts disabled now starts disabled in Storyline. Before, it was saved starting in its normal state unless it also had a Disabled look under its states, so it could be dragged from the start. About 130 sliders in the sample files start disabled.
+- A slider's disabled colors now save on a Disabled state, written the way Storyline writes one (a copy of the Hover state under that name, as in dp_t1.story). Opening the file brings them back. The "disabled looks were not saved" note is gone.
+- Checked in Storyline's published player: a slider set to start disabled showed its grey look and could not be dragged; after a button set it back to normal it showed its own colors and dragged from 3 to 8.
+
+# 0.2.182-alpha
+
+## Picture dials
+
+- A dial can use a picture as its knob: Properties > Knob picture. The whole picture turns as the learner drags it, and "Picture turn" sets which way it faces at 12 o'clock.
+- Open Storyline: a picture turned into a dial (Convert to Dial) now comes in as a picture dial that turns, bound to its variable, instead of a still picture. A Safe-Guard HPP course brought in all 6 of its picture dials this way.
+- Save as Storyline: a picture dial saves as Storyline's own picture dial. Checked in Storyline's published player: the knob started turned to its variable's value, the same as in Midline, and dragging it to 12 o'clock set the variable to the middle of its range. The HPP course saved back with its 6 picture dials and opens in Storyline.
+
+# 0.2.183-alpha
+
+## Save as Storyline: no false note for web objects
+
+- A web page or web folder that came from Storyline is saved back as the same Storyline web object, so the save report no longer lists it under "code, slider and timer blocks were saved as web objects". EVP and Q1 showed that note for their own web objects. The note now names only Midline's code and timer blocks, since sliders save as Storyline's own sliders and dials.
+- Re-ran the 30 sample courses: apart from this, the notes left on opening and saving report real gaps in the source files (deleted variables, missing slides, files with no path) or Midline effects Storyline has no form for.
+
+# 0.2.184-alpha
+
+## Storyline scrolling panels and shape dials, both ways
+
+- Save as Storyline: a scrolling panel is now Storyline's own scrolling panel (Insert > Scrolling Panel), with its fill, border and objects inside, instead of its objects at full length with a note. Checked in Storyline's published player: the panel drew clipped with a scroll bar, and scrolling it brought the object below the fold into view.
+- Open Storyline: a scrolling panel comes in as a Midline scrolling panel at its own size, with its objects inside. Before, it was not read at all.
+- Open Storyline: a shape turned into a dial (Convert to Dial) comes in as a dial that turns a picture of the shape, in its colors, bound to its variable. It saves back as a picture dial.
+- Learned from a sample made in a scratch Storyline project: a scrolling panel is a `dragDropPnl` naming its objects in `childLst`, and each object names the panel as `parentG`, in slide coordinates. A shape dial is the shape with `dialData dialType="Dial"`. The sample and its Midline round trip both open in Storyline.
+
+# 0.2.185-alpha
+
 Symbols: build something once and reuse it across the course.
 
 - **Save as symbol.** Select a button, a picture, a group or several objects, and pick Save as symbol on the Arrange tab (or in Ctrl+K). They become a symbol, and a linked copy takes their place. Their click triggers, and state triggers that watch only them, go into the symbol with them. A trigger on the slide that named one of them now names the copy.
@@ -4679,3 +4802,4 @@ Symbols: build something once and reuse it across the course.
 - Only a symbol's base layer is part of it; triggers that show its other layers are left out. A symbol can hold copies of other symbols, and one that contains itself stops instead of looping.
 - Preview, the published course, the checks, Test course and Save as Storyline see each copy as a plain group of objects, the same way slide masters are folded into slides. Storyline has no symbols, so a saved file has the objects of each copy, with its own words. Not yet opened in Storyline: "Symbols - two copies.story" is waiting on that test.
 - To make room on the Insert tab at 1280 px, Score moved into the Results menu (Results, Score or value).
+- Ungroup on the Arrange tab works for groups again. It only looked at the old grouping flag, so it stayed greyed out for every group made since groups became their own objects.

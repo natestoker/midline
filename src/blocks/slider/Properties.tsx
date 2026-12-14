@@ -1,6 +1,6 @@
 import type { PropertiesRendererProps } from '../blockApi';
 import type { SliderProps } from '../../schema/types';
-import { CheckboxInput, ColorInput, Field, NumberInput, SelectInput, TextInput } from '../../editor/fields';
+import { CheckboxInput, ColorInput, Field, ImagePicker, NumberInput, SelectInput, TextInput } from '../../editor/fields';
 import { LabelStyleFields } from '../../editor/LabelStyleFields';
 import { useProjectStore } from '../../state/projectStore';
 import { sliderVariableName } from '../../schema/factory';
@@ -39,9 +39,19 @@ export function SliderProperties({ block, onUpdateProps }: PropertiesRendererPro
           <Field label="Turn (degrees)">
             <NumberInput value={props.sweep ?? 270} min={30} step={10} onChange={(v) => set((p) => { p.sweep = Math.max(30, Math.min(360, v)); })} />
           </Field>
-          <Field label="Dial color">
-            <ColorInput ariaLabel="Dial color" value={props.color ?? ''} onChange={(v) => set((p) => { p.color = v || undefined; })} />
+          {!props.knobImage && (
+            <Field label="Dial color">
+              <ColorInput ariaLabel="Dial color" value={props.color ?? ''} onChange={(v) => set((p) => { p.color = v || undefined; })} />
+            </Field>
+          )}
+          <Field label="Knob picture">
+            <ImagePicker src={props.knobImage ?? ''} onChange={(v) => set((p) => { p.knobImage = v || undefined; if (!v) p.knobTurn = undefined; })} />
           </Field>
+          {props.knobImage && (
+            <Field label="Picture turn (degrees)">
+              <NumberInput value={props.knobTurn ?? 0} step={15} onChange={(v) => set((p) => { p.knobTurn = (((v % 360) + 360) % 360) || undefined; })} />
+            </Field>
+          )}
         </>
       )}
       <Field label="Variable">

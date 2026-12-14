@@ -10,8 +10,8 @@ import type { SliderProps, SliderLook, CodeProps,
   Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
-import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, themeCssColor, themeRef, variantHex } from '../shared/theme';
-import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
+import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
+import { PRSTGEOM_TO_KIND, SHAPE_PATHS, SHAPE_POINTS, pathFromRings } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 import { emfToPng } from './emfPicture';
@@ -459,6 +459,22 @@ function animOf(group: Element | undefined): AnimSpec | undefined {
   }
 }
 
+// intrProps attempts: Storyline writes a word ("one", "two" ...) or
+// "unlimited" (seen: one 103, two 28, unlimited 1 across the sample files).
+const ATTEMPT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+function attemptsOf(v: string | null | undefined): number | undefined {
+  if (!v) return undefined;
+  if (/^unl/i.test(v)) return 0;
+  if (/^\d+$/.test(v)) return Number(v);
+  const i = ATTEMPT_WORDS.indexOf(v.toLowerCase());
+  return i > 0 ? i : undefined;
+}
+
+// A Storyline hotspot question. Submitted with the player's Submit (subm
+// "plyr", every one in the sample files) it becomes the slide's own hotspot
+// question; one graded on click keeps the click triggers.
+interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean; points?: number }
+
 // ---------- import context ----------
 // A freeform pick-one / pick-many question: which shapes are the choices,
 // which are right, and which layers give the feedback.
@@ -466,10 +482,22 @@ interface PickQuestion {
   many: boolean;
   choices: { g: string; mainG: string; correct: boolean }[];
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string; thanksLayerG: string;
+  attempts?: number;   // intrProps attempts: "one" = 1, a number, "unl" = unlimited (0)
+  noFeedback?: boolean; // intrProps feedbk="none"
+  points?: number;      // intrProps corPts: points for a right answer (0 = not scored)
+}
+// A question's points (intrProps corPts), kept when it differs from the
+// course's points per question (quizMgr defaults points).
+function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number } {
+  const raw = props?.getAttribute('corPts');
+  if (raw === null || raw === undefined || raw === '') return {};
+  const pts = Number(raw);
+  return Number.isFinite(pts) && pts !== ctx.defaultPoints ? { points: Math.max(0, Math.round(pts)) } : {};
 }
 
 interface Ctx {
   picks: Map<string, PickQuestion>;    // interaction g -> question
+  pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
   fileSlots: Map<string, string>;      // Jump to file name -> resource id waiting for the file
   zip: JSZip;
@@ -494,7 +522,11 @@ interface Ctx {
   firstQuestionSlide: string | null;   // our id of the first slide holding a question
   deadShapes: Set<string>;             // Submit buttons those blocks make redundant
   hasResults: boolean;                 // the file has a result slide
-  hotspotQuestions: { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string }[];
+  hotspotQuestions: HotspotQuestion[];
+  hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
+  resultBlocks: { block: Block; okG: string; failG: string }[];
+  groupIds: Set<string>; // Storyline groups that came in as Midline groups
+  defaultPoints: number; // quizMgr defaults points: the course's points per question // result objects, their layers named once the slide's layers exist
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
   quizOfVar: Map<string, string>;      // a quiz variable's g -> our quiz id, when the file has several quizzes
   quizPass: Map<string, number>;       // our quiz id -> its pass mark
@@ -1175,8 +1207,13 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
 
   if (tag === 'rsltsIntr') {
     // The result object is invisible; the slide around it does the showing.
+    // It comes in as a quiet results block, so this stays the quiz's result
+    // slide (Save as Storyline used to add a second Results slide at the end,
+    // which then did the reporting).
     ctx.hasResults = true;
-    return { block: null, consumed, layers: [] };
+    const block = { id: uid('blk'), type: 'results', name: 'Storyline results', x: 0, y: 0, w: 260, h: 40, props: { heading: '', passMessage: '', failMessage: '', noScoreMessage: '', showPassMark: false, fontSize: 24, align: 'center', quiet: true } } as unknown as Block;
+    ctx.resultBlocks.push({ block, okG: kid(intr, 'success')?.getAttribute('g') ?? '', failG: kid(intr, 'failure')?.getAttribute('g') ?? '' });
+    return { block, consumed, layers: [] };
   }
 
   if (tag === 'hotSpotIntr' || tag === 'freeHotSpotIntr') {
@@ -1185,7 +1222,9 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const form = all.filter((e) => e.localName.startsWith('clkArea') && kid(e, 'scoreData')).map((e) => ({ g: e.getAttribute('g') ?? '', correct: kid(e, 'scoreData')?.getAttribute('correct') === 'true' }));
     const spots = (free.length ? free : form).filter((x) => x.g && !x.g.startsWith('00000000'));
     if (!spots.length) return null;
-    ctx.hotspotQuestions.push({ spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '' });
+    const hq: HotspotQuestion = { spots, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '', attempts: attemptsOf(props?.getAttribute('attempts')), onClick: (props?.getAttribute('subm') ?? 'plyr') !== 'plyr', ...questionPoints(ctx, props) };
+    ctx.hotspotQuestions.push(hq);
+    ctx.hotspotByIntr.set(intr.getAttribute('g') ?? '', hq);
     return { block: null, consumed, layers: [] };
   }
 
@@ -1248,8 +1287,9 @@ async function importShapes(
     for (const t of [...kids(kid(shape, 'trigLst'), 'trig'), ...kids(kid(shape, 'trigLst'), 'textEntryTrig')]) shapeTriggers.push({ owner: g, el: t });
 
     // A group is only a wrapper: its children are separate shapes in the same
-    // list, already in slide coordinates.
-    if (tag === 'group') {
+    // list, already in slide coordinates. A scrolling panel (dragDropPnl) is
+    // the same, with its own box as the window its children scroll in.
+    if (tag === 'group' || tag === 'dragDropPnl') {
       const children = kids(kid(shape, 'childLst'), 'g').map((c) => c.textContent ?? '');
       ctx.blocksByG.set(g, []);
       (shape as Element & { __children?: string[] }).__children = children;
@@ -1257,6 +1297,12 @@ async function importShapes(
     }
 
     let box = drawnBoxOf(shape);
+    // Storyline can turn any picture or shape into a dial (Convert to Dial).
+    // A picture comes in as a dial that turns the picture; a shape comes in
+    // still, since Midline's dial has no shape artwork.
+    const asDial = tag !== 'dial' ? kid(shape, 'dialData') : null;
+    const isDial = !!asDial && !!asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None';
+
     const rot = Number(shape.getAttribute('rot'));
     let rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
     // Sideways text (Text Direction > Rotate 270 / 90) in a plain text box:
@@ -1297,7 +1343,10 @@ async function importShapes(
           correct: kid(c, 'scoringData')?.getAttribute('correct') === 'true'
         })),
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
-        tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? ''
+        tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
+        attempts: attemptsOf(props?.getAttribute('attempts')),
+        ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}),
+        ...questionPoints(ctx, props)
       });
       ctx.blocksByG.set(g, []);
       continue;
@@ -1309,8 +1358,9 @@ async function importShapes(
       const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
       // "Set Transparent Color": one colour of the picture is see-through.
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
+      if (src && isDial && asDial) made.push(dialFromData(ctx, slideName, { id: uid('blk'), type: 'image', ...box, ...common, name } as Block, asDial, src, rotation));
       // Storyline stretches a picture to its box; it never letterboxes.
-      if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
+      else if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
       else if (mediaIsEmf(ctx, shape.getAttribute('assetG'))) {
         // A vector EMF can't be drawn here. A placeholder keeps its place,
         // its states and the triggers that click or watch it.
@@ -1346,8 +1396,8 @@ async function importShapes(
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the
       // Normal state's shape. A radio with no grpId joins the slide's shared
-      // "Radio buttons" set.
-      const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
+      // "Radio buttons" set. Their states are checkShapeState / radioShapeState.
+      const normal = kids(kid(shape, 'stateLst')).find((s) => /state$/i.test(s.localName) && s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text'))?.textContent, theme, ctx.fonts);
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || name || (tag === 'radio' ? 'Option' : 'Check box');
@@ -1607,14 +1657,18 @@ async function importShapes(
       // knob form), bound to the variable they write. Field names are from
       // CourseCraft's census: slider > track@start/end and @varG; dial >
       // dialData@increment/@rotation/@varG > values@start/end.
-      const data = tag === 'dial' ? shape.getElementsByTagName('dialData')[0] : undefined;
+      // The dial's own dialData; each of its states holds a copy of the dial
+      // with a blank one, which comes first in the file.
+      const data = tag === 'dial' ? (kid(shape, 'dialData') ?? shape.getElementsByTagName('dialData')[0]) : undefined;
       const range = tag === 'dial' ? (data ? kid(data, 'values') : undefined) : kid(shape, 'track');
       const v = ctx.varByG.get((data ?? shape).getAttribute('varG') ?? '');
       const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
       const step = tag === 'dial' ? num(data ?? null, 'increment', 1) : num(kid(shape, 'ticks') ?? null, 'step', 1);
       const start = typeof v?.defaultValue === 'number' ? v.defaultValue : min;
       made.push({
-        id: uid('blk'), type: 'slider', ...box, ...common, name: name ?? (tag === 'dial' ? 'Dial' : 'Slider'),
+        // A dial's turn says where its pointer starts, not how it is drawn:
+        // Midline's dial is always upright and centers its sweep on 12 o'clock.
+        id: uid('blk'), type: 'slider', ...box, ...common, ...(tag === 'dial' ? { rotation: undefined } : {}), name: name ?? (tag === 'dial' ? 'Dial' : 'Slider'),
         props: {
           label: '', min, max, step: step > 0 ? step : 1, defaultValue: Math.max(Math.min(min, max), Math.min(Math.max(min, max), start)), showValue: false,
           ...(tag === 'dial' ? { kind: 'dial', sweep: Math.max(30, Math.min(360, num(data ?? null, 'rotation', 270))) } : {}),
@@ -1623,7 +1677,7 @@ async function importShapes(
       } as Block);
       ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
       if (!v) ctx.note(slideName, `"${name ?? tag}": the variable it sets was not found, so it writes its own`);
-      if (tag === 'dial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
+      if (tag === 'dial' && data?.getAttribute('dialType') !== 'BuiltInDial') ctx.note(slideName, `"${name ?? tag}" came in as Midline's dial; its custom artwork was not kept`);
       else {
         // A slider draws just its track and thumb. Its own colors are on the
         // slider itself or, when it has states, on each state's inner slider:
@@ -1719,16 +1773,121 @@ async function importShapes(
       const st = stateOf(init);
       if (st && st !== 'normal' && st !== 'hidden' && st !== 'hover' && st !== 'down') made.forEach((b) => { b.initialState = st; });
     }
+    // A shape turned into a dial (Convert to Dial): a picture dial drawing
+    // that shape, so it turns as in Storyline. Its words stay still beside it.
+    if (isDial && asDial && tag !== 'pic') {
+      const at = made.findIndex((b) => b.type === 'shape');
+      const knob = at >= 0 ? shapeKnobImage(made[at], theme) : null;
+      if (knob) made[at] = dialFromData(ctx, slideName, made[at], asDial, knob, rotation);
+      else ctx.note(slideName, `"${name ?? tag}" is a shape turned into a dial in Storyline; it came in as a still shape, without turning`);
+    }
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }
 
-  // A trigger aimed at a group acts on everything inside it.
-  for (const shape of kids(list, 'group')) {
-    const children = (shape as Element & { __children?: string[] }).__children ?? [];
-    ctx.blocksByG.set(shape.getAttribute('g') ?? '', children.flatMap((c) => ctx.blocksByG.get(c) ?? []));
-  }
+  // Storyline groups. A group of plain objects (text, pictures, shapes,
+  // buttons, hotspots, and groups of them) comes in as a Midline group: its
+  // name, its button set (a group is often a Pick One answer), its alt text,
+  // its times and entrance / exit, and its triggers stay on the group, which
+  // Save as Storyline writes back as a group. Inner groups first. Any other
+  // group stays its objects, and a trigger aimed at it acts on each of them.
+  const groupEls = [...kids(list, 'group'), ...kids(list, 'dragDropPnl')];
+  const groupByG = new Map(groupEls.map((e) => [e.getAttribute('g') ?? '', e] as const));
+  const madeGroups = new Set<string>();
+  const GROUPABLE = new Set(['text', 'image', 'shape', 'button', 'hotspot', 'group']);
+  const makeGroup = (el: Element): void => {
+    const g = el.getAttribute('g') ?? '';
+    if (madeGroups.has(g)) return;
+    madeGroups.add(g);
+    const children = (el as Element & { __children?: string[] }).__children ?? [];
+    for (const c of children) { const inner = groupByG.get(c); if (inner) makeGroup(inner); }
+    const ids = children.flatMap((c) => ctx.blocksByG.get(c) ?? []);
+    const members = ids.map((id) => blocks.find((b) => b.id === id)).filter((b): b is Block => !!b);
+    // A scrolling panel keeps its window whatever it holds (Midline's
+    // scrolling group can hold any object), even when it is empty.
+    const panel = el.localName === 'dragDropPnl';
+    const plain = panel
+      ? members.length === ids.length && new Set(ids).size === ids.length
+      : members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
+    if (!plain) { ctx.blocksByG.set(g, ids); return; }
+    const box = panel ? drawnBoxOf(el) : null;
+    const x = box ? box.x : Math.min(...members.map((b) => b.x)), y = box ? box.y : Math.min(...members.map((b) => b.y));
+    const r = box ? box.x + box.w : Math.max(...members.map((b) => b.x + b.w)), bt = box ? box.y + box.h : Math.max(...members.map((b) => b.y + b.h));
+    const name = el.getAttribute('typeName')?.trim() || el.getAttribute('name')?.trim() || undefined;
+    const grpId = el.getAttribute('grpId')?.trim();
+    const alt = kid(el, 'alt')?.textContent?.split('\n')[0]?.trim();
+    const { timing, endMs: end } = timingOf(el);
+    endMs = Math.max(endMs, end);
+    const group = {
+      id: uid('blk'), type: 'group', ...(name ? { name } : {}), x, y, w: r - x, h: bt - y,
+      ...(grpId ? { buttonSet: grpId } : {}), ...(alt ? { accLabel: alt } : {}), ...(timing ? { timing } : {}),
+      ...(el.getAttribute('acc') === 'false' ? { aria: 'exclude' } : {}),
+      props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })), ...(panel ? { scroll: true } : {}) }
+    } as unknown as Block;
+    if (!members.length) {
+      blocks.push(group);
+      ctx.blocksByG.set(g, [group.id]);
+      ctx.groupIds.add(group.id);
+      return;
+    }
+    const at = Math.min(...members.map((b) => blocks.indexOf(b)));
+    const keep = blocks.filter((b) => !members.includes(b));
+    keep.splice(blocks.slice(0, at).filter((b) => !members.includes(b)).length, 0, group);
+    blocks.splice(0, blocks.length, ...keep);
+    if (el.getAttribute('initState') === 'Hidden') hidden.push(group.id);
+    ctx.blocksByG.set(g, [group.id]);
+    ctx.groupIds.add(group.id);
+  };
+  for (const el of groupEls) makeGroup(el);
   return { blocks, endMs, hidden, popups, popupTriggers, shapeTriggers };
+}
+
+// A dial made from a picture or shape (Convert to Dial): the picture turns as
+// the knob, drawn as placed at its starting value and turning from there.
+function dialFromData(ctx: Ctx, slideName: string, from: Block, data: Element, knobImage: string, placedRot: number | undefined): Block {
+  const range = kid(data, 'values');
+  const v = ctx.varByG.get(data.getAttribute('varG') ?? '');
+  const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
+  const step = num(data, 'increment', 1);
+  const sweep = Math.max(30, Math.min(360, num(data, 'rotation', 270)));
+  const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), typeof v?.defaultValue === 'number' ? v.defaultValue : min));
+  const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
+  const knobTurn = Math.round(((((placedRot ?? 0) - at) % 360) + 360) % 360 * 1000) / 1000;
+  const b = {
+    ...from, type: 'slider', rotation: undefined, name: from.name ?? 'Dial',
+    props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, knobImage, ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
+  } as Block;
+  ctx.inputs.set(b.id, b);
+  if (!v) ctx.note(slideName, `"${b.name}": the variable it sets was not found, so it writes its own`);
+  return b;
+}
+
+// A shape block drawn as a picture (SVG data URL), for a shape turned into a
+// dial. Plain fills and outlines only; null when the shape can't be drawn.
+function shapeKnobImage(b: Block, theme: Theme): string | null {
+  const p = b.props as { kind?: string; fill?: string; noFill?: boolean; borderColor?: string; borderWidth?: number; cornerRadius?: number; nodes?: PathNode[]; rings?: PathNode[][] };
+  // Theme colors are drawn as the course theme's color for that slot.
+  const hex = (c: string | undefined) => {
+    const ref = parseThemeRef(c);
+    if (ref) return refHex(ref, { accent: "", colors: theme.colors as ThemeColors });
+    return c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : null;
+  };
+  const fill = p.noFill ? 'none' : hex(p.fill) ?? (p.fill ? null : 'none');
+  const stroke = hex(p.borderColor) ?? 'none';
+  if (fill === null) return null;
+  const sw = stroke === 'none' ? 0 : Math.max(0, Number(p.borderWidth) || 1);
+  const paint = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"`;
+  const kind = String(p.kind ?? 'rectangle');
+  let el = '';
+  if (p.nodes?.length) el = `<path d="${pathFromRings(p.nodes, p.rings)}" fill-rule="evenodd" ${paint}/>`;
+  else if (kind === 'rectangle') el = `<rect x="0" y="0" width="100" height="100" ${paint}/>`;
+  else if (kind === 'roundedRectangle') el = `<rect x="0" y="0" width="100" height="100" rx="${(100 * (p.cornerRadius ?? 12)) / Math.max(1, b.w)}" ry="${(100 * (p.cornerRadius ?? 12)) / Math.max(1, b.h)}" ${paint}/>`;
+  else if (kind === 'ellipse') el = `<ellipse cx="50" cy="50" rx="50" ry="50" ${paint}/>`;
+  else if (SHAPE_POINTS[kind as keyof typeof SHAPE_POINTS]) el = `<polygon points="${SHAPE_POINTS[kind as keyof typeof SHAPE_POINTS]}" ${paint}/>`;
+  else if (SHAPE_PATHS[kind as keyof typeof SHAPE_PATHS]) el = `<path d="${SHAPE_PATHS[kind as keyof typeof SHAPE_PATHS]}" ${paint}/>`;
+  else return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(b.w)}" height="${Math.round(b.h)}" viewBox="0 0 100 100" preserveAspectRatio="none">${el}</svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
 // ---------- triggers ----------
@@ -1773,6 +1932,13 @@ function convertTrigger(
 ): Trigger[] {
   const data = kid(trig, 'data');
   if (!data) return [];
+  // Storyline's own placeholder ("fakeTrigger", type="internal": an OnStart
+  // jump to the next slide on result slides and others, 11 in the sample
+  // files) is not an author's trigger and does not fire in Storyline. Taken
+  // as a real one it made the slide skip itself in Midline's player.
+  // ("internalEdit" triggers, such as a text entry setting its variable, are
+  // real and are kept.)
+  if (trig.getAttribute('type') === 'internal') return [];
   const event = data.getAttribute('event') ?? '';
   const action = data.getAttribute('action') ?? '';
   const sub = data.getAttribute('actSubType') ?? '';
@@ -1874,6 +2040,9 @@ function convertTrigger(
     }
     case 'submitInteraction': {
       const submitG = kid(data, 'interaction')?.getAttribute('submitG') ?? '';
+      // A hotspot question made the slide's own question is graded by Submit.
+      const hq = ctx.hotspotByIntr.get(submitG);
+      if (hq && !hq.onClick) { actions = [{ type: 'submitQuestion' }]; break; }
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
@@ -2169,7 +2338,13 @@ function convertTrigger(
   // and no wrong one is; anything else is wrong. A question with no correct
   // choice is a survey and only says thank you.
   const q: PickQuestion = submit;
-  const main = (c: PickQuestion['choices'][number]) => (ctx.blocksByG.get(c.mainG) ?? ctx.blocksByG.get(c.g) ?? [])[0];
+  // A choice that is a group came in as a Midline group: the group is the
+  // answer, as in Storyline. Otherwise the group's main object stands for it.
+  const main = (c: PickQuestion['choices'][number]) => {
+    const own = ctx.blocksByG.get(c.g) ?? [];
+    if (own.length === 1 && ctx.groupIds.has(own[0])) return own[0];
+    return (ctx.blocksByG.get(c.mainG) ?? ctx.blocksByG.get(c.g) ?? [])[0];
+  };
   const layer = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
   const show = (g: string): Action[] => { const id = layer(g); return id ? [{ type: 'showLayer', layerId: id }] : []; };
   const picked = q.choices.map((c) => ({ id: main(c), correct: c.correct })).filter((c) => c.id);
@@ -2186,6 +2361,32 @@ function convertTrigger(
     // With no feedback layers at all the answer is still graded and the
     // course moves on, which is what Storyline does.
     const none = !show(q.correctLayerG).length && !no.length;
+    // A question with a right answer and feedback layers becomes this
+    // slide's own freeform question: Midline grades it on Submit, and Save as
+    // Storyline writes Storyline's question object back, so the quiz still
+    // scores there (plain "mark right/wrong" triggers have no Storyline form).
+    // Feedback set to None, or no feedback layers left in the file: the
+    // question is graded on Submit and the course moves on (noFeedback).
+    const slide = ctx.currentSlide;
+    if (slide && (!slide.question || ctx.pickSlides.get(slide.id) === q)) {
+      if (!slide.question) {
+        const lid = (g: string) => layer(g);
+        const quiet = none || !!q.noFeedback;
+        slide.question = {
+          kind: q.many ? 'pickMany' : 'pickOne',
+          choices: picked.map((c) => ({ blockId: c.id!, ...(c.correct ? { correct: true } : {}) })),
+          ...(!quiet && lid(q.correctLayerG) ? { correctLayerId: lid(q.correctLayerG) } : {}),
+          ...(!quiet && lid(q.incorrectLayerG) ? { incorrectLayerId: lid(q.incorrectLayerG) } : {}),
+          ...(!quiet && lid(q.tryLayerG) ? { tryAgainLayerId: lid(q.tryLayerG) } : {}),
+          ...(q.attempts !== undefined ? { maxAttempts: q.attempts } : {}),
+          ...(quiet ? { noFeedback: true } : {}),
+          ...(q.points !== undefined ? { points: q.points } : {}),
+        };
+        ctx.pickSlides.set(slide.id, q);
+      }
+      out.push({ ...t, id: uid('trg'), actions: t.actions.map((ac) => (ac.type === 'executeJs' && (ac as { code: string }).code === '// submit' ? { type: 'submitQuestion' } as Action : ac)) });
+      continue;
+    }
     const yes: Action[] = none ? [{ type: 'nextSlide' }] : show(q.correctLayerG);
     const nope: Action[] = none ? [{ type: 'nextSlide' }] : no;
     out.push({ ...t, id: uid('trg'), conditions: right, conditionLogic: 'and', actions: [{ type: 'markCorrect' }, ...yes] });
@@ -2201,6 +2402,8 @@ function pickSelectionTriggers(ctx: Ctx): Trigger[] {
   const out: Trigger[] = [];
   for (const q of ctx.picks.values()) {
     const parts = q.choices.map((c) => ctx.blocksByG.get(c.g) ?? []);
+    // An answer that is a Midline group selects as one.
+    if (parts.every((p) => p.length === 1 && ctx.groupIds.has(p[0]))) continue;
     parts.forEach((mine, i) => {
       const others = parts.flatMap((p, j) => (j === i ? [] : p));
       for (const b of mine) {
@@ -2404,7 +2607,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2675,7 +2878,31 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     // Every block that is part of a choice needs a Selected state to toggle.
     const choiceIds = new Set([...ctx.picks.entries()].filter(([g]) => !seenPicks.has(g)).flatMap(([, q]) => q.choices.flatMap((c) => ctx.blocksByG.get(c.g) ?? [])));
     for (const layer of slide.layers) for (const b of layer.blocks) if (choiceIds.has(b.id)) b.stateStyles = { ...(b.stateStyles ?? {}), selected: b.stateStyles?.selected ?? {} };
+    for (const rb of ctx.resultBlocks.splice(0)) {
+      const p = rb.block.props as unknown as Record<string, unknown>;
+      const ok = rb.okG && rb.okG !== ZERO_G ? ctx.layerByG.get(rb.okG) : undefined;
+      const fail = rb.failG && rb.failG !== ZERO_G ? ctx.layerByG.get(rb.failG) : undefined;
+      if (ok) p.passLayerId = ok;
+      if (fail) p.failLayerId = fail;
+    }
     for (const hq of ctx.hotspotQuestions.splice(0)) {
+      const lid = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
+      const areas = hq.spots.map((sp) => ({ blockId: (ctx.blocksByG.get(sp.g) ?? [])[0], correct: sp.correct })).filter((a) => a.blockId);
+      if (!hq.onClick && !slide.question && areas.some((a) => a.correct) && (lid(hq.correctLayerG) || lid(hq.incorrectLayerG))) {
+        slide.question = {
+          kind: 'hotspot',
+          choices: areas.map((a) => ({ blockId: a.blockId!, ...(a.correct ? { correct: true } : {}) })),
+          ...(lid(hq.correctLayerG) ? { correctLayerId: lid(hq.correctLayerG) } : {}),
+          ...(lid(hq.incorrectLayerG) ? { incorrectLayerId: lid(hq.incorrectLayerG) } : {}),
+          ...(lid(hq.tryLayerG) ? { tryAgainLayerId: lid(hq.tryLayerG) } : {}),
+          ...(hq.attempts !== undefined ? { maxAttempts: hq.attempts } : {}),
+          ...(hq.points !== undefined ? { points: hq.points } : {}),
+        };
+        continue;
+      }
+      // Graded on click (or no feedback layers to show): each area grades
+      // itself when clicked.
+      hq.onClick = true;
       for (const spot of hq.spots) {
         const blockId = (ctx.blocksByG.get(spot.g) ?? [])[0];
         const layerId = ctx.layerByG.get(spot.correct ? hq.correctLayerG : hq.incorrectLayerG);

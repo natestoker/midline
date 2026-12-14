@@ -524,6 +524,12 @@ export interface SliderProps {
   sweep?: number;
   // Dial only: knob and arc color. Absent = the course accent.
   color?: string;
+  // Dial only: a picture that turns as the knob, in place of the drawn one
+  // (Storyline's Convert to Dial on a picture). It fills the block and turns
+  // about its center by the pointer's angle plus knobTurn degrees, so
+  // knobTurn is the picture's turn when the pointer is at 12 o'clock.
+  knobImage?: string;
+  knobTurn?: number;
   // Writes this course variable instead of slider_{blockId}_value, and
   // starts from its value (Storyline binds sliders and dials this way).
   variableId?: string;
@@ -692,6 +698,14 @@ export interface ResultsProps {
   reviewLabel?: string;
   retryLabel?: string;
   printLabel?: string;
+  // A Storyline result slide opened in Midline: the slide draws its own
+  // score text and shows its own pass / fail layers, so this card draws
+  // nothing. It still makes the slide the quiz's result slide (Save as
+  // Storyline writes Storyline's result object here, pointing at these
+  // layers, and the score is reported from this slide).
+  quiet?: boolean;
+  passLayerId?: string;
+  failLayerId?: string;
 }
 
 export type BlockProps =
@@ -1228,11 +1242,19 @@ export interface SlideQuestion {
   maxAttempts?: number;
   // Score by choice (pickOne, pickMany, hotspot): each choice's points.
   scoreByChoice?: boolean;
+  // Points for a right answer when not scored by choice. Absent = the
+  // course's points per question. 0 = not scored: it adds nothing to the
+  // score or to the most there is (Storyline's corPts="0", as on a rating
+  // question).
+  points?: number;
   // Feedback layers, shown after grading. tryAgain shows on a wrong answer
   // while attempts are left (falling back to incorrect).
   correctLayerId?: string;
   incorrectLayerId?: string;
   tryAgainLayerId?: string;
+  // No feedback (Storyline's Feedback: None): Submit grades the answer and
+  // goes to the next slide; no layer shows.
+  noFeedback?: boolean;
 }
 
 export interface SlideBackground {

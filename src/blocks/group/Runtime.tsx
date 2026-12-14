@@ -12,6 +12,15 @@ export function contentHeight(blocks: Block[], boxH: number): number {
 
 export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as GroupProps;
+  // As in Storyline, a group that is Selected, Visited or Disabled (a button
+  // set member, a question's answer) shows each object's own look for that
+  // state, when the object has one and is not in a state of its own.
+  const groupState = runtime.getBlockState(block.id);
+  const shown = (child: Block): string => {
+    const own = runtime.getBlockState(child.id);
+    if ((own === 'normal' || !own) && (groupState === 'selected' || groupState === 'visited' || groupState === 'disabled') && child.stateStyles?.[groupState as StyledState]) return groupState;
+    return own;
+  };
   const children = props.blocks.map(child => {
     const def = BLOCKS[child.type];
     if (!def) return null;
@@ -56,7 +65,7 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
         <def.Runtime
           block={child}
           runtime={runtime}
-          stateStyle={child.stateStyles?.[runtime.getBlockState(child.id) as StyledState]}
+          stateStyle={child.stateStyles?.[shown(child) as StyledState]}
         />
       </div>
     );

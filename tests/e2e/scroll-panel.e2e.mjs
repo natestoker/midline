@@ -1,6 +1,7 @@
 // Scrolling panel: a group with scroll on. The player scrolls it with the
 // wheel and the keyboard, a trigger on an item below the fold still fires,
-// Insert > Panels > Scrolling panel makes one, and Save as Storyline warns about it.
+// Insert > Panels > Scrolling panel makes one, and Save as Storyline writes
+// Storyline's own scrolling panel (dragDropPnl), which opens back as one.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { check, eq, finish, launch, editorPage, playerPage, axeViolations, factory } from './harness.mjs';
@@ -68,17 +69,31 @@ await cb.uncheck();
 eq('unticking makes it a plain group', await ed.evaluate(() => window.__forgeStore.getState().project.slides.flatMap((sl) => sl.layers.flatMap((l) => l.blocks)).find((b) => b.type === 'group').props.scroll), undefined);
 await ed.screenshot({ path: '/tmp/scroll-panel-editor.png' });
 
-// ---- Save as Storyline: written at full length, with a warning -------------------------
+// ---- Save as Storyline: Storyline's own scrolling panel ---------------------------------
 await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
 await ed.waitForTimeout(200);
 await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
-check('the save report says the panel is saved at full length', (await ed.locator('.story-report').innerText()).includes('"Reading panel" is saved as its items at full length'));
+check('the save report has no note about the panel', !(await ed.locator('.story-report').innerText()).includes('Reading panel'));
 await ed.locator('.story-report .btn-accent').click();
-const out = await JSZip.loadAsync(readFileSync(await dl.path()));
+const savedPath = await dl.path();
+const out = await JSZip.loadAsync(readFileSync(savedPath));
 const sx = await out.file('story/slides/slide.xml').async('string');
-check('the items inside are still written', sx.includes('name="Long text"') && sx.includes('name="Deep button"'));
+const pnl = /<dragDropPnl g="([^"]+)"[^>]*typeName="Reading panel"[^>]*>[\s\S]*?<childLst>([\s\S]*?)<\/childLst>[\s\S]*?<loc l="([^"]+)" t="([^"]+)" r="([^"]+)" b="([^"]+)"/.exec(sx);
+check('it is saved as a Storyline scrolling panel', !!pnl, sx.slice(0, 400));
+eq('its window is the panel box', pnl && pnl.slice(3, 7).map(Number), [100, 80, 500, 320]);
+check('it lists both items', (pnl?.[2].match(/<g>/g) ?? []).length === 2);
+check('each item names it as its parent', (sx.match(new RegExp(`parentG="${pnl?.[1]}"`, 'g')) ?? []).length === 2);
+check('its fill and border are kept', /<dragDropPnl[^>]*typeName="Reading panel"[\s\S]*?<bG><solidFill><clr><srgbClr val="FFFFFF" \/><\/clr><\/solidFill><solidLine><clr><srgbClr val="999999" \/>/.test(sx));
+// And back: it opens as the same scrolling panel.
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(savedPath);
+await ed.waitForSelector('.story-report');
+await ed.locator('.story-report .btn-accent').click();
+await ed.waitForTimeout(300);
+const back = await ed.evaluate(() => { const g = window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.type === 'group'); return g && [g.name, g.props.scroll, g.x, g.y, g.w, g.h, g.props.blocks.filter((b) => b.name === 'Long text' || b.name === 'Deep button').map((b) => [b.name, b.y])]; });
+// (A plain button comes back as its shape and its words, as it does anywhere.)
+eq('it opens again as the same scrolling panel, its items inside', back, ['Reading panel', true, 100, 80, 400, 240, [['Long text', 10], ['Deep button', 460]]]);
 
 await browser.close();
 finish();

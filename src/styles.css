@@ -353,7 +353,8 @@ button { font-family: inherit; }
 .sv-line { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--accent); }
 .sv-line.seq { border-top-style: dashed; border-top-color: var(--faint); }
 .storyview-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; background: var(--bg-deep); }
-.storyview-canvas { position: relative; margin: 0 auto; }
+.storyview-scroll { display: flex; }
+.storyview-canvas { position: relative; margin: auto; flex: none; }
 .storyview-count { font-size: var(--fs-micro); color: var(--faint); margin-left: auto; }
 .storyview-head > .storyview-count + .btn { margin-left: 0; }
 .storyview-edges { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
@@ -4031,6 +4032,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .dial-hit:active { cursor: grabbing; }
 .dial-hit:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 2px; }
 .dial-face { height: 100%; max-width: 100%; aspect-ratio: 1; overflow: visible; }
+.dial-picture { width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
 .dial-knob { fill: #ffffff; stroke: rgba(0, 0, 0, 0.18); stroke-width: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2)); }
 .dial-value { text-align: center; }
 .slider-scale {
@@ -4821,7 +4823,7 @@ label.cs-line { cursor: default; }
 .player-stage.reflow :is(.mc-block, .dd-block, .seq-block, .cl-block, .fb-block, .match-block, .sc-block, .tabs-block, .statement-block, .slider-block) { font-size: 16px; }
 .player-stage.reflow :is(.mc-question, .dd-question, .seq-question, .fb-prompt, .cl-title) { font-size: 18px; line-height: 1.35; }
 .player-stage.reflow :is(.mc-choice, .cl-row, .seq-row, .match-item, .sc-choice) { min-height: 52px; font-size: 16px; padding-top: 12px; padding-bottom: 12px; }
-.player-stage.reflow :is(.mc-submit, .dd-check, .seq-check, .fb-check, .dd-place, .tab-btn, .acc-head) { min-height: 44px; font-size: 16px; padding-left: 16px; padding-right: 16px; }
+.player-stage.reflow :is(.mc-submit, .mc-retry, .dd-check, .dd-retry, .seq-check, .seq-retry, .fb-check, .match-submit, .match-retry, .dd-place, .tab-btn, .acc-head) { min-height: 44px; font-size: 16px; padding-left: 16px; padding-right: 16px; }
 .player-stage.reflow .dd-item { min-height: 44px; font-size: 16px; padding: 10px 14px; display: flex; align-items: center; }
 .player-stage.reflow .mc-feedback { font-size: 16px; }
 .player-fit-hint { position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: 8px; margin: 6px 8px 0; padding: 8px 8px 8px 12px; border-radius: 8px; background: #16281c; border: 1px solid #2c5a3a; color: #e7ece8; font-size: 14px; line-height: 1.35; }
@@ -5787,3 +5789,24 @@ input.char-saved-name { text-align: left; }
 .symbol-words { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 .symbol-word { display: flex; flex-direction: column; gap: var(--sp-1); align-items: flex-start; }
 .symbol-word .field { width: 100%; }
+
+/* One primary and one secondary style for the buttons inside quiz and
+   result blocks (design review, launch 0.2.137): Submit / Check are the
+   accent pill, Try again / Restart / Review are the outline pill. Later in
+   the file than each block's own rule, so these win. */
+:is(.mc-submit, .fb-check, .seq-check, .dd-check, .match-submit) {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 24px; border: 1.5px solid var(--c-accent-text); border-radius: 999px;
+  background: var(--c-accent-text); color: #fff;
+  font: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer;
+}
+:is(.mc-submit, .fb-check, .seq-check, .dd-check, .match-submit):hover:not(:disabled) { background: var(--c-accent-text); filter: brightness(1.12); }
+:is(.mc-submit, .fb-check, .seq-check, .dd-check, .match-submit):disabled { background: #cfd6d1; border-color: #cfd6d1; color: #5d6a62; opacity: 1; filter: none; cursor: default; }
+:is(.mc-retry, .seq-retry, .dd-retry, .match-retry, .sc-restart, .rs-btn) {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 22px; border: 1.5px solid var(--c-accent-text); border-radius: 999px;
+  background: #fff; color: var(--c-accent-text);
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; cursor: pointer;
+}
+:is(.mc-retry, .seq-retry, .dd-retry, .match-retry, .sc-restart, .rs-btn):hover { background: #f1f8f4; color: var(--c-accent-text); }
+:is(.mc-submit, .fb-check, .seq-check, .dd-check, .match-submit, .mc-retry, .seq-retry, .dd-retry, .match-retry, .sc-restart, .rs-btn):focus-visible { outline: 3px solid var(--c-accent-text); outline-offset: 3px; }

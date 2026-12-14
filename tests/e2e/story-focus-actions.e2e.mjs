@@ -15,10 +15,12 @@ project.slides = [{ id: 's1', name: 'Actions', width: 960, height: 540, timeline
   { id: 't1', event: 'onClick', sourceBlockId: 'bFocus', conditions: [], actions: [{ type: 'setFocus', blockId: 'target' }] },
   { id: 't2', event: 'onClick', sourceBlockId: 'bClose', conditions: [], actions: [{ type: 'closeLightbox' }] },
   { id: 't4', event: 'onClick', sourceBlockId: 'bScore', conditions: [], actions: [{ type: 'setScore', score: 85 }] },
+  { id: 't5', event: 'onStateAll', watchBlockIds: ['bFocus', 'bClose'], watchState: 'selected', watchMode: 'any', conditions: [], actions: [{ type: 'setState', blockId: 'target', state: 'disabled' }] },
+  { id: 't6', event: 'onStateAll', watchBlockIds: ['bFocus', 'bClose'], watchState: 'selected', watchMode: 'none', conditions: [], actions: [{ type: 'setState', blockId: 'target', state: 'normal' }] },
   { id: 't3', event: 'onClick', sourceBlockId: 'bReset', conditions: [], actions: [{ type: 'resetBlock', blockId: 'gated' }, { type: 'resetBlock', blockId: 'target' }] }],
   layers: [{ id: 'base', name: 'Base layer', visibleByDefault: true, blocks: [
     sh('bFocus', 20, 20, 'Focus it'), sh('bClose', 20, 90, 'Close it'), sh('bReset', 20, 160, 'Reset it'), sh('bScore', 20, 230, 'Score it'),
-    sh('target', 300, 20, 'Target'),
+    sh('target', 300, 20, 'Target', { stateStyles: { disabled: { fill: '#999999' } } }),
     sh('gated', 300, 120, 'Gated', { initialState: 'disabled', stateStyles: { disabled: { opacity: 0.5 } } })] }] }];
 const ed = await editorPage(browser);
 await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), project);
@@ -42,11 +44,18 @@ check('reset puts a plain object back to Normal', reset.includes(`setStateG="${g
 const gatedXml = new RegExp(`<rect [^>]*name="Gated"[\\s\\S]*?</stateLst>`).exec(slides)?.[0] ?? '';
 const disabledState = /<state [^>]*name="Disabled"[\s\S]*?<\/state>/.exec(gatedXml)?.[0] ?? '';
 check('a 50% faded Disabled look saves as a half see-through fill', /<solidFill><clr><srgbClr val="[0-9A-F]{6}" \/><alpha val="50000" \/>/.test(disabledState), disabledState.slice(0, 300));
+const watchTrigs = [...slides.matchAll(/<trig [\s\S]*?<\/trig>/g)].map((m) => m[0]).filter((x) => /event="OnStateChange"/.test(x) && x.includes(`setStateG="${gOf('Target')}"`));
+eq('"any" and "none" state triggers keep their choice next to a change of state', watchTrigs.map((x) => [/setStateName="(\w+)"/.exec(x)[1], /stateInclude="(\w+)"/.exec(x)[1]]).sort(), [['Disabled', 'any'], ['Normal', 'none']]);
 const score = trigsOf('Score it');
 check('set score is a script that calls SetScore(85, 100, 0)', /action="executeJavaScript"/.test(score) && score.includes('api.SetScore(85, 100, 0);'), score.slice(0, 600));
 // Opening the saved file brings all three back.
 await ed.locator('input[aria-label="Storyline file"]').setInputFiles(path);
 await ed.waitForSelector('.story-report', { timeout: 60000 }); await ed.locator('.story-report .btn-accent').click();
-const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const s = p.slides[0]; const all = s.layers.flatMap((l) => l.blocks); const nm = (id) => all.find((b) => b.id === id)?.name; return s.triggers.map((t) => [nm(t.sourceBlockId), t.actions.map((a) => a.type + (a.blockId ? ':' + nm(a.blockId) : '') + (a.state ? ':' + a.state : '') + (a.score != null ? ':' + a.score : '')).join(',')]).sort(); });
-eq('the actions come back', back, [['Close it', 'closeLightbox'], ['Focus it', 'setFocus:Target'], ['Reset it', 'resetBlock:Gated,resetBlock:Target'], ['Score it', 'setScore:85']]);
+const back = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; const s = p.slides[0]; const all = s.layers.flatMap((l) => l.blocks); const nm = (id) => all.find((b) => b.id === id)?.name; return s.triggers.filter((t) => t.event === 'onClick').map((t) => [nm(t.sourceBlockId), t.actions.map((a) => a.type + (a.blockId ? ':' + nm(a.blockId) : '') + (a.state ? ':' + a.state : '') + (a.score != null ? ':' + a.score : '')).join(',')]).sort(); });
+const backWatch = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].triggers.filter((t) => t.event === 'onStateAll').map((t) => t.watchMode ?? 'all').sort());
+eq('"any" and "none" come back too', backWatch, ['any', 'none']);
+// Storyline has no reset action: a reset is saved as a change of state to
+// the object's starting state, one Storyline trigger per object, and comes
+// back as those changes of state (the same thing when played).
+eq('the actions come back', back, [['Close it', 'closeLightbox'], ['Focus it', 'setFocus:Target'], ['Reset it', 'setState:Gated:disabled'], ['Reset it', 'setState:Target:normal'], ['Score it', 'setScore:85']]);
 await browser.close(); finish();

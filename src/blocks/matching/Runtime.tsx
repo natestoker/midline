@@ -107,7 +107,7 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
       {!checked && locked ? (
         <p className="attempts-note">No attempts left.</p>
       ) : !checked ? (
-        <button className="btn btn-accent match-submit" disabled={!allLinked} onClick={() => {
+        <button className="match-submit" disabled={!allLinked} onClick={() => {
           setChecked(true);
           const response = props.pairs
             .map((p) => `${p.left} = ${props.pairs.find((q) => q.id === links[p.id])?.right ?? '?'}`)
@@ -126,7 +126,7 @@ export function MatchingRuntime({ block, runtime }: RuntimeRendererProps) {
         <div className={`match-feedback ${correct ? 'ok' : 'no'}`} ref={feedbackRef} tabIndex={-1} role="region" aria-label={correct ? (props.feedbackCorrect || 'Correct!') : (props.feedbackIncorrect || 'Not quite - try again.')}>
           <FeedbackMark correct={!!correct} />
           {correct ? (props.feedbackCorrect || 'Correct!') : (props.feedbackIncorrect || 'Not quite - try again.')}
-          {!correct && !locked && <button className="btn match-retry" onClick={() => { setChecked(false); setLinks({}); }}>Try again</button>}
+          {!correct && !locked && <button className="match-retry" onClick={() => { setChecked(false); setLinks({}); }}>Try again</button>}
           {locked && !correct && <p className="attempts-note">No attempts left.</p>}
         </div>
       )}

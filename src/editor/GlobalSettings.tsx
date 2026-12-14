@@ -889,7 +889,7 @@ function GroupControls() {
   const ids = [...(selection.blockIds ?? []), ...(selection.blockId ? [selection.blockId] : [])];
   const all = project.slides.flatMap((s) => s.layers.flatMap((l) => l.blocks));
   const selBlocks = all.filter((b) => ids.includes(b.id));
-  const anyGrouped = selBlocks.some((b) => b.groupId);
+  const anyGrouped = selBlocks.some((b) => b.type === 'group' || b.groupId);
   const canGroup = ids.length >= 2;
   return (
     <div className="field-row" style={{ marginTop: 8 }}>

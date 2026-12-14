@@ -161,8 +161,12 @@ export const useUiStore = create<UiStore>((set) => ({
   snapEnabled: true,
   timelineSnap: true,
   panelSizes: (() => {
-    try { return { left: 240, right: 320, timeline: 180, ...JSON.parse(localStorage.getItem('elearnforge.panels') ?? '{}') }; }
-    catch { return { left: 240, right: 320, timeline: 180 }; }
+    // The timeline's default height follows the window: about six rows on a
+    // 900px-tall window, never under the old 180 (three rows).
+    const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const timeline = Math.round(Math.min(320, Math.max(180, h * 0.28)));
+    try { return { left: 240, right: 320, timeline, ...JSON.parse(localStorage.getItem('elearnforge.panels') ?? '{}') }; }
+    catch { return { left: 240, right: 320, timeline }; }
   })(),
   previewOpen: false,
   previewPhone: false,

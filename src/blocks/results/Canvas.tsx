@@ -11,6 +11,9 @@ export function ResultsCanvas({ block }: CanvasRendererProps) {
   const quiz = project.quizzes?.find((q) => q.id === props.quizId);
   const pass = quiz ? quizPassingScore(project, quiz) : passingScoreOf(project);
   const sample = Math.max(pass, 85);
+  if (props.quiet) {
+    return <div className="rs-block rs-quiet"><p className="rs-message">Storyline result object: this slide's own text and its {props.passLayerId ? 'pass and fail layers' : 'layers'} show the result.</p></div>;
+  }
   return (
     <div className="rs-block" style={{ textAlign: props.align }}>
       <div className="rs-heading" style={labelStyleCss(props.labelStyle)}>{props.heading}</div>

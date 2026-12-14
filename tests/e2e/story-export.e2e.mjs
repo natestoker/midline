@@ -62,7 +62,7 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const after = await ed.evaluate(() => {
   const p = window.__forgeStore.getState().project;
-  return { slides: p.slides.map((s) => s.name), vars: p.variables.map((v) => v.name), layers: p.slides.map((s) => s.layers.length), drag: p.slides.map((s) => s.layers[0].blocks.filter((b) => b.type === 'dragDrop').length), text: p.slides[0].layers[0].blocks.filter((b) => b.type === 'text').length, quizTriggers: p.slides.flatMap((s) => s.triggers.filter((t) => t.actions.some((x) => x.type === 'showLayer' && ['Correct', 'Incorrect'].includes(s.layers.find((l) => l.id === x.layerId)?.name)))).length, jumps: p.slides.flatMap((s) => s.triggers).filter((t) => ['goToSlide', 'nextSlide'].includes(t.actions[0].type)).length };
+  return { slides: p.slides.map((s) => s.name), vars: p.variables.map((v) => v.name), layers: p.slides.map((s) => s.layers.length), drag: p.slides.map((s) => s.layers[0].blocks.filter((b) => b.type === 'dragDrop').length), text: p.slides[0].layers[0].blocks.filter((b) => b.type === 'text').length, quizQuestions: p.slides.filter((s) => s.question && ['pickOne', 'pickMany'].includes(s.question.kind) && s.layers.find((l) => l.id === s.question.correctLayerId)?.name === 'Correct' && s.triggers.some((t) => t.actions.some((x) => x.type === 'submitQuestion'))).length, jumps: p.slides.flatMap((s) => s.triggers).filter((t) => ['goToSlide', 'nextSlide'].includes(t.actions[0].type)).length };
 });
 eq('slides survive the round trip, with Results at the end', after.slides, [...before.slides, 'Results']);
 // A quiz block is saved as a Storyline question, which adds its two feedback layers.
@@ -71,7 +71,7 @@ eq('slides survive the round trip, with Results at the end', after.slides, [...b
 // come back too. A drag-and-drop question comes back as the block it was.
 eq('layers survive the round trip (a pick question adds Correct and Incorrect, tabs add one per panel)', after.layers, [...before.layers.map((n, i) => n + (before.quiz[i] ? 2 : 0) + before.tabs[i]), 3]);
 eq('drag and drop comes back as a drag-and-drop block', after.drag, [...before.drag, 0]);
-check('the question comes back as a working pick question', after.quizTriggers >= 2, String(after.quizTriggers));
+check('the question comes back as a working pick question (the slide\'s own question, with Submit)', after.quizQuestions >= 1, String(after.quizQuestions));
 // The demo shows a score, so the export adds a Score number that each
 // question's Correct layer feeds.
 eq('variables survive the round trip (plus the added Score)', after.vars, [...before.vars.map((v) => v.replace(/[^A-Za-z0-9_]/g, '_')), 'Score']);

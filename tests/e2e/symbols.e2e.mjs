@@ -141,6 +141,18 @@ await ed.waitForTimeout(300);
 const after = await ed.evaluate(() => window.__forgeStore.getState().project);
 eq('Detach makes the copy a plain group', after.slides[0].layers[0].blocks.map((b) => b.type), ['group']);
 eq('with its trigger moved onto the slide', after.slides[0].triggers.length, 1);
+// A group made any way can be ungrouped from the Arrange tab (Ungroup used
+// to look only at the old groupId flag and stayed greyed out).
+await ed.locator('.ribbon-tab', { hasText: 'Arrange' }).click();
+const ungroup = ed.locator('.ribbon-body').getByRole('button', { name: 'Ungroup', exact: true });
+check('Ungroup is on for a selected group', await ungroup.isEnabled());
+if (await ungroup.isEnabled()) {
+  await ungroup.click();
+  await ed.waitForTimeout(200);
+  eq('Ungroup puts its objects back on the slide', (await ed.evaluate(() => window.__forgeStore.getState().project)).slides[0].layers[0].blocks.map((b) => b.type), ['button', 'text']);
+  await ed.keyboard.press('Control+z');
+  await ed.waitForTimeout(200);
+}
 await ed.keyboard.press('Control+z');
 await ed.waitForTimeout(200);
 eq('undo links it again', (await ed.evaluate(() => window.__forgeStore.getState().project)).slides[0].layers[0].blocks.map((b) => b.type), ['symbol']);
