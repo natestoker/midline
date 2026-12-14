@@ -2730,11 +2730,13 @@ function groupOk(b: Block): boolean {
   const p = b.props as GroupProps;
   // A group may move along a path (Storyline's path names the group), but a
   // group inside it may not: only top-level groups get a path written.
-  if (p.scroll) return false;
   const split = splitAnimations(b.timing);
   if (split.scriptIn.length || split.scriptOut.length) return false;
   const kids = p.blocks ?? [];
-  const leafOk = (c: Block): boolean => c.type === 'group' ? groupOk(c) && !c.motion : GROUP_LEAF.has(c.type) && !c.motion;
+  const leafOk = (c: Block): boolean => c.type === 'group' ? groupOk(c) && !c.motion && !(c.props as GroupProps).scroll : GROUP_LEAF.has(c.type) && !c.motion;
+  // A scrolling panel is written as Storyline's own, which may hold one
+  // object, but not inside another group or panel, and not moving.
+  if (p.scroll) return !b.motion && kids.length >= 1 && kids.every(leafOk);
   return kids.length >= 2 && kids.every(leafOk);
 }
 interface GroupPlan { flat: Block[]; starts: Map<string, { block: Block; kids: string[] }[]>; ends: Map<string, number> }
@@ -2772,6 +2774,16 @@ function groupXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string,
   const g = ctx.blockG.get(b.id)!;
   const acc = accessibilityFor(b);
   const alt = b.accLabel?.trim();
+  const gp = b.props as GroupProps;
+  if (gp.scroll) {
+    // Storyline's scrolling panel (Insert > Scrolling Panel), copied from one
+    // Storyline made: its box is the window, its objects follow it, each
+    // naming it as parentG.
+    const fill = gp.panelFill ? `<solidFill><clr><srgbClr val="${hex6(gp.panelFill, 'FFFFFF')}" /></clr></solidFill>` : '';
+    const line = gp.panelBorder ? `<solidLine><clr><srgbClr val="${hex6(gp.panelBorder, '000000')}" /></clr></solidLine>` : '';
+    return `<dragDropPnl ${head(b, g, z, '106887', 'Scrolling Panel')} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" ansG="${guid()}" canDel="true" canCopy="true" hScroll="false" allowDrop="true">${tmCtx('txtTmCtx', b, totalMs)}<childLst>${kids.map((k) => `<g>${ctx.blockG.get(k)}</g>`).join('')}</childLst>${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst /><bG>${fill}${line}</bG>${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}${hLink}${propBag()}${alt ? `<alt>${xa(alt)}</alt>` : ''}${DIAL}<langText /><langAltText /><textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><localizedPlainText /><autoScrollMrgn w="0" h="10" /><autoScrollPos x="0" y="0" /></dragDropPnl>`
+      .replace(' acc="true"', acc.hidden && !alt ? ' acc="false"' : ' acc="true"');
+  }
   return `<group ${head(b, g, z, '107015', 'Group')}>${tmCtx('tmCtx', b, totalMs)}<childLst>${kids.map((k) => `<g>${ctx.blockG.get(k)}</g>`).join('')}</childLst>${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst />${GROUP_BG}${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}${hLink}${propBag()}${alt ? `<alt>${xa(alt)}</alt>` : ''}${DIAL}<langText /><langAltText /></group>`
     .replace(' acc="true"', acc.hidden && !alt ? ' acc="false"' : ' acc="true"');
 }
@@ -2782,10 +2794,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   const blocks = plan.flat.filter((b) => !(b.type === 'audio'));
   const hasCursor = (list: Block[]): boolean => list.some((b) => b.type === 'cursor' || (b.type === 'group' && hasCursor((b.props as { blocks?: Block[] }).blocks ?? [])));
   if (hasCursor(layer.blocks)) warn(ctx, 'mouse pointers were saved as a picture on a straight motion path; the curve, the click ring and the click sound are left out');
-  // Storyline's scrolling panel XML is not known yet, so a scrolling panel is
-  // written as its items at full length, past the bottom of the box.
+  // A scrolling panel that can't be Storyline's own (it holds a group, a
+  // question or another panel, or moves) is written as its items at full length.
   for (const b of layer.blocks) {
-    if (b.type === 'group' && (b.props as GroupProps).scroll) warn(ctx, `"${b.name ?? 'Scrolling panel'}" is saved as its items at full length; select them in Storyline and use Insert > Scrolling Panel to scroll them again`);
+    if (b.type === 'group' && (b.props as GroupProps).scroll && !groupOk(b)) warn(ctx, `"${b.name ?? 'Scrolling panel'}" is saved as its items at full length; select them in Storyline and use Insert > Scrolling Panel to scroll them again`);
   }
   let z = 0;
   if (backdrop) {
@@ -2934,7 +2946,9 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += marked;
       return;
     }
-    out += await shapeXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+    const own = await shapeXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+    const host = stack[stack.length - 1]?.group;
+    out += host && (host.props as GroupProps).scroll ? own.replace(/ acc="(true|false)"/, ` acc="$1" parentG="${ctx.blockG.get(host.id)}"`) : own;
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
     };

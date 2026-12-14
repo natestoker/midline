@@ -112,6 +112,7 @@ const storyXml = `<?xml version="1.0" encoding="utf-8"?><story><varLst><var g="v
 const slideXml = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-1" name="Controls" layoutG="lay-1"><tmProps min="5000" /><bg />
 <shapeLst>
 <dial g="shp-dial" name="Volume knob" rot="-1">${tm}<trigLst /><stateLst /><sldSz w="960" h="540" /><loc l="100" t="100" r="300" b="300" /><animEffect /><dialData varG="vg1" increment="10" rotation="300" dialType="def"><values start="0" end="200" /></dialData><face /></dial>
+<roundRect g="shp-sd" typeName="Fan knob" name="Rounded Rectangle" rot="-1">${tm}<trigLst /><stateLst /><bG><solidFill><clr><srgbClr val="2F9E44" /></clr></solidFill></bG><sldSz w="960" h="540" /><loc l="600" t="300" r="700" b="400" /><animEffect /><prstGeom><roundRect vertexSet="true" radius="0.2" /></prstGeom><dialData dialType="Dial" varG="vg2" increment="1" rotation="180"><values start="0" end="8" /></dialData></roundRect>
 <slider g="shp-sld" name="Pressure slider" rot="-1" varG="vg2">${tm}<trigLst /><stateLst /><sldSz w="960" h="540" /><loc l="400" t="200" r="800" b="260" /><animEffect /><track start="1" end="10" /><ticks step="1" style="def" /></slider>
 </shapeLst>
 <trigLst /><navData prev="true" next="true" /></sld>`;
@@ -138,8 +139,12 @@ const got = await ed.evaluate(() => {
 });
 eq('Storyline dials and sliders open as slider blocks bound to their variables', got, [
   ['Volume knob', 'dial', 0, 200, 10, 300, 'Volume', 30],
+  ['Fan knob', 'dial', 0, 8, 1, 180, 'Pressure', 4],
   ['Pressure slider', 'bar', 1, 10, 1, null, 'Pressure', 4]
 ]);
+// A shape turned into a dial turns a picture of that shape, in its color.
+const knobSvg = await ed.evaluate(() => { const b = window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((x) => x.name === 'Fan knob'); return atob(b.props.knobImage.split(',')[1]); });
+check('the shape dial draws its rounded green shape', /<rect [^>]*rx="20"[^>]*fill="#2F9E44"/i.test(knobSvg), knobSvg.slice(0, 300));
 
 await browser.close();
 finish();
