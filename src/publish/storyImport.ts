@@ -10,8 +10,8 @@ import type { SliderProps, SliderLook, CodeProps,
   Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid } from '../schema/factory';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
-import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, themeCssColor, themeRef, variantHex } from '../shared/theme';
-import { PRSTGEOM_TO_KIND } from '../blocks/shape/geometry';
+import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
+import { PRSTGEOM_TO_KIND, SHAPE_PATHS, SHAPE_POINTS, pathFromRings } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
 import { emfToPng } from './emfPicture';
@@ -1287,8 +1287,9 @@ async function importShapes(
     for (const t of [...kids(kid(shape, 'trigLst'), 'trig'), ...kids(kid(shape, 'trigLst'), 'textEntryTrig')]) shapeTriggers.push({ owner: g, el: t });
 
     // A group is only a wrapper: its children are separate shapes in the same
-    // list, already in slide coordinates.
-    if (tag === 'group') {
+    // list, already in slide coordinates. A scrolling panel (dragDropPnl) is
+    // the same, with its own box as the window its children scroll in.
+    if (tag === 'group' || tag === 'dragDropPnl') {
       const children = kids(kid(shape, 'childLst'), 'g').map((c) => c.textContent ?? '');
       ctx.blocksByG.set(g, []);
       (shape as Element & { __children?: string[] }).__children = children;
@@ -1301,7 +1302,7 @@ async function importShapes(
     // still, since Midline's dial has no shape artwork.
     const asDial = tag !== 'dial' ? kid(shape, 'dialData') : null;
     const isDial = !!asDial && !!asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None';
-    if (isDial && tag !== 'pic') ctx.note(slideName, `"${shape.getAttribute('typeName') || shape.getAttribute('name') || tag}" is a ${tag === 'pic' ? 'picture' : 'shape'} turned into a dial in Storyline; it came in as a still ${tag === 'pic' ? 'picture' : 'shape'}, without turning`);
+
     const rot = Number(shape.getAttribute('rot'));
     let rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
     // Sideways text (Text Direction > Rotate 270 / 90) in a plain text box:
@@ -1357,24 +1358,7 @@ async function importShapes(
       const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
       // "Set Transparent Color": one colour of the picture is see-through.
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
-      if (src && isDial && asDial) {
-        // A picture turned into a dial: a dial that turns the picture, drawn
-        // as placed at its starting value and turning from there.
-        const range = kid(asDial, 'values');
-        const v = ctx.varByG.get(asDial.getAttribute('varG') ?? '');
-        const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
-        const step = num(asDial, 'increment', 1);
-        const sweep = Math.max(30, Math.min(360, num(asDial, 'rotation', 270)));
-        const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), typeof v?.defaultValue === 'number' ? v.defaultValue : min));
-        const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
-        const knobTurn = Math.round(((((rotation ?? 0) - at) % 360) + 360) % 360 * 1000) / 1000;
-        made.push({
-          id: uid('blk'), type: 'slider', ...box, ...common, rotation: undefined, name: name ?? 'Dial',
-          props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, knobImage: src, ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
-        } as Block);
-        ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
-        if (!v) ctx.note(slideName, `"${name ?? 'Dial'}": the variable it sets was not found, so it writes its own`);
-      }
+      if (src && isDial && asDial) made.push(dialFromData(ctx, slideName, { id: uid('blk'), type: 'image', ...box, ...common, name } as Block, asDial, src, rotation));
       // Storyline stretches a picture to its box; it never letterboxes.
       else if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
       else if (mediaIsEmf(ctx, shape.getAttribute('assetG'))) {
@@ -1789,6 +1773,14 @@ async function importShapes(
       const st = stateOf(init);
       if (st && st !== 'normal' && st !== 'hidden' && st !== 'hover' && st !== 'down') made.forEach((b) => { b.initialState = st; });
     }
+    // A shape turned into a dial (Convert to Dial): a picture dial drawing
+    // that shape, so it turns as in Storyline. Its words stay still beside it.
+    if (isDial && asDial && tag !== 'pic') {
+      const at = made.findIndex((b) => b.type === 'shape');
+      const knob = at >= 0 ? shapeKnobImage(made[at], theme) : null;
+      if (knob) made[at] = dialFromData(ctx, slideName, made[at], asDial, knob, rotation);
+      else ctx.note(slideName, `"${name ?? tag}" is a shape turned into a dial in Storyline; it came in as a still shape, without turning`);
+    }
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }
@@ -1799,7 +1791,7 @@ async function importShapes(
   // its times and entrance / exit, and its triggers stay on the group, which
   // Save as Storyline writes back as a group. Inner groups first. Any other
   // group stays its objects, and a trigger aimed at it acts on each of them.
-  const groupEls = kids(list, 'group');
+  const groupEls = [...kids(list, 'group'), ...kids(list, 'dragDropPnl')];
   const groupByG = new Map(groupEls.map((e) => [e.getAttribute('g') ?? '', e] as const));
   const madeGroups = new Set<string>();
   const GROUPABLE = new Set(['text', 'image', 'shape', 'button', 'hotspot', 'group']);
@@ -1811,10 +1803,16 @@ async function importShapes(
     for (const c of children) { const inner = groupByG.get(c); if (inner) makeGroup(inner); }
     const ids = children.flatMap((c) => ctx.blocksByG.get(c) ?? []);
     const members = ids.map((id) => blocks.find((b) => b.id === id)).filter((b): b is Block => !!b);
-    const plain = members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
+    // A scrolling panel keeps its window whatever it holds (Midline's
+    // scrolling group can hold any object), even when it is empty.
+    const panel = el.localName === 'dragDropPnl';
+    const plain = panel
+      ? members.length === ids.length && new Set(ids).size === ids.length
+      : members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
     if (!plain) { ctx.blocksByG.set(g, ids); return; }
-    const x = Math.min(...members.map((b) => b.x)), y = Math.min(...members.map((b) => b.y));
-    const r = Math.max(...members.map((b) => b.x + b.w)), bt = Math.max(...members.map((b) => b.y + b.h));
+    const box = panel ? drawnBoxOf(el) : null;
+    const x = box ? box.x : Math.min(...members.map((b) => b.x)), y = box ? box.y : Math.min(...members.map((b) => b.y));
+    const r = box ? box.x + box.w : Math.max(...members.map((b) => b.x + b.w)), bt = box ? box.y + box.h : Math.max(...members.map((b) => b.y + b.h));
     const name = el.getAttribute('typeName')?.trim() || el.getAttribute('name')?.trim() || undefined;
     const grpId = el.getAttribute('grpId')?.trim();
     const alt = kid(el, 'alt')?.textContent?.split('\n')[0]?.trim();
@@ -1824,8 +1822,14 @@ async function importShapes(
       id: uid('blk'), type: 'group', ...(name ? { name } : {}), x, y, w: r - x, h: bt - y,
       ...(grpId ? { buttonSet: grpId } : {}), ...(alt ? { accLabel: alt } : {}), ...(timing ? { timing } : {}),
       ...(el.getAttribute('acc') === 'false' ? { aria: 'exclude' } : {}),
-      props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })) }
+      props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })), ...(panel ? { scroll: true } : {}) }
     } as unknown as Block;
+    if (!members.length) {
+      blocks.push(group);
+      ctx.blocksByG.set(g, [group.id]);
+      ctx.groupIds.add(group.id);
+      return;
+    }
     const at = Math.min(...members.map((b) => blocks.indexOf(b)));
     const keep = blocks.filter((b) => !members.includes(b));
     keep.splice(blocks.slice(0, at).filter((b) => !members.includes(b)).length, 0, group);
@@ -1836,6 +1840,54 @@ async function importShapes(
   };
   for (const el of groupEls) makeGroup(el);
   return { blocks, endMs, hidden, popups, popupTriggers, shapeTriggers };
+}
+
+// A dial made from a picture or shape (Convert to Dial): the picture turns as
+// the knob, drawn as placed at its starting value and turning from there.
+function dialFromData(ctx: Ctx, slideName: string, from: Block, data: Element, knobImage: string, placedRot: number | undefined): Block {
+  const range = kid(data, 'values');
+  const v = ctx.varByG.get(data.getAttribute('varG') ?? '');
+  const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
+  const step = num(data, 'increment', 1);
+  const sweep = Math.max(30, Math.min(360, num(data, 'rotation', 270)));
+  const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), typeof v?.defaultValue === 'number' ? v.defaultValue : min));
+  const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
+  const knobTurn = Math.round(((((placedRot ?? 0) - at) % 360) + 360) % 360 * 1000) / 1000;
+  const b = {
+    ...from, type: 'slider', rotation: undefined, name: from.name ?? 'Dial',
+    props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, knobImage, ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
+  } as Block;
+  ctx.inputs.set(b.id, b);
+  if (!v) ctx.note(slideName, `"${b.name}": the variable it sets was not found, so it writes its own`);
+  return b;
+}
+
+// A shape block drawn as a picture (SVG data URL), for a shape turned into a
+// dial. Plain fills and outlines only; null when the shape can't be drawn.
+function shapeKnobImage(b: Block, theme: Theme): string | null {
+  const p = b.props as { kind?: string; fill?: string; noFill?: boolean; borderColor?: string; borderWidth?: number; cornerRadius?: number; nodes?: PathNode[]; rings?: PathNode[][] };
+  // Theme colors are drawn as the course theme's color for that slot.
+  const hex = (c: string | undefined) => {
+    const ref = parseThemeRef(c);
+    if (ref) return refHex(ref, { accent: "", colors: theme.colors as ThemeColors });
+    return c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : null;
+  };
+  const fill = p.noFill ? 'none' : hex(p.fill) ?? (p.fill ? null : 'none');
+  const stroke = hex(p.borderColor) ?? 'none';
+  if (fill === null) return null;
+  const sw = stroke === 'none' ? 0 : Math.max(0, Number(p.borderWidth) || 1);
+  const paint = `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"`;
+  const kind = String(p.kind ?? 'rectangle');
+  let el = '';
+  if (p.nodes?.length) el = `<path d="${pathFromRings(p.nodes, p.rings)}" fill-rule="evenodd" ${paint}/>`;
+  else if (kind === 'rectangle') el = `<rect x="0" y="0" width="100" height="100" ${paint}/>`;
+  else if (kind === 'roundedRectangle') el = `<rect x="0" y="0" width="100" height="100" rx="${(100 * (p.cornerRadius ?? 12)) / Math.max(1, b.w)}" ry="${(100 * (p.cornerRadius ?? 12)) / Math.max(1, b.h)}" ${paint}/>`;
+  else if (kind === 'ellipse') el = `<ellipse cx="50" cy="50" rx="50" ry="50" ${paint}/>`;
+  else if (SHAPE_POINTS[kind as keyof typeof SHAPE_POINTS]) el = `<polygon points="${SHAPE_POINTS[kind as keyof typeof SHAPE_POINTS]}" ${paint}/>`;
+  else if (SHAPE_PATHS[kind as keyof typeof SHAPE_PATHS]) el = `<path d="${SHAPE_PATHS[kind as keyof typeof SHAPE_PATHS]}" ${paint}/>`;
+  else return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(b.w)}" height="${Math.round(b.h)}" viewBox="0 0 100 100" preserveAspectRatio="none">${el}</svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
 // ---------- triggers ----------

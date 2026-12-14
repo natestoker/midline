@@ -4780,3 +4780,12 @@ The three design follow-ups from the launch review, left until after the alpha m
 
 - A web page or web folder that came from Storyline is saved back as the same Storyline web object, so the save report no longer lists it under "code, slider and timer blocks were saved as web objects". EVP and Q1 showed that note for their own web objects. The note now names only Midline's code and timer blocks, since sliders save as Storyline's own sliders and dials.
 - Re-ran the 30 sample courses: apart from this, the notes left on opening and saving report real gaps in the source files (deleted variables, missing slides, files with no path) or Midline effects Storyline has no form for.
+
+# 0.2.184-alpha
+
+## Storyline scrolling panels and shape dials, both ways
+
+- Save as Storyline: a scrolling panel is now Storyline's own scrolling panel (Insert > Scrolling Panel), with its fill, border and objects inside, instead of its objects at full length with a note. Checked in Storyline's published player: the panel drew clipped with a scroll bar, and scrolling it brought the object below the fold into view.
+- Open Storyline: a scrolling panel comes in as a Midline scrolling panel at its own size, with its objects inside. Before, it was not read at all.
+- Open Storyline: a shape turned into a dial (Convert to Dial) comes in as a dial that turns a picture of the shape, in its colors, bound to its variable. It saves back as a picture dial.
+- Learned from a sample made in a scratch Storyline project: a scrolling panel is a `dragDropPnl` naming its objects in `childLst`, and each object names the panel as `parentG`, in slide coordinates. A shape dial is the shape with `dialData dialType="Dial"`. The sample and its Midline round trip both open in Storyline.
