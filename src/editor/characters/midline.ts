@@ -367,19 +367,25 @@ function faceMarkup(expr: string, brow: string, skin: string, look: FaceLook = {
   const line = (d: string) => `<path d="${d}" fill="none" stroke="${full ? shade(mix(skin, '#9c3c3c', 0.35), 0.25) : shade(skin, 0.5)}" stroke-width="${full ? 7 : 3.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const sx = look.mouth === 'small' ? 0.8 : look.mouth === 'wide' ? 1.2 : 1;
   const mouth = (m: string) => (sx === 1 ? m : `<g transform="translate(213 167) scale(${sx} 1) translate(-213 -167)">${m}</g>`);
-  const grin = `<path d="M194 162 Q212 166 232 159 Q227 183 210 183 Q196 181 194 162 Z" fill="${MOUTH_DARK}"/>` +
+  // Full lips on an open mouth: a rim in the lip tone round the opening.
+  const lipTone = mix(skin, '#9c3c3c', 0.35);
+  const rim = (d: string) => (full ? `<path d="${d}" fill="${lipTone}" stroke="${lipTone}" stroke-width="9" stroke-linejoin="round"/>` : '');
+  const grin = rim('M194 162 Q212 166 232 159 Q227 183 210 183 Q196 181 194 162 Z') +
+    `<path d="M194 162 Q212 166 232 159 Q227 183 210 183 Q196 181 194 162 Z" fill="${MOUTH_DARK}"/>` +
     `<path d="M195 162.5 Q212 166.5 231 159.5 L230 165 Q212 171 196.5 168 Z" fill="#ffffff"/>`;
   switch (expr) {
     case 'happy':
       return eyes() + brows([[170, 106], [182, 98], [194, 103]], [[218, 103], [230, 98], [240, 104]]) + nose + mouth(grin);
     case 'laughing':
       return shut(184) + shut(228) + brows([[170, 102], [182, 94], [194, 100]], [[218, 100], [230, 94], [240, 101]]) + nose +
-        mouth(`<path d="M192 160 Q212 165 234 157 Q230 192 211 192 Q195 190 192 160 Z" fill="${MOUTH_DARK}"/>` +
+        mouth(rim('M192 160 Q212 165 234 157 Q230 192 211 192 Q195 190 192 160 Z') +
+          `<path d="M192 160 Q212 165 234 157 Q230 192 211 192 Q195 190 192 160 Z" fill="${MOUTH_DARK}"/>` +
           `<path d="M193 160.5 Q212 165.5 233 157.5 L232 164 Q212 170 194.5 167 Z" fill="#ffffff"/>` +
           `<path d="M201 184 Q211 176 223 183 Q217 191 210 191 Q204 190 201 184 Z" fill="#c0504d"/>`);
     case 'excited':
       return eyes(9) + brows([[169, 99], [182, 88], [194, 96]], [[218, 96], [230, 88], [241, 98]]) + nose +
-        mouth(`<path d="M196 160 L230 158 Q228 186 212 186 Q197 185 196 160 Z" fill="${MOUTH_DARK}"/>` +
+        mouth(rim('M196 160 L230 158 Q228 186 212 186 Q197 185 196 160 Z') +
+          `<path d="M196 160 L230 158 Q228 186 212 186 Q197 185 196 160 Z" fill="${MOUTH_DARK}"/>` +
           `<path d="M197 160.5 L229 158.5 L228.5 164.5 L197.5 166 Z" fill="#ffffff"/>`);
     case 'wink':
       return shut(184) + eye(228, 4.5) + brows([[170, 108], [182, 103], [194, 107]], [[218, 102], [230, 96], [240, 103]]) + nose +
@@ -389,7 +395,7 @@ function faceMarkup(expr: string, brow: string, skin: string, look: FaceLook = {
         mouth(line('M200 168 Q216 170 230 159'));
     case 'surprised':
       return eyes(8.5) + brows([[169, 101], [182, 90], [194, 98]], [[218, 98], [230, 90], [241, 100]]) + nose +
-        mouth(`<ellipse cx="212" cy="171" rx="8" ry="11" fill="${MOUTH_DARK}"/>`);
+        mouth((full ? `<ellipse cx="212" cy="171" rx="12" ry="15" fill="${lipTone}"/>` : '') + `<ellipse cx="212" cy="171" rx="8" ry="11" fill="${MOUTH_DARK}"/>`);
     case 'concerned':
       return eyes() + brows([[170, 108], [183, 106], [194, 99]], [[218, 99], [229, 106], [240, 108]]) + nose + mouth(line('M200 171 Q213 163 226 170'));
     case 'sad':

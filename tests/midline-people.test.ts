@@ -29,6 +29,7 @@ eq('eleven faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concer
 eq('thirteen hair styles', opts('hair'), ['short', 'sidePart', 'pixie', 'bob', 'long', 'ponytail', 'bun', 'curly', 'coily', 'locs', 'buzz', 'receding', 'none']);
 const faceOf = (parts: Record<string, string>) => part(g.render({ ...g.defaults(), parts: { ...g.defaults().parts, ...parts } }), 'face');
 for (const id of ['brows', 'nose', 'mouth']) yes(`each ${id} style draws differently`, new Set(opts(id).map((o) => faceOf({ [id]: o, expression: 'neutral' }))).size === 4);
+for (const expression of ['happy', 'laughing', 'excited', 'surprised']) yes(`full lips show on the ${expression} open mouth`, faceOf({ expression, mouth: 'full' }) !== faceOf({ expression, mouth: 'medium' }));
 yes('a character saved before face styles keeps its face', faceOf({ brows: undefined as unknown as string, nose: undefined as unknown as string, mouth: undefined as unknown as string }) === faceOf({ brows: 'natural', nose: 'line', mouth: 'medium' }));
 
 // ---- every combination draws -----------------------------------------------------------
