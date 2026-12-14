@@ -125,6 +125,7 @@ if (process.env.STORY_OUT) copyFileSync(path, process.env.STORY_OUT);
 await ed.waitForSelector('.story-report');
 const report = (await ed.locator('.story-report').innerText()).toLowerCase();
 check('the only things reported are the scoring mark and the scripted animations', /mark the answer right or wrong/.test(report) && /kept as javascript triggers/.test(report) && !/saved as a rectangle|execute javascript|condition storyline cannot|motion path that|extra shapes|kept only the first|no storyline match/.test(report), report.slice(0, 900));
+check('a web folder is not reported as a converted block', !/code and timer blocks|code, slider and timer/.test(report), report);
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));

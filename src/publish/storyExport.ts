@@ -2839,9 +2839,12 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += await sliderXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
       return;
     }
-    if (b.type === 'code' || b.type === 'slider' || b.type === 'timer') {
+    if (b.type === 'code' || b.type === 'timer') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
-      if (wx) { out += wx; z++; warn(ctx, 'code, slider and timer blocks were saved as web objects: they run when the course is published, not in Storyline\'s slide preview'); return; }
+      // A web page or web folder is already a Storyline web object, so only
+      // Midline's own code and timer blocks need saying.
+      const isWeb = b.type === 'code' && !!(b.props as { web?: unknown }).web;
+      if (wx) { out += wx; z++; if (!isWeb) warn(ctx, 'code and timer blocks were saved as web objects: they run when the course is published, not in Storyline\'s slide preview'); return; }
     }
     if (b.type === 'checklist') {
       const c = checklistXml(ctx, b, z, totalMs);
