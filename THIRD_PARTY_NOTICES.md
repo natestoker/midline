@@ -35,6 +35,7 @@ are installed by the tree for Node use and are not part of the browser build.
 | Open Peeps by Pablo Stanley (openpeeps.com) | CC0 1.0 | Character parts in `src/editor/characters/openPeepsParts.json` (editor only) |
 | Open Peeps, added shapes | CC0 1.0 (same as the art) | Hand, bare skin and shoe shapes traced from the Open Peeps outlines by `scripts/build-open-peeps-fills.mjs` into `src/editor/characters/openPeepsFills.json` |
 | react-peeps by Emre Cakir | MIT | The part data was read out of this package by `scripts/build-open-peeps.mjs`; none of its code is used |
+| Fluent Emoji by Microsoft (github.com/microsoft/fluentui-emoji), Flat style | MIT, Copyright (c) Microsoft Corporation | 31 icons embedded as SVG data URLs in `src/schema/demoIcons.ts` for the Galactic Pizza sample course; each picture's credit names it |
 
 ## Loaded at run time, not stored in this repo
 

@@ -4,6 +4,7 @@ import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { createDemoProject } from '../schema/factory';
+import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { resetFileHandle } from '../state/persistence';
 
 // First-run welcome: a 60-second orientation shown once (localStorage flag),
@@ -87,6 +88,19 @@ export function Welcome() {
             }}
           >
             Explore the demo course
+          </button>
+          <button
+            className="btn btn-ghost"
+            title="Replaces the current project with a 16-slide course about the solar system"
+            onClick={() => {
+              if (confirm('Load the Galactic Pizza demo? This replaces the current project.')) {
+                resetFileHandle();
+                setProject(createSpacePizzaProject());
+                close();
+              }
+            }}
+          >
+            Try Galactic Pizza
           </button>
           <button className="btn btn-accent" onClick={close}>Start building</button>
         </div>

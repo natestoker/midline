@@ -50,5 +50,16 @@ await page.locator('.player-block', { hasText: 'Open hint' }).click(); await pag
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 eq('Escape closes it', await page.locator('.player-lightbox').count(), 0);
 
+// In a window smaller than the slide the player scales the stage down; the
+// lightbox sits outside the stage, so it has to scale the same way.
+await page.setViewportSize({ width: 800, height: 600 }); await page.waitForTimeout(400);
+await page.locator('.player-block', { hasText: 'Open hint' }).click(); await page.waitForTimeout(400);
+const fit = await page.evaluate(() => {
+  const st = document.querySelector('.player-stage').getBoundingClientRect();
+  const lb = document.querySelector('.player-lightbox').getBoundingClientRect();
+  return { want: 600 * st.width / 1280, got: lb.width, inside: lb.left >= st.left && lb.right <= st.right };
+});
+check('a lightbox scales with the stage in a small window', Math.abs(fit.got - fit.want) < 2 && fit.inside, JSON.stringify(fit));
+
 await browser.close();
 finish();

@@ -1427,7 +1427,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         })}
         </div>
       </div>
-      {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} />}
+      {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} stageScale={reflow ? 1 : scale} />}
       {phone?.mode === 'fit' && !fitHintOff && (
         <div className="player-fit-hint" role="status">
           <span>{L.fitHint} <b>{L.fitHintTurn}</b>{L.fitHintPinch}</span>
