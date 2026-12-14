@@ -4,16 +4,16 @@
 // in), pick a color per part, then place it as a picture. The picture remembers its
 // parts in ImageProps.character so it can be changed later. Save to library
 // keeps a character under a name for any slide or course (the Saved tab).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { useUiStore } from '../state/uiStore';
 import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import type { Block, ImageProps, Slide } from '../schema/types';
 import {
-  characterColor, characterColorsFor, characterGenerators, characterPicture, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
+  applyCharacter, characterColor, characterColorsFor, characterGenerators, characterPicture, characterView, loadCharacterGenerator, svgDataUrl, svgDocument,
   type CharacterChoice, type CharacterGenerator
 } from './characters/generators';
-import { cleanChoice, nextCharacterName, useCharacterLibrary } from './characters/library';
+import { cleanChoice, nextCharacterName, useCharacterLibrary, type SavedCharacter } from './characters/library';
 import { CharacterCredit } from './CharacterSection';
 import { SaveCharacterForm, SavedCharacters } from './SavedCharacters';
 import { placeSize } from './mediaLibrary';
@@ -46,18 +46,16 @@ export function characterSize(viewBox: string, slideW: number, slideH: number): 
 // and by command search (insert a saved character in one step).
 export function addCharacterBlock(gen: CharacterGenerator, choice: CharacterChoice, slide: Pick<Slide, 'width' | 'height'>, view?: string, src?: string) {
   if (!view || !src) ({ view, src } = characterPicture(gen, choice));
-  const record = { generator: gen.id, parts: { ...choice.parts }, colors: { ...choice.colors }, ...(choice.flip ? { flip: true } : {}) };
   const size = characterSize(view, slide.width, slide.height);
   useProjectStore.getState().addBlock('image', (b) => {
     b.name = 'Character';
     b.w = size.w;
     b.h = size.h;
     const p = b.props as ImageProps;
-    p.src = src!;
     p.fit = 'contain';
     p.alt = '';
     p.credit = gen.credit;
-    p.character = record;
+    applyCharacter(b, gen, choice, src!, view!);
   }, { x: slide.width / 2, y: slide.height / 2 });
 }
 
@@ -76,18 +74,35 @@ export async function insertSavedCharacter(id: string): Promise<boolean> {
 
 export const SAVED_TAB = 'saved';
 
+// The character set picked last, so the builder opens on it next time.
+// Midline people the first time.
+const SET_KEY = 'midline.characterSet';
+function lastSet(): string {
+  const ids = characterGenerators().map((g) => g.id);
+  try {
+    const v = localStorage.getItem(SET_KEY);
+    if (v && ids.includes(v)) return v;
+  } catch { /* storage off */ }
+  return ids[0] ?? 'midline';
+}
+function rememberSet(id: string) {
+  try { localStorage.setItem(SET_KEY, id); } catch { /* storage off */ }
+}
+
 function Inner({ editing }: { editing: boolean }) {
   const close = () => useUiStore.getState().setTool(null);
   const slide = useCurrentSlide();
   const edited = useEditedBlock(editing);
   const start = edited ? (edited.props as ImageProps).character! : null;
-  const [genId, setGenId] = useState(start?.generator ?? 'openPeeps');
+  const [genId, setGenId] = useState(start?.generator ?? lastSet());
   const [gen, setGen] = useState<CharacterGenerator | null>(null);
-  const [choice, setChoice] = useState<CharacterChoice | null>(start ? { parts: { ...start.parts }, colors: { ...start.colors }, flip: start.flip } : null);
+  const [choice, setChoice] = useState<CharacterChoice | null>(start ? { parts: { ...start.parts }, colors: { ...start.colors }, flip: start.flip, ...(start.states && !start.states.length ? { states: false } : {}) } : null);
   const [slotId, setSlotId] = useState(() => (useUiStore.getState().characterSaved ? SAVED_TAB : 'pose'));
   const library = useCharacterLibrary((s) => s.characters);
   const [saveName, setSaveName] = useState(() => nextCharacterName(useCharacterLibrary.getState().characters));
   const [failed, setFailed] = useState(false);
+  // A saved character from another set, used once that set has loaded.
+  const pending = useRef<SavedCharacter | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -96,14 +111,16 @@ function Inner({ editing }: { editing: boolean }) {
       if (!g) { setFailed(true); return; }
       setGen(g);
       setSlotId((cur) => (cur === SAVED_TAB ? cur : g.slots[0].id));
-      setChoice((c) => (c && start?.generator === g.id ? c : g.defaults()));
+      const saved = pending.current?.generator === g.id ? pending.current : null;
+      pending.current = null;
+      setChoice((c) => (saved ? cleanChoice(g, saved) : c && start?.generator === g.id ? c : g.defaults()));
     }).catch(() => live && setFailed(true));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [genId]);
 
   const markup = useMemo(() => (gen && choice ? gen.render(choice) : ''), [gen, choice]);
-  const view = useMemo(() => (markup ? fitViewBox(markup, '0 0 850 1200') : '0 0 850 1200'), [markup]);
+  const view = useMemo(() => (gen && markup ? characterView(gen, markup) : '0 0 850 1200'), [gen, markup]);
 
   if (failed) {
     return <Modal title="Character" onClose={close} width="520px"><p className="media-note">The character parts could not be loaded.</p></Modal>;
@@ -114,7 +131,7 @@ function Inner({ editing }: { editing: boolean }) {
 
   const onSaved = slotId === SAVED_TAB;
   const slot = gen.slots.find((s) => s.id === slotId) ?? gen.slots[0];
-  const set = (fn: (c: CharacterChoice) => void) => setChoice((c) => { const n = { parts: { ...c!.parts }, colors: { ...c!.colors }, flip: c!.flip }; fn(n); return n; });
+  const set = (fn: (c: CharacterChoice) => void) => setChoice((c) => { const n = { parts: { ...c!.parts }, colors: { ...c!.colors }, flip: c!.flip, states: c!.states }; fn(n); return n; });
   const step = (dir: 1 | -1) => {
     const i = slot.options.findIndex((o) => o.id === choice.parts[slot.id]);
     const next = slot.options[(i + dir + slot.options.length) % slot.options.length];
@@ -125,14 +142,14 @@ function Inner({ editing }: { editing: boolean }) {
   const place = () => {
     const svg = svgDocument(markup, view, choice.flip);
     const src = svgDataUrl(svg);
-    const record = { generator: gen.id, parts: { ...choice.parts }, colors: { ...choice.colors }, ...(choice.flip ? { flip: true } : {}) };
     const store = useProjectStore.getState();
     if (edited) {
       const [, , vw, vh] = view.split(/\s+/).map(Number);
       store.updateBlock(edited.id, (b) => {
         const p = b.props as ImageProps;
-        p.src = src;
-        p.character = record;
+        // A character from another set takes that set's credit.
+        p.credit = gen.credit;
+        applyCharacter(b, gen, choice, src, view);
         // Keep the height and follow the new outline's width.
         if (vw && vh) b.w = Math.round((b.h * vw) / vh);
       });
@@ -159,9 +176,15 @@ function Inner({ editing }: { editing: boolean }) {
           <div className="char-preview" aria-label="Preview" role="img"
             dangerouslySetInnerHTML={{ __html: svgDocument(markup, view, choice.flip) }} />
           <div className="char-row">
-            <button type="button" className="btn" onClick={() => setChoice(gen.random())}>Random</button>
+            <button type="button" className="btn" onClick={() => setChoice({ ...gen.random(), states: choice.states })}>Random</button>
             <label className="char-check"><input type="checkbox" checked={!!choice.flip} onChange={(e) => set((c) => { c.flip = e.target.checked || undefined; })} /> Mirror</label>
           </div>
+          {gen.stateSlots?.length ? (
+            <label className="char-check char-states">
+              <input type="checkbox" checked={choice.states !== false} onChange={(e) => set((c) => { c.states = e.target.checked ? undefined : false; })} />
+              {' '}Add every {gen.stateSlots.map((id) => gen.slots.find((s) => s.id === id)?.label.toLowerCase()).filter(Boolean).join(' and ')} as a state
+            </label>
+          ) : null}
           <SaveCharacterForm name={saveName} onName={setSaveName} onSave={saveToLibrary} />
           <div className="char-color-list">
           {characterColorsFor(gen, choice).map((col) => {
@@ -185,7 +208,7 @@ function Inner({ editing }: { editing: boolean }) {
         <div className="char-main">
           {gens.length > 1 && (
             <label className="char-gen">Characters from
-              <select value={genId} onChange={(e) => { setGen(null); setChoice(null); setGenId(e.target.value); }}>
+              <select value={genId} onChange={(e) => { setGen(null); setChoice(null); setGenId(e.target.value); rememberSet(e.target.value); }}>
                 {gens.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
@@ -200,7 +223,11 @@ function Inner({ editing }: { editing: boolean }) {
           </div>
           {onSaved ? (
             <div id="char-panel" role="tabpanel" aria-labelledby="char-tab-saved" className="char-saved-panel">
-              <SavedCharacters gen={gen} onUse={(c) => setChoice(cleanChoice(gen, c))} />
+              <SavedCharacters gen={gen} onUse={(c) => {
+                if (c.generator === gen.id) { setChoice({ ...cleanChoice(gen, c), states: choice.states }); return; }
+                pending.current = c;
+                setGen(null); setChoice(null); setGenId(c.generator); rememberSet(c.generator);
+              }} />
             </div>
           ) : <>
           <div className="char-row">

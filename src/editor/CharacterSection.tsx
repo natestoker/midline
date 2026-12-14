@@ -10,7 +10,7 @@ import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { ColorInput, Field } from './fields';
 import {
-  characterColor, characterColorsFor, fitViewBox, loadCharacterGenerator, svgDataUrl, svgDocument,
+  applyCharacter, characterColor, characterColorsFor, characterView, loadCharacterGenerator, svgDataUrl, svgDocument,
   type CharacterChoice, type CharacterGenerator
 } from './characters/generators';
 
@@ -37,12 +37,20 @@ function currentView(src: string): string | null {
 }
 
 // Redraws a character picture for new colors. Exported for tests.
-export function recolorCharacter(gen: CharacterGenerator, props: ImageProps, colors: Record<string, string>): { src: string; colors: Record<string, string> } {
+export function recolorCharacter(gen: CharacterGenerator, props: ImageProps, colors: Record<string, string>): { src: string; colors: Record<string, string>; view: string; choice: CharacterChoice } {
   const rec = props.character!;
-  const choice: CharacterChoice = { parts: { ...rec.parts }, colors, flip: rec.flip };
+  const choice: CharacterChoice = { parts: { ...rec.parts }, colors, flip: rec.flip, ...(rec.states && !rec.states.length ? { states: false } : {}) };
   const markup = gen.render(choice);
-  const view = currentView(props.src) ?? fitViewBox(markup, '0 0 850 1200');
-  return { src: svgDataUrl(svgDocument(markup, view, choice.flip)), colors };
+  const view = currentView(props.src) ?? characterView(gen, markup);
+  return { src: svgDataUrl(svgDocument(markup, view, choice.flip)), colors, view, choice };
+}
+
+// Recolors a character block: its picture and every pose and face state.
+export function recolorCharacterBlock(gen: CharacterGenerator, b: Block, colors: Record<string, string>) {
+  const p = b.props as ImageProps;
+  if (!p.character) return;
+  const next = recolorCharacter(gen, p, colors);
+  applyCharacter(b, gen, next.choice, next.src, next.view);
 }
 
 export function CharacterSection({ block }: { block: Block }) {
@@ -66,18 +74,13 @@ export function CharacterSection({ block }: { block: Block }) {
     useProjectStore.getState().updateBlock(block.id, (b) => {
       const p = b.props as ImageProps;
       if (!p.character) return;
-      const next = recolorCharacter(gen, p, { ...p.character.colors, [id]: value.toLowerCase() });
-      p.src = next.src;
-      p.character = { ...p.character, colors: next.colors };
+      recolorCharacterBlock(gen, b, { ...p.character.colors, [id]: value.toLowerCase() });
     });
   };
   const reset = () => {
     useProjectStore.getState().updateBlock(block.id, (b) => {
-      const p = b.props as ImageProps;
-      if (!p.character) return;
-      const colors = { ...gen.defaults().colors };
-      p.src = recolorCharacter(gen, p, colors).src;
-      p.character = { ...p.character, colors };
+      if (!(b.props as ImageProps).character) return;
+      recolorCharacterBlock(gen, b, { ...gen.defaults().colors });
     });
   };
 
@@ -90,6 +93,11 @@ export function CharacterSection({ block }: { block: Block }) {
       ))}
       {gen.id === 'openPeeps' && (
         <p className="media-note">Open Peeps draws the clothes on each body as one shape, so the shirt and pants share one color, and dark clothes follow Lines. Some bare arms that are not fully outlined follow Clothes.</p>
+      )}
+      {rec.states && rec.states.length > 0 && (
+        <p className="media-note char-state-note">
+          {rec.states.length} states: {rec.states.join(', ')}. Set one with a Change state trigger, or pick where it starts under States.
+        </p>
       )}
       <div className="char-row">
         <button type="button" className="btn" onClick={reset}>Reset colors</button>

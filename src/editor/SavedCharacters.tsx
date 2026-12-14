@@ -1,9 +1,9 @@
 // The author's saved characters: the Save to library form (builder and
 // inspector) and the Saved tab of the Character builder, with use, rename,
 // delete, Export and Import. The library itself is characters/library.ts.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '../state/uiStore';
-import { fitViewBox, svgDocument, type CharacterGenerator } from './characters/generators';
+import { characterGenerators, characterView, loadCharacterGenerator, svgDocument, type CharacterGenerator } from './characters/generators';
 import { cleanChoice, libraryFile, useCharacterLibrary, type SavedCharacter } from './characters/library';
 
 export function SaveCharacterForm({ name, onName, onSave }: { name: string; onName: (v: string) => void; onSave: () => void }) {
@@ -29,16 +29,30 @@ function download(text: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function Thumb({ gen, saved }: { gen: CharacterGenerator; saved: SavedCharacter }) {
+// The generator a saved character was made with (each loads on first use).
+function useGenerator(id: string, current: CharacterGenerator): CharacterGenerator | null {
+  const [gen, setGen] = useState<CharacterGenerator | null>(id === current.id ? current : null);
+  useEffect(() => {
+    if (id === current.id) { setGen(current); return; }
+    let live = true;
+    loadCharacterGenerator(id).then((g) => { if (live) setGen(g); }).catch(() => {});
+    return () => { live = false; };
+  }, [id, current]);
+  return gen;
+}
+
+function Thumb({ gen, saved }: { gen: CharacterGenerator | null; saved: SavedCharacter }) {
   const html = useMemo(() => {
+    if (!gen) return '';
     const choice = cleanChoice(gen, saved);
     const markup = gen.render(choice);
-    return svgDocument(markup, fitViewBox(markup, '0 0 850 1200'), choice.flip);
+    return svgDocument(markup, characterView(gen, markup), choice.flip);
   }, [gen, saved]);
   return <span className="char-saved-thumb" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function SavedCard({ gen, saved, onUse }: { gen: CharacterGenerator; saved: SavedCharacter; onUse: () => void }) {
+function SavedCard({ current, saved, onUse }: { current: CharacterGenerator; saved: SavedCharacter; onUse: () => void }) {
+  const gen = useGenerator(saved.generator, current);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(saved.name);
   const lib = useCharacterLibrary.getState;
@@ -57,6 +71,7 @@ function SavedCard({ gen, saved, onUse }: { gen: CharacterGenerator; saved: Save
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDraft(saved.name); setEditing(false); }
           }} />
       ) : <span className="char-saved-name" title={saved.name}>{saved.name}</span>}
+      <span className="char-saved-set">{SET_NAMES()[saved.generator] ?? saved.generator}</span>
       <div className="char-saved-actions">
         <button type="button" className="btn char-mini" aria-label={`Rename ${saved.name}`} onClick={() => { setDraft(saved.name); setEditing(true); }}>Rename</button>
         <button type="button" className="btn char-mini" aria-label={`Delete ${saved.name}`}
@@ -66,9 +81,14 @@ function SavedCard({ gen, saved, onUse }: { gen: CharacterGenerator; saved: Save
   );
 }
 
+const SET_NAMES = () => Object.fromEntries(characterGenerators().map((g) => [g.id, g.name]));
+
+// Every saved character, from any set: using one from another set switches
+// the builder to that set.
 export function SavedCharacters({ gen, onUse }: { gen: CharacterGenerator; onUse: (c: SavedCharacter) => void }) {
   const all = useCharacterLibrary((s) => s.characters);
-  const mine = all.filter((c) => c.generator === gen.id);
+  const known = SET_NAMES();
+  const mine = all.filter((c) => c.generator in known);
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = (message: string) => useUiStore.getState().setToast({ message });
   const importFile = async (file: File | undefined) => {
@@ -81,7 +101,7 @@ export function SavedCharacters({ gen, onUse }: { gen: CharacterGenerator; onUse
       <p className="media-note">Characters you save are kept in this browser for every course. Click one to use it, then add it to the slide. Export makes a file you can import on another computer or share with your team.</p>
       {mine.length ? (
         <ul className="char-grid char-saved-grid" aria-label="Saved characters">
-          {mine.map((c) => <SavedCard key={c.id} gen={gen} saved={c} onUse={() => onUse(c)} />)}
+          {mine.map((c) => <SavedCard key={c.id} current={gen} saved={c} onUse={() => onUse(c)} />)}
         </ul>
       ) : (
         <p className="media-note char-saved-empty">No saved characters yet. Build one, then choose Save to library.</p>

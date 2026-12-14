@@ -30,6 +30,8 @@ const openBuilder = async (page) => {
 };
 
 const ed = await editorPage(browser, { width: 1280, height: 860 });
+// This suite covers Open Peeps; the builder opens on the set picked last.
+await ed.evaluate(() => localStorage.setItem('midline.characterSet', 'openPeeps'));
 await ed.evaluate(() => localStorage.removeItem('midline.characters'));
 await load(ed);
 

@@ -1765,6 +1765,19 @@ async function importShapes(
     const styles = stateStylesOf(shape, theme, ctx.fonts);
     if (styles) made.forEach((b) => { b.stateStyles = styles; });
     const custom = customStatesOf(shape, theme, ctx.fonts);
+    // A picture's state with a different picture of its own (a character's
+    // pose or face) keeps that picture.
+    if (custom && shape.tagName === 'pic' && made.length === 1 && made[0].type === 'image') {
+      const own = shape.getAttribute('assetG');
+      for (const st of kids(kid(shape, 'stateLst'), 'state')) {
+        const name = (st.getAttribute('name') ?? '').trim();
+        const inner = kids(kid(st, 'shapeLst')).find((k) => k.tagName === 'pic');
+        const g = inner?.getAttribute('assetG');
+        if (!custom[name] || !g || g === own) continue;
+        const src = await mediaDataUrl(ctx, g);
+        if (src) custom[name] = { ...custom[name], src };
+      }
+    }
     if (custom) made.forEach((b) => { b.customStates = custom; });
     const init = shape.getAttribute('initState');
     if (init === 'Hidden') made.forEach((b) => hidden.push(b.id));
