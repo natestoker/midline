@@ -74,12 +74,15 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 const file = await download.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').textContent();
-check('the report says how controls were saved, and no longer warns about sets', !report.includes('button sets were saved as click triggers') && report.includes('check boxes and radio buttons were saved as buttons'), report.slice(0, 400));
+check('the report warns about neither sets nor controls', !report.includes('button sets were saved as click triggers') && !report.includes('saved as buttons'), report.slice(0, 400));
 await ed.locator('.story-report .btn-accent').click();
 const zip = await JSZip.loadAsync(readFileSync(file));
 const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide\w*\.xml$/.test(n)).map((n) => zip.file(n).async('string')))).join('');
 const gOf = (name) => new RegExp(`<\\w+ g="([^"]+)"[^>]*name="${name}"`).exec(xml)?.[1];
-check('each member has a Selected state', ['Small', 'Large', 'Tea', 'Coffee', 'Add milk'].every((n) => new RegExp(`name="${n}"[\\s\\S]*?<state [^>]*name="Selected"`).test(xml)));
+check('each set member has a Selected state', ['Small', 'Large'].every((n) => new RegExp(`name="${n}"[\\s\\S]*?<state [^>]*name="Selected"`).test(xml)));
+// Check boxes and radio buttons are Storyline's own controls, with Storyline's
+// own five states.
+check('the radios and check box are Storyline controls', ['Tea', 'Coffee'].every((n) => new RegExp(`<radio g="[^"]+"[^>]*name="${n}"`).test(xml)) && /<checkBox g="[^"]+"[^>]*name="Add milk"/.test(xml) && /<radioShapeState [^>]*name="Selected"/.test(xml) && /<checkShapeState [^>]*name="Selected"/.test(xml));
 const headOf = (name) => new RegExp(`<\\w+ g="[^"]+"[^>]*name="${name}"[^>]*>`).exec(xml)?.[0] ?? '';
 const grpOf = (name) => /grpId="([^"]*)"/.exec(headOf(name))?.[1];
 // Storyline's timeline and trigger lists show typeName, not name.

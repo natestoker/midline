@@ -1388,8 +1388,8 @@ async function importShapes(
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the
       // Normal state's shape. A radio with no grpId joins the slide's shared
-      // "Radio buttons" set.
-      const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
+      // "Radio buttons" set. Their states are checkShapeState / radioShapeState.
+      const normal = kids(kid(shape, 'stateLst')).find((s) => /state$/i.test(s.localName) && s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text'))?.textContent, theme, ctx.fonts);
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || name || (tag === 'radio' ? 'Option' : 'Check box');
