@@ -8,6 +8,7 @@ import {
   importProjectJson, importProjectJsonWithPicker, resetFileHandle
 } from '../state/persistence';
 import { createDemoProject, createProject } from '../schema/factory';
+import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { PublishDialog } from './PublishDialog';
 import { importPptx } from '../publish/pptxImport';
 import { importStory } from '../publish/storyImport';
@@ -227,6 +228,19 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 }}
               >
                 <Icon.sparkles /> Load demo project
+              </button>
+              <button
+                className="menu-item"
+                title="A 16-slide course about the solar system that shows off triggers, states, quizzes and Save as Storyline"
+                onClick={() => {
+                  close();
+                  if (confirm('Replace the current project with the Galactic Pizza demo?')) {
+                    resetFileHandle();
+                    setProject(createSpacePizzaProject());
+                  }
+                }}
+              >
+                <Icon.sparkles /> Load Galactic Pizza demo
               </button>
               <div className="menu-sep" />
               <button

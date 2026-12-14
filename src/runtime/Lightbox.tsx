@@ -26,7 +26,10 @@ function allBlocks(slide: Slide): Block[] {
 // motion paths and looping emphasis play as they do on a normal slide), and
 // routes clicks to its own triggers. Escape or the close button closes it;
 // keyboard focus stays inside while it is open.
-export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime; slide: Slide; stageW: number; stageH: number }) {
+// The lightbox sits outside the scaled stage (so the stage's own click
+// handlers never see its clicks), so it applies the stage's scale itself:
+// stageScale is how much the player scales the slide on screen.
+export function Lightbox({ runtime, slide, stageW, stageH, stageScale = 1 }: { runtime: Runtime; slide: Slide; stageW: number; stageH: number; stageScale?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref);
   useEffect(() => {
@@ -54,7 +57,8 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide.id, hasTimeline]);
 
-  const fit = Math.min(1, (stageW * 0.92) / slide.width, (stageH * 0.92) / slide.height);
+  // At most 92% of the slide it opens over, then scaled with that slide.
+  const fit = stageScale * Math.min(1, (stageW * 0.92) / slide.width, (stageH * 0.92) / slide.height);
   return (
     <div className="player-lightbox-backdrop">
       <div
@@ -66,10 +70,11 @@ export function Lightbox({ runtime, slide, stageW, stageH }: { runtime: Runtime;
         style={{
           width: slide.width,
           height: slide.height,
-          left: (stageW - slide.width * fit) / 2,
-          top: (stageH - slide.height * fit) / 2,
-          transform: `scale(${fit})`,
-          transformOrigin: 'top left',
+          // Centered in the stage area, which also centers the slide.
+          left: '50%',
+          top: '50%',
+          transform: `translate(-50%, -50%) scale(${fit})`,
+          transformOrigin: 'center',
           ...slideBackgroundStyle(slide.background)
         }}
       >

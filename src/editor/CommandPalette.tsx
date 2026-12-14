@@ -1,7 +1,8 @@
 import { symbolSlides } from '../engine/symbols';
 import { openSymbol, saveSelectionAsSymbol } from './symbolNav';
 import { armPainter, copySelectedStyle, pasteStyle } from './formatPainter';
-import { makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
+import { createDemoProject, makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
+import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MERGE_OPS } from './mergeShapes';
 import { mergeSelected } from './mergeAction';
@@ -9,7 +10,7 @@ import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
 import type { BlockType } from '../schema/types';
-import { exportProjectJson } from '../state/persistence';
+import { exportProjectJson, resetFileHandle } from '../state/persistence';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from './lucide';
 import { useCharacterLibrary } from './characters/library';
@@ -77,6 +78,11 @@ function buildCommands(): Command[] {
   add('Course', 'Preview the course', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true); });
   add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
+  const loadDemo = (label: string, make: () => ReturnType<typeof createDemoProject>) => () => {
+    if (confirm(`Replace the current project with the ${label} demo?`)) { resetFileHandle(); ps.setProject(make()); }
+  };
+  add('Course', 'Load demo: Phishing Awareness', loadDemo('Phishing Awareness', createDemoProject), { hint: 'Six slides: hotspots, tabs, a quiz', words: 'sample example demo course' });
+  add('Course', 'Load demo: Galactic Pizza Delivery Academy', loadDemo('Galactic Pizza', createSpacePizzaProject), { hint: '16 slides about the solar system: states, slider, timer, scenario, five question types', words: 'sample example demo course space planets pizza storyline' });
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Publish to video', () => ui.setTool('publishVideo'), { hint: 'The course playing start to finish, as a video file', words: 'video mp4 webm movie export record course youtube share' });
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });

@@ -1905,7 +1905,21 @@ interface BoxOpts {
   grow?: boolean; // the box grows to fit its text
   grpId?: string; // the button set it belongs to
 }
+// Text in a box that keeps its size (a card face, a choice row, a button)
+// gets smaller until it fits, as Storyline would otherwise let it spill out
+// of the shape. Never below 60% of the size asked for, or 10px.
+function fitFixedText(o: BoxOpts): BoxOpts['text'] {
+  const t = o.text;
+  if (!t || o.grow || !t.value.trim()) return t;
+  const pad = Math.round(t.pad);
+  const room = o.h - 12; // the 6px top and bottom margins
+  const min = Math.max(10, Math.round(t.size * 0.6));
+  let size = t.size;
+  while (size > min && textHeight(xa(t.value), o.w - pad * 2, size, DEFAULT_FONT, t.bold) * 1.05 > room) size -= 1;
+  return size === t.size ? t : { ...t, size };
+}
 function boxShape(ctx: Ctx, o: BoxOpts): string {
+  o = { ...o, text: fitFixedText(o) };
   const timing = `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${o.totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst>`;
   const t = o.text;
   const text = t ? `<text>${xa(plainDoc(t.value, t.size, t.color, t.bold, t.align))}</text>` : '';
@@ -2364,11 +2378,13 @@ function flashcardsXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { s
   let shapes = '';
   cards.forEach((card, i) => {
     const base = { tag: 'roundRect' as const, g: guid(), name: `Card ${i + 1}`, z: 0, x: b.x + (i % cols) * (cw + gap), y: b.y + Math.floor(i / cols) * (ch + gap), w: cw, h: ch, totalMs, radius: 0.08, lineW: line };
-    const face = (value: string) => ({ value, size: px(20), bold: true, align: 'center', pad: px(16) });
+    // Midline draws the front at 15px and the back at 13.5px; a little
+    // larger here, and boxShape shrinks a long back to fit the card.
+    const face = (value: string, size: number) => ({ value, size: px(size), bold: true, align: 'center', pad: px(10) });
     const states =
-      stateXml(ctx, 'Normal', { ...base, fill: 'FFFFFF', line: 'C3CCC5', text: { ...face(card.front), color: '1C211D' } }) +
-      stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...face(card.front), color: '1C211D' } }) +
-      stateXml(ctx, 'Selected', { ...base, fill: accent, line: accent, text: { ...face(card.back), color: 'FFFFFF', bold: false } });
+      stateXml(ctx, 'Normal', { ...base, fill: 'FFFFFF', line: 'C3CCC5', text: { ...face(card.front, 18), color: '1C211D' } }) +
+      stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...face(card.front, 18), color: '1C211D' } }) +
+      stateXml(ctx, 'Selected', { ...base, fill: accent, line: accent, text: { ...face(card.back, 16), color: 'FFFFFF', bold: false } });
     shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal' });
   });
   return { shapes, count: z - zStart };
