@@ -288,8 +288,7 @@ function torsoMarkup(top: string, c: { top: string; shirt: string; skin: string 
       `<path d="M178 238 L204 330 L186 262 Z" fill="${shade(c.top, 0.2)}"/><path d="M228 238 L204 330 L220 262 Z" fill="${shade(c.top, 0.28)}"/>` +
       `<circle cx="204" cy="372" r="5" fill="${shade(c.top, 0.32)}"/><circle cx="204" cy="412" r="5" fill="${shade(c.top, 0.32)}"/>`;
   }
-  // A thin white seam down the front, the style's one light line.
-  return torso + `<path d="M150 300 Q146 380 154 460" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="2.5" stroke-linecap="round"/>`;
+  return torso;
 }
 
 function legsMarkup(bottom: string, legs: [Leg, Leg], c: { bottom: string; skin: string; shoes: string }): string {
