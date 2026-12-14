@@ -1296,10 +1296,12 @@ async function importShapes(
     }
 
     let box = drawnBoxOf(shape);
-    // Storyline can turn any picture or shape into a dial (Convert to Dial);
-    // Midline's dial has no artwork of its own, so the picture comes in still.
+    // Storyline can turn any picture or shape into a dial (Convert to Dial).
+    // A picture comes in as a dial that turns the picture; a shape comes in
+    // still, since Midline's dial has no shape artwork.
     const asDial = tag !== 'dial' ? kid(shape, 'dialData') : null;
-    if (asDial && asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None') ctx.note(slideName, `"${shape.getAttribute('typeName') || shape.getAttribute('name') || tag}" is a picture or shape turned into a dial in Storyline; it came in as a still ${tag === 'pic' ? 'picture' : 'shape'}, without turning`);
+    const isDial = !!asDial && !!asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None';
+    if (isDial && tag !== 'pic') ctx.note(slideName, `"${shape.getAttribute('typeName') || shape.getAttribute('name') || tag}" is a ${tag === 'pic' ? 'picture' : 'shape'} turned into a dial in Storyline; it came in as a still ${tag === 'pic' ? 'picture' : 'shape'}, without turning`);
     const rot = Number(shape.getAttribute('rot'));
     let rotation = Number.isFinite(rot) && rot > 0 ? rot : undefined;
     // Sideways text (Text Direction > Rotate 270 / 90) in a plain text box:
@@ -1355,8 +1357,26 @@ async function importShapes(
       const raw = await mediaDataUrl(ctx, shape.getAttribute('assetG'));
       // "Set Transparent Color": one colour of the picture is see-through.
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
+      if (src && isDial && asDial) {
+        // A picture turned into a dial: a dial that turns the picture, drawn
+        // as placed at its starting value and turning from there.
+        const range = kid(asDial, 'values');
+        const v = ctx.varByG.get(asDial.getAttribute('varG') ?? '');
+        const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
+        const step = num(asDial, 'increment', 1);
+        const sweep = Math.max(30, Math.min(360, num(asDial, 'rotation', 270)));
+        const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), typeof v?.defaultValue === 'number' ? v.defaultValue : min));
+        const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
+        const knobTurn = Math.round(((((rotation ?? 0) - at) % 360) + 360) % 360 * 1000) / 1000;
+        made.push({
+          id: uid('blk'), type: 'slider', ...box, ...common, rotation: undefined, name: name ?? 'Dial',
+          props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, knobImage: src, ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
+        } as Block);
+        ctx.inputs.set(made[made.length - 1].id, made[made.length - 1]);
+        if (!v) ctx.note(slideName, `"${name ?? 'Dial'}": the variable it sets was not found, so it writes its own`);
+      }
       // Storyline stretches a picture to its box; it never letterboxes.
-      if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
+      else if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
       else if (mediaIsEmf(ctx, shape.getAttribute('assetG'))) {
         // A vector EMF can't be drawn here. A placeholder keeps its place,
         // its states and the triggers that click or watch it.

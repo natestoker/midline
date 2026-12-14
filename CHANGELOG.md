@@ -4765,3 +4765,11 @@ The three design follow-ups from the launch review, left until after the alpha m
 - A slider that starts disabled now starts disabled in Storyline. Before, it was saved starting in its normal state unless it also had a Disabled look under its states, so it could be dragged from the start. About 130 sliders in the sample files start disabled.
 - A slider's disabled colors now save on a Disabled state, written the way Storyline writes one (a copy of the Hover state under that name, as in dp_t1.story). Opening the file brings them back. The "disabled looks were not saved" note is gone.
 - Checked in Storyline's published player: a slider set to start disabled showed its grey look and could not be dragged; after a button set it back to normal it showed its own colors and dragged from 3 to 8.
+
+# 0.2.182-alpha
+
+## Picture dials
+
+- A dial can use a picture as its knob: Properties > Knob picture. The whole picture turns as the learner drags it, and "Picture turn" sets which way it faces at 12 o'clock.
+- Open Storyline: a picture turned into a dial (Convert to Dial) now comes in as a picture dial that turns, bound to its variable, instead of a still picture. A Safe-Guard HPP course brought in all 6 of its picture dials this way.
+- Save as Storyline: a picture dial saves as Storyline's own picture dial. Checked in Storyline's published player: the knob started turned to its variable's value, the same as in Midline, and dragging it to 12 o'clock set the variable to the middle of its range. The HPP course saved back with its 6 picture dials and opens in Storyline.

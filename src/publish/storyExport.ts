@@ -2630,6 +2630,28 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
 // the dial is turned to where that value sits on Midline's sweep (checked in
 // Storyline's published player: a 0 to 10 dial over 180 degrees read 5 at
 // 12 o'clock).
+// A dial with a picture knob saves as Storyline's picture dial (Convert to
+// Dial on a picture): the picture, turned to its starting value, with the
+// dial's range and variable on its dialData (as in Safe-Guard HPP slide 6).
+async function pictureDialXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string | null> {
+  const p = b.props as SliderProps;
+  const min = Number(p.min ?? 0), max = Number(p.max ?? 10), step = Number(p.step ?? 1) || 1;
+  const sweep = Math.max(30, Math.min(360, Number(p.sweep ?? 270)));
+  const bound = ctx.project.variables.find((v) => v.id === p.variableId && v.type === 'number');
+  const start = Math.max(Math.min(min, max), Math.min(Math.max(min, max), Number(bound ? bound.defaultValue : p.defaultValue ?? min) || 0));
+  const varG = (bound ? ctx.varG.get(bound.id) : undefined) ?? ensureVar(ctx, sliderVariableName(b.id), 'num', String(start)) ?? ZERO;
+  const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
+  const turn = Math.round((((at + Number(p.knobTurn ?? 0)) % 360) + 360) % 360 * 1000) / 1000;
+  const pic: Block = { ...b, type: 'image', rotation: turn || undefined, props: { src: p.knobImage, fit: 'fill', alt: b.name || 'Dial' } } as Block;
+  const xml = await shapeXml(ctx, pic, z, totalMs, trigs);
+  if (!xml.startsWith('<pic ')) return null;
+  if (p.label?.trim() || p.showValue) warn(ctx, 'dial labels and value readouts were left out: a Storyline dial draws only its knob');
+  const data = `<dialData dialType="Dial" varG="${varG}" defVarG="${varG}" updateAction="drag" increment="${n(step)}" rotation="${n(sweep)}" rotationIndicatorOffsetDegrees="0" indicatorPaintMode="Always"><values start="${n(min)}" end="${n(max)}" /><rotationPoint xOffset="0" yOffset="0" /></dialData>`;
+  // The picture's own dialData is the last one (its states come first).
+  const at2 = xml.lastIndexOf(DIAL);
+  return at2 < 0 ? null : xml.slice(0, at2) + data + xml.slice(at2 + DIAL.length);
+}
+
 function dialXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): string {
   const p = b.props as SliderProps;
   const min = Number(p.min ?? 0), max = Number(p.max ?? 10), step = Number(p.step ?? 1) || 1;
@@ -2804,6 +2826,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'button' && (b.props as ButtonProps).control) {
       out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
       return;
+    }
+    if (b.type === 'slider' && (b.props as SliderProps).kind === 'dial' && (b.props as SliderProps).knobImage) {
+      const px = await pictureDialXml(ctx, b, z, totalMs, blockTrigs.get(b.id) ?? '');
+      if (px) { out += px; z++; return; }
     }
     if (b.type === 'slider' && (b.props as SliderProps).kind === 'dial') {
       out += dialXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');

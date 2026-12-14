@@ -507,6 +507,12 @@ export interface SliderProps {
   sweep?: number;
   // Dial only: knob and arc color. Absent = the course accent.
   color?: string;
+  // Dial only: a picture that turns as the knob, in place of the drawn one
+  // (Storyline's Convert to Dial on a picture). It fills the block and turns
+  // about its center by the pointer's angle plus knobTurn degrees, so
+  // knobTurn is the picture's turn when the pointer is at 12 o'clock.
+  knobImage?: string;
+  knobTurn?: number;
   // Writes this course variable instead of slider_{blockId}_value, and
   // starts from its value (Storyline binds sliders and dials this way).
   variableId?: string;
