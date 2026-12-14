@@ -4830,3 +4830,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **The neck shadow sits on the neck.** The shadow under the jaw was drawn on the head, which is a little larger than the body, so its edges missed the neck and left a thin band across it. It is now drawn on the neck, the neck's full width.
 - **Shoes face the viewer.** Shoes are drawn in three-quarter view, in front of the legs with the toes turned the way the body faces, instead of small shapes behind the legs.
 - **Character colors can come from the course theme.** In the Character builder every color except skin has a row of theme colors below its swatches (Text/Background and Accent 1 to 6), and the inspector's color pickers for a character offer the theme too. A character in theme colors follows the theme: change the theme in Course settings and its picture and every pose and face state are drawn again in the new colors. Skin tones are always the character's own and never offer theme colors. Saved characters keep their theme colors and take the theme of the course they are used in. Open Peeps characters work the same way.
+
+# 0.2.190-alpha
+
+- **Midline people: a dark ear line and no light jaw line.** The thin light line along the jaw and neck is gone. The line inside the ear is now the same darker skin tone as the nose line, and sits where it shows under every hair style. Characters already on slides keep their picture until they are edited or recolored.
