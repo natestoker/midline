@@ -2547,27 +2547,51 @@ const coursePoints = (ctx: Ctx) => Math.max(0, Math.round(ctx.project.completion
 // variable as the learner drags, as Midline's does. Its track and thumb
 // colors and line widths are kept; pictures and hover or disabled looks are
 // not (listed in the report).
-function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): string {
+async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
   const p = b.props as SliderProps;
   const min = Number(p.min ?? 0), max = Number(p.max ?? 100), step = Number(p.step ?? 1) || 1;
   const start = Number(p.defaultValue ?? min);
   const bound = ctx.project.variables.find((v) => v.id === p.variableId && v.type === 'number');
   const varG = (bound ? ctx.varG.get(bound.id) : undefined) ?? ensureVar(ctx, sliderVariableName(b.id), 'num', String(start)) ?? ZERO;
   const look = p.look ?? {};
-  if (look.thumbImage || look.trackImage || (look.hover && Object.keys(look.hover).length) || (look.disabled && Object.keys(look.disabled).length)) warn(ctx, 'slider pictures and hover or disabled looks were not saved; sliders keep their track and thumb colors');
+  // Storyline's slider has Normal and Hover states (no Disabled one here).
+  if (look.disabled && Object.keys(look.disabled).length) warn(ctx, 'slider disabled looks were not saved; sliders keep their normal and hover looks');
   if (!p.bare && (p.label?.trim() || p.showValue)) warn(ctx, 'slider labels and value readouts were left out: a Storyline slider draws only its track and thumb');
   const clear = (c: string | undefined) => /^(transparent|none)$/i.test((c ?? '').trim());
   const lineXml = (c: string | undefined, fallback: string) => clear(c) ? '<noLine />' : `<solidLine><clr><srgbClr val="${hex6(c, fallback)}" />${c ? '' : '<alpha val="49803" />'}</clr></solidLine>`;
   const fillXml = (c: string | undefined, fallback: string) => clear(c) ? '<noFill />' : `<solidFill><clr><srgbClr val="${hex6(c, fallback)}" /></clr></solidFill>`;
-  const thumb = `${fillXml(look.thumb, 'FFFFFF')}${lineXml(look.thumbLine, '000000')}`;
-  const track = look.track
+  // A picture on the thumb or track is a picture fill, as Storyline keeps it
+  // (its assetG is a picture in the story's media, like any picture's).
+  const picFill = (g: string) => `<picFill tile="false" assetG="${g}"><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFill>`;
+  const thumbG = look.thumbImage ? await mediaFor(ctx, look.thumbImage, `${b.name || 'Slider'} thumb`) : null;
+  const trackG = look.trackImage ? await mediaFor(ctx, look.trackImage, `${b.name || 'Slider'} track`) : null;
+  if ((look.thumbImage && !thumbG) || (look.trackImage && !trackG)) warn(ctx, 'a slider picture could not be read and was left out');
+  const thumb = `${thumbG ? picFill(thumbG) : fillXml(look.thumb, 'FFFFFF')}${lineXml(look.thumbLine, '000000')}`;
+  const track = trackG
+    ? `${picFill(trackG)}${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`
+    : look.track
     ? `${fillXml(look.track, 'BABABA')}${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`
     : `<gradFill type="lin" style="def" rot="none" angle="90"><centerPt x="0.5" y="0.5" /><fillRect l="0" t="0" r="0" b="0" /><stops><stop ${gv()} pos="0"><clr><srgbClr val="ACACAC" /></clr></stop><stop ${gv()} pos="20"><clr><srgbClr val="B1B1B1" /></clr></stop><stop ${gv()} pos="100"><clr><srgbClr val="BABABA" /></clr></stop></stops></gradFill>${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`;
   const ids = new Map<string, string>();
   const fresh = (old: string) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return old; if (!ids.has(old)) ids.set(old, guid()); return ids.get(old)!; };
   const g = ctx.blockG.get(b.id)!;
   const head0 = head(b, g, z, '107271', 'Slider');
-  return SLIDER_TPL
+  // Hover: only what changes, on the Hover state's own slider (where
+  // Storyline keeps it and where opening a file reads it back).
+  const hv = look.hover ?? {};
+  const hoverThumb = `${hv.thumb ? fillXml(hv.thumb, 'FFFFFF') : ''}${hv.thumbLine ? lineXml(hv.thumbLine, '000000') : ''}`;
+  const hoverTrack = `${hv.track ? fillXml(hv.track, 'BABABA') : ''}${hv.trackLine ? lineXml(hv.trackLine, '000000') : ''}`;
+  const withHover = (x: string) => {
+    if (!hoverThumb && !hoverTrack) return x;
+    const at = x.indexOf('name="Hover"');
+    if (at < 0) return x;
+    const end = x.indexOf('</state>', at);
+    let part = x.slice(at, end);
+    if (hoverThumb) part = part.replace(/(<slider g="[^"]+"[\s\S]*?<bG>)/, `$1${hoverThumb}`);
+    if (hoverTrack) part = part.replace(/(<track start="[^"]*" end="[^"]*">)<bg \/>/, `$1<bg clrSchmOvr="lt">${hoverTrack}</bg>`);
+    return x.slice(0, at) + part + x.slice(end);
+  };
+  return withHover(SLIDER_TPL
     .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => ` ${k}="${fresh(old)}"`)
     .replace('@@HEAD@@', `${head0} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" style="def" varG="${varG}" defVarG="${varG}" action="drag"`)
     .replace('@@TM@@', tmCtx('txtTmCtx', b, totalMs))
@@ -2577,7 +2601,7 @@ function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string
     .replace(/@@MIN@@/g, n(min)).replace(/@@MAX@@/g, n(max)).replace('@@STEP@@', n(step))
     .replace(/@@SW@@/g, String(ctx.w)).replace(/@@SH@@/g, String(ctx.h)).replace(/@@W@@/g, n(b.w)).replace(/@@H@@/g, n(b.h))
     .replace('@@THUMB@@', thumb).replace('@@THUMBW@@', n(Math.max(0, Math.round(look.thumbLineWidth ?? 1))))
-    .replace('@@TRACK@@', track).replace('@@TRACKW@@', n(Math.max(0, Math.round(look.trackLineWidth ?? 1))));
+    .replace('@@TRACK@@', track).replace('@@TRACKW@@', n(Math.max(0, Math.round(look.trackLineWidth ?? 1)))));
 }
 
 // A dial as Storyline's own (DIAL_TPL): it writes its variable as the
@@ -2766,7 +2790,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       return;
     }
     if (b.type === 'slider' && (b.props as SliderProps).kind !== 'dial') {
-      out += sliderXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+      out += await sliderXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
       return;
     }
     if (b.type === 'code' || b.type === 'slider' || b.type === 'timer') {

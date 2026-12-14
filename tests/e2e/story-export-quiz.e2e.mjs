@@ -39,7 +39,9 @@ const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-i
 const path = await dl.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').innerText();
-check('the notes are the web objects and the slider\'s label and hover look', /web objects/.test(report) && /slider labels/.test(report) && /hover or disabled looks/.test(report) && !/outlined box/.test(report), report);
+// The slider's hover color is saved now (on its Hover state), so only its
+// label is noted.
+check('the notes are the web objects and the slider\'s label', /web objects/.test(report) && /slider labels/.test(report) && !/hover or disabled looks/.test(report) && !/outlined box/.test(report), report);
 await ed.locator('.story-report .btn-accent').click();
 
 const zip = await JSZip.loadAsync(readFileSync(path));
