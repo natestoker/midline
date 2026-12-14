@@ -121,6 +121,10 @@ const propsOf = (page, id) => page.evaluate((bid) => {
     s.triggers.push({ id: 'tb', event: 'onClick', sourceBlockId: 'btnTop', conditions: [], actions: [{ type: 'model3d', blockId: 'mdl', op: 'goToView', viewId: 'vTop' }] });
     pr.slides.unshift(s);
   });
+  // The start check times from before the page loads: the slide's timeline
+  // starts while playerPage is still returning, so timing from after it lets a
+  // late check through on a slow machine, when the move has already begun.
+  const tLoad = Date.now();
   const page = await playerPage(browser, project);
   const t0 = Date.now();
   const pin = page.locator('.m3d-pin[data-hotspot-id="hf"]');
@@ -131,7 +135,7 @@ const propsOf = (page, id) => page.evaluate((bid) => {
   // On a slow machine the model can finish loading after the move (at 3 s)
   // has already played; the camera then goes straight to the side view, so
   // the start can only be checked when the model was ready in time.
-  if (Date.now() - t0 < 2500) {
+  if (Date.now() - tLoad < 2500) {
     const at0 = await pin.boundingBox();
     check('at the start the front face looks at the learner', at0 && Math.abs(at0.x + at0.width / 2 - midX) < stage.width * 0.1, JSON.stringify({ at0, stage }));
   } else {
