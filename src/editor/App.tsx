@@ -1,6 +1,7 @@
 import { copySelectedStyle, pasteStyle, watchPainter } from './formatPainter';
 import { realSlides } from '../engine/masters';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { watchCharacterTheme } from './characters/theme';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
 import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
@@ -69,6 +70,8 @@ export function App() {
   const triggerCount = useProjectStore((s) => s.project.slides.find((sl) => sl.id === s.selection.slideId)?.triggers.length ?? 0);
   const variableCount = useProjectStore((s) => s.project.variables.length);
   useInspectFollowsSelection();
+  // Characters in theme colors follow a change of theme.
+  useEffect(() => watchCharacterTheme(), []);
   const storyViewOpen = useUiStore((s) => s.storyViewOpen);
   const welcomeOpen = useUiStore((s) => s.welcomeOpen);
   const fonts = useProjectStore((s) => s.project.fonts);

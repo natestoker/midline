@@ -47,14 +47,14 @@ await dialog.getByRole('tab', { name: 'Pose', exact: true }).click();
 await dialog.getByRole('button', { name: 'Standing', exact: true }).click();
 await dialog.getByRole('tab', { name: 'Face', exact: true }).click();
 await dialog.getByRole('button', { name: 'Happy', exact: true }).click();
-await dialog.getByRole('button', { name: 'Top #e0673a' }).click();
-check('the preview uses the top color', (await dialog.locator('.char-preview').innerHTML()).includes('#e0673a'));
+await dialog.getByRole('button', { name: 'Top #662d91' }).click();
+check('the preview uses the top color', (await dialog.locator('.char-preview').innerHTML()).includes('#662d91'));
 if (process.env.CHAR_SHOT) await ed.screenshot({ path: process.env.CHAR_SHOT });
 await dialog.getByRole('button', { name: 'Add to this slide' }).click();
 
 // ---- placed with its states --------------------------------------------------------------
 let [pic] = await blocks();
-eq('it remembers the set and parts', [pic.character.generator, pic.character.parts.pose, pic.character.parts.hair, pic.character.colors.top], ['midline', 'standing', 'bun', '#e0673a']);
+eq('it remembers the set and parts', [pic.character.generator, pic.character.parts.pose, pic.character.parts.hair, pic.character.colors.top], ['midline', 'standing', 'bun', '#662d91']);
 check('it carries the Midline credit', /Midline people/.test(pic.credit));
 const names = Object.keys(pic.customStates ?? {});
 eq('every other pose and face is a state', names, ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry']);
@@ -74,7 +74,7 @@ await box.press('Enter');
 await ed.waitForTimeout(250);
 [pic] = await blocks();
 check('a color change redraws the picture', svgOf(pic.src).includes('#1f9d74'));
-check('and every state', names.every((n) => svgOf(pic.customStates[n].src).includes('#1f9d74') && !svgOf(pic.customStates[n].src).includes('#e0673a')));
+check('and every state', names.every((n) => svgOf(pic.customStates[n].src).includes('#1f9d74') && !svgOf(pic.customStates[n].src).includes('#662d91')));
 eq('the inspector passes axe', await axeViolations(ed, '[data-section="character"]'), []);
 
 // ---- starts in a state ------------------------------------------------------------------
@@ -160,6 +160,28 @@ await lt.waitForFunction(() => document.querySelector('[role="dialog"] select')?
 await ld.getByRole('button', { name: 'Add to this slide' }).click();
 const ltPic = await lt.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props.character);
 eq('using it switches to Open Peeps and adds that character', [ltPic.generator, ltPic.parts.pose, ltPic.colors.fill], ['openPeeps', 'standing/WalkingWB', '#fde68a']);
+
+// ---- theme colors: the top follows the course theme; skin never does -----------------------
+await lt.evaluate((p) => { const s = window.__forgeStore.getState(); s.setProject(p); s.select({ slideId: 's1', layerId: 's1_base', blockId: null, blockIds: [] }); }, make());
+await lt.keyboard.press('Control+k');
+await lt.keyboard.type('character');
+await lt.keyboard.press('Enter');
+await ld.locator('.char-preview svg').waitFor();
+await ld.locator('select').selectOption('midline');
+await ld.getByRole('tab', { name: 'Pose', exact: true }).waitFor();
+check('skin offers no theme colors', await ld.getByRole('group', { name: 'Skin, theme colors' }).count() === 0);
+await ld.getByRole('button', { name: 'Top theme Accent 2' }).click();
+const accent2 = await lt.evaluate(() => window.__forgeStore.getState().project.theme?.colors?.accent2 ?? '#C0504D');
+check('the preview draws the theme color', (await ld.locator('.char-preview').innerHTML()).toLowerCase().includes(accent2.toLowerCase()));
+await ld.getByRole('button', { name: 'Add to this slide' }).click();
+const themedPic = () => lt.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props);
+let tp = await themedPic();
+eq('the character keeps the theme color, not a hex', tp.character.colors.top, 'theme:accent2');
+await lt.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.theme = { ...p.theme, accent: '#00cc88', colors: { ...(p.theme?.colors ?? {}), accent2: '#00CC88' } }; }));
+await lt.waitForFunction(() => atob(window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props.src.split(',')[1]).includes('#00cc88'), null, { timeout: 5000 }).catch(() => {});
+tp = await themedPic();
+check('a new theme color redraws the character', svgOf(tp.src).includes('#00cc88'));
+check('and its pose and face states', Object.values((await lt.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].customStates)) ?? {}).every((st) => !st.src || svgOf(st.src).includes('#00cc88')));
 
 eq('no page errors', errors, []);
 await browser.close();

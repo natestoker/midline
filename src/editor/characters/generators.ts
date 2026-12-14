@@ -6,6 +6,14 @@
 // Editor only: the player never loads a generator. A placed character is an
 // ordinary picture (an SVG data URL) that remembers its choice in
 // ImageProps.character so the dialog can reopen it.
+//
+// Theme colors: a color other than skin may be a course theme reference
+// ("theme:accent2"). It is kept as the reference in the choice and turned
+// into the theme's hex just before drawing (resolveCharacterColors), so a
+// new theme recolors the character (characters/theme.ts). Skin tones are
+// always the character's own colors, never the theme's.
+import type { Project } from '../../schema/types';
+import { parseThemeRef, refHex } from '../../shared/theme';
 
 export interface CharacterOption {
   id: string;
@@ -33,6 +41,9 @@ export interface CharacterColor {
   fallback?: string;
   // Hidden when it would change nothing (no beard, a body without scrubs).
   applies?: (choice: CharacterChoice) => boolean;
+  // A skin tone: picked from the character's own tones, never from the
+  // course theme.
+  skin?: boolean;
 }
 
 export interface CharacterChoice {
@@ -78,6 +89,25 @@ export function characterColor(gen: Pick<CharacterGenerator, 'colors'>, choice: 
   return characterColor(gen, choice, fb, [...seen, id]);
 }
 
+type Theme = Project['theme'] | undefined;
+
+// The choice with every theme reference turned into the theme's hex. A
+// reference on a skin color is dropped (the color falls back). A choice
+// with no references comes back as it is.
+export function resolveCharacterColors(gen: Pick<CharacterGenerator, 'colors'>, choice: CharacterChoice, theme: Theme): CharacterChoice {
+  if (!usesThemeColors(choice)) return choice;
+  const colors: Record<string, string> = {};
+  for (const [id, v] of Object.entries(choice.colors ?? {})) {
+    const ref = parseThemeRef(v);
+    if (!ref) { colors[id] = v; continue; }
+    if (gen.colors.find((c) => c.id === id)?.skin) continue;
+    colors[id] = refHex(ref, theme).toLowerCase();
+  }
+  return { ...choice, colors };
+}
+export const usesThemeColors = (choice: Pick<CharacterChoice, 'colors'>): boolean =>
+  Object.values(choice.colors ?? {}).some((v) => parseThemeRef(v) !== null);
+
 // The colors an author can change for this choice.
 export function characterColorsFor(gen: CharacterGenerator, choice: CharacterChoice): CharacterColor[] {
   return gen.colors.filter((c) => !c.applies || c.applies(choice));
@@ -86,8 +116,8 @@ export function characterColorsFor(gen: CharacterGenerator, choice: CharacterCho
 // The finished picture for a choice: its markup, a viewBox that fits it and
 // the SVG data URL a picture block shows (editor, player, publish and the
 // PNG written into a .story all come from this URL).
-export function characterPicture(gen: CharacterGenerator, choice: CharacterChoice): { markup: string; view: string; src: string } {
-  const markup = gen.render(choice);
+export function characterPicture(gen: CharacterGenerator, choice: CharacterChoice, theme?: Theme): { markup: string; view: string; src: string } {
+  const markup = gen.render(resolveCharacterColors(gen, choice, theme));
   const view = characterView(gen, markup);
   return { markup, view, src: svgDataUrl(svgDocument(markup, view, choice.flip)) };
 }
@@ -101,9 +131,10 @@ export function characterView(gen: Pick<CharacterGenerator, 'viewBox'>, markup: 
 // option but the one picked, drawn with only that part changed. Keyed by
 // state name (the option's label), in slot order. Empty when the choice
 // turns states off or the generator has none.
-export function characterStates(gen: CharacterGenerator, choice: CharacterChoice, view?: string): Record<string, string> {
+export function characterStates(gen: CharacterGenerator, picked: CharacterChoice, view?: string, theme?: Theme): Record<string, string> {
   const out: Record<string, string> = {};
-  if (choice.states === false || !gen.stateSlots?.length) return out;
+  if (picked.states === false || !gen.stateSlots?.length) return out;
+  const choice = resolveCharacterColors(gen, picked, theme);
   for (const slotId of gen.stateSlots) {
     const slot = gen.slots.find((s) => s.id === slotId);
     if (!slot) continue;
@@ -122,11 +153,11 @@ export function characterStates(gen: CharacterGenerator, choice: CharacterChoice
 // character before are replaced; the author's own states are kept.
 export function applyCharacter(
   b: { props: unknown; customStates?: Record<string, { src?: string }>; initialState?: string },
-  gen: CharacterGenerator, choice: CharacterChoice, src: string, view: string
+  gen: CharacterGenerator, choice: CharacterChoice, src: string, view: string, theme?: Theme
 ) {
   const p = b.props as { src: string; character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean; states?: string[] } };
   const old = p.character?.states ?? [];
-  const states = characterStates(gen, choice, view);
+  const states = characterStates(gen, choice, view, theme);
   const names = Object.keys(states);
   p.src = src;
   p.character = {
@@ -157,6 +188,16 @@ export function characterGenerators(): { id: string; name: string }[] {
 export async function loadCharacterGenerator(id: string): Promise<CharacterGenerator | null> {
   const load = registry.get(id);
   return load ? load() : null;
+}
+
+// Every generator that draws one of these ids, loaded.
+export async function loadCharacterGenerators(ids: Iterable<string>): Promise<Map<string, CharacterGenerator>> {
+  const out = new Map<string, CharacterGenerator>();
+  for (const id of new Set(ids)) {
+    const g = await loadCharacterGenerator(id).catch(() => null);
+    if (g) out.set(id, g);
+  }
+  return out;
 }
 
 // Wraps rendered markup in an <svg> sized to the given viewBox.

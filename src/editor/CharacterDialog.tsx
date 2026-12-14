@@ -10,13 +10,14 @@ import { useUiStore } from '../state/uiStore';
 import { useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import type { Block, ImageProps, Slide } from '../schema/types';
 import {
-  applyCharacter, characterColor, characterColorsFor, characterGenerators, characterPicture, characterView, loadCharacterGenerator, svgDataUrl, svgDocument,
+  applyCharacter, characterColor, characterColorsFor, characterGenerators, characterPicture, characterView, loadCharacterGenerator, resolveCharacterColors, svgDataUrl, svgDocument,
   type CharacterChoice, type CharacterGenerator
 } from './characters/generators';
 import { cleanChoice, nextCharacterName, useCharacterLibrary, type SavedCharacter } from './characters/library';
 import { CharacterCredit } from './CharacterSection';
 import { SaveCharacterForm, SavedCharacters } from './SavedCharacters';
 import { placeSize } from './mediaLibrary';
+import { THEME_SLOTS, THEME_SLOT_SHORT, isThemeRef, parseThemeRef, refHex, themeColorsOf, themeRef } from '../shared/theme';
 
 export function CharacterDialog() {
   const tool = useUiStore((s) => s.tool);
@@ -45,7 +46,8 @@ export function characterSize(viewBox: string, slideW: number, slideH: number): 
 // Adds a character picture to the middle of a slide. Used by the builder
 // and by command search (insert a saved character in one step).
 export function addCharacterBlock(gen: CharacterGenerator, choice: CharacterChoice, slide: Pick<Slide, 'width' | 'height'>, view?: string, src?: string) {
-  if (!view || !src) ({ view, src } = characterPicture(gen, choice));
+  const theme = useProjectStore.getState().project.theme;
+  if (!view || !src) ({ view, src } = characterPicture(gen, choice, theme));
   const size = characterSize(view, slide.width, slide.height);
   useProjectStore.getState().addBlock('image', (b) => {
     b.name = 'Character';
@@ -55,7 +57,7 @@ export function addCharacterBlock(gen: CharacterGenerator, choice: CharacterChoi
     p.fit = 'contain';
     p.alt = '';
     p.credit = gen.credit;
-    applyCharacter(b, gen, choice, src!, view!);
+    applyCharacter(b, gen, choice, src!, view!, theme);
   }, { x: slide.width / 2, y: slide.height / 2 });
 }
 
@@ -119,7 +121,8 @@ function Inner({ editing }: { editing: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [genId]);
 
-  const markup = useMemo(() => (gen && choice ? gen.render(choice) : ''), [gen, choice]);
+  const theme = useProjectStore((s) => s.project.theme);
+  const markup = useMemo(() => (gen && choice ? gen.render(resolveCharacterColors(gen, choice, theme)) : ''), [gen, choice, theme]);
   const view = useMemo(() => (gen && markup ? characterView(gen, markup) : '0 0 850 1200'), [gen, markup]);
 
   if (failed) {
@@ -149,7 +152,7 @@ function Inner({ editing }: { editing: boolean }) {
         const p = b.props as ImageProps;
         // A character from another set takes that set's credit.
         p.credit = gen.credit;
-        applyCharacter(b, gen, choice, src, view);
+        applyCharacter(b, gen, choice, src, view, theme);
         // Keep the height and follow the new outline's width.
         if (vw && vh) b.w = Math.round((b.h * vw) / vh);
       });
@@ -188,17 +191,34 @@ function Inner({ editing }: { editing: boolean }) {
           <SaveCharacterForm name={saveName} onName={setSaveName} onSave={saveToLibrary} />
           <div className="char-color-list">
           {characterColorsFor(gen, choice).map((col) => {
-            const value = characterColor(gen, choice, col.id);
+            // A theme color is kept as the reference, so it follows the
+            // course theme. Skin only offers the character's own tones.
+            const raw = choice.colors[col.id];
+            const ref = !col.skin && isThemeRef(raw) ? raw : null;
+            const value = ref ? refHex(parseThemeRef(ref)!, theme).toLowerCase() : characterColor(gen, choice, col.id);
             return (
               <fieldset key={col.id} className="char-colors">
                 <legend>{col.label}</legend>
                 {col.swatches.map((sw) => (
-                  <button key={sw} type="button" className={`char-swatch${value === sw ? ' on' : ''}`} style={{ background: sw }}
-                    aria-label={`${col.label} ${sw}`} aria-pressed={value === sw}
+                  <button key={sw} type="button" className={`char-swatch${!ref && value === sw ? ' on' : ''}`} style={{ background: sw }}
+                    aria-label={`${col.label} ${sw}`} aria-pressed={!ref && value === sw}
                     onClick={() => set((c) => { c.colors[col.id] = sw; })} />
                 ))}
                 <input type="color" aria-label={`${col.label}, any color`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'}
                   onChange={(e) => set((c) => { c.colors[col.id] = e.target.value; })} />
+                {!col.skin && (
+                  <span className="char-theme-swatches" role="group" aria-label={`${col.label}, theme colors`}>
+                    {THEME_SLOTS.filter((sl) => sl !== 'hlink' && sl !== 'folHlink').map((sl) => {
+                      const r = themeRef(sl);
+                      return (
+                        <button key={sl} type="button" className={`char-swatch char-swatch-theme${ref === r ? ' on' : ''}`}
+                          style={{ background: themeColorsOf(theme)[sl] }} title={`Theme: ${THEME_SLOT_SHORT[sl]}`}
+                          aria-label={`${col.label} theme ${THEME_SLOT_SHORT[sl]}`} aria-pressed={ref === r}
+                          onClick={() => set((c) => { c.colors[col.id] = r; })} />
+                      );
+                    })}
+                  </span>
+                )}
               </fieldset>
             );
           })}
@@ -246,7 +266,7 @@ function Inner({ editing }: { editing: boolean }) {
               return [head,
                 <button key={o.id} type="button" className={`char-opt${on ? ' on' : ''}`} aria-pressed={on} title={o.label} aria-label={o.label}
                   onClick={() => set((c) => { c.parts[slot.id] = o.id; })}>
-                  <span dangerouslySetInnerHTML={{ __html: svgDocument(gen.render(trial), tv) }} />
+                  <span dangerouslySetInnerHTML={{ __html: svgDocument(gen.render(resolveCharacterColors(gen, trial, theme)), tv) }} />
                 </button>];
             })}
           </div>

@@ -3,7 +3,8 @@
 // delete, Export and Import. The library itself is characters/library.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '../state/uiStore';
-import { characterGenerators, characterView, loadCharacterGenerator, svgDocument, type CharacterGenerator } from './characters/generators';
+import { useProjectStore } from '../state/projectStore';
+import { characterGenerators, characterView, loadCharacterGenerator, resolveCharacterColors, svgDocument, type CharacterGenerator } from './characters/generators';
 import { cleanChoice, libraryFile, useCharacterLibrary, type SavedCharacter } from './characters/library';
 
 export function SaveCharacterForm({ name, onName, onSave }: { name: string; onName: (v: string) => void; onSave: () => void }) {
@@ -42,12 +43,13 @@ function useGenerator(id: string, current: CharacterGenerator): CharacterGenerat
 }
 
 function Thumb({ gen, saved }: { gen: CharacterGenerator | null; saved: SavedCharacter }) {
+  const theme = useProjectStore((s) => s.project.theme);
   const html = useMemo(() => {
     if (!gen) return '';
     const choice = cleanChoice(gen, saved);
-    const markup = gen.render(choice);
+    const markup = gen.render(resolveCharacterColors(gen, choice, theme));
     return svgDocument(markup, characterView(gen, markup), choice.flip);
-  }, [gen, saved]);
+  }, [gen, saved, theme]);
   return <span className="char-saved-thumb" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
