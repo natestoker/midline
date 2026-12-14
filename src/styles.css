@@ -454,7 +454,7 @@ button { font-family: inherit; }
 }
 .welcome-close:hover { color: var(--text); }
 .welcome-head { text-align: center; margin-bottom: 22px; }
-.welcome-head .brand-mark { display: inline-grid; width: 40px; height: 40px; font-size: var(--fs-lg); border-radius: var(--r-lg); margin-bottom: 12px; }
+.welcome-head .brand-mark { display: inline-block; width: 40px; height: 40px; margin-bottom: 12px; }
 .welcome-head h1 { margin: 0 0 8px; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
 .welcome-head p { margin: 0 auto; max-width: 46ch; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; }
 .welcome-steps {
@@ -507,7 +507,7 @@ button { font-family: inherit; }
   align-items: center;
   gap: var(--sp-3);
 }
-.desktop-gate-card .brand-mark { width: 44px; height: 44px; font-size: var(--fs-xl); border-radius: var(--r-lg); }
+.desktop-gate-card .brand-mark { width: 44px; height: 44px; }
 .desktop-gate-card h1 { margin: 6px 0 0; font-size: var(--fs-xl); font-weight: 800; }
 .desktop-gate-card p { margin: 0; font-size: var(--fs-md); line-height: 1.55; color: var(--muted); }
 .desktop-gate-note { font-size: 12.5px !important; color: var(--faint) !important; }
@@ -575,16 +575,11 @@ button { font-family: inherit; }
 .brand-mark {
   width: 26px;
   height: 26px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, var(--accent-bright), #27573f);
-  color: var(--accent-ink);
-  font-family: var(--mono);
-  font-weight: 800;
-  font-size: var(--fs-micro);
-  border-radius: var(--r-md);
-  letter-spacing: 0;
+  display: block;
+  flex: none;
+  color: var(--accent);
 }
+.brand-mark svg { display: block; }
 
 .brand-name { font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 /* Release stage beside the name. */
@@ -5029,7 +5024,6 @@ label.cs-line { cursor: default; }
 :root[data-theme="light"] .canvas-meta,
 :root[data-theme="light"] .timeline-setmark-label,
 :root[data-theme="light"] .motion-ghost span { background: rgba(255, 255, 255, 0.92); color: var(--text); }
-:root[data-theme="light"] .brand-mark { background: linear-gradient(145deg, #3ddc97, #0b7a4f); }
 :root[data-theme="light"] .stage-guide::before { background: #d6247c; }
 .timeline-length, .tl-snap { font-family: var(--content); }
 .dark-scope { color: var(--text); }
