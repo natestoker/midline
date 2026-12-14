@@ -4848,6 +4848,6 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Midline people: brows, noses and mouths of their own.** Three new tabs in the Character builder mix with any expression: Brows (Natural, Thin, Thick, Straight), Nose (Long, Button, Straight, Broad) and Mouth (Medium, Small, Wide, Full lips). Random picks them too. Characters made before keep the faces they had.
 - **Five more expressions:** Laughing, Excited, Wink, Smirk and Sad, for eleven in all.
-- **Five more hair styles:** Pixie, Bob, Ponytail, Locs and Receding (hair at the sides that follows the head's edge), for thirteen in all.
-- **Five more poses:** Thumbs up, Shrug, Raised hand, Hands clasped and On the phone (with a phone held to the ear), for twelve in all.
-- Every pose and face is still added as a state, so a character now gets 21 states (turn this off in the builder to keep pictures small).
+- **Five more hair styles:** Pixie, Bob, Ponytail, Locs (pulled back, with grooves from the crown running into the strands) and Receding (hair at the sides that follows the head's edge), for thirteen in all. Curly and Coily hair now carry most of their volume at the back of the head, the side turned away.
+- **Eleven more poses:** Thumbs up, Shrug, Raised hand, Hands clasped, Celebrating, Holding a clipboard, On the phone (with a phone held to the ear), and pointing in more directions: left, up left, up and down. Eighteen in all.
+- Every pose and face is still added as a state, so a character now gets 27 states (turn this off in the builder to keep pictures small).

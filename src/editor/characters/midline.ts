@@ -15,7 +15,7 @@
 import { characterColor, type CharacterChoice, type CharacterGenerator, type CharacterOption } from './generators';
 
 type Pt = [number, number];
-interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'phone' | 'hidden'; front?: boolean }
+interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'phone' | 'clipboard' | 'hidden'; front?: boolean }
 interface Leg { knee: Pt; ankle: Pt }
 interface Pose { label: string; left: Arm; right: Arm; legs?: [Leg, Leg] }
 
@@ -91,6 +91,36 @@ const POSES: Record<string, Pose> = {
     label: 'Hands clasped',
     left: { elbow: [136, 396], wrist: [188, 440], hand: 'fist' },
     right: { elbow: [264, 396], wrist: [210, 440], hand: 'fist' }
+  },
+  pointLeft: {
+    label: 'Pointing left',
+    left: { elbow: [94, 300], wrist: [34, 280], hand: 'point' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  pointUpLeft: {
+    label: 'Pointing up left',
+    left: { elbow: [100, 212], wrist: [56, 132], hand: 'point' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  pointUp: {
+    label: 'Pointing up',
+    left: { elbow: [134, 390], wrist: [128, 498], hand: 'fist' },
+    right: { elbow: [292, 190], wrist: [304, 96], hand: 'point' }
+  },
+  pointDown: {
+    label: 'Pointing down',
+    left: { elbow: [134, 390], wrist: [128, 498], hand: 'fist' },
+    right: { elbow: [304, 370], wrist: [352, 446], hand: 'point' }
+  },
+  celebrate: {
+    label: 'Celebrating',
+    left: { elbow: [100, 190], wrist: [70, 100], hand: 'fist' },
+    right: { elbow: [300, 190], wrist: [330, 100], hand: 'fist' }
+  },
+  clipboard: {
+    label: 'Holding a clipboard',
+    left: { elbow: [138, 400], wrist: [192, 352], hand: 'clipboard' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   phone: {
     label: 'On the phone',
@@ -173,14 +203,23 @@ function handMarkup(arm: Arm, skin: string): string {
     // A fist with the thumb straight up.
     return limb([[c[0] - 4, c[1] - 6], [c[0] - 4, c[1] - 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
   }
+  if (arm.hand === 'clipboard') {
+    // A clipboard held against the chest, the hand over its lower edge.
+    return `<g transform="rotate(-6 ${r1(c[0] + 14)} ${r1(c[1] - 34)})">` +
+      `<rect x="${r1(c[0] - 26)}" y="${r1(c[1] - 96)}" width="80" height="104" rx="6" fill="#b98a55"/>` +
+      `<rect x="${r1(c[0] - 18)}" y="${r1(c[1] - 84)}" width="64" height="86" rx="2" fill="#f3f1f0"/>` +
+      `<rect x="${r1(c[0] - 2)}" y="${r1(c[1] - 102)}" width="32" height="14" rx="4" fill="#5b636b"/>` +
+      `<path d="M${r1(c[0] - 8)} ${r1(c[1] - 62)} h44 M${r1(c[0] - 8)} ${r1(c[1] - 46)} h44 M${r1(c[0] - 8)} ${r1(c[1] - 30)} h30" stroke="#c9ccd1" stroke-width="4" stroke-linecap="round"/></g>` +
+      `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="20" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>`;
+  }
   if (arm.hand === 'phone') {
     // A phone held up to the ear, the fingers wrapped round it.
     return `<rect x="${r1(c[0] - 11)}" y="${r1(c[1] - 66)}" width="22" height="70" rx="6" fill="#1b1f24" transform="rotate(6 ${r1(c[0])} ${r1(c[1])})"/>` +
       `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="16" ry="19" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>`;
   }
   if (arm.hand === 'point') {
-    const tip: Pt = [c[0] + ux * 38, c[1] + uy * 38];
-    return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="20" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>` + limb([c, tip], 10, skin);
+    const tip: Pt = [c[0] + ux * 40, c[1] + uy * 40];
+    return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="20" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>` + limb([c, tip], 12.5, skin);
   }
   return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="20" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>`;
 }
@@ -218,12 +257,14 @@ function hairBack(style: string, hair: string): string {
       return `<path d="M244 58 Q300 70 294 150 Q290 220 272 270 Q262 214 258 160 Q254 108 232 80 Z" fill="${hair}"/>` +
         `<ellipse cx="248" cy="66" rx="16" ry="12" fill="${shade(hair, 0.25)}"/>`;
     case 'locs': {
-      // Rope-like strands side by side, hanging past the shoulders.
-      let s = `<path d="M140 112 Q132 36 204 34 Q274 40 268 118 L270 170 L138 170 Z" fill="${hair}"/>`;
-      const lens = [150, 176, 196, 206, 210, 206, 198, 180, 156];
-      lens.forEach((len, i) => {
-        const x = 134 + i * 17.5;
-        s += `<path d="M${r1(x)} 110 L${r1(x + (x - 204) * 0.06)} ${110 + len}" fill="none" stroke="${i % 2 ? shade(hair, 0.12) : hair}" stroke-width="19" stroke-linecap="round"/>`;
+      // Rope-like strands falling past the shoulders, side by side and one
+      // tone apart, with rounded ends.
+      // A darker mass behind the strands, so no gap shows beside the neck.
+      let s = `<path d="M140 116 Q132 38 202 34 Q272 38 268 118 L282 252 Q204 266 126 252 Z" fill="${shade(hair, 0.3)}"/>`;
+      const strands: [number, number][] = [[124, 262], [140, 292], [156, 310], [172, 318], [236, 318], [252, 310], [268, 292], [284, 262]];
+      strands.forEach(([x, y], i) => {
+        const top: Pt = [r1(204 + (x - 204) * 0.62), 96];
+        s += `<path d="M${pt(top)} Q${r1(x + (x < 204 ? -4 : 4))} 170 ${x} ${y}" fill="none" stroke="${i % 2 ? shade(hair, 0.18) : hair}" stroke-width="16" stroke-linecap="round"/>`;
       });
       return s;
     }
@@ -231,16 +272,18 @@ function hairBack(style: string, hair: string): string {
       let s = '';
       for (let a = 175; a <= 365; a += 19) {
         const rad = (a * Math.PI) / 180;
-        s += `<circle cx="${r1(204 + Math.cos(rad) * 68)}" cy="${r1(116 + Math.sin(rad) * 72)}" r="27" fill="${hair}"/>`;
+        s += `<circle cx="${r1(198 + Math.cos(rad) * 70)}" cy="${r1(116 + Math.sin(rad) * 72)}" r="27" fill="${hair}"/>`;
       }
       return s;
     }
     case 'coily': {
       // A full rounded shape with a scalloped edge.
-      let s = `<ellipse cx="206" cy="98" rx="86" ry="76" fill="${hair}"/>`;
+      // The face is turned to the viewer's right, so most of the volume
+      // sits on the left, at the back of the head.
+      let s = `<ellipse cx="192" cy="98" rx="90" ry="77" fill="${hair}"/>`;
       for (let a = 160; a <= 380; a += 16) {
         const rad = (a * Math.PI) / 180;
-        s += `<circle cx="${r1(206 + Math.cos(rad) * 84)}" cy="${r1(98 + Math.sin(rad) * 74)}" r="13" fill="${hair}"/>`;
+        s += `<circle cx="${r1(192 + Math.cos(rad) * 88)}" cy="${r1(98 + Math.sin(rad) * 75)}" r="13" fill="${hair}"/>`;
       }
       return s;
     }
@@ -273,9 +316,14 @@ function hairFront(style: string, hair: string): string {
       return `<path d="M146 138 Q136 50 204 42 Q264 46 266 120 Q256 88 236 82 Q218 96 186 92 Q160 100 152 138 Z" fill="${hair}"/>`;
     case 'ponytail':
       return `<path d="M148 120 Q148 52 204 44 Q258 48 262 112 Q246 78 210 74 Q172 74 148 120 Z" fill="${hair}"/>`;
-    case 'locs':
-      return `<path d="M146 130 Q138 50 202 42 Q262 46 264 118 Q248 82 226 78 Q204 94 174 92 Q156 102 150 130 Z" fill="${hair}"/>` +
-        '';
+    case 'locs': {
+      // Pulled back from the face; grooves run from the crown down each
+      // side and carry on into the strands behind.
+      const groove = `fill="none" stroke="${shade(hair, 0.22)}" stroke-width="3" stroke-linecap="round"`;
+      return `<path d="M146 128 Q144 52 204 44 Q260 46 264 116 Q248 80 210 76 Q170 78 152 104 Q148 114 146 128 Z" fill="${hair}"/>` +
+        `<path d="M196 48 Q164 60 152 104" ${groove}/><path d="M204 46 Q178 62 168 90" ${groove}/>` +
+        `<path d="M214 47 Q244 58 256 98" ${groove}/><path d="M209 46 Q230 62 236 80" ${groove}/>`;
+    }
     case 'receding':
       // Hair at the sides and back only.
       return `<path d="M148 140 Q140 98 160 76 Q166 96 164 118 Q158 128 156 142 Z" fill="${hair}"/>` +
