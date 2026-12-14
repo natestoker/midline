@@ -15,7 +15,7 @@
 import { characterColor, type CharacterChoice, type CharacterGenerator, type CharacterOption } from './generators';
 
 type Pt = [number, number];
-interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'thumbDown' | 'stop' | 'peace' | 'ok' | 'index' | 'phone' | 'clipboard' | 'hidden'; front?: boolean }
+interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'thumbDown' | 'stop' | 'peace' | 'ok' | 'index' | 'phone' | 'clipboard' | 'face' | 'mug' | 'hidden'; front?: boolean; fore?: boolean }
 interface Leg { knee: Pt; ankle: Pt }
 interface Pose { label: string; left: Arm; right: Arm; legs?: [Leg, Leg] }
 
@@ -34,7 +34,7 @@ const WIDE: [Leg, Leg] = [
 // The head and everything on it is drawn 12% larger, around the chin.
 const HEAD = 'translate(200 190) scale(1.12) translate(-200 -190)';
 
-const POSES: Record<string, Pose> = {
+export const POSES: Record<string, Pose> = {
   standing: {
     label: 'Standing',
     left: { elbow: [134, 390], wrist: [128, 498], hand: 'fist' },
@@ -52,13 +52,13 @@ const POSES: Record<string, Pose> = {
   },
   thinking: {
     label: 'Thinking',
-    left: { elbow: [142, 400], wrist: [244, 404], hand: 'hidden' },
-    right: { elbow: [262, 404], wrist: [214, 200], hand: 'fist', front: true }
+    left: { elbow: [150, 388], wrist: [236, 330], hand: 'hidden', fore: true },
+    right: { elbow: [230, 320], wrist: [216, 214], hand: 'fist', front: true, fore: true }
   },
   armsCrossed: {
     label: 'Arms crossed',
-    left: { elbow: [140, 392], wrist: [246, 366], hand: 'hidden' },
-    right: { elbow: [260, 392], wrist: [156, 372], hand: 'fist' }
+    left: { elbow: [142, 388], wrist: [246, 366], hand: 'hidden', fore: true },
+    right: { elbow: [258, 388], wrist: [156, 372], hand: 'fist', fore: true }
   },
   presenting: {
     label: 'Presenting',
@@ -74,13 +74,13 @@ const POSES: Record<string, Pose> = {
   },
   thumbsUp: {
     label: 'Thumbs up',
-    left: { elbow: [132, 392], wrist: [180, 334], hand: 'thumb' },
+    left: { elbow: [134, 388], wrist: [180, 334], hand: 'thumb', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   shrug: {
     label: 'Shrug',
-    left: { elbow: [112, 384], wrist: [72, 330], hand: 'open' },
-    right: { elbow: [288, 384], wrist: [328, 330], hand: 'open' }
+    left: { elbow: [112, 384], wrist: [72, 330], hand: 'open', fore: true },
+    right: { elbow: [288, 384], wrist: [328, 330], hand: 'open', fore: true }
   },
   raisedHand: {
     label: 'Raised hand',
@@ -89,8 +89,8 @@ const POSES: Record<string, Pose> = {
   },
   handsClasped: {
     label: 'Hands clasped',
-    left: { elbow: [136, 396], wrist: [188, 440], hand: 'fist' },
-    right: { elbow: [264, 396], wrist: [210, 440], hand: 'fist' }
+    left: { elbow: [138, 388], wrist: [188, 440], hand: 'fist', fore: true },
+    right: { elbow: [262, 388], wrist: [210, 440], hand: 'fist', fore: true }
   },
   pointLeft: {
     label: 'Pointing left',
@@ -105,7 +105,7 @@ const POSES: Record<string, Pose> = {
   pointUp: {
     label: 'Pointing up',
     left: { elbow: [134, 390], wrist: [128, 498], hand: 'fist' },
-    right: { elbow: [292, 190], wrist: [304, 96], hand: 'point' }
+    right: { elbow: [292, 160], wrist: [296, 60], hand: 'point' }
   },
   pointDown: {
     label: 'Pointing down',
@@ -119,62 +119,108 @@ const POSES: Record<string, Pose> = {
   },
   clipboard: {
     label: 'Holding a clipboard',
-    left: { elbow: [138, 400], wrist: [192, 352], hand: 'clipboard' },
+    left: { elbow: [140, 388], wrist: [192, 352], hand: 'clipboard', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   stop: {
     label: 'Stop',
-    left: { elbow: [92, 318], wrist: [78, 232], hand: 'stop' },
+    left: { elbow: [64, 350], wrist: [50, 242], hand: 'stop' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   peace: {
     label: 'Peace sign',
-    left: { elbow: [100, 322], wrist: [104, 230], hand: 'peace' },
+    left: { elbow: [64, 350], wrist: [56, 240], hand: 'peace' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   okSign: {
     label: 'OK sign',
-    left: { elbow: [132, 392], wrist: [176, 330], hand: 'ok' },
+    left: { elbow: [134, 388], wrist: [176, 330], hand: 'ok', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   thumbsDown: {
     label: 'Thumbs down',
-    left: { elbow: [118, 392], wrist: [170, 372], hand: 'thumbDown' },
+    left: { elbow: [120, 386], wrist: [170, 372], hand: 'thumbDown', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   fistPump: {
     label: 'Fist pump',
-    left: { elbow: [88, 336], wrist: [112, 236], hand: 'fist' },
+    left: { elbow: [70, 352], wrist: [62, 244], hand: 'fist' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   oneMoment: {
     label: 'One finger up',
-    left: { elbow: [102, 326], wrist: [110, 236], hand: 'index' },
+    left: { elbow: [64, 350], wrist: [56, 240], hand: 'index' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   pointSelf: {
     label: 'Pointing at self',
-    left: { elbow: [104, 380], wrist: [156, 360], hand: 'point' },
+    left: { elbow: [104, 380], wrist: [156, 360], hand: 'point', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   handOnHeart: {
     label: 'Hand on heart',
-    left: { elbow: [140, 390], wrist: [212, 322], hand: 'open' },
+    left: { elbow: [140, 390], wrist: [212, 322], hand: 'open', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   facepalm: {
     label: 'Facepalm',
-    left: { elbow: [122, 340], wrist: [180, 146], hand: 'open', front: true },
+    left: { elbow: [172, 262], wrist: [184, 158], hand: 'face', front: true, fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   shh: {
     label: 'Shh',
-    left: { elbow: [144, 382], wrist: [204, 216], hand: 'index', front: true },
+    left: { elbow: [200, 314], wrist: [214, 210], hand: 'index', front: true, fore: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  handsUp: {
+    label: 'Hands up',
+    left: { elbow: [64, 350], wrist: [50, 242], hand: 'stop' },
+    right: { elbow: [336, 350], wrist: [350, 242], hand: 'stop' }
+  },
+  armsOpen: {
+    label: 'Arms open',
+    left: { elbow: [82, 360], wrist: [46, 410], hand: 'open' },
+    right: { elbow: [318, 360], wrist: [354, 410], hand: 'open' },
+    legs: WIDE
+  },
+  twoThumbs: {
+    label: 'Two thumbs up',
+    left: { elbow: [134, 388], wrist: [176, 334], hand: 'thumb', fore: true },
+    right: { elbow: [266, 388], wrist: [224, 334], hand: 'thumb', fore: true }
+  },
+  pointRight: {
+    label: 'Pointing right',
+    left: { elbow: [134, 390], wrist: [128, 498], hand: 'fist' },
+    right: { elbow: [300, 380], wrist: [340, 318], hand: 'point' }
+  },
+  hipPoint: {
+    label: 'Hand on hip, pointing',
+    left: { elbow: [92, 382], wrist: [146, 468], hand: 'hidden' },
+    right: { elbow: [326, 330], wrist: [366, 238], hand: 'point' }
+  },
+  handToEar: {
+    label: 'Listening',
+    left: { elbow: [96, 240], wrist: [124, 140], hand: 'open', fore: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  headScratch: {
+    label: 'Scratching head',
+    left: { elbow: [60, 200], wrist: [158, 66], hand: 'fist', front: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  salute: {
+    label: 'Salute',
+    left: { elbow: [62, 210], wrist: [160, 112], hand: 'open', front: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  mug: {
+    label: 'Holding a mug',
+    left: { elbow: [136, 386], wrist: [178, 334], hand: 'mug', fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
   phone: {
     label: 'On the phone',
-    left: { elbow: [104, 322], wrist: [146, 186], hand: 'phone', front: true },
+    left: { elbow: [114, 292], wrist: [146, 190], hand: 'phone', front: true, fore: true },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   }
 };
@@ -233,10 +279,37 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 const pt = (p: Pt) => `${r1(p[0])} ${r1(p[1])}`;
 const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 // A limb: a thick round-capped line through the points.
+// Every arm has the same upper arm and forearm. A pose says where the hand
+// goes and roughly where the elbow sits; the elbow is then worked out from
+// the shoulder so the arm never stretches or shrinks between poses.
+export const UPPER_ARM = 129;
+export const FOREARM = 108;
+// An arm marked fore reaches toward the viewer, so it is drawn shorter than
+// its full length (never longer); its elbow is used as given.
+export function solveArm(shoulder: Pt, arm: Arm): Arm {
+  if (arm.fore) return arm;
+  let dx = arm.wrist[0] - shoulder[0];
+  let dy = arm.wrist[1] - shoulder[1];
+  const d0 = Math.hypot(dx, dy) || 1;
+  const d = Math.min(Math.max(d0, UPPER_ARM - FOREARM + 4), UPPER_ARM + FOREARM - 0.5);
+  dx /= d0; dy /= d0;
+  const wrist: Pt = [shoulder[0] + dx * d, shoulder[1] + dy * d];
+  const a = Math.acos((UPPER_ARM * UPPER_ARM + d * d - FOREARM * FOREARM) / (2 * UPPER_ARM * d));
+  const at = (sign: number): Pt => {
+    const c = Math.cos(a * sign), s = Math.sin(a * sign);
+    return [shoulder[0] + (dx * c - dy * s) * UPPER_ARM, shoulder[1] + (dx * s + dy * c) * UPPER_ARM];
+  };
+  const e1 = at(1), e2 = at(-1);
+  const near = (e: Pt) => Math.hypot(e[0] - arm.elbow[0], e[1] - arm.elbow[1]);
+  return { ...arm, elbow: near(e1) <= near(e2) ? e1 : e2, wrist };
+}
+
 const limb = (pts: Pt[], w: number, color: string) =>
   `<path d="M${pts.map(pt).join(' L')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-function handMarkup(arm: Arm, skin: string): string {
+// mirror: the far (right) arm, whose gestures face the other way.
+function handMarkup(arm: Arm, skin: string, mirror = false): string {
   if (arm.hand === 'hidden') return '';
+  const m = mirror ? -1 : 1;
   const [ex, ey] = arm.elbow;
   const [wx, wy] = arm.wrist;
   const len = Math.hypot(wx - ex, wy - ey) || 1;
@@ -251,11 +324,16 @@ function handMarkup(arm: Arm, skin: string): string {
   }
   if (arm.hand === 'thumb') {
     // A fist with the thumb straight up.
-    return limb([[c[0] - 4, c[1] - 6], [c[0] - 4, c[1] - 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
+    return limb([[c[0] - 4 * m, c[1] - 6], [c[0] - 4 * m, c[1] - 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
   }
   // Gestures are drawn upright, palm toward the viewer, whatever the arm's angle.
   const palm = (rx = 17, ry = 19) => `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="${rx}" ry="${ry}" fill="${skin}"/>`;
-  const finger = (x0: number, y0: number, x1: number, y1: number, w = 9.5) => limb([[c[0] + x0, c[1] + y0], [c[0] + x1, c[1] + y1]], w, skin);
+  const finger = (x0: number, y0: number, x1: number, y1: number, w = 9.5) => limb([[c[0] + x0 * m, c[1] + y0], [c[0] + x1 * m, c[1] + y1]], w, skin);
+  if (arm.hand === 'face') {
+    // A hand spread over the eyes and forehead, fingers fanned up.
+    return finger(-12, -8, -22, -38) + finger(-4, -10, -8, -44) + finger(4, -10, 6, -44) + finger(12, -8, 18, -38) +
+      finger(16, 6, 28, -4, 10) + palm(19, 21);
+  }
   if (arm.hand === 'stop') {
     // An open palm held up, four fingers together, thumb out to the side.
     return finger(-11, -6, -13, -36) + finger(-4, -8, -4, -42) + finger(4, -8, 5, -41) + finger(11, -6, 13, -34) +
@@ -272,11 +350,19 @@ function handMarkup(arm: Arm, skin: string): string {
   if (arm.hand === 'ok') {
     // Thumb and first finger in a ring, the other three fingers up.
     return finger(0, -8, 2, -38) + finger(8, -6, 11, -35) + finger(15, -2, 19, -28, 8.5) + palm() +
-      `<circle cx="${r1(c[0] - 15)}" cy="${r1(c[1] - 16)}" r="9" fill="none" stroke="${skin}" stroke-width="7"/>`;
+      `<circle cx="${r1(c[0] - 15 * m)}" cy="${r1(c[1] - 16)}" r="9" fill="none" stroke="${skin}" stroke-width="7"/>`;
   }
   if (arm.hand === 'thumbDown') {
     // A fist with the thumb straight down.
-    return limb([[c[0] - 4, c[1] + 6], [c[0] - 4, c[1] + 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
+    return limb([[c[0] - 4 * m, c[1] + 6], [c[0] - 4 * m, c[1] + 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
+  }
+  if (arm.hand === 'mug') {
+    // A mug held at the chest, the hand round its near side.
+    const x = c[0] + 4 * m;
+    return `<rect x="${r1(mirror ? x - 34 : x)}" y="${r1(c[1] - 24)}" width="34" height="40" rx="6" fill="#ece7df"/>` +
+      `<rect x="${r1(mirror ? x - 34 : x)}" y="${r1(c[1] - 24)}" width="34" height="7" rx="3" fill="#d6cfc4"/>` +
+      `<path d="M${r1(x + 34 * m)} ${r1(c[1] - 14)} q${12 * m} 0 ${12 * m} 12 q0 12 ${-12 * m} 12" fill="none" stroke="#ece7df" stroke-width="6"/>` +
+      palm(15, 18);
   }
   if (arm.hand === 'clipboard') {
     // A clipboard held against the chest, the hand over its lower edge.
@@ -299,12 +385,32 @@ function handMarkup(arm: Arm, skin: string): string {
   return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="20" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>`;
 }
 
+// A copy of some shapes in one color, drawn a little fatter, to sit behind
+// them as an outline. Used where an arm crosses the face, so a hand in the
+// same skin tone still reads as a hand.
+export function outlineOf(markup: string, color: string, only: string[], extra = 6): string {
+  const out: string[] = [];
+  for (const [, tag, attrs] of markup.matchAll(/<(path|ellipse|circle|rect)\b([^>]*?)\/>/g)) {
+    // Only the bare skin is outlined; sleeves and props are left as they are.
+    const paints = [...attrs.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{3,8})"/g)].map((m) => m[1].toLowerCase());
+    if (!paints.some((c) => only.includes(c))) continue;
+    const sw = /stroke-width="([\d.]+)"/.exec(attrs);
+    if (sw && /stroke="#/.test(attrs)) {
+      // A limb drawn as a thick line: the same line, a little thicker.
+      out.push(`<${tag}${attrs.replace(/stroke="#[0-9a-fA-F]{3,8}"/, `stroke="${color}"`).replace(/stroke-width="[\d.]+"/, `stroke-width="${+sw[1] + extra}"`)}/>`);
+    } else {
+      out.push(`<${tag}${attrs.replace(/fill="#[0-9a-fA-F]{3,8}"/, `fill="${color}"`)} stroke="${color}" stroke-width="${extra}" stroke-linejoin="round"/>`);
+    }
+  }
+  return out.join('');
+}
+
 // far: the arm on the viewer's right, turned away, so one tone darker.
 function armMarkup(arm: Arm, shoulder: Pt, top: string, far: boolean, colors: { top: string; skin: string }): string {
   const { elbow, wrist } = arm;
   const skin = far ? shade(colors.skin, 0.1) : colors.skin;
   const cloth = far ? shade(colors.top, 0.16) : colors.top;
-  const hand = handMarkup(arm, skin);
+  const hand = handMarkup(arm, skin, far);
   if (top === 'tshirt') {
     // Bare arm with a short sleeve over it.
     return limb([shoulder, elbow, wrist], 30, skin) + limb([shoulder, lerp(shoulder, elbow, 0.5)], 44, cloth) + hand;
@@ -657,14 +763,16 @@ export const midlinePeople: CharacterGenerator = {
     const c = { top: col('top'), shirt: col('shirt'), skin, bottom: col('bottom'), shoes: col('shoes') };
     // Brows follow the hair, darkened so light hair still shows a brow.
     const brow = shade(hair, lum(hair) > 0.55 ? 0.5 : 0.15);
-    const arm = (side: 'left' | 'right') => armMarkup(pose[side], side === 'left' ? SHOULDER_L : SHOULDER_R, top, side === 'right', c);
+    const arm = (side: 'left' | 'right') => { const sh = side === 'left' ? SHOULDER_L : SHOULDER_R; return armMarkup(solveArm(sh, pose[side]), sh, top, side === 'right', c); };
     // The far arm (the darker one) is behind the body, unless it reaches
     // across the front of it (arms crossed, a hand to the chin).
     const farAcross = pose.right.front || pose.right.wrist[0] < 236;
     const farBehind = farAcross ? '' : arm('right');
     const backArms = pose.left.front ? '' : arm('left');
     const crossing = farAcross && !pose.right.front ? arm('right') : '';
-    const frontArms = (pose.left.front ? arm('left') : '') + (pose.right.front ? arm('right') : '');
+    const front = (pose.left.front ? arm('left') : '') + (pose.right.front ? arm('right') : '');
+    // Arms in front of the face get a dark outline in the skin's shadow tone.
+    const frontArms = front ? outlineOf(front, shade(skin, 0.38), [skin.toLowerCase(), shade(skin, 0.1).toLowerCase()]) + front : '';
     const neckline = top === 'blazer' ? '' : necklineMarkup(own(NECKLINES, p.neckline, 'crew'), { top: c.top, skin });
     return '<g>' +
       `<g data-part="hairBack" transform="${HEAD}">${hairBack(hairStyle, hair)}</g>` +

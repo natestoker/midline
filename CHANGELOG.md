@@ -4865,3 +4865,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Midline people: hand gestures and ten more poses.** New hands: an open palm held up, a peace sign, an OK sign, one finger up and a thumbs down. New poses use them: Stop, Peace sign, OK sign, Thumbs down, Fist pump, One finger up, Pointing at self, Hand on heart, Facepalm and Shh. Twenty-eight poses in all.
 - Every pose and face is still added as a state, so a character now gets 37 states. The builder's checkbox turns them off to keep pictures small.
+
+# 0.2.197-alpha
+
+- **Midline people: arms keep one length.** The elbow used to sit in a different place from pose to pose, with upper arms and forearms stretching or shrinking. Now every arm has the same upper arm and forearm: the hand goes where the pose puts it and the elbow is worked out from the shoulder. An arm reaching toward the viewer (a hand to the chin, a phone, a mug) is drawn shorter, never longer.
+- **Hands in front of the face have an outline** in the skin's shadow tone, so a hand over the face still reads as a hand. Facepalm is redrawn as a hand spread over the eyes and forehead, with the elbow down in front of the chest.
+- **Nine more poses** (37 in all): Hands up, Arms open, Two thumbs up, Pointing right, Hand on hip and pointing, Listening, Scratching head, Salute and Holding a mug. Gestures on the far arm now face the right way.
+- Every pose and face is still added as a state, so a character now gets 46 states. The builder's checkbox turns them off to keep pictures small.
