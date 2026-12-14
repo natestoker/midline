@@ -49,6 +49,14 @@ Read these ids out of the shell instead of hard-coding them from another file:
 7. **Text margins are whole numbers.** A decimal in `<textMargin>` makes the
    whole file "invalid or corrupt". `<bounds>` and `<loc>` may have decimals.
 8. **A wipe entrance needs `dir="none"`** as well as `wd`.
+9. **Only Storyline's own codes.** Motion path `easingType` must be lin,
+   quad, cubic, quar, quin, bnce, sine or circ (quart, back, elastic, expo
+   make the file corrupt). Exit fly `<float dir>` is `asc` or `des`, never
+   `desc`. Condition ops are eq, noteq, gt, lt, gte, lte, btw, eqIgnore,
+   noteqIgnore (state conditions `ass`); no tried name for "contains"
+   opened. See `story-file-internals` for the full list.
+10. **Run the real-open probe** (`storyline-file-safety`) on every new XML
+    form before calling it done. Static checks miss these values.
 
 ## Child order
 
@@ -233,5 +241,10 @@ Not yet confirmed in Storyline (v6.45).
 
 ## Not solved yet
 
-Video objects, fill-in-the-blank, sliders, result slides, and the
-built-in form question types have not been written and confirmed.
+Midline (`src/publish/storyExport.ts`) now writes and has opened in real
+Storyline: video, fill-in and numeric entry, sliders, dials, check boxes and
+radio buttons, hotspot questions, result slides, tables, groups and
+scrolling panels. Copy those forms from there, not from scratch. Still
+without a known form: text "contains" conditions, drag-over and
+stop-overlapping triggers, zoom regions, question banks with content, and
+"hide objects on base layer" set to true.
