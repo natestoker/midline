@@ -4843,3 +4843,11 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.192-alpha
 
 - **Midline people: no light line down the shirt.** The thin light seam on the front of t-shirts and long sleeves is gone, so the style has no light lines left. Characters already on slides keep their picture until they are edited or recolored.
+
+# 0.2.193-alpha
+
+- **Midline people: brows, noses and mouths of their own.** Three new tabs in the Character builder mix with any expression: Brows (Natural, Thin, Thick, Straight), Nose (Long, Button, Straight, Broad) and Mouth (Medium, Small, Wide, Full lips). Random picks them too. Characters made before keep the faces they had.
+- **Five more expressions:** Laughing, Excited, Wink, Smirk and Sad, for eleven in all.
+- **Five more hair styles:** Pixie, Bob, Ponytail, Locs and Receding (hair at the sides that follows the head's edge), for thirteen in all.
+- **Five more poses:** Thumbs up, Shrug, Raised hand, Hands clasped and On the phone (with a phone held to the ear), for twelve in all.
+- Every pose and face is still added as a state, so a character now gets 21 states (turn this off in the builder to keep pictures small).

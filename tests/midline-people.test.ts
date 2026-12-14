@@ -23,9 +23,13 @@ const opts = (id: string) => g.slots.find((s) => s.id === id)!.options.map((o) =
 
 // ---- the set ---------------------------------------------------------------------------
 eq('Midline people comes first in the builder', characterGenerators()[0], { id: 'midline', name: 'Midline people' });
-eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses']);
-eq('seven poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips']);
-eq('six faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry']);
+eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Brows', 'Nose', 'Mouth', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses']);
+eq('twelve poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips', 'thumbsUp', 'shrug', 'raisedHand', 'handsClasped', 'phone']);
+eq('eleven faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry', 'laughing', 'excited', 'wink', 'smirk', 'sad']);
+eq('thirteen hair styles', opts('hair'), ['short', 'sidePart', 'pixie', 'bob', 'long', 'ponytail', 'bun', 'curly', 'coily', 'locs', 'buzz', 'receding', 'none']);
+const faceOf = (parts: Record<string, string>) => part(g.render({ ...g.defaults(), parts: { ...g.defaults().parts, ...parts } }), 'face');
+for (const id of ['brows', 'nose', 'mouth']) yes(`each ${id} style draws differently`, new Set(opts(id).map((o) => faceOf({ [id]: o, expression: 'neutral' }))).size === 4);
+yes('a character saved before face styles keeps its face', faceOf({ brows: undefined as unknown as string, nose: undefined as unknown as string, mouth: undefined as unknown as string }) === faceOf({ brows: 'natural', nose: 'line', mouth: 'medium' }));
 
 // ---- every combination draws -----------------------------------------------------------
 const base = g.defaults();
@@ -89,7 +93,7 @@ eq('every picture uses one frame', characterPicture(g, { ...base, parts: { ...ba
 
 // ---- states ----------------------------------------------------------------------------
 const states = characterStates(g, base);
-eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry']);
+eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Thumbs up', 'Shrug', 'Raised hand', 'Hands clasped', 'On the phone', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry', 'Laughing', 'Excited', 'Wink', 'Smirk', 'Sad']);
 yes('a state shows only its part changed', (() => {
   const w = svgOf(states.Waving);
   return w.includes(`viewBox="${MIDLINE_VIEW}"`) && w === svgOf(characterPicture(g, { ...base, parts: { ...base.parts, pose: 'waving' } }).src);
@@ -99,8 +103,8 @@ eq('turned off, there are none', characterStates(g, { ...base, states: false }),
 const block: { props: Record<string, unknown>; customStates?: Record<string, { src?: string; fill?: string }>; initialState?: string } = { props: { src: '' } };
 const pic = characterPicture(g, base);
 applyCharacter(block, g, base, pic.src, pic.view);
-eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 11);
-eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 11);
+eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 21);
+eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 21);
 block.customStates!.Mine = { fill: '#ff0000' };
 block.customStates!.Waving.fill = '#00ff00';
 block.initialState = 'custom:Neutral';

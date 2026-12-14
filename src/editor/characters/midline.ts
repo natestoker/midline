@@ -15,7 +15,7 @@
 import { characterColor, type CharacterChoice, type CharacterGenerator, type CharacterOption } from './generators';
 
 type Pt = [number, number];
-interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'hidden'; front?: boolean }
+interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'phone' | 'hidden'; front?: boolean }
 interface Leg { knee: Pt; ankle: Pt }
 interface Pose { label: string; left: Arm; right: Arm; legs?: [Leg, Leg] }
 
@@ -71,14 +71,44 @@ const POSES: Record<string, Pose> = {
     left: { elbow: [92, 382], wrist: [146, 468], hand: 'hidden' },
     right: { elbow: [308, 382], wrist: [254, 468], hand: 'hidden' },
     legs: WIDE
+  },
+  thumbsUp: {
+    label: 'Thumbs up',
+    left: { elbow: [132, 392], wrist: [180, 334], hand: 'thumb' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  shrug: {
+    label: 'Shrug',
+    left: { elbow: [112, 384], wrist: [72, 330], hand: 'open' },
+    right: { elbow: [288, 384], wrist: [328, 330], hand: 'open' }
+  },
+  raisedHand: {
+    label: 'Raised hand',
+    left: { elbow: [100, 184], wrist: [84, 92], hand: 'open' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  handsClasped: {
+    label: 'Hands clasped',
+    left: { elbow: [136, 396], wrist: [188, 440], hand: 'fist' },
+    right: { elbow: [264, 396], wrist: [210, 440], hand: 'fist' }
+  },
+  phone: {
+    label: 'On the phone',
+    left: { elbow: [104, 322], wrist: [146, 186], hand: 'phone', front: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   }
 };
 
 const EXPRESSIONS: Record<string, string> = {
-  neutral: 'Neutral', happy: 'Happy', surprised: 'Surprised', concerned: 'Concerned', confused: 'Confused', angry: 'Angry'
+  neutral: 'Neutral', happy: 'Happy', surprised: 'Surprised', concerned: 'Concerned', confused: 'Confused', angry: 'Angry',
+  laughing: 'Laughing', excited: 'Excited', wink: 'Wink', smirk: 'Smirk', sad: 'Sad'
 };
+const BROWS: Record<string, string> = { natural: 'Natural', thin: 'Thin', thick: 'Thick', straight: 'Straight' };
+const NOSES: Record<string, string> = { line: 'Long', button: 'Button', straight: 'Straight', broad: 'Broad' };
+const MOUTHS: Record<string, string> = { medium: 'Medium', small: 'Small', wide: 'Wide', full: 'Full lips' };
 const HAIR: Record<string, string> = {
-  short: 'Short', sidePart: 'Side part', long: 'Long', bun: 'Bun', curly: 'Curly', coily: 'Coily', buzz: 'Buzz cut', none: 'None'
+  short: 'Short', sidePart: 'Side part', pixie: 'Pixie', bob: 'Bob', long: 'Long', ponytail: 'Ponytail', bun: 'Bun', curly: 'Curly', coily: 'Coily', locs: 'Locs',
+  buzz: 'Buzz cut', receding: 'Receding', none: 'None'
 };
 const TOPS: Record<string, string> = { tshirt: 'T-shirt', longSleeve: 'Long sleeves', blazer: 'Blazer' };
 const NECKLINES: Record<string, string> = { crew: 'Crew', vneck: 'V-neck', scoop: 'Scoop', collar: 'Collar' };
@@ -107,6 +137,13 @@ export function shade(hex: string, amt: number): string {
   const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (t - v) * k));
   return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
+// Mixes two colors (t = 0 gives a, 1 gives b).
+function mix(a: string, b: string, t: number): string {
+  const ca = parseInt(a.slice(1), 16);
+  const cb = parseInt(b.slice(1), 16);
+  const ch = [16, 8, 0].map((sh) => Math.round(((ca >> sh) & 255) * (1 - t) + ((cb >> sh) & 255) * t));
+  return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
 const lum = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -131,6 +168,15 @@ function handMarkup(arm: Arm, skin: string): string {
     const thumb: Pt = [c[0] - uy * 15, c[1] + ux * 15];
     return `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="17" ry="24" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>` +
       `<ellipse cx="${r1(thumb[0])}" cy="${r1(thumb[1])}" rx="7" ry="10" transform="rotate(${r1(deg + 30)} ${r1(thumb[0])} ${r1(thumb[1])})" fill="${skin}"/>`;
+  }
+  if (arm.hand === 'thumb') {
+    // A fist with the thumb straight up.
+    return limb([[c[0] - 4, c[1] - 6], [c[0] - 4, c[1] - 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
+  }
+  if (arm.hand === 'phone') {
+    // A phone held up to the ear, the fingers wrapped round it.
+    return `<rect x="${r1(c[0] - 11)}" y="${r1(c[1] - 66)}" width="22" height="70" rx="6" fill="#1b1f24" transform="rotate(6 ${r1(c[0])} ${r1(c[1])})"/>` +
+      `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="16" ry="19" transform="rotate(${r1(deg)} ${r1(c[0])} ${r1(c[1])})" fill="${skin}"/>`;
   }
   if (arm.hand === 'point') {
     const tip: Pt = [c[0] + ux * 38, c[1] + uy * 38];
@@ -165,6 +211,22 @@ function hairBack(style: string, hair: string): string {
       return `<path d="M140 112 Q132 36 204 34 Q274 40 268 118 L284 300 Q246 318 208 302 Q166 316 126 298 Z" fill="${hair}"/>`;
     case 'bun':
       return `<circle cx="216" cy="36" r="30" fill="${hair}"/>`;
+    case 'bob':
+      return `<path d="M136 120 Q130 40 204 36 Q278 40 272 122 L278 204 Q252 214 226 200 L180 200 Q150 212 128 202 Z" fill="${hair}"/>`;
+    case 'ponytail':
+      // Gathered at the back of the head, hanging behind the far shoulder.
+      return `<path d="M244 58 Q300 70 294 150 Q290 220 272 270 Q262 214 258 160 Q254 108 232 80 Z" fill="${hair}"/>` +
+        `<ellipse cx="248" cy="66" rx="16" ry="12" fill="${shade(hair, 0.25)}"/>`;
+    case 'locs': {
+      // Rope-like strands side by side, hanging past the shoulders.
+      let s = `<path d="M140 112 Q132 36 204 34 Q274 40 268 118 L270 170 L138 170 Z" fill="${hair}"/>`;
+      const lens = [150, 176, 196, 206, 210, 206, 198, 180, 156];
+      lens.forEach((len, i) => {
+        const x = 134 + i * 17.5;
+        s += `<path d="M${r1(x)} 110 L${r1(x + (x - 204) * 0.06)} ${110 + len}" fill="none" stroke="${i % 2 ? shade(hair, 0.12) : hair}" stroke-width="19" stroke-linecap="round"/>`;
+      });
+      return s;
+    }
     case 'curly': {
       let s = '';
       for (let a = 175; a <= 365; a += 19) {
@@ -204,37 +266,97 @@ function hairFront(style: string, hair: string): string {
     }
     case 'buzz':
       return `<path d="M150 112 Q150 56 204 50 Q256 52 260 110 Q238 78 204 74 Q170 76 150 112 Z" fill="${hair}"/>`;
+    case 'pixie':
+      // Short, swept forward to a point over the brow.
+      return `<path d="M148 134 Q130 58 190 42 Q246 32 266 78 Q272 102 262 122 Q254 96 238 88 Q214 104 178 108 Q200 92 196 84 Q170 98 158 104 Q152 116 150 134 Z" fill="${hair}"/>`;
+    case 'bob':
+      return `<path d="M146 138 Q136 50 204 42 Q264 46 266 120 Q256 88 236 82 Q218 96 186 92 Q160 100 152 138 Z" fill="${hair}"/>`;
+    case 'ponytail':
+      return `<path d="M148 120 Q148 52 204 44 Q258 48 262 112 Q246 78 210 74 Q172 74 148 120 Z" fill="${hair}"/>`;
+    case 'locs':
+      return `<path d="M146 130 Q138 50 202 42 Q262 46 264 118 Q248 82 226 78 Q204 94 174 92 Q156 102 150 130 Z" fill="${hair}"/>` +
+        '';
+    case 'receding':
+      // Hair at the sides and back only.
+      return `<path d="M148 140 Q140 98 160 76 Q166 96 164 118 Q158 128 156 142 Z" fill="${hair}"/>` +
+        // The far side follows the head's edge, just past it.
+        `<path d="M247 78 Q259 86 262.5 104 Q264 119 260.5 132 Q256 118 253 105 Q250 91 247 78 Z" fill="${hair}"/>`;
     default:
       return '';
   }
 }
 
-function faceMarkup(expr: string, brow: string, skin: string): string {
+// Face shapes an author mixes with any expression.
+export interface FaceLook { brows: string; nose: string; mouth: string }
+
+const NOSE_PATHS: Record<string, string> = {
+  // One thin open line: down the bridge and a curl at the nostril.
+  line: 'M214 112 Q213 132 224 143 Q227 151 212 151',
+  // A short rounded tip.
+  button: 'M216 128 Q229 138 223 147 Q218 152 210 149',
+  // A straight bridge to a small hook.
+  straight: 'M213 110 L223 143 Q222 150 211 150',
+  // A short bridge and a wide base.
+  broad: 'M214 118 Q214 134 226 143 Q229 153 215 153 Q205 154 201 147'
+};
+
+function faceMarkup(expr: string, brow: string, skin: string, look: FaceLook = { brows: 'natural', nose: 'line', mouth: 'medium' }): string {
+  const ink = shade(skin, 0.45);
   const eye = (x: number, rx: number, ry = 7) => `<ellipse cx="${x}" cy="124" rx="${rx}" ry="${ry}" fill="${EYE}"/>`;
+  const shut = (x: number, up = true) => `<path d="M${x - 7} 125 Q${x} ${up ? 116 : 132} ${x + 7} 125" fill="none" stroke="${EYE}" stroke-width="3.5" stroke-linecap="round"/>`;
   const eyes = (ry = 7) => eye(184, 5, ry) + eye(228, 4.5, ry);
-  const browLine = (a: Pt, b: Pt, c: Pt) => `<path d="M${pt(a)} Q${pt(b)} ${pt(c)}" fill="none" stroke="${brow}" stroke-width="6" stroke-linecap="round"/>`;
+  const bw = look.brows === 'thin' ? 3.5 : look.brows === 'thick' ? 9 : 6;
+  const browLine = (a: Pt, b: Pt, c: Pt) => {
+    // Straight brows keep their ends but lose the arch.
+    const mid: Pt = look.brows === 'straight' ? [b[0], (a[1] + c[1]) / 2 + (b[1] < Math.min(a[1], c[1]) ? -1.5 : 0)] : b;
+    return `<path d="M${pt(a)} Q${pt(mid)} ${pt(c)}" fill="none" stroke="${brow}" stroke-width="${bw}" stroke-linecap="round"/>`;
+  };
   const brows = (l: [Pt, Pt, Pt], r: [Pt, Pt, Pt]) => browLine(...l) + browLine(...r);
-  // The nose is one thin open line: down the bridge and a curl at the nostril.
-  const nose = `<path d="M214 112 Q213 132 224 143 Q227 151 212 151" fill="none" stroke="${shade(skin, 0.45)}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const nose = `<path d="${NOSE_PATHS[look.nose] ?? NOSE_PATHS.line}" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   const lips = shade(skin, 0.3);
-  const line = (d: string) => `<path d="${d}" fill="none" stroke="${shade(skin, 0.5)}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const full = look.mouth === 'full';
+  // A closed mouth is a line; full lips draw it thicker in the lip tone.
+  const line = (d: string) => `<path d="${d}" fill="none" stroke="${full ? shade(mix(skin, '#9c3c3c', 0.35), 0.25) : shade(skin, 0.5)}" stroke-width="${full ? 7 : 3.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sx = look.mouth === 'small' ? 0.8 : look.mouth === 'wide' ? 1.2 : 1;
+  const mouth = (m: string) => (sx === 1 ? m : `<g transform="translate(213 167) scale(${sx} 1) translate(-213 -167)">${m}</g>`);
+  const grin = `<path d="M194 162 Q212 166 232 159 Q227 183 210 183 Q196 181 194 162 Z" fill="${MOUTH_DARK}"/>` +
+    `<path d="M195 162.5 Q212 166.5 231 159.5 L230 165 Q212 171 196.5 168 Z" fill="#ffffff"/>`;
   switch (expr) {
     case 'happy':
-      return eyes() + brows([[170, 106], [182, 98], [194, 103]], [[218, 103], [230, 98], [240, 104]]) + nose +
-        `<path d="M194 162 Q212 166 232 159 Q227 183 210 183 Q196 181 194 162 Z" fill="${MOUTH_DARK}"/>` +
-        `<path d="M195 162.5 Q212 166.5 231 159.5 L230 165 Q212 171 196.5 168 Z" fill="#ffffff"/>`;
+      return eyes() + brows([[170, 106], [182, 98], [194, 103]], [[218, 103], [230, 98], [240, 104]]) + nose + mouth(grin);
+    case 'laughing':
+      return shut(184) + shut(228) + brows([[170, 102], [182, 94], [194, 100]], [[218, 100], [230, 94], [240, 101]]) + nose +
+        mouth(`<path d="M192 160 Q212 165 234 157 Q230 192 211 192 Q195 190 192 160 Z" fill="${MOUTH_DARK}"/>` +
+          `<path d="M193 160.5 Q212 165.5 233 157.5 L232 164 Q212 170 194.5 167 Z" fill="#ffffff"/>` +
+          `<path d="M201 184 Q211 176 223 183 Q217 191 210 191 Q204 190 201 184 Z" fill="#c0504d"/>`);
+    case 'excited':
+      return eyes(9) + brows([[169, 99], [182, 88], [194, 96]], [[218, 96], [230, 88], [241, 98]]) + nose +
+        mouth(`<path d="M196 160 L230 158 Q228 186 212 186 Q197 185 196 160 Z" fill="${MOUTH_DARK}"/>` +
+          `<path d="M197 160.5 L229 158.5 L228.5 164.5 L197.5 166 Z" fill="#ffffff"/>`);
+    case 'wink':
+      return shut(184) + eye(228, 4.5) + brows([[170, 108], [182, 103], [194, 107]], [[218, 102], [230, 96], [240, 103]]) + nose +
+        mouth(line('M198 166 Q214 176 230 161'));
+    case 'smirk':
+      return eyes() + brows([[170, 105], [182, 101], [194, 104]], [[218, 101], [230, 95], [240, 102]]) + nose +
+        mouth(line('M200 168 Q216 170 230 159'));
     case 'surprised':
       return eyes(8.5) + brows([[169, 101], [182, 90], [194, 98]], [[218, 98], [230, 90], [241, 100]]) + nose +
-        `<ellipse cx="212" cy="171" rx="8" ry="11" fill="${MOUTH_DARK}"/>`;
+        mouth(`<ellipse cx="212" cy="171" rx="8" ry="11" fill="${MOUTH_DARK}"/>`);
     case 'concerned':
-      return eyes() + brows([[170, 108], [183, 106], [194, 99]], [[218, 99], [229, 106], [240, 108]]) + nose + line('M200 171 Q213 163 226 170');
+      return eyes() + brows([[170, 108], [183, 106], [194, 99]], [[218, 99], [229, 106], [240, 108]]) + nose + mouth(line('M200 171 Q213 163 226 170'));
+    case 'sad':
+      return eyes(6) + brows([[170, 107], [183, 104], [195, 96]], [[217, 96], [229, 104], [240, 107]]) + nose + mouth(line('M199 175 Q213 160 227 175'));
     case 'confused':
-      return eyes() + brows([[170, 101], [182, 93], [194, 99]], [[218, 106], [230, 106], [240, 106]]) + nose + line('M200 168 Q207 162 213 167 Q219 172 226 165');
+      return eyes() + brows([[170, 101], [182, 93], [194, 99]], [[218, 106], [230, 106], [240, 106]]) + nose + mouth(line('M200 168 Q207 162 213 167 Q219 172 226 165'));
     case 'angry':
-      return eyes(5.5) + brows([[170, 101], [183, 103], [195, 110]], [[217, 110], [229, 103], [240, 101]]) + nose + line('M201 169 Q213 164 226 169');
+      return eyes(5.5) + brows([[170, 101], [183, 103], [195, 110]], [[217, 110], [229, 103], [240, 101]]) + nose + mouth(line('M201 169 Q213 164 226 169'));
     default:
       return eyes() + brows([[170, 105], [182, 100], [194, 104]], [[218, 104], [230, 100], [240, 105]]) + nose +
-        `<path d="M198 166 Q212 161 228 165 Q214 175 198 166 Z" fill="${lips}"/>`;
+        mouth(full
+          // Full lips: an upper lip with a dip in the middle over a rounder lower lip.
+          ? `<path d="M198 165 Q205 159 213 162 Q221 159 228 164 Q213 167.5 198 165 Z" fill="${shade(mix(skin, '#9c3c3c', 0.35), 0.15)}"/>` +
+            `<path d="M200 166 Q213 168 226 165 Q221 175 213 175 Q205 175 200 166 Z" fill="${mix(skin, '#9c3c3c', 0.35)}"/>`
+          : `<path d="M198 166 Q212 161 228 165 Q214 175 198 166 Z" fill="${lips}"/>`);
   }
 }
 
@@ -344,6 +466,9 @@ export const midlinePeople: CharacterGenerator = {
     { id: 'pose', label: 'Pose', options: Object.entries(POSES).map(([id, p]) => ({ id, label: p.label })) },
     { id: 'expression', label: 'Face', options: opts(EXPRESSIONS), thumbView: () => HEAD_VIEW },
     { id: 'hair', label: 'Hair', options: opts(HAIR), thumbView: () => '100 -20 200 230' },
+    { id: 'brows', label: 'Brows', options: opts(BROWS), thumbView: () => HEAD_VIEW },
+    { id: 'nose', label: 'Nose', options: opts(NOSES), thumbView: () => HEAD_VIEW },
+    { id: 'mouth', label: 'Mouth', options: opts(MOUTHS), thumbView: () => HEAD_VIEW },
     { id: 'top', label: 'Top', options: opts(TOPS), thumbView: () => '20 200 360 340' },
     { id: 'neckline', label: 'Neckline', options: opts(NECKLINES), thumbView: () => '110 150 190 170' },
     { id: 'bottom', label: 'Bottom', options: opts(BOTTOMS), thumbView: () => '60 440 280 430' },
@@ -360,7 +485,7 @@ export const midlinePeople: CharacterGenerator = {
     { id: 'glasses', label: 'Glasses', swatches: GLASSES_COLORS, fallback: GLASSES_COLORS[0], applies: (c) => (c.parts.glasses ?? 'none') !== 'none' }
   ],
   defaults: () => ({
-    parts: { pose: 'standing', expression: 'happy', hair: 'short', top: 'tshirt', neckline: 'crew', bottom: 'pants', facialHair: 'none', glasses: 'none' },
+    parts: { pose: 'standing', expression: 'happy', hair: 'short', brows: 'natural', nose: 'line', mouth: 'medium', top: 'tshirt', neckline: 'crew', bottom: 'pants', facialHair: 'none', glasses: 'none' },
     colors: { skin: SKIN[2], hair: HAIR_COLORS[2], top: TOP_COLORS[0], bottom: BOTTOM_COLORS[0], shoes: SHOE_COLORS[0] }
   }),
   random(rand = Math.random) {
@@ -369,6 +494,9 @@ export const midlinePeople: CharacterGenerator = {
         pose: 'standing',
         expression: pick(['happy', 'neutral'], rand),
         hair: pick(Object.keys(HAIR).filter((h) => h !== 'none'), rand),
+        brows: pick(Object.keys(BROWS), rand),
+        nose: pick(Object.keys(NOSES), rand),
+        mouth: pick(Object.keys(MOUTHS), rand),
         top: pick(Object.keys(TOPS), rand),
         neckline: pick(Object.keys(NECKLINES), rand),
         bottom: pick(Object.keys(BOTTOMS), rand),
@@ -425,7 +553,7 @@ export const midlinePeople: CharacterGenerator = {
       // The ear's inner line, in the nose's darker skin tone.
       `<path d="M145 120 Q135 129 143 139" fill="none" stroke="${shade(skin, 0.45)}" stroke-width="2.6" stroke-linecap="round"/></g>` +
       `<g data-part="facialHair">${facialHairMarkup(own(FACIAL, p.facialHair, 'none'), hair)}</g>` +
-      `<g data-part="face">${faceMarkup(expr, brow, skin)}</g>` +
+      `<g data-part="face">${faceMarkup(expr, brow, skin, { brows: own(BROWS, p.brows, 'natural'), nose: own(NOSES, p.nose, 'line'), mouth: own(MOUTHS, p.mouth, 'medium') })}</g>` +
       `<g data-part="hair">${hairFront(hairStyle, hair)}</g>` +
       `<g data-part="glasses">${glassesMarkup(own(GLASSES, p.glasses, 'none'), col('glasses'))}</g></g>` +
       `<g data-part="frontArms">${frontArms}</g>` +
