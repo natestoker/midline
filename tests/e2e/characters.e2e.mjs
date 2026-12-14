@@ -172,6 +172,8 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 const zip = await JSZip.loadAsync(readFileSync(await dl.path()));
 const pngs = Object.keys(zip.files).filter((n) => /^story\/media\/.*\.png$/.test(n));
+const slideXmls = await Promise.all(Object.keys(zip.files).filter((n) => /^story\/slides\/slide[0-9a-f]*\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
+eq('a picture without states has Storyline\'s plain picture flags (the old ones made it hard to click)', slideXmls.map((x) => /<pic [^>]*? state="(\d+)"/.exec(x)?.[1]).find(Boolean), '106567');
 check('the .story holds the character as a PNG picture', pngs.length >= 1, pngs.join(','));
 // The PNG is drawn from the recolored SVG: look for the clothes color.
 const [greenish, shoeish] = await ed.evaluate(async (b64s) => {

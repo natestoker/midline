@@ -124,6 +124,13 @@ const stateNames = [...xml.matchAll(/<state [^>]*name="([^"]+)"/g)].map((m) => m
 check('the picture keeps its states', ['Normal', 'Waving', 'Happy', 'Mine'].every((n) => stateNames.includes(n)), stateNames.join(','));
 const assets = new Set([...xml.matchAll(/<pic [^>]*assetG="([^"]+)"/g)].map((m) => m[1]));
 check('with a picture of its own for each pose and face', assets.size >= 12, `${assets.size} pictures`);
+// The flags Storyline itself writes on a picture with states; the old ones
+// made the character impossible to click in Storyline's editor.
+eq('the picture has Storyline\'s flags for a picture with states', /<pic [^>]*? state="(\d+)"/.exec(xml)?.[1], '106583');
+const copyFlags = [...xml.matchAll(/<state [^>]*><tmProps [^>]*\/><sz [^>]*\/><bg>(?:(?!<\/bg>).)*<\/bg><shapeLst><pic [^>]*? state="(\d+)"/g)].map((m) => m[1]);
+check('each state copy has the state-copy flag', copyFlags.length >= 12 && copyFlags.every((v) => v === '98375'), copyFlags.join(','));
+const stateFlags = [...xml.matchAll(/<state [^>]*? state="(\d+)"[^>]*? layoutG="7f817a98/g)].map((m) => m[1]);
+check('and each state is marked as Storyline marks them', stateFlags.length >= 12 && stateFlags.every((v) => v === '2'), stateFlags.join(','));
 const pngs = Object.keys(zip.files).filter((n) => /^story\/media\/.*\.png$/.test(n));
 check('each drawn as a PNG', pngs.length >= 12, pngs.length);
 
