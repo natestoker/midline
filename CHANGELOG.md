@@ -4749,3 +4749,11 @@ The three design follow-ups from the launch review, left until after the alpha m
 - A picture on a slider's thumb or track now saves as Storyline's picture fill, pointing at the picture in the story's media, instead of being dropped with a note. Opening the file brings both pictures back.
 - A slider's hover colors (thumb, thumb outline, track, track outline) now save on the slider's Hover state, where Storyline keeps them and where opening a file already read them. Only disabled looks are still left out, since Storyline's slider here has no Disabled state; the report says so.
 - Checked in Storyline's published player: a slider with a checkered thumb picture and a striped track picture drew both and dragged from 2 to 6; its green hover outline is in the published drawing.
+
+# 0.2.180-alpha
+
+## Save as Storyline: "play the path" on a moving group
+
+- A trigger that plays a group's motion path now moves the group along its own path. Since 0.2.175 a moving group is saved as one Storyline group with one path, but the trigger was still split into one per child, and the children have no path of their own, so the trigger was left out with "a move along a path that was not saved". Bonita's learning portfolio lost 10 of these and one whole trigger.
+- Checked: Bonita now saves with no such notes and opens in Storyline. In Storyline's published player, a group set to move on a trigger waited, then moved with its label when its button was clicked.
+- Re-ran the 30 sample courses through Midline and back: no errors, and besides Bonita the only changes are notes that went away (sliders, check boxes and radio buttons no longer saved as web objects or plain buttons).

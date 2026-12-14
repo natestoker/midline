@@ -1711,10 +1711,13 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
     const cond = ownCond === null || !hsVarG ? ownCond
       : `<trigCond ${gv()} lightBox="false" op="eq" strVal1="${xa(t.hotspotId!)}" strVal2="" floatVal1="0" floatVal2="0" boolVal="" varG="${hsVarG}" varG2="${ZERO}" dataType="value" andOr="and"><shapeState shapeG="${ZERO}" op="eq" name="Normal" /></trigCond>` + ownCond;
     if (cond === null) { warn(ctx, 'a trigger with a condition Storyline cannot express here (a deleted object or variable, or a text comparison such as contains) was left out'); continue; }
-    // An action aimed at a group plays on each block written in its place.
+    // An action aimed at a group plays on each block written in its place,
+    // except a motion path a group saved as a Storyline group keeps itself.
     const spread = t.actions.flatMap((a): Action[] => {
       if (a.type !== 'playMotion' && a.type !== 'pulseBlock') return [a];
-      const kids = ctx.groupKids.get(a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId);
+      const gid = a.blockId === 'self' ? t.sourceBlockId ?? '' : a.blockId;
+      if (a.type === 'playMotion' && ctx.pathG.has(gid)) return [a];
+      const kids = ctx.groupKids.get(gid);
       return kids ? kids.map((blockId) => ({ ...a, blockId })) : [a];
     });
     // The text tests' script runs first, with no conditions of its own.
