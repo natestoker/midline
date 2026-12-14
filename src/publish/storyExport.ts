@@ -63,6 +63,11 @@ const DEFAULT_FONT = 'Segoe UI';
 // fixed id Storyline gives every object state.
 const QUESTION_LAYOUT_G = 'c15aab31-6ae0-4a46-b5d4-a187bf275b6c';
 const STATE_LAYOUT_G = '7f817a98-1fec-49af-97a0-9a010cd18ba4';
+// Picture flags as Storyline writes them: a picture, a picture with states,
+// and a state's copy of it (from pictures saved by Storyline 360).
+export const PIC_PLAIN = '106567';
+export const PIC_WITH_STATES = '106583';
+export const PIC_STATE_COPY = '98375';
 // The blank layout Storyline gives new layers in the shell project.
 const LAYER_LAYOUT_G = '24c85052-eec7-4a8e-81ec-40552db6ddd0';
 
@@ -1139,7 +1144,11 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
           if (a) stateAssets.set(st.src, a);
         }
       }
-      return withStates(ctx, b, g, z, trigLst, anim, (o, st) => `<pic ${o.head('Picture', '110663')} assetG="${(st.src && stateAssets.get(st.src)) || assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`);
+      // The picture flags (state="...") are the ones Storyline writes. The
+      // old 110663 made a picture hard to click in Storyline's editor (it
+      // took several clicks, and with states it could only be selected by
+      // dragging a box round it).
+      return withStates(ctx, b, g, z, trigLst, anim, (o, st) => `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${(st.src && stateAssets.get(st.src)) || assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`, '2');
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
   }
@@ -1300,30 +1309,32 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
 // it is called again with that state's look and the copy's own fields (a new
 // id, no triggers, no animation, placed at 0,0), the shape Storyline keeps in
 // a state's <shapeLst>.
-interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string }
-function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string): string {
+// copy: true for a state's copy of the object; hasStates: the object has
+// states (both let a picture write the flags Storyline does).
+interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string; copy: boolean; hasStates: boolean }
+function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string, stateFlag?: string): string {
   const copy = (st: StateStyle): string => mk({
     // A state's copy of the object is not a set member: only the object is.
     head: (name, state = '110855') => head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, state, name),
-    trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />'
+    trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />', copy: true, hasStates: true
   }, st);
-  const states = statesXml(b, copy);
+  const states = statesXml(b, copy, undefined, stateFlag);
   return mk({
     head: (name, state = '110855') => head(b, g, z, state, name).replace('initState=""', `initState="${states ? 'Normal' : ''}"`),
-    trigs: trigLst, states: states ? `<stateLst>${states}</stateLst>` : '<stateLst />', loc: locXml(ctx, b), anim
+    trigs: trigLst, states: states ? `<stateLst>${states}</stateLst>` : '<stateLst />', loc: locXml(ctx, b), anim, copy: false, hasStates: Boolean(states)
   }, {});
 }
 
 // The <state> list for a block's built-in and custom states: Normal first,
 // then each state with a look, its shape copy drawn by `copy`.
-function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: StateStyle) => string): string {
+function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: StateStyle) => string, stateFlag = '0'): string {
   const looks: [string, StateStyle][] = [];
   for (const [k, st] of Object.entries(b.stateStyles ?? {})) if (st && STATE_OUT[k] && k !== 'normal' && k !== 'hidden') looks.push([STATE_OUT[k], st]);
   for (const [k, st] of Object.entries(b.customStates ?? {})) if (st) looks.push([xa(k), st]);
   if (!looks.length && !extra) return '';
   const one = (name: string, inner: string) => {
     const innerG = /g="([^"]+)"/.exec(inner)?.[1] ?? guid();
-    return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${inner}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
+    return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="${stateFlag}" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${inner}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
   };
   // Extra shapes (a styled button's accent bar) ride along in every state.
   return one('Normal', copy({}) + (extra?.({}) ?? '')) + looks.map(([name, st]) => one(name, copy(st) + (extra?.(st) ?? ''))).join('');
@@ -2667,8 +2678,11 @@ async function pictureDialXml(ctx: Ctx, b: Block, z: number, totalMs: number, tr
   const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
   const turn = Math.round((((at + Number(p.knobTurn ?? 0)) % 360) + 360) % 360 * 1000) / 1000;
   const pic: Block = { ...b, type: 'image', rotation: turn || undefined, props: { src: p.knobImage, fit: 'fill', alt: b.name || 'Dial' } } as Block;
-  const xml = await shapeXml(ctx, pic, z, totalMs, trigs);
-  if (!xml.startsWith('<pic ')) return null;
+  const raw = await shapeXml(ctx, pic, z, totalMs, trigs);
+  if (!raw.startsWith('<pic ')) return null;
+  // A dial knob keeps the picture flags its form was confirmed with in
+  // Storyline (only the knob's own tag; its state copies keep theirs).
+  const xml = raw.replace(/^(<pic [^>]*? state=")\d+"/, (_m, head: string) => `${head}110663"`);
   if (p.label?.trim() || p.showValue) warn(ctx, 'dial labels and value readouts were left out: a Storyline dial draws only its knob');
   const data = `<dialData dialType="Dial" varG="${varG}" defVarG="${varG}" updateAction="drag" increment="${n(step)}" rotation="${n(sweep)}" rotationIndicatorOffsetDegrees="0" indicatorPaintMode="Always"><values start="${n(min)}" end="${n(max)}" /><rotationPoint xOffset="0" yOffset="0" /></dialData>`;
   // The picture's own dialData is the last one (its states come first).
