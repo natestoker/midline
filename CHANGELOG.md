@@ -4719,3 +4719,8 @@ The three design follow-ups from the launch review, left until after the alpha m
 
 - Save as Storyline keeps a group that moves along a motion path as a Storyline group, with one path that names the group, as Storyline's own files do. Before, the group was taken apart and each of its objects got a copy of the path. A group inside a group still comes apart if it has its own path.
 - Checked in real Storyline: a Midline group (a card and its label) on a line path opens and publishes; in the published course the card and the label moved together and ended 500 px along, 13 px apart the whole way. The Bonita sample course now saves all 30 of its groups (26 before) and still opens in Storyline.
+
+# 0.2.176-alpha
+
+- Save as Storyline writes a slider bar as Storyline's own slider instead of a web object, built from a slider Storyline made. It writes its number variable as the learner drags (the bound course variable, or its own), keeps its range and step, and keeps its thumb and track colors and line widths; a transparent track or thumb has no fill. Storyline sliders opened in Midline and saved again stay Storyline sliders: before, every one became a web object (171 in the Radar Control course). Dials are still saved as web objects. A slider's pictures and hover or disabled looks, and a Midline slider's label and value readout, are listed in the report as not saved.
+- Checked in real Storyline: a Midline slider on a Level variable (0 to 100, step 5, orange thumb, light blue track) opens and publishes; in the published course it started at 20 with "Level: 20" and dragging it showed "Level: 75". Radar Control (171 sliders), the Mission Patch simulator and the escape room course saved again open in Storyline with no web objects.
