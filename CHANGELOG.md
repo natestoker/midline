@@ -4860,3 +4860,8 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **The "Characters from" menu in the Character builder has the editor's usual input style.** It was left to the browser's own look, which on Linux gave its text too little contrast and failed the accessibility check that gates the live site. It held back every live update since Midline people arrived.
 - A 3D camera test no longer fails now and then on a slow machine: it checks the opening view only when the page itself loaded in time.
+
+# 0.2.196-alpha
+
+- **Midline people: hand gestures and ten more poses.** New hands: an open palm held up, a peace sign, an OK sign, one finger up and a thumbs down. New poses use them: Stop, Peace sign, OK sign, Thumbs down, Fist pump, One finger up, Pointing at self, Hand on heart, Facepalm and Shh. Twenty-eight poses in all.
+- Every pose and face is still added as a state, so a character now gets 37 states. The builder's checkbox turns them off to keep pictures small.

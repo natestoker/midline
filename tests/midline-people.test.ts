@@ -24,12 +24,19 @@ const opts = (id: string) => g.slots.find((s) => s.id === id)!.options.map((o) =
 // ---- the set ---------------------------------------------------------------------------
 eq('Midline people comes first in the builder', characterGenerators()[0], { id: 'midline', name: 'Midline people' });
 eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Brows', 'Nose', 'Mouth', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses']);
-eq('eighteen poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips', 'thumbsUp', 'shrug', 'raisedHand', 'handsClasped', 'pointLeft', 'pointUpLeft', 'pointUp', 'pointDown', 'celebrate', 'clipboard', 'phone']);
+eq('twenty-eight poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips', 'thumbsUp', 'shrug', 'raisedHand', 'handsClasped', 'pointLeft', 'pointUpLeft', 'pointUp', 'pointDown', 'celebrate', 'clipboard', 'stop', 'peace', 'okSign', 'thumbsDown', 'fistPump', 'oneMoment', 'pointSelf', 'handOnHeart', 'facepalm', 'shh', 'phone']);
 eq('eleven faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry', 'laughing', 'excited', 'wink', 'smirk', 'sad']);
 eq('thirteen hair styles', opts('hair'), ['short', 'sidePart', 'pixie', 'bob', 'long', 'ponytail', 'bun', 'curly', 'coily', 'locs', 'buzz', 'receding', 'none']);
 const faceOf = (parts: Record<string, string>) => part(g.render({ ...g.defaults(), parts: { ...g.defaults().parts, ...parts } }), 'face');
 for (const id of ['brows', 'nose', 'mouth']) yes(`each ${id} style draws differently`, new Set(opts(id).map((o) => faceOf({ [id]: o, expression: 'neutral' }))).size === 4);
 for (const expression of ['happy', 'laughing', 'excited', 'surprised']) yes(`full lips show on the ${expression} open mouth`, faceOf({ expression, mouth: 'full' }) !== faceOf({ expression, mouth: 'medium' }));
+{
+  // Each gesture hand draws something its own.
+  const handOf = (pose: string) => g.render({ ...g.defaults(), parts: { ...g.defaults().parts, pose } });
+  const gestures = ['stop', 'peace', 'okSign', 'thumbsDown', 'oneMoment'];
+  const drawn = new Set(gestures.map(handOf));
+  eq('each gesture pose draws differently', drawn.size, gestures.length);
+}
 yes('a character saved before face styles keeps its face', faceOf({ brows: undefined as unknown as string, nose: undefined as unknown as string, mouth: undefined as unknown as string }) === faceOf({ brows: 'natural', nose: 'line', mouth: 'medium' }));
 
 // ---- every combination draws -----------------------------------------------------------
@@ -94,7 +101,7 @@ eq('every picture uses one frame', characterPicture(g, { ...base, parts: { ...ba
 
 // ---- states ----------------------------------------------------------------------------
 const states = characterStates(g, base);
-eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Thumbs up', 'Shrug', 'Raised hand', 'Hands clasped', 'Pointing left', 'Pointing up left', 'Pointing up', 'Pointing down', 'Celebrating', 'Holding a clipboard', 'On the phone', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry', 'Laughing', 'Excited', 'Wink', 'Smirk', 'Sad']);
+eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Thumbs up', 'Shrug', 'Raised hand', 'Hands clasped', 'Pointing left', 'Pointing up left', 'Pointing up', 'Pointing down', 'Celebrating', 'Holding a clipboard', 'Stop', 'Peace sign', 'OK sign', 'Thumbs down', 'Fist pump', 'One finger up', 'Pointing at self', 'Hand on heart', 'Facepalm', 'Shh', 'On the phone', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry', 'Laughing', 'Excited', 'Wink', 'Smirk', 'Sad']);
 yes('a state shows only its part changed', (() => {
   const w = svgOf(states.Waving);
   return w.includes(`viewBox="${MIDLINE_VIEW}"`) && w === svgOf(characterPicture(g, { ...base, parts: { ...base.parts, pose: 'waving' } }).src);
@@ -104,8 +111,8 @@ eq('turned off, there are none', characterStates(g, { ...base, states: false }),
 const block: { props: Record<string, unknown>; customStates?: Record<string, { src?: string; fill?: string }>; initialState?: string } = { props: { src: '' } };
 const pic = characterPicture(g, base);
 applyCharacter(block, g, base, pic.src, pic.view);
-eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 27);
-eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 27);
+eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 37);
+eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 37);
 block.customStates!.Mine = { fill: '#ff0000' };
 block.customStates!.Waving.fill = '#00ff00';
 block.initialState = 'custom:Neutral';

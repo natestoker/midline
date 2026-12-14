@@ -15,7 +15,7 @@
 import { characterColor, type CharacterChoice, type CharacterGenerator, type CharacterOption } from './generators';
 
 type Pt = [number, number];
-interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'phone' | 'clipboard' | 'hidden'; front?: boolean }
+interface Arm { elbow: Pt; wrist: Pt; hand: 'fist' | 'open' | 'point' | 'thumb' | 'thumbDown' | 'stop' | 'peace' | 'ok' | 'index' | 'phone' | 'clipboard' | 'hidden'; front?: boolean }
 interface Leg { knee: Pt; ankle: Pt }
 interface Pose { label: string; left: Arm; right: Arm; legs?: [Leg, Leg] }
 
@@ -122,6 +122,56 @@ const POSES: Record<string, Pose> = {
     left: { elbow: [138, 400], wrist: [192, 352], hand: 'clipboard' },
     right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
   },
+  stop: {
+    label: 'Stop',
+    left: { elbow: [92, 318], wrist: [78, 232], hand: 'stop' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  peace: {
+    label: 'Peace sign',
+    left: { elbow: [100, 322], wrist: [104, 230], hand: 'peace' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  okSign: {
+    label: 'OK sign',
+    left: { elbow: [132, 392], wrist: [176, 330], hand: 'ok' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  thumbsDown: {
+    label: 'Thumbs down',
+    left: { elbow: [118, 392], wrist: [170, 372], hand: 'thumbDown' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  fistPump: {
+    label: 'Fist pump',
+    left: { elbow: [88, 336], wrist: [112, 236], hand: 'fist' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  oneMoment: {
+    label: 'One finger up',
+    left: { elbow: [102, 326], wrist: [110, 236], hand: 'index' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  pointSelf: {
+    label: 'Pointing at self',
+    left: { elbow: [104, 380], wrist: [156, 360], hand: 'point' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  handOnHeart: {
+    label: 'Hand on heart',
+    left: { elbow: [140, 390], wrist: [212, 322], hand: 'open' },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  facepalm: {
+    label: 'Facepalm',
+    left: { elbow: [122, 340], wrist: [180, 146], hand: 'open', front: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
+  shh: {
+    label: 'Shh',
+    left: { elbow: [144, 382], wrist: [204, 216], hand: 'index', front: true },
+    right: { elbow: [266, 390], wrist: [272, 498], hand: 'fist' }
+  },
   phone: {
     label: 'On the phone',
     left: { elbow: [104, 322], wrist: [146, 186], hand: 'phone', front: true },
@@ -202,6 +252,31 @@ function handMarkup(arm: Arm, skin: string): string {
   if (arm.hand === 'thumb') {
     // A fist with the thumb straight up.
     return limb([[c[0] - 4, c[1] - 6], [c[0] - 4, c[1] - 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
+  }
+  // Gestures are drawn upright, palm toward the viewer, whatever the arm's angle.
+  const palm = (rx = 17, ry = 19) => `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="${rx}" ry="${ry}" fill="${skin}"/>`;
+  const finger = (x0: number, y0: number, x1: number, y1: number, w = 9.5) => limb([[c[0] + x0, c[1] + y0], [c[0] + x1, c[1] + y1]], w, skin);
+  if (arm.hand === 'stop') {
+    // An open palm held up, four fingers together, thumb out to the side.
+    return finger(-11, -6, -13, -36) + finger(-4, -8, -4, -42) + finger(4, -8, 5, -41) + finger(11, -6, 13, -34) +
+      finger(-14, 6, -28, -6, 10) + palm(18, 20);
+  }
+  if (arm.hand === 'peace') {
+    // Two fingers up in a V, the rest folded.
+    return finger(-5, -8, -15, -46) + finger(5, -8, 13, -46) + palm();
+  }
+  if (arm.hand === 'index') {
+    // One finger straight up.
+    return finger(-2, -8, -2, -46, 10.5) + palm();
+  }
+  if (arm.hand === 'ok') {
+    // Thumb and first finger in a ring, the other three fingers up.
+    return finger(0, -8, 2, -38) + finger(8, -6, 11, -35) + finger(15, -2, 19, -28, 8.5) + palm() +
+      `<circle cx="${r1(c[0] - 15)}" cy="${r1(c[1] - 16)}" r="9" fill="none" stroke="${skin}" stroke-width="7"/>`;
+  }
+  if (arm.hand === 'thumbDown') {
+    // A fist with the thumb straight down.
+    return limb([[c[0] - 4, c[1] + 6], [c[0] - 4, c[1] + 36]], 14, skin) + `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="19" ry="17" fill="${skin}"/>`;
   }
   if (arm.hand === 'clipboard') {
     // A clipboard held against the chest, the hand over its lower edge.
