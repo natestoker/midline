@@ -48,8 +48,10 @@ export function ClippedImage({ props }: { props: ImageProps }) {
   );
 }
 
-export function ImageRuntime({ block }: RuntimeRendererProps) {
+export function ImageRuntime({ block, stateStyle }: RuntimeRendererProps) {
   const props = block.props as ImageProps;
-  if (!props.src) return null;
-  return <ClippedImage props={props} />;
+  // A state with a picture of its own (a character's pose) shows that.
+  const src = stateStyle?.src || props.src;
+  if (!src) return null;
+  return <ClippedImage props={src === props.src ? props : { ...props, src }} />;
 }

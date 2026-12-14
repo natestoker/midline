@@ -81,6 +81,30 @@ is still self-contained; the bundler does that.
   rendering capability exists in that lineage, it is fair game here; do not
   defer a feasible feature with complexity excuses.
 
+## Characters (0.2.187-alpha)
+
+Insert > Image > Character. Generators register in
+`src/editor/characters/generators.ts`; the builder is `CharacterDialog.tsx`,
+the inspector section `CharacterSection.tsx`, the library `library.ts`.
+
+- **Midline people** (`midline.ts`, id `midline`, listed first) is Midline's
+  own flat set: limbs are round-capped strokes between joints, so a pose is
+  just elbow, wrist, knee and ankle points. Head parts are scaled 1.12 round
+  the chin. Fixed frame `MIDLINE_VIEW` (generator `viewBox`).
+- **Open Peeps** (`openPeeps.ts`) is CC0 art with one fill and one ink
+  shape per body, plus traced skin and shoe shapes (`openPeepsFills.json`).
+- `stateSlots` (pose, expression) make every other option a custom state
+  with its own picture (`StateStyle.src`), named by the option label.
+  `applyCharacter` writes the picture, `ImageProps.character` (with
+  `states`, the names it made) and the states; use it for every change so
+  states stay in step. `choice.states === false` (stored as `states: []`)
+  turns them off.
+- `StateStyle.src` is read by `ImageRuntime` (player), `ImageCanvas` (start
+  state), Save as Storyline (an asset per state picture) and Open
+  Storyline (a `pic` state with its own `assetG`).
+- The builder opens on the set in `localStorage['midline.characterSet']`.
+  Suites that test Open Peeps set it to `openPeeps` first.
+
 ## Symbols (0.2.185-alpha)
 
 Reusable objects, like Flash movie clips. Code: `src/engine/symbols.ts`,

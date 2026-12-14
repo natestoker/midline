@@ -16,6 +16,8 @@ const make = () => {
   return p;
 };
 const ed = await editorPage(browser, { width: 1280, height: 860 });
+// This suite covers Open Peeps; the builder opens on the set picked last.
+await ed.evaluate(() => localStorage.setItem('midline.characterSet', 'openPeeps'));
 const errors = [];
 ed.on('pageerror', (e) => errors.push(e.message));
 await ed.evaluate((p) => { const s = window.__forgeStore.getState(); s.setProject(p); s.select({ slideId: 's1', layerId: 's1_base', blockId: null, blockIds: [] }); }, make());

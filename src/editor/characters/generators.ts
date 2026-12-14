@@ -39,6 +39,8 @@ export interface CharacterChoice {
   parts: Record<string, string>;
   colors: Record<string, string>;
   flip?: boolean;   // mirror left to right
+  // false = leave out the pose and face states (generators with stateSlots).
+  states?: boolean;
 }
 
 export interface CharacterGenerator {
@@ -48,6 +50,14 @@ export interface CharacterGenerator {
   creditUrl?: string; // the artist's page, linked wherever an author picks a character
   slots: CharacterSlot[];
   colors: CharacterColor[];
+  // One frame for every picture (generator units). A generator whose poses
+  // become states needs it, so a state never changes the picture's size.
+  // Without it each picture is framed to fit what it draws.
+  viewBox?: string;
+  // Slots whose other options become the picture's states (a pose, a face):
+  // each option gets a state of its own, named by its label, showing the
+  // character with just that part changed.
+  stateSlots?: string[];
   defaults(): CharacterChoice;
   random(rand?: () => number): CharacterChoice;
   // The character's markup, without an outer <svg> element.
@@ -78,8 +88,58 @@ export function characterColorsFor(gen: CharacterGenerator, choice: CharacterCho
 // PNG written into a .story all come from this URL).
 export function characterPicture(gen: CharacterGenerator, choice: CharacterChoice): { markup: string; view: string; src: string } {
   const markup = gen.render(choice);
-  const view = fitViewBox(markup, '0 0 850 1200');
+  const view = characterView(gen, markup);
   return { markup, view, src: svgDataUrl(svgDocument(markup, view, choice.flip)) };
+}
+
+// The frame for a character's markup: the generator's own, or one that fits.
+export function characterView(gen: Pick<CharacterGenerator, 'viewBox'>, markup: string): string {
+  return gen.viewBox ?? fitViewBox(markup, '0 0 850 1200');
+}
+
+// The pictures for a character's states: for each slot in stateSlots, every
+// option but the one picked, drawn with only that part changed. Keyed by
+// state name (the option's label), in slot order. Empty when the choice
+// turns states off or the generator has none.
+export function characterStates(gen: CharacterGenerator, choice: CharacterChoice, view?: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (choice.states === false || !gen.stateSlots?.length) return out;
+  for (const slotId of gen.stateSlots) {
+    const slot = gen.slots.find((s) => s.id === slotId);
+    if (!slot) continue;
+    for (const o of slot.options) {
+      if (o.id === choice.parts[slotId] || out[o.label]) continue;
+      const trial = { ...choice, parts: { ...choice.parts, [slotId]: o.id } };
+      const markup = gen.render(trial);
+      out[o.label] = svgDataUrl(svgDocument(markup, view ?? characterView(gen, markup), choice.flip));
+    }
+  }
+  return out;
+}
+
+// Writes a character onto a picture block: its picture, the record the
+// builder reopens, and its pose and face states. States made for the
+// character before are replaced; the author's own states are kept.
+export function applyCharacter(
+  b: { props: unknown; customStates?: Record<string, { src?: string }>; initialState?: string },
+  gen: CharacterGenerator, choice: CharacterChoice, src: string, view: string
+) {
+  const p = b.props as { src: string; character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean; states?: string[] } };
+  const old = p.character?.states ?? [];
+  const states = characterStates(gen, choice, view);
+  const names = Object.keys(states);
+  p.src = src;
+  p.character = {
+    generator: gen.id, parts: { ...choice.parts }, colors: { ...choice.colors },
+    ...(choice.flip ? { flip: true } : {}),
+    ...(gen.stateSlots?.length ? { states: names } : {})
+  };
+  const custom = { ...(b.customStates ?? {}) };
+  for (const n of old) if (!(n in states)) delete custom[n];
+  for (const [n, s] of Object.entries(states)) custom[n] = { ...(custom[n] ?? {}), src: s };
+  b.customStates = Object.keys(custom).length ? custom : undefined;
+  // A start state that no longer exists goes back to Normal.
+  if (b.initialState?.startsWith('custom:') && !custom[b.initialState.slice(7)]) b.initialState = undefined;
 }
 
 const registry = new Map<string, () => Promise<CharacterGenerator>>();
@@ -134,4 +194,5 @@ export function fitViewBox(inner: string, fallback: string, pad = 12): string {
   }
 }
 
+registerCharacterGenerator('midline', 'Midline people', () => import('./midline').then((m) => m.midlinePeople));
 registerCharacterGenerator('openPeeps', 'Open Peeps', () => import('./openPeeps').then((m) => m.openPeeps));

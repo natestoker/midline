@@ -1129,9 +1129,17 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   if (b.type === 'image') {
     const assetG = await mediaFor(ctx, String(p.src ?? ''), b.name || 'Picture', { w: b.w, h: b.h });
     if (assetG) {
-      // A picture's states show the same picture (Midline's state looks are
-      // colours, which a picture has none of), so a trigger can still set them.
-      return withStates(ctx, b, g, z, trigLst, anim, (o) => `<pic ${o.head('Picture', '110663')} assetG="${assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`);
+      // A picture's states show the same picture, unless a state has a
+      // picture of its own (a character's pose or face), which Storyline
+      // keeps in that state the same way. Either way a trigger can set them.
+      const stateAssets = new Map<string, string>();
+      for (const st of Object.values(b.customStates ?? {})) {
+        if (st?.src && !stateAssets.has(st.src)) {
+          const a = await mediaFor(ctx, st.src, b.name || 'Picture', { w: b.w, h: b.h });
+          if (a) stateAssets.set(st.src, a);
+        }
+      }
+      return withStates(ctx, b, g, z, trigLst, anim, (o, st) => `<pic ${o.head('Picture', '110663')} assetG="${(st.src && stateAssets.get(st.src)) || assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`);
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
   }

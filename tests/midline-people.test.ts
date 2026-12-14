@@ -1,0 +1,99 @@
+// Midline people: Midline's own character set. Every pose and face draws,
+// each part takes its own color, every picture shares one frame, and poses
+// and faces become the picture's states (made, replaced and left out).
+import { midlinePeople as g, MIDLINE_VIEW } from '../src/editor/characters/midline';
+import { applyCharacter, characterColorsFor, characterGenerators, characterPicture, characterStates, type CharacterChoice } from '../src/editor/characters/generators';
+import { cleanChoice } from '../src/editor/characters/library';
+
+let fails = 0;
+const eq = (name: string, got: unknown, want: unknown) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fails++;
+  console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : `\n   got  ${JSON.stringify(got)}\n   want ${JSON.stringify(want)}`);
+};
+const yes = (name: string, ok: boolean, detail: unknown = '') => { if (!ok) fails++; console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : detail); };
+const part = (svg: string, id: string) => {
+  const start = svg.indexOf(`data-part="${id}"`);
+  if (start < 0) return '';
+  const next = svg.indexOf('data-part=', start + 10);
+  return svg.slice(start, next < 0 ? undefined : next);
+};
+const svgOf = (src: string) => Buffer.from(src.split(',')[1], 'base64').toString('utf8');
+const opts = (id: string) => g.slots.find((s) => s.id === id)!.options.map((o) => o.id);
+
+// ---- the set ---------------------------------------------------------------------------
+eq('Midline people comes first in the builder', characterGenerators()[0], { id: 'midline', name: 'Midline people' });
+eq('its parts', g.slots.map((s) => s.label), ['Pose', 'Face', 'Hair', 'Top', 'Bottom', 'Facial hair', 'Glasses']);
+eq('seven poses', opts('pose'), ['standing', 'pointing', 'waving', 'thinking', 'armsCrossed', 'presenting', 'handsOnHips']);
+eq('six faces', opts('expression'), ['neutral', 'happy', 'surprised', 'concerned', 'confused', 'angry']);
+
+// ---- every combination draws -----------------------------------------------------------
+const base = g.defaults();
+let bad = '';
+for (const pose of opts('pose')) for (const expression of opts('expression')) for (const top of opts('top')) for (const bottom of opts('bottom')) {
+  const svg = g.render({ ...base, parts: { ...base.parts, pose, expression, top, bottom } });
+  if (/NaN|undefined/.test(svg) || !svg.includes('data-part="head"')) bad = `${pose}/${expression}/${top}/${bottom}`;
+}
+eq('every pose, face, top and bottom draws without gaps', bad, '');
+for (const hair of opts('hair')) yes(`hair ${hair} draws`, !/NaN|undefined/.test(g.render({ ...base, parts: { ...base.parts, hair } })));
+
+// ---- no outlines: shapes are filled, not stroked (except limbs and features) -------------
+const s0 = g.render(base);
+yes('no black outlines', !/stroke="#000000"/.test(s0) && !/stroke="#1b1b1b"/.test(s0));
+
+// ---- colors --------------------------------------------------------------------------------
+const colored: CharacterChoice = { parts: { ...base.parts, top: 'blazer', bottom: 'skirt', glasses: 'round', facialHair: 'beard' }, colors: { skin: '#8d5524', hair: '#e3c07a', top: '#7c4dcc', shirt: '#fde68a', bottom: '#1f5f4a', shoes: '#e5484d', glasses: '#2f6fdf' } };
+const sc = g.render(colored);
+yes('skin colors the head', part(sc, 'head').includes('#8d5524'));
+yes('and the bare legs under a skirt', part(sc, 'legs').includes('stroke="#8d5524"'));
+yes('hair colors the hair', part(sc, 'hair').includes('#e3c07a') && !part(sc, 'top').includes('#e3c07a'));
+yes('and the beard', part(sc, 'facialHair').includes('#e3c07a'));
+yes('top colors the blazer and its sleeves', part(sc, 'top').includes('#7c4dcc') && part(sc, 'arms').includes('#7c4dcc'));
+yes('shirt colors the shirt under the blazer', part(sc, 'top').includes('#fde68a'));
+yes('bottom colors the skirt', part(sc, 'legs').includes('#1f5f4a'));
+yes('shoes color the shoes', part(sc, 'legs').includes('fill="#e5484d"'));
+yes('glasses color the frames', part(sc, 'glasses').includes('#2f6fdf'));
+eq('Shirt only shows with a blazer, Glasses only with glasses',
+  [characterColorsFor(g, base).map((c) => c.id), characterColorsFor(g, colored).map((c) => c.id)],
+  [['skin', 'hair', 'top', 'bottom', 'shoes'], ['skin', 'hair', 'top', 'shirt', 'bottom', 'shoes', 'glasses']]);
+yes('light hair still gets a visible brow', /stroke="#([0-9a-f]{6})" stroke-width="6"/.test(sc) && !part(sc, 'face').includes('stroke="#e3c07a"'));
+yes('a color from a file that is not hex never reaches the markup', !g.render({ ...base, colors: { top: 'red"/><script>' } }).includes('script'));
+eq('an unknown pose draws the standing pose', g.render({ ...base, parts: { ...base.parts, pose: '__proto__' } }), g.render(base));
+
+// ---- one frame --------------------------------------------------------------------------
+eq('every picture uses one frame', characterPicture(g, { ...base, parts: { ...base.parts, pose: 'presenting' } }).view, MIDLINE_VIEW);
+
+// ---- states ----------------------------------------------------------------------------
+const states = characterStates(g, base);
+eq('every other pose and face is a state', Object.keys(states), ['Pointing', 'Waving', 'Thinking', 'Arms crossed', 'Presenting', 'Hands on hips', 'Neutral', 'Surprised', 'Concerned', 'Confused', 'Angry']);
+yes('a state shows only its part changed', (() => {
+  const w = svgOf(states.Waving);
+  return w.includes(`viewBox="${MIDLINE_VIEW}"`) && w === svgOf(characterPicture(g, { ...base, parts: { ...base.parts, pose: 'waving' } }).src);
+})());
+eq('turned off, there are none', characterStates(g, { ...base, states: false }), {});
+
+const block: { props: Record<string, unknown>; customStates?: Record<string, { src?: string; fill?: string }>; initialState?: string } = { props: { src: '' } };
+const pic = characterPicture(g, base);
+applyCharacter(block, g, base, pic.src, pic.view);
+eq('the block gets its states', Object.keys(block.customStates ?? {}).length, 11);
+eq('and remembers which it made', (block.props.character as { states: string[] }).states.length, 11);
+block.customStates!.Mine = { fill: '#ff0000' };
+block.customStates!.Waving.fill = '#00ff00';
+block.initialState = 'custom:Neutral';
+// Pick Neutral as the face: Neutral stops being a state and Happy becomes one.
+const next = { ...base, parts: { ...base.parts, expression: 'neutral' } };
+const pic2 = characterPicture(g, next);
+applyCharacter(block, g, next, pic2.src, pic2.view);
+yes('a new face swaps Neutral for Happy', Boolean(block.customStates!.Happy?.src) && !block.customStates!.Neutral);
+eq('the author\'s own state stays', block.customStates!.Mine, { fill: '#ff0000' });
+eq('a look added to a made state stays', block.customStates!.Waving.fill, '#00ff00');
+eq('a start state that is gone goes back to Normal', block.initialState, undefined);
+applyCharacter(block, g, { ...next, states: false }, pic2.src, pic2.view);
+eq('turning states off keeps only the author\'s own', Object.keys(block.customStates ?? {}).sort(), ['Mine', 'Waving'].filter((n) => n === 'Mine'));
+
+// ---- saved characters ------------------------------------------------------------------
+eq('a saved Midline character keeps its parts', cleanChoice(g, { parts: { pose: 'waving', hair: 'bun', top: 'nope' }, colors: { top: '#123456' } }).parts,
+  { ...base.parts, pose: 'waving', hair: 'bun' });
+
+console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
+process.exit(fails ? 1 : 0);

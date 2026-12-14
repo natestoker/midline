@@ -64,7 +64,9 @@ export interface ImageProps {
   // Set on a character made in Insert > Image > Character: the generator and
   // the parts picked, so the Character dialog can reopen it. The picture in
   // src is what plays; the player never reads this.
-  character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean };
+  // states lists the state names the builder made (poses and faces), so a
+  // later edit replaces those and keeps the author's own.
+  character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean; states?: string[] };
 }
 
 // One anchor of an editable vector path (0..100 space, stretched to the
@@ -986,6 +988,10 @@ export interface StateStyle {
   // decor (a hover bar that wipes across). Box in percent of the button;
   // wipeIn / wipeOut name the side a wipe starts from / travels to.
   decor?: StateDecor[];
+  // A picture's own picture for this state (a character's pose or face),
+  // shown in place of ImageProps.src. Storyline keeps a picture per state
+  // the same way.
+  src?: string;
 }
 
 export interface StateDecor {
