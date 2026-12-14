@@ -4872,3 +4872,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Hands in front of the face have an outline** in the skin's shadow tone, so a hand over the face still reads as a hand. Facepalm is redrawn as a hand spread over the eyes and forehead, with the elbow down in front of the chest.
 - **Nine more poses** (37 in all): Hands up, Arms open, Two thumbs up, Pointing right, Hand on hip and pointing, Listening, Scratching head, Salute and Holding a mug. Gestures on the far arm now face the right way.
 - Every pose and face is still added as a state, so a character now gets 46 states. The builder's checkbox turns them off to keep pictures small.
+
+# 0.2.198-alpha
+
+- **Midline people: Thinking redrawn.** The far arm folds across the chest, the near elbow rests on it, and the near forearm comes up at an angle so the fist sits under the chin. Both arms keep their lengths.
