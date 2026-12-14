@@ -176,7 +176,7 @@ function Inner({ editing }: { editing: boolean }) {
           <div className="char-preview" aria-label="Preview" role="img"
             dangerouslySetInnerHTML={{ __html: svgDocument(markup, view, choice.flip) }} />
           <div className="char-row">
-            <button type="button" className="btn" onClick={() => setChoice(gen.random())}>Random</button>
+            <button type="button" className="btn" onClick={() => setChoice({ ...gen.random(), states: choice.states })}>Random</button>
             <label className="char-check"><input type="checkbox" checked={!!choice.flip} onChange={(e) => set((c) => { c.flip = e.target.checked || undefined; })} /> Mirror</label>
           </div>
           {gen.stateSlots?.length ? (
@@ -224,7 +224,7 @@ function Inner({ editing }: { editing: boolean }) {
           {onSaved ? (
             <div id="char-panel" role="tabpanel" aria-labelledby="char-tab-saved" className="char-saved-panel">
               <SavedCharacters gen={gen} onUse={(c) => {
-                if (c.generator === gen.id) { setChoice(cleanChoice(gen, c)); return; }
+                if (c.generator === gen.id) { setChoice({ ...cleanChoice(gen, c), states: choice.states }); return; }
                 pending.current = c;
                 setGen(null); setChoice(null); setGenId(c.generator); rememberSet(c.generator);
               }} />

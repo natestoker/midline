@@ -34,8 +34,19 @@ eq('its parts', await dialog.getByRole('tab').allInnerTexts(), ['Pose', 'Face', 
 eq('seven poses', await dialog.locator('.char-opt').count(), 7);
 check('poses and faces become states unless turned off', await dialog.getByLabel('Add every pose and face as a state').isChecked());
 eq('the dialog passes axe', await axeViolations(ed, '[role="dialog"]'), []);
+// Turned off, the option stays off through Random.
+await dialog.getByLabel('Add every pose and face as a state').uncheck();
+await dialog.getByRole('button', { name: 'Random' }).click();
+check('Random keeps states turned off', !(await dialog.getByLabel('Add every pose and face as a state').isChecked()));
+await dialog.getByLabel('Add every pose and face as a state').check();
+await dialog.getByRole('button', { name: 'Random' }).click();
+check('and turned on', await dialog.getByLabel('Add every pose and face as a state').isChecked());
 await dialog.getByRole('tab', { name: 'Hair', exact: true }).click();
 await dialog.getByRole('button', { name: 'Bun', exact: true }).click();
+await dialog.getByRole('tab', { name: 'Pose', exact: true }).click();
+await dialog.getByRole('button', { name: 'Standing', exact: true }).click();
+await dialog.getByRole('tab', { name: 'Face', exact: true }).click();
+await dialog.getByRole('button', { name: 'Happy', exact: true }).click();
 await dialog.getByRole('button', { name: 'Top #e0673a' }).click();
 check('the preview uses the top color', (await dialog.locator('.char-preview').innerHTML()).includes('#e0673a'));
 if (process.env.CHAR_SHOT) await ed.screenshot({ path: process.env.CHAR_SHOT });
