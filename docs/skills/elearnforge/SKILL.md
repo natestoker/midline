@@ -103,6 +103,9 @@ the inspector section `CharacterSection.tsx`, the library `library.ts`.
   The far (darker) arm is drawn before the torso (`farArm` group) unless
   its wrist crosses the body or the pose marks it `front`. Necklines
   (`neckline` slot) apply to t-shirt and long sleeves only.
+  Brows, nose and mouth are their own slots (`FaceLook` passed to
+  `faceMarkup`), mixed with any expression; an expression sets eye, brow
+  and mouth positions, the look sets their shapes.
 - **Theme colors on characters**: a color other than skin may be a theme
   reference (`theme:accent2`). The choice keeps the reference;
   `resolveCharacterColors` turns it into hex just before `render`, so
