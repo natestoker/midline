@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './icons';
@@ -162,7 +163,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   return (
     <header className="toolbar">
       <div className="brand">
-        <span className="brand-mark" aria-hidden="true">M</span>
+        <BrandMark />
         <span className="brand-name">Midline</span>
         <span className="brand-stage" title="Alpha: an early release. Expect rough edges, and keep a copy of your project file.">Alpha</span>
         <input

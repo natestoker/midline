@@ -4851,3 +4851,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Five more hair styles:** Pixie, Bob, Ponytail, Locs (pulled back, with grooves from the crown running into the strands) and Receding (hair at the sides that follows the head's edge), for thirteen in all. Curly and Coily hair now carry most of their volume at the back of the head, the side turned away.
 - **Eleven more poses:** Thumbs up, Shrug, Raised hand, Hands clasped, Celebrating, Holding a clipboard, On the phone (with a phone held to the ear), and pointing in more directions: left, up left, up and down. Eighteen in all.
 - Every pose and face is still added as a state, so a character now gets 27 states (turn this off in the builder to keep pictures small).
+
+# 0.2.194-alpha
+
+- **A new Midline logo.** The green tile with an M in it is replaced by a line that rises into an M and flattens out again, a play on the name. In the editor it has no tile and draws in the theme's accent green (bright on dark, deep on light), in the top bar, the welcome screen and the small-screen notice. The browser tab icon, in the editor and in published courses, is the same line in white on a flat green tile. The Alpha badge stays.

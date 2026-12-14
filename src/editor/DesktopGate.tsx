@@ -1,3 +1,4 @@
+import { BrandMark } from './BrandMark';
 import { useEffect, useState } from 'react';
 
 // The authoring editor is a desktop/tablet tool (ribbon, canvas, panels,
@@ -32,7 +33,7 @@ export function DesktopGate() {
   return (
     <div className="desktop-gate" role="dialog" aria-label="Desktop recommended">
       <div className="desktop-gate-card">
-        <span className="brand-mark" aria-hidden="true">M</span>
+        <BrandMark />
         <h1>Best on a bigger screen</h1>
         <p>
           The Midline <b>editor</b> — canvas, timeline, and panels — needs a
