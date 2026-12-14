@@ -107,8 +107,8 @@ Reusable objects, like Flash movie clips. Code: `src/engine/symbols.ts`,
 - In the player, group children carry `data-child-id`, not `data-block-id`.
   A hidden state is opacity 0, which Playwright `isVisible` still counts as
   visible; compare computed opacity.
-- Storyline has no symbols: each copy is saved as its objects. Nathan's
-  open of "Symbols - two copies.story" is still the check for that.
+- Storyline has no symbols: each copy is saved as its objects. Confirmed
+  in Storyline on 13 December ("Symbols - two copies.story" opens and works).
 
 ## Trigger engine
 
