@@ -4741,3 +4741,11 @@ The three design follow-ups from the launch review, left until after the alpha m
 - Checked in Storyline's published player: a 0 to 100 dial over 270 degrees, starting at 20, read 50 at 12 o'clock and 85 at 3 o'clock; a 0 to 10 dial over 180 degrees read 10 at 3 o'clock, the same as Midline. Screen readers hear the dial's name and range (they heard "Dial 2, range from 0 to 12" in the first try).
 - Opening a Storyline file reads a dial's own settings, not the blank copy inside its states, and keeps the dial upright. Storyline's built-in dial no longer gets a "custom artwork was not kept" note. A picture or shape turned into a dial in Storyline still comes in as a still picture, and the report now says so.
 - Checked: a client course with a Storyline dial (Safe-Guard Dent and Ding) opened in Midline, saved again and opened in Storyline.
+
+# 0.2.179-alpha
+
+## Save as Storyline: slider pictures and hover colors
+
+- A picture on a slider's thumb or track now saves as Storyline's picture fill, pointing at the picture in the story's media, instead of being dropped with a note. Opening the file brings both pictures back.
+- A slider's hover colors (thumb, thumb outline, track, track outline) now save on the slider's Hover state, where Storyline keeps them and where opening a file already read them. Only disabled looks are still left out, since Storyline's slider here has no Disabled state; the report says so.
+- Checked in Storyline's published player: a slider with a checkered thumb picture and a striped track picture drew both and dragged from 2 to 6; its green hover outline is in the published drawing.
