@@ -120,7 +120,7 @@ export const openPeeps: CharacterGenerator = {
   colors: [
     { id: 'line', label: 'Lines', swatches: LINE_SWATCHES, fallback: '#1b1b1b' },
     { id: 'fill', label: 'Clothes', swatches: FILL_SWATCHES, fallback: '#ffffff' },
-    { id: 'skin', label: 'Skin', swatches: SKIN_SWATCHES, fallback: 'fill' },
+    { id: 'skin', label: 'Skin', swatches: SKIN_SWATCHES, fallback: 'fill', skin: true },
     { id: 'shoes', label: 'Shoes', swatches: SHOE_SWATCHES, fallback: '#ffffff', applies: (c) => Boolean(poseFill(c.parts.pose)?.shoes) },
     { id: 'hair', label: 'Hair', swatches: HAIR_SWATCHES, fallback: 'line' },
     { id: 'facialHair', label: 'Facial hair', swatches: HAIR_SWATCHES, fallback: 'hair', applies: (c) => Boolean(c.parts.facialHair) && c.parts.facialHair !== 'None' },

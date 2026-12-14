@@ -1,8 +1,7 @@
 // Midline people: Midline's own character set, drawn in code in Nathan's
 // persona style (see the nathan-art-style skill): flat color, no outlines,
 // a second darker tone for the side turned away, dot eyes, a nose drawn as
-// one line, a white rim line along the jaw and a loose tapered "echo" stroke
-// beside the hair and the far shoulder. Every part (skin, hair, top, bottom,
+// one line and a white rim line along the jaw. Every part (skin, hair, top, bottom,
 // shoes) takes its own color.
 //
 // One figure in several poses and expressions. Poses and expressions are
@@ -118,15 +117,6 @@ const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + 
 // A limb: a thick round-capped line through the points.
 const limb = (pts: Pt[], w: number, color: string) =>
   `<path d="M${pts.map(pt).join(' L')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-// A tapered pen stroke from a to b bowing toward c, about w/2 thick in the
-// middle and sharp at both ends: the "echo" line of the persona style.
-function taper(a: Pt, c: Pt, b: Pt, w: number, color: string): string {
-  const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const d = Math.hypot(m[0] - c[0], m[1] - c[1]) || 1;
-  const c2: Pt = [c[0] + ((m[0] - c[0]) / d) * w, c[1] + ((m[1] - c[1]) / d) * w];
-  return `<path d="M${pt(a)} Q${pt(c)} ${pt(b)} Q${pt(c2)} ${pt(a)} Z" fill="${color}"/>`;
-}
-
 function handMarkup(arm: Arm, skin: string): string {
   if (arm.hand === 'hidden') return '';
   const [ex, ey] = arm.elbow;
@@ -218,14 +208,6 @@ function hairFront(style: string, hair: string): string {
   }
 }
 
-// The loose second pen stroke outside the hair, on the near side only.
-function hairEcho(style: string, hair: string): string {
-  if (style === 'none' || style === 'buzz') return '';
-  if (style === 'long') return taper([124, 62], [100, 150], [114, 240], 13, hair);
-  if (style === 'coily' || style === 'curly') return taper([116, 56], [94, 108], [110, 160], 12, hair);
-  return taper([144, 52], [122, 100], [136, 150], 11, hair);
-}
-
 function faceMarkup(expr: string, brow: string, skin: string): string {
   const eye = (x: number, rx: number, ry = 7) => `<ellipse cx="${x}" cy="124" rx="${rx}" ry="${ry}" fill="${EYE}"/>`;
   const eyes = (ry = 7) => eye(184, 5, ry) + eye(228, 4.5, ry);
@@ -293,13 +275,6 @@ function torsoMarkup(top: string, c: { top: string; shirt: string; skin: string 
 function legsMarkup(bottom: string, legs: [Leg, Leg], c: { bottom: string; skin: string; shoes: string }): string {
   const hips: Pt[] = [HIP_L, HIP_R];
   let out = '';
-  // Shoes first, under the legs; the far shoe a tone darker.
-  legs.forEach((leg, i) => {
-    const [x, y] = leg.ankle;
-    const shoe = i ? shade(c.shoes, 0.18) : c.shoes;
-    out += `<path d="M${x - 32} ${y + 24} Q${x - 32} ${y - 4} ${x} ${y - 6} Q${x + 26} ${y - 4} ${x + 28} ${y + 24} Z" fill="${shoe}"/>` +
-      `<rect x="${x - 34}" y="${y + 20}" width="64" height="9" rx="4.5" fill="${shade(c.shoes, 0.35)}"/>`;
-  });
   legs.forEach((leg, i) => {
     const hip = hips[i];
     const ankle: Pt = [leg.ankle[0], leg.ankle[1] - 8];
@@ -320,6 +295,15 @@ function legsMarkup(bottom: string, legs: [Leg, Leg], c: { bottom: string; skin:
       `<path d="M228 462 L262 462 L264 530 L232 530 Z" fill="${shade(c.bottom, 0.16)}"/>`;
   }
   out += `<path d="M139 474 L261 474" stroke="${shade(c.bottom, 0.3)}" stroke-width="6"/>`;
+  // Shoes in three-quarter view, in front of the legs, toes pointing the
+  // way the body is turned (the viewer's right). The far shoe goes first so
+  // the near toe overlaps its heel, and is one tone darker.
+  for (const i of [1, 0]) {
+    const [x, y] = legs[i].ankle;
+    const shoe = i ? shade(c.shoes, 0.18) : c.shoes;
+    out += `<path d="M${x - 27} ${y - 16} Q${x - 29} ${y + 16} ${x - 24} ${y + 22} L${x + 40} ${y + 22} Q${x + 49} ${y + 20} ${x + 45} ${y + 8} Q${x + 37} ${y - 2} ${x + 21} ${y - 7} L${x + 22} ${y - 16} Z" fill="${shoe}"/>` +
+      `<rect x="${x - 30}" y="${y + 18}" width="79" height="9" rx="4.5" fill="${shade(c.shoes, 0.38)}"/>`;
+  }
   return out;
 }
 
@@ -347,7 +331,7 @@ export const midlinePeople: CharacterGenerator = {
     { id: 'glasses', label: 'Glasses', options: opts(GLASSES), thumbView: () => HEAD_VIEW }
   ],
   colors: [
-    { id: 'skin', label: 'Skin', swatches: SKIN, fallback: SKIN[1] },
+    { id: 'skin', label: 'Skin', swatches: SKIN, fallback: SKIN[1], skin: true },
     { id: 'hair', label: 'Hair', swatches: HAIR_COLORS, fallback: HAIR_COLORS[1], applies: (c) => c.parts.hair !== 'none' || (c.parts.facialHair ?? 'none') !== 'none' },
     { id: 'top', label: 'Top', swatches: TOP_COLORS, fallback: TOP_COLORS[0] },
     { id: 'shirt', label: 'Shirt', swatches: ['#e0ecf5', '#f3f1f0', '#e2ad52', '#353535'], fallback: '#e0ecf5', applies: (c) => c.parts.top === 'blazer' },
@@ -400,14 +384,15 @@ export const midlinePeople: CharacterGenerator = {
     const frontArms = (pose.left.front ? arm('left') : '') + (pose.right.front ? arm('right') : '');
     const neckline = top === 'blazer' ? '' : `<path d="M180 234 Q204 264 228 234 Z" fill="${skin}"/>`;
     return '<g>' +
-      `<g data-part="echo">${taper([284, 246], [318, 300], [298, 374], 12, c.top)}</g>` +
-      `<g data-part="hairBack" transform="${HEAD}">${hairEcho(hairStyle, hair)}${hairBack(hairStyle, hair)}</g>` +
+      `<g data-part="hairBack" transform="${HEAD}">${hairBack(hairStyle, hair)}</g>` +
       `<g data-part="legs">${legsMarkup(bottom, pose.legs ?? LEGS, c)}</g>` +
       `<g data-part="top">${torsoMarkup(top, c)}</g>` +
-      `<g data-part="neck"><path d="M184 168 L226 168 L228 242 L182 242 Z" fill="${skin}"/>${neckline}</g>` +
+      // The neck, with the jaw's shadow across its full width (drawn here on
+      // the neck, not on the larger head, so its edges match the neck's).
+      `<g data-part="neck"><path d="M184 168 L226 168 L228 242 L182 242 Z" fill="${skin}"/>` +
+      `<path d="M184 170 L226 170 L226.6 214 Q206 222 184.5 206 Z" fill="${shade(skin, 0.16)}"/>${neckline}</g>` +
       `<g data-part="arms">${backArms}</g>` +
       `<g transform="${HEAD}"><g data-part="head">` +
-      `<path d="M182 170 L228 170 L228 204 Q208 212 182 196 Z" fill="${shade(skin, 0.16)}"/>` +
       `<ellipse cx="149" cy="128" rx="13" ry="18" fill="${shade(skin, 0.05)}"/>` +
       `<path d="${FACE}" fill="${skin}"/>` +
       // The white rim line along the near jaw and inside the ear.

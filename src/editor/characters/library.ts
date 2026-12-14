@@ -8,6 +8,7 @@
 // builder shows a character's markup as HTML. Loading keeps plain strings
 // and #rrggbb colors only; cleanChoice() then keeps only part names and
 // color ids the generator really has, the same rule render follows.
+import { isThemeRef } from '../../shared/theme';
 import { create } from 'zustand';
 import { characterGenerators, type CharacterChoice, type CharacterGenerator } from './generators';
 
@@ -51,7 +52,7 @@ export function parseSaved(raw: unknown, known: string[] = characterGenerators()
   if (!Object.keys(parts).length) return null;
   const colors: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw.colors)) {
-    if (NAME_RE.test(k) && typeof v === 'string' && HEX.test(v)) colors[k] = v.toLowerCase();
+    if (NAME_RE.test(k) && typeof v === 'string' && (HEX.test(v) || isThemeRef(v))) colors[k] = HEX.test(v) ? v.toLowerCase() : v;
   }
   const id = typeof raw.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(raw.id) ? raw.id : newId();
   const savedAt = typeof raw.savedAt === 'number' && Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now();
@@ -89,6 +90,8 @@ export function cleanChoice(gen: Pick<CharacterGenerator, 'slots' | 'colors' | '
   for (const col of gen.colors) {
     const v = saved.colors?.[col.id];
     if (typeof v === 'string' && HEX.test(v)) colors[col.id] = v.toLowerCase();
+    // A theme color follows the theme of the course it is used in.
+    else if (typeof v === 'string' && !col.skin && isThemeRef(v)) colors[col.id] = v;
     else if (base.colors[col.id]) colors[col.id] = base.colors[col.id];
   }
   return { parts, colors, ...(saved.flip ? { flip: true } : {}) };
