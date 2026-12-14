@@ -30,7 +30,7 @@ await ed.getByRole('menuitem', { name: 'Character', exact: true }).click();
 const dialog = ed.getByRole('dialog', { name: 'Character' });
 await dialog.locator('.char-preview svg').waitFor({ timeout: 8000 });
 eq('the builder opens on Midline people', await dialog.getByLabel('Characters from').inputValue(), 'midline');
-eq('its parts', await dialog.getByRole('tab').allInnerTexts(), ['Pose', 'Face', 'Hair', 'Top', 'Bottom', 'Facial hair', 'Glasses', 'Saved']);
+eq('its parts', await dialog.getByRole('tab').allInnerTexts(), ['Pose', 'Face', 'Hair', 'Top', 'Neckline', 'Bottom', 'Facial hair', 'Glasses', 'Saved']);
 eq('seven poses', await dialog.locator('.char-opt').count(), 7);
 check('poses and faces become states unless turned off', await dialog.getByLabel('Add every pose and face as a state').isChecked());
 eq('the dialog passes axe', await axeViolations(ed, '[role="dialog"]'), []);

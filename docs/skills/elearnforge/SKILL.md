@@ -100,6 +100,9 @@ the inspector section `CharacterSection.tsx`, the library `library.ts`.
   Draw anything that must line up with the neck or body (the jaw shadow)
   outside the scaled head group, in body coordinates. Shoes are
   three-quarter view and drawn after the legs.
+  The far (darker) arm is drawn before the torso (`farArm` group) unless
+  its wrist crosses the body or the pose marks it `front`. Necklines
+  (`neckline` slot) apply to t-shirt and long sleeves only.
 - **Theme colors on characters**: a color other than skin may be a theme
   reference (`theme:accent2`). The choice keeps the reference;
   `resolveCharacterColors` turns it into hex just before `render`, so
