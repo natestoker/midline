@@ -18,6 +18,7 @@ import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, 
 import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
 import { SLIDER_TPL } from './storySliderTemplate';
+import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
@@ -2578,6 +2579,38 @@ function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string
     .replace('@@TRACK@@', track).replace('@@TRACKW@@', n(Math.max(0, Math.round(look.trackLineWidth ?? 1))));
 }
 
+// A check box or radio button (a Midline button drawn as one) as
+// Storyline's own control (CHECKBOX_TPL / RADIO_TPL): it toggles its
+// Selected state when clicked, and radios with the same button set take
+// turns. The label keeps Storyline's text formatting with the block's words,
+// font, size, weight and color.
+function controlXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): string {
+  const p = b.props as ButtonProps;
+  const radio = p.control === 'radio';
+  const label = String(p.label ?? '');
+  const font = p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT;
+  const bold = (Number(p.fontWeight) || 400) >= 600;
+  const color = `#${hex6(p.textColor as string, '1C211D')}`.replace(/^#MT~.*$/, '#1C211D');
+  const ids = new Map<string, string>();
+  const fresh = (old: string) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return old; if (!ids.has(old)) ids.set(old, guid()); return ids.get(old)!; };
+  const g = ctx.blockG.get(b.id)!;
+  const set = radio ? (b.buttonSet || 'Radio buttons') : undefined;
+  const headAttrs = head({ ...b, buttonSet: set }, g, z, '111367', radio ? 'Radio Button' : 'Check Box');
+  // Text placeholders sit inside escaped XML, so the values are escaped twice.
+  const xx = (t: string) => xa(xa(t));
+  return (radio ? RADIO_TPL : CHECKBOX_TPL)
+    .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => ` ${k}="${fresh(old)}"`)
+    .replace('@@HEAD@@', `${headAttrs} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" style="${radio ? 'style1' : 'style3'}"`)
+    .replace('@@TM@@', tmCtx('txtTmCtx', b, totalMs))
+    .replace('@@TRIGS@@', trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst/>')
+    .replace('@@LOC@@', locXml(ctx, b))
+    .replace('@@ANIM@@', animXml(splitAnimations(b.timing).native))
+    .replace(/@@SW@@/g, String(ctx.w)).replace(/@@SH@@/g, String(ctx.h)).replace(/@@W@@/g, n(b.w)).replace(/@@H@@/g, n(b.h))
+    .replace(/@@BR@@/g, n(Math.max(44, b.w - 6))).replace(/@@BB@@/g, n(Math.max(12, b.h - 9)))
+    .replace(/@@LABEL@@/g, xx(label)).replace(/@@PLAIN@@/g, xa(label))
+    .replace(/@@FONT@@/g, xx(font)).replace(/@@SIZE@@/g, n(Number(p.fontSize) || 16)).replace(/@@BOLD@@/g, bold ? 'True' : 'False').replace(/@@COLOR@@/g, color);
+}
+
 // ---------- groups ----------
 // A Midline group is written as Storyline's own group: a <group> element
 // naming its children's g in <childLst>, followed by the children, whose
@@ -2683,6 +2716,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); return; }
+    }
+    if (b.type === 'button' && (b.props as ButtonProps).control) {
+      out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
+      return;
     }
     if (b.type === 'slider' && (b.props as SliderProps).kind !== 'dial') {
       out += sliderXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
@@ -3000,11 +3037,12 @@ export function withButtonSets(project: Project): { project: Project; notes: str
     const q = slide.question;
     const pick = q && (q.kind === 'pickOne' || q.kind === 'pickMany') ? new Set(q.choices.map((c) => c.blockId)) : new Set<string>();
     const pickOne = q?.kind === 'pickOne' ? pick : new Set<string>();
-    const needsSelected = all.filter((b) => !b.stateStyles?.selected && (b.buttonSet || controls.includes(b) || (pick.has(b.id) && (b.type === 'shape' || b.type === 'button'))));
+    // Check boxes and radio buttons are Storyline's own controls, which have
+    // their own Selected state.
+    const needsSelected = all.filter((b) => !b.stateStyles?.selected && !controls.includes(b) && (b.buttonSet || (pick.has(b.id) && (b.type === 'shape' || b.type === 'button'))));
     const needsSet = all.filter((b) => pickOne.has(b.id) && !b.buttonSet);
     if (!needsSelected.length && !needsSet.length) return slide;
     touched = true;
-    if (controls.length) notes.push(`"${slide.name}": check boxes and radio buttons were saved as buttons with a Selected state`);
     const lit = new Set(needsSelected.map((b) => b.id));
     const join = new Set(needsSet.map((b) => b.id));
     const fix = (blocks: Block[]): Block[] => blocks.map((b) => {

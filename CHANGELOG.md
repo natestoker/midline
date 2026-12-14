@@ -4724,3 +4724,11 @@ The three design follow-ups from the launch review, left until after the alpha m
 
 - Save as Storyline writes a slider bar as Storyline's own slider instead of a web object, built from a slider Storyline made. It writes its number variable as the learner drags (the bound course variable, or its own), keeps its range and step, and keeps its thumb and track colors and line widths; a transparent track or thumb has no fill. Storyline sliders opened in Midline and saved again stay Storyline sliders: before, every one became a web object (171 in the Radar Control course). Dials are still saved as web objects. A slider's pictures and hover or disabled looks, and a Midline slider's label and value readout, are listed in the report as not saved.
 - Checked in real Storyline: a Midline slider on a Level variable (0 to 100, step 5, orange thumb, light blue track) opens and publishes; in the published course it started at 20 with "Level: 20" and dragging it showed "Level: 75". Radar Control (171 sliders), the Mission Patch simulator and the escape room course saved again open in Storyline with no web objects.
+
+# 0.2.177-alpha
+
+## Save as Storyline: check boxes and radio buttons are Storyline's own
+
+- A button drawn as a check box or radio button now saves as Storyline's own check box or radio button, copied from ones Storyline made, with its five states (Normal, Hover, Down, Disabled, Selected) and the label in the block's words, font, size, weight and color. Radio buttons with the same button set share Storyline's group, so picking one clears the others. Before, they saved as plain buttons with a Selected state added, and the report said so.
+- Checked in Storyline: a saved course opened and published; in the published player the check box ticked and cleared, its click trigger set a variable, and the Yes and No radio buttons took turns. A course with 113 Storyline check boxes and radio buttons (team-slides) opened in Midline, saved again and opened in Storyline with all of them as Storyline controls.
+- Opening a Storyline file reads check box and radio labels from their own state elements (checkShapeState and radioShapeState), which it missed before, so labels came in as the object's name.

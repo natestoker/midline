@@ -52,10 +52,12 @@ eq('a radio button with no set stays on when clicked again', st('lonely'), ['sel
 // Storyline export form.
 const { project: out, notes } = withButtonSets(project);
 const blocks = out.slides[0].layers.flatMap((l: any) => l.blocks);
-eq('every set member and control gets a Selected state', blocks.filter((b: any) => b.stateStyles?.selected).map((b: any) => b.id).sort(), ['a', 'b', 'c', 'cb', 'lonely', 'r1', 'r2']);
+// Check boxes and radio buttons are saved as Storyline's own controls, which
+// bring their own Selected state.
+eq('every set member gets a Selected state, controls keep their own', blocks.filter((b: any) => b.stateStyles?.selected).map((b: any) => b.id).sort(), ['a', 'b', 'c']);
 eq('sets are saved as Storyline button sets, with no extra triggers', out.slides[0].triggers.map((t: any) => t.id), project.slides[0].triggers.map((t: any) => t.id));
 eq('members keep their set names for grpId', blocks.filter((b: any) => b.buttonSet).map((b: any) => `${b.id}:${b.buttonSet}`).sort(), project.slides[0].layers.flatMap((l: any) => l.blocks).filter((b: any) => b.buttonSet).map((b: any) => `${b.id}:${b.buttonSet}`).sort());
-eq('the report only mentions the check boxes and radio buttons', notes.length, 1);
+eq('the report has nothing to say about sets or controls', notes.length, 0);
 
 // A freeform Pick one question's answers become Storyline's "Pick One" set.
 const shapeB = (id: string, extra: any = {}) => ({ id, type: 'shape', name: id, x: 0, y: 0, w: 100, h: 40, props: { kind: 'rectangle', fill: '#eeeeee', borderColor: '#333333', borderWidth: 2 }, ...extra });
