@@ -59,7 +59,11 @@ const numAttr = (xml: string, s: Span, name: string) => Number(attrOf(xml, s, na
 const moved = (xml: string, loc: Span, dx: number, dy: number, dw: number, dh: number) => ({
   l: f(numAttr(xml, loc, 'l') + dx), t: f(numAttr(xml, loc, 't') + dy), r: f(numAttr(xml, loc, 'r') + dx + dw), b: f(numAttr(xml, loc, 'b') + dy + dh)
 });
-const hasWords = (xml: string, t: Span | undefined) => !!t && /Text=/.test(innerOf(xml, t));
+// Text is held as an escaped document; the quotes in it may be escaped too.
+const quoted = (doc: string) => doc.replace(/&quot;/g, '"');
+const wordsOf = (doc: string) => [...quoted(doc).matchAll(/&lt;Span Text="([^"]*)"/g)].map((m) => m[1].replace(/&amp;#x?A;|&#x?A;|\s+$/gi, '')).join('\n');
+const hasWords = (xml: string, t: Span | undefined) => !!t && wordsOf(innerOf(xml, t)).trim() !== '';
+const inkOf = (doc: string) => /ForegroundColor="([^"]*)"/.exec(quoted(doc))?.[1];
 
 // One element of the file changed to match its blocks. `fresh` is the same
 // object as Midline writes it (null when it writes none or several).
@@ -153,18 +157,27 @@ function patchElement(xml: string, pairs: { from: Block; to: Block }[], fresh: s
     const old = hasWords(xml, mine) ? innerOf(xml, mine!) : inStates[0] ? innerOf(xml, inStates[0]) : no('its words were not found');
     const plain = (s: Span | undefined, src: string) => (s && kidOf(s, 'plain') ? innerOf(src, kidOf(s, 'plain')!) : '');
     const newText = innerOf(fresh!, theirs), newPlain = plain(fel, fresh!);
-    const swap = (owner: Span) => {
+    const swap = (owner: Span, ink?: string) => {
       const t = kidOf(owner, 'text'), p = kidOf(owner, 'plain'), links = kidOf(owner, 'hLinkLst');
-      if (t) e.inner(t, newText);
+      if (t) e.inner(t, ink ? newText.replace(/(ForegroundColor=(?:"|&quot;))[^"&]*/g, `$1${ink}`) : newText);
       if (p) e.replace(p, `<plain>${newPlain}</plain>`);
       if (links?.kids.length) e.replace(links, '<hLinkLst />');
     };
     if (hasWords(xml, mine)) swap(el);
-    // A state with the same words follows; one with words of its own keeps them.
-    if (states) walkSpans(states, (s) => {
-      const t = kidOf(s, 'text');
-      if (t && hasWords(xml, t) && innerOf(xml, t) === old) swap(s);
-    });
+    // A state with the same words follows, in its own color when it has one;
+    // a state with words of its own keeps them. Normal is what the canvas
+    // showed, so it always follows. Storyline may write the same text with
+    // other spacing in each state, so the words are compared, not the XML.
+    for (const st of states?.kids ?? []) {
+      const normal = attrOf(xml, st, 'name') === 'Normal';
+      walkSpans(st, (s) => {
+        const t = kidOf(s, 'text');
+        if (!t || !hasWords(xml, t)) return;
+        const mineNow = innerOf(xml, t);
+        if (wordsOf(mineNow) !== wordsOf(old)) return;
+        swap(s, !normal && inkOf(mineNow) !== inkOf(old) ? inkOf(mineNow) : undefined);
+      });
+    }
     const d = new Set(words.flatMap((p) => [...p.diff]));
     const attr = (name: string) => { const v = fel && attrOf(fresh!, fel, name); if (v !== undefined && attrOf(xml, el, name) !== undefined) root[name] = v; };
     if (d.has('props.align')) attr('horzAlign');
@@ -251,6 +264,10 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   // Pieces of the fresh slide by Midline id.
   const freshBlocks = new Map<string, string>();
   for (const m of fresh.matchAll(/<!--mt:([^>]+?)-->([\s\S]*?)<!--\/mt-->/g)) freshBlocks.set(m[1], m[2]);
+  // A shape and its words are written as one object, under the shape's id.
+  const firstOf = new Map<string, string>();
+  for (const [id, g] of maps.blocks) if (!firstOf.has(g)) firstOf.set(g, id);
+  for (const [id, g] of maps.blocks) { const one = freshBlocks.get(firstOf.get(g)!); if (one && !freshBlocks.has(id)) freshBlocks.set(id, one); }
   const freshDoc = readSpans(fresh);
   const freshTrigs = new Map<string, { owner: string; xml: string }[]>();
   walkSpans(freshDoc, (s) => {
@@ -313,7 +330,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
         if (!(err instanceof CannotPatch)) throw err;
         if (COMPOUND.has(own.to.type) || isGroup(own.to) || questionRefs.includes(g)) throw err;
         if (pairs.some((p) => !same(p.from.motion, p.to.motion) || !same(p.from.audio, p.to.audio) || !same(p.from.buttonSet, p.to.buttonSet))) throw err;
-        const pieces = pairs.map((p) => freshOf(p.to.id) ?? no(`"${p.to.name ?? p.to.type}" has no single Storyline object`));
+        const pieces = [...new Set(pairs.map((p) => freshOf(p.to.id) ?? no(`"${p.to.name ?? p.to.type}" has no single Storyline object`)))];
         // The object's own id goes on the first piece; a second one follows it.
         const parent = it.parent && !/ parentG="/.test(pieces[0]) ? it.parent : '';
         const put = (x: string) => { const el = readSpans(x).kids[0]; let tag = withAttr(x.slice(0, el.openEnd), 'zOrder', String(it.z)); if (parent) tag = withAttr(tag, 'parentG', parent); return tag + x.slice(el.openEnd); };
@@ -515,8 +532,19 @@ function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<stri
   // One Storyline trigger can be several here (a Submit with its right and
   // wrong sides); those, and ones Midline made up itself, are not edited alone.
   const uses = new Map<string, number>();
-  const ids = new Set([...was.keys()]);
-  for (const [id, g] of maps.triggers) if (ids.has(id)) uses.set(g, (uses.get(g) ?? 0) + 1);
+  // A trigger on a shape with words is one trigger here on each of the two:
+  // changed or deleted on both, it is still one change in the file.
+  const family = new Map<string, string[]>();
+  for (const [id, g] of maps.triggers) if (was.has(id)) family.set(g, [...(family.get(g) ?? []), id]);
+  const gonePair = new Set<string>();
+  for (const [g, ids] of family) {
+    const bare = (t: Trigger) => { const { id: _i, sourceBlockId: s, ...rest } = t; return fingerprint({ ...rest, on: s && maps.blocks.get(s) }); };
+    const twins = ids.length > 1 && ids.every((id) => bare(was.get(id)!) === bare(was.get(ids[0])!));
+    const after1 = ids.map((id) => now.get(id));
+    const together = twins && (after1.every((t) => !t) || (after1.every(Boolean) && after1.every((t) => bare(t!) === bare(after1[0]!))));
+    uses.set(g, together ? 1 : ids.length);
+    if (together) for (const id of ids.slice(1)) gonePair.add(id);
+  }
   const source = (id: string): Span | null => {
     const g = maps.triggers.get(id);
     if (!g || (uses.get(g) ?? 0) > 1) return no('a trigger that belongs to the slide\'s question or start state changed');
@@ -531,8 +559,9 @@ function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<stri
   };
   const e = new Edits(xml);
   const tail = new Map<string, string>();
-  for (const id of removed) { const s = source(id); if (s) e.replace(s, ''); }
+  for (const id of removed) { if (gonePair.has(id)) continue; const s = source(id); if (s) e.replace(s, ''); }
   for (const t of changed) {
+    if (gonePair.has(t.id)) continue;
     const s = source(t.id);
     const pieces = written(t);
     const home = s && [...lists].find(([, v]) => v.list?.kids.includes(s))?.[0];

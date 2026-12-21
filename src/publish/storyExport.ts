@@ -1,3 +1,4 @@
+import { joinWords, wordsIn } from './storyJoinWords';
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
@@ -827,13 +828,13 @@ async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Pro
   ctx.looseFiles.set(thumbFile, Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.8).split(',')[1]), (ch) => ch.charCodeAt(0)));
   ctx.slideMedia.add(thumbFile);
   ctx.slideRelIds.set(thumbFile, relId);
-  return WEB_OBJECT
+  return timed(WEB_OBJECT
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', ctx.blockG.get(b.id)!).replace(/@@NAME@@/g, xa(b.name || w.label)).replace('@@Z@@', String(z))
     .replace('@@ASSET@@', g).replace('@@DUR@@', String(totalMs))
     .replace('@@W@@', String(ctx.w)).replace('@@H@@', String(ctx.h))
     .replace('@@L@@', n(b.x)).replace('@@T@@', n(b.y)).replace('@@R@@', n(b.x + b.w)).replace('@@B@@', n(b.y + b.h))
-    .replace('@@MORPH@@', morph).replace('@@URL@@', `C:\\Midline\\${xa(asset.name.replace(/\.zip$/, ''))}\\index.html`).replace('@@THUMBREL@@', relId);
+    .replace('@@MORPH@@', morph).replace('@@URL@@', `C:\\Midline\\${xa(asset.name.replace(/\.zip$/, ''))}\\index.html`).replace('@@THUMBREL@@', relId), b, totalMs);
 }
 
 // ---------- video ----------
@@ -973,6 +974,12 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
   const dur = Math.max(250, end - start);
   return `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><${kind} ${gv()} start="${start}" dur="${dur}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst>`;
 }
+// The same start and end on an object written from a template.
+function timed(xml: string, b: Block, totalMs: number): string {
+  if (!b.timing?.start && b.timing?.end === undefined) return xml;
+  const want = /start="\d+" dur="\d+"/.exec(tmCtx('tmCtx', b, totalMs))![0];
+  return xml.replace(/<\w*[tT]mCtx [^>]*>/, (t) => t.replace(/start="[^"]*"/, want.split(' ')[0]).replace(/ dur="[^"]*"/, ` ${want.split(' ')[1]}`).replace(/untilEnd="[^"]*"/, `untilEnd="${b.timing?.end === undefined}"`));
+}
 // A button set is Storyline's grpId: objects with the same grpId take turns
 // being Selected (Storyline's own Pick One answers carry grpId="Pick One").
 const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
@@ -1075,6 +1082,19 @@ const fitsBox = (h: number, textH: number, t: number, b: number, size: number) =
 interface TextOpts { spacing?: number; lineHeight?: number; html: string; size: number; color: string; font: string; align: string; valign: string; bold: boolean; inset: { l: number; t: number; r: number; b: number } }
 // An empty text document, as Storyline writes one into a shape with no words.
 const EMPTY_TEXT = `<text>${xa('<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Content><Block><Style FlowDirection="LeftToRight" TrailingMargin="0" FirstLineMargin="0" Justification="Center" ListLevel="1" LineSpacingRule="Multiple" LineSpacing="20" SpacingBefore="0" SpacingAfter="0" /><Span Text=""><Style FontFamily="+major" FontSize="18" FontIsBold="False" FontIsItalic="False" FontIsUnderline="False" FontIsStrikeout="False" ForegroundColor="window" BackgroundColor="#000000,00" Elevation="Normal" Spacing="0" DisplayCase="AsIs" LinkColor="window" /></Span></Block></Content></Document>')}</text>`;
+// How a text block's settings are written, on its own or inside a shape.
+function textSpec(ctx: Ctx, p: Record<string, unknown>): TextOpts {
+  const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
+  return {
+    html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || (ctx.project.theme?.fonts?.body ? THEME_AUTO_FONT : DEFAULT_FONT)),
+    align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
+    lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
+    // Midline pads a text block by 8px unless it has margins of its own;
+    // Storyline's margin carries either.
+    inset: p.inset ? { l: inset.left ?? 0, t: inset.top ?? 0, r: inset.right ?? 0, b: inset.bottom ?? 0 }
+      : { l: 8, t: 8, r: 8, b: 8 }
+  };
+}
 function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; fits: boolean } {
   if (!t) {
     return { text: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
@@ -1128,16 +1148,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const p = b.props as unknown as Record<string, unknown>;
 
   if (b.type === 'text') {
-    const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
-    const spec = {
-      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || (ctx.project.theme?.fonts?.body ? THEME_AUTO_FONT : DEFAULT_FONT)),
-      align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
-      lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
-      // Midline pads a text block by 8px unless it has margins of its own;
-      // Storyline's margin carries either.
-      inset: p.inset ? { l: inset.left ?? 0, t: inset.top ?? 0, r: inset.right ?? 0, b: inset.bottom ?? 0 }
-        : { l: 8, t: 8, r: 8, b: 8 }
-    };
+    const spec = textSpec(ctx, p);
     // Text options: right-to-left and sideways text have known attributes.
     // Storyline's shrink-on-overflow, stacked text and columns are not
     // known in the file yet, so they are reported.
@@ -1202,11 +1213,12 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   let extra = ''; // attributes only some shapes carry
   let fillA = 1;
   let calloutAlign = false;
+  let wordsRtl = false, wordsGrow = false;
   if (b.type === 'shape') {
     const kind = String(p.kind);
     const nodes = p.nodes as PathNode[] | undefined;
     const tail = p.tail as { x: number; y: number } | undefined;
-    if (kind === 'roundedRectangle') { tag = 'roundRect'; geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (Number(p.cornerRadius) || 12) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`; }
+    if (kind === 'roundedRectangle') { tag = 'roundRect'; geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (p.cornerRadius === undefined ? 12 : Number(p.cornerRadius) || 0) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`; }
     else if (kind === 'ellipse') { tag = 'oval'; geom = '<prstGeom><oval vertexSet="false" /></prstGeom>'; }
     else if (kind === 'triangle') { tag = 'triangle'; geom = '<prstGeom><triangle vertexSet="false" v="0.5" /></prstGeom>'; }
     else if (kind === 'star' && nodes && nodes.length >= 6 && nodes.length % 2 === 0) {
@@ -1249,6 +1261,9 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     fillA = alphaOf(p.fill);
     lineW = Number(p.borderWidth) || 0;
     line = lineW > 0 && p.borderColor !== 'transparent' ? hex6(p.borderColor as string, '000000') : null;
+    // Words that were opened out of this shape go back into it.
+    const words = wordsIn(b);
+    if (words) { text = textSpec(ctx, words); wordsRtl = words.rtl === true; wordsGrow = words.autofit === 'grow'; }
   } else if (b.type === 'button') {
     tag = 'roundRect';
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
@@ -1308,7 +1323,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1323,7 +1338,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
   }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state
@@ -2965,14 +2980,14 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       const kk = scaleOf(ctx);
       // An imported field keeps its own colours, font and margins.
       const noLine = tp.borderColor === 'transparent';
-      out += entryFieldXml(ctx, {
+      out += timed(entryFieldXml(ctx, {
         trigs: blockTrigs.get(b.id) ?? '', g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
         padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, numeric: !!tp0.numeric, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
         ...(tp.fill ? { fill: tp.fill === 'transparent' ? null : hex6(tp.fill, 'FFFFFF') } : {}),
         ...(tp.borderColor ? { line: noLine ? null : hex6(tp.borderColor, 'A9B5AC') } : {}),
         ...(tp.textColor ? { color: hex6(tp.textColor, '5B6660') } : {}),
         ...(tp.fontFamily ? { font: tp.fontFamily.split(',')[0].replace(/["']/g, '').trim() } : {})
-      });
+      }), b, totalMs);
       return;
     }
     if (b.type === 'flashcards') {
@@ -3293,7 +3308,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // Storyline's own master XML is not written yet: every slide is saved with
   // its own copy of its master's objects.
   const input = resolveMasters(authored);
-  const sets = withButtonSets(withButtonStates(input));
+  const sets = withButtonSets(withButtonStates(joinWords(input, keep && ((id) => keep.blocks.has(id)))));
   // Saved over a Storyline file, the quizzes and result slides are that file's.
   const project = keep ? sets.project : withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
