@@ -1,3 +1,4 @@
+import { picksItself } from './storyPicks';
 import { joinWords, wordsIn } from './storyJoinWords';
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
@@ -1748,7 +1749,9 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const blockTrigs = new Map<string, string>();
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
+  const asked = savesAsQuestion(slide);
   for (const t of slide.triggers) {
+    if (asked && picksItself(slide, t)) continue; // the question object does it
     trigMark = ctx.keep ? ` mt="${xa(t.id)}"` : '';
     // A click on a 3D model's hotspot: the model is a web object, which
     // writes the hotspot's id to a text variable on each click (blank first,

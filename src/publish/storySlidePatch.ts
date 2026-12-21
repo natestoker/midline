@@ -12,6 +12,7 @@
 // storyMerge.ts then rebuilds the slide.
 import type { Block, Layer, Slide, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
+import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
 
@@ -559,7 +560,7 @@ function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<stri
   };
   const e = new Edits(xml);
   const tail = new Map<string, string>();
-  for (const id of removed) { if (gonePair.has(id)) continue; const s = source(id); if (s) e.replace(s, ''); }
+  for (const id of removed) { if (gonePair.has(id) || (!maps.triggers.get(id) && picksItself(before, was.get(id)!))) continue; const s = source(id); if (s) e.replace(s, ''); }
   for (const t of changed) {
     if (gonePair.has(t.id)) continue;
     const s = source(t.id);
