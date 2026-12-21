@@ -4876,3 +4876,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.198-alpha
 
 - **Midline people: the Thinking pose is removed.** It never looked right. A character saved in it now draws Standing, and the next time it is edited in the builder its Thinking state goes away. Thirty-six poses, 45 states per character.
+
+# 0.2.199-alpha
+
+- **Save as Storyline writes into the file you opened.** Until now a course opened from a `.story` file was saved by starting from a blank Storyline project, so anything Midline has no equivalent for (player settings, slide transitions, question banks, picture effects, menu titles, translations, publish settings) was gone after one round trip, even with no edits. Midline now keeps the original file and saves over it. A slide you didn't edit goes back exactly as Storyline wrote it. On a slide you did edit, only the objects, words, timings and triggers you changed are written.
+- **The save report says what happened to each slide**: how many went back untouched, how many were edited in place, and which had to be written new, with the reason.
+- The original is kept in this browser (the last four files). If it isn't there, for example when the project was opened on another computer, the report asks for the original and saves again with it.
+- **A shape with words goes back as one object.** It opens in Midline as a shape with a text block on top, and used to be saved as two objects that each carried the click.
+- A question's choices no longer gain extra click triggers each time a course goes to Storyline and back.
+- Text entry fields and web objects keep their start and end times when saved. A rounded rectangle with square corners keeps them.
+- Not checked yet: opening one of these saved files in Storyline itself.

@@ -102,13 +102,14 @@ Same approach as the PPTX importer, and it reuses JSZip, which we already ship.
 - An import report listing everything that wasn't carried over, so nobody is surprised.
 - Keep the original package bytes alongside the project, because Phase 2 needs them.
 
-### Phase 2: save back to `.story` (patch, don't regenerate)
-Start with the conservative version. Keep the original package untouched and write only edits we know are safe into the XML: slide titles, notes, text content, caption text. Everything we don't understand is carried through byte for byte. Use the File System Access API so Save writes to the same file, with an automatic backup copy.
-- Gate it: a banner on projects opened from `.story` says what will and won't be written back.
-- Every write-back gets opened in real Storyline before we call it supported.
+### Phase 2: save back to `.story` (built in 0.2.199)
+Save as Storyline writes into the file the course was opened from; see `docs/storyline-import.md`. Slides that weren't edited keep their bytes, edited ones are changed object by object, and a slide that can't be edited in place is written new inside the file's own slide. Still to do:
+- Open saved files in real Storyline (each kind of edit once).
+- Show and edit what is now only carried through: transitions, player settings, picture crop and effects, text hyperlinks, question banks, menu titles.
+- Save to the same file with the File System Access API, with a backup copy.
 
-### Phase 3: wider write-back (research)
-Writing new objects, triggers, animations or layers into Storyline XML. Only attempt it per object type, and only after Phase 2 is solid and we have clone-from-example recipes verified in Storyline. Audio stays out until we can clone from a file that already has narration. Full regeneration of a `.story` from an Midline project is the long shot and may never be worth it.
+### Phase 3: wider write-back
+New objects, triggers and layers are written by the exporter and placed into the file. Each new kind of object still needs one check in real Storyline.
 
 ### Needs from you
 1. A handful of `.story` files to build against, ideally with client content removed.

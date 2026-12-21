@@ -2625,7 +2625,9 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
 export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9)): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName));
-  result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...sourceOf };
+  // The browser's hashing is off on a page served without https; the course
+  // still opens, but Save as Storyline can't find its way back to the file.
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...sourceOf };
   return result;
 }
 

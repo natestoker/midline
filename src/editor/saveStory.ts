@@ -21,15 +21,19 @@ export async function saveAsStory(project: Project, picked?: File): Promise<void
     }
     ui.setToast({ message: 'Saving for Storyline\u2026' });
     const original = src ? picked ?? (await findOriginal(src.hash)) : null;
-    let result: StoryExportResult;
-    let needsOriginal = false;
+    let result: StoryExportResult | null = null;
+    let couldNot = '';
     if (src && original) {
       const { saveOverStory } = await import('../publish/storyMerge');
-      result = await saveOverStory(project, original);
-    } else {
+      // A file that can't be written into still gets saved, the older way,
+      // and the report says so.
+      try { result = await saveOverStory(project, original); } catch (err) { couldNot = err instanceof Error ? err.message : 'unknown reason'; }
+    }
+    const needsOriginal = !!src && !original;
+    if (!result) {
       const { exportStory } = await import('../publish/storyExport');
       result = await exportStory(project);
-      needsOriginal = !!src;
+      if (couldNot) result.warnings.unshift(`the original file could not be written into (${couldNot}), so this one starts from a blank Storyline project: player settings, masters and anything Midline has no equivalent for are missing`);
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(result.blob);
