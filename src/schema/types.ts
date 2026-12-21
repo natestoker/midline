@@ -1568,8 +1568,27 @@ export interface ReviewComment {
   replies?: ReviewReply[];
 }
 
+// Where an imported course came from. The .story file itself stays out of the
+// project (it can be hundreds of MB): it is kept in this browser under its
+// hash. What is here says which slide, variable and scene is which in that
+// file and what each looked like when it came in, so Save as Storyline can put
+// back everything that was not edited exactly as Storyline wrote it (see
+// publish/storyMerge.ts).
+export interface StorySource {
+  hash: string;     // SHA-256 of the file
+  fileName: string;
+  seed: string;     // the id seed of the import (schema/factory.ts withSeededIds)
+  slides: { id: string; g: string; print: string }[]; // in story order
+  variables: { id: string; g: string; print: string }[];
+  scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
+  theme: string;
+  resources: string;
+  passingScore?: number;
+}
+
 export interface Project {
   id: string;
+  storySource?: StorySource;
   title: string;
   slides: Slide[];
   scenes?: Scene[];

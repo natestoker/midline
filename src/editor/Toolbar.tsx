@@ -13,6 +13,8 @@ import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { PublishDialog } from './PublishDialog';
 import { importPptx } from '../publish/pptxImport';
 import { importStory } from '../publish/storyImport';
+import { rememberOriginal } from '../state/storyOriginals';
+import { saveAsStory } from './saveStory';
 
 import { Lucide } from './lucide';
 import { IssuesPill } from './IssuesPill';
@@ -111,6 +113,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       useUiStore.getState().setStoryImportReport(null);
       useUiStore.getState().setToast({ message: `Opening ${file.name}…` });
       const { project: imported, warnings } = await importStory(file, file.name);
+      if (imported.storySource) void rememberOriginal(imported.storySource.hash, file);
       setProject(imported);
       // Storyline slides often stack many layers. Start with only the base
       // layer showing on the canvas; the eye in the Layers panel brings one back.
@@ -131,20 +134,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
     }
   };
 
-  const saveStory = async () => {
-    try {
-      const { exportStory } = await import('../publish/storyExport');
-      const { blob, warnings, kept, slides } = await exportStory(project);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${(project.title || 'course').replace(/[\\/:*?"<>|]/g, '_')}.story`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      useUiStore.getState().setStoryImportReport({ fileName: a.download, slides, warnings, kept, saved: true });
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not save a Storyline file.');
-    }
-  };
+  const saveStory = () => saveAsStory(project);
 
   const loadFromPicker = async () => {
     try {

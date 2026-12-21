@@ -45,7 +45,27 @@ import { splitAnimations, animationScript, motionScript, storylineObjectId } fro
 // timing, common entrance animations, notes, variables, and the triggers that
 // have a confirmed Storyline form.
 
-export interface StoryExportResult { blob: Blob; warnings: string[]; kept: string[]; slides: number }
+export interface StoryExportResult { blob: Blob; warnings: string[]; kept: string[]; slides: number; original?: StoryOriginalReport }
+// What became of the slides of the .story file the course was opened from.
+export interface StoryOriginalReport { fileName: string; same: number; patched: number; rebuilt: { slide: string; why: string }[]; added: number; removed: number }
+
+export interface QuizIds { g: string; resultSlideG: string; score: string; scorePct: string; pass: string; passPct: string }
+// Saving over the file a course was opened from (storyMerge.ts): the
+// Storyline ids things already have there, and the slides that need writing.
+// With these set, each object and trigger is marked with the Midline id it
+// was written for, so the merge can take single pieces.
+export interface StoryKeep {
+  only: Set<string>;
+  slides: Map<string, string>;
+  layers: Map<string, string>;
+  blocks: Map<string, string>;
+  variables: Map<string, string>;
+  paths: Map<string, string>;     // block id -> its motion path's g
+  builtIns: Map<string, string>;  // name -> g
+  quizzes: Map<string, QuizIds>;  // result slide id -> its quiz
+  mainQuiz?: QuizIds;             // the quiz other slides' score conditions read
+}
+export interface BuiltStory { zip: JSZip; slideFiles: Map<string, string>; result: Omit<StoryExportResult, 'blob'> }
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const PX_TO_PT = 3 / 4;
@@ -486,6 +506,7 @@ interface Ctx {
   // names its score variables from the quiz id.
   quiz: { g: string; resultSlideG: string; score: string; scorePct: string; pass: string; passPct: string } | null;
   hasResults: boolean;          // the project has a results block somewhere
+  keep?: StoryKeep;
   questionSlides: string[];     // slide ids (ours) that hold a question, in order
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
@@ -1342,6 +1363,8 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 
 // ---------- triggers ----------
 interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+// The Midline trigger being written, when the pieces are marked (StoryKeep).
+let trigMark = '';
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
   // The watched all / any / none goes on the <shape> even when the action
@@ -1352,7 +1375,7 @@ function trigXml(owner: string, t: TrigParts): string {
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig${trigMark} g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1711,6 +1734,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
   for (const t of slide.triggers) {
+    trigMark = ctx.keep ? ` mt="${xa(t.id)}"` : '';
     // A click on a 3D model's hotspot: the model is a web object, which
     // writes the hotspot's id to a text variable on each click (blank first,
     // so a second click on the same one changes it again). The trigger runs
@@ -1905,6 +1929,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       }
     }
   }
+  trigMark = '';
   return { slideTrigs, layerTrigs, blockTrigs, customNext, customBack };
 }
 
@@ -2990,12 +3015,16 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
     };
+  const marked = (id: string, xml: string) => (ctx.keep && xml ? `<!--mt:${id}-->${xml}<!--/mt-->` : xml);
   for (const b of blocks) {
     for (const gi of plan.starts.get(b.id) ?? []) {
-      out += groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids);
+      out += marked(gi.block.id, groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids));
       stack.push({ z: z + 1, group: gi.block }); z = 0;
     }
+    const before = out;
+    out = '';
     await one(b);
+    out = before + marked(b.id, out);
     for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
       const top = stack.pop();
       if (!top) continue;
@@ -3019,7 +3048,9 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   // Sounds go last, each at its block's start time.
   for (const b of flatBlocks(layer.blocks)) {
     const a = ctx.blockAudio.get(b.id);
-    if (a) out += soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined, b.type === 'audio' ? blockTrigs.get(b.id) ?? '' : '');
+    if (!a) continue;
+    const sound = soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined, b.type === 'audio' ? blockTrigs.get(b.id) ?? '' : '');
+    out += b.type === 'audio' ? marked(b.id, sound) : sound;
   }
   return out ? `<shapeLst>${out}</shapeLst>` : '<shapeLst />';
 }
@@ -3090,7 +3121,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of movers(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      ctx.pathG.set(b.id, guid());
+      ctx.pathG.set(b.id, ctx.keep?.paths.get(b.id) ?? guid());
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
       // A looping path: Storyline plays it again each time it ends, by a Move
       // trigger on the object "when the animation completes" that names the
@@ -3253,11 +3284,18 @@ export function withButtonStates(project: Project): Project {
 }
 
 export async function exportStory(authored: Project): Promise<StoryExportResult> {
+  const { zip, result } = await buildStory(authored);
+  return { blob: await storyBlob(zip), ...result };
+}
+export const storyBlob = (zip: JSZip): Promise<Blob> => zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
+
+export async function buildStory(authored: Project, keep?: StoryKeep): Promise<BuiltStory> {
   // Storyline's own master XML is not written yet: every slide is saved with
   // its own copy of its master's objects.
   const input = resolveMasters(authored);
   const sets = withButtonSets(withButtonStates(input));
-  const project = withResultSlide(sets.project);
+  // Saved over a Storyline file, the quizzes and result slides are that file's.
+  const project = keep ? sets.project : withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
   exportTheme = authored.theme;
   // No folder entries: a .story is an OPC package, and Storyline's reader
@@ -3266,12 +3304,12 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const read = async (p: string) => (await zip.file(p)!.async('string')).replace(/^\uFEFF/, '');
   const first = project.slides[0];
   const ctx: Ctx = {
-    project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
+    keep, project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
-    ctx.slideG.set(s.id, guid());
+    ctx.slideG.set(s.id, keep?.slides.get(s.id) ?? guid());
     if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());
     // Scoring and feedback by choice have no known Storyline XML yet.
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
@@ -3280,24 +3318,25 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     if (s.question?.kind === 'dragDrop' && s.question.drag && Object.keys(s.question.drag).length) warn(ctx, 'drag and drop options (snapping, one item per target, one at a time, when the drop states show) were not saved; set them again in Storyline under Drag & Drop Options');
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
-      ctx.layerG.set(l.id, guid());
-      for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, guid());
+      ctx.layerG.set(l.id, keep?.layers.get(l.id) ?? guid());
+      for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, keep?.blocks.get(b.id) ?? guid());
       const groups = (bs: Block[]) => bs.forEach((b) => {
         if (b.type !== 'group') return;
         const kids = (b.props as { blocks?: Block[] }).blocks ?? [];
         // A group written as Storyline's own group has a g of its own.
-        if (groupOk(b)) ctx.blockG.set(b.id, guid());
+        if (groupOk(b)) ctx.blockG.set(b.id, keep?.blocks.get(b.id) ?? guid());
         ctx.groupKids.set(b.id, flatBlocks(kids).map((c) => c.id));
         groups(kids);
       });
       groups(l.blocks);
     }
   }
-  project.variables.forEach((v) => ctx.varG.set(v.id, guid()));
+  project.variables.forEach((v) => ctx.varG.set(v.id, keep?.variables.get(v.id) ?? guid()));
   sets.notes.forEach((m) => warn(ctx, m));
   // Storyline's Focus Order has no confirmed XML form yet.
   for (const s of project.slides) if (s.focusOrder?.length) warn(ctx, `"${s.name}": the custom focus order was not saved (set it again in Storyline with Focus Order)`);
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
+  keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
   fontScale = 960 / ctx.w;
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
@@ -3319,8 +3358,13 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const slideIds: string[] = [];
   let overrides = '';
   const slideXmls: [string, string][] = [];
+  const slideFiles = new Map<string, string>();
+  const ownQuiz = ctx.quiz;
   for (const [i, slide] of project.slides.entries()) {
     const name = `slide${i === 0 ? '' : (i + 1).toString(16)}.xml`;
+    if (keep && !keep.only.has(slide.id)) continue;
+    if (keep) ctx.quiz = keep.quizzes.get(slide.id) ?? (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.type === 'results') ? ownQuiz : keep.mainQuiz ?? ownQuiz);
+    slideFiles.set(slide.id, name);
     ctx.slideMedia = new Set();
     // Last line of defence: text margins must be whole numbers everywhere.
     const xml = (await slideXml(ctx, slide, layoutG)).replace(/<textMargin [^>]*\/>/g, (m) => m.replace(/"(-?\d+\.\d+)"/g, (_, v) => `"${Math.round(Number(v))}"`));
@@ -3333,6 +3377,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     slideRels.push({ type: 'slide', target: `/story/slides/${name}`, id });
     overrides += `<Override PartName="/story/slides/${name}" ContentType="application/slide+xml" />`;
   }
+  if (keep) ctx.quiz = ownQuiz;
   // The score step depends on how many questions the whole course has.
   if (usedStandInScore) ctx.needsScore = true;
   usedStandInScore = false; scoreRefs = {};
@@ -3539,8 +3584,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   void oldG;
   put('docProps/summary.xml', BOM + summary);
 
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
-  return { blob, slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)), kept: [...ctx.kept].map(([m, c]) => `${m} (${c} ${c === 1 ? 'object' : 'objects'})`) };
+  return { zip, slideFiles, result: { slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)), kept: [...ctx.kept].map(([m, c]) => `${m} (${c} ${c === 1 ? 'object' : 'objects'})`) } };
 }
 
 // Scenes for the export: one per Midline scene, or a single unnamed scene

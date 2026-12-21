@@ -1,5 +1,6 @@
 import type { StyleClip } from '../editor/formatPainter';
 import { create } from 'zustand';
+import type { StoryOriginalReport } from '../publish/storyExport';
 
 // Editor-only state. Deliberately separate from the project store: nothing in
 // here is part of the document, so it never touches undo history or saves.
@@ -74,8 +75,8 @@ interface UiStore {
   toggleShowGrid: () => void;
   // First-run welcome / quick tour; reopenable from the toolbar Help button.
   // What the last Storyline import could not convert, shown once after it opens.
-  storyImportReport: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null;
-  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean } | null) => void;
+  storyImportReport: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean; original?: StoryOriginalReport; needsOriginal?: string } | null;
+  setStoryImportReport: (r: { fileName: string; slides: number; warnings: string[]; kept?: string[]; saved?: boolean; original?: StoryOriginalReport; needsOriginal?: string } | null) => void;
   // A text box that was just added from Insert: its canvas opens it for typing.
   editNewTextId: string | null;
   setEditNewTextId: (id: string | null) => void;
