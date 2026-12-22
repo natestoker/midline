@@ -4885,4 +4885,4 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **A shape with words goes back as one object.** It opens in Midline as a shape with a text block on top, and used to be saved as two objects that each carried the click.
 - A question's choices no longer gain extra click triggers each time a course goes to Storyline and back.
 - Text entry fields and web objects keep their start and end times when saved. A rounded rectangle with square corners keeps them.
-- Not checked yet: opening one of these saved files in Storyline itself.
+- Checked in Storyline itself: seven files saved this way from a one-slide course (no edits, an object moved, added and deleted, a variable and trigger added, a slide added after and before) all opened. A large course has not been tried yet.
