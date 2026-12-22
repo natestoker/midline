@@ -1,4 +1,5 @@
 import type { Block } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 
 // Format painter: copy one object's look and paint it onto others. Only the
 // look travels (colors, borders, type, shadow, reflection, state looks),
@@ -13,8 +14,13 @@ const PROP_KEYS = [
 ] as const;
 const BLOCK_KEYS = ['shadow', 'reflection', 'stateStyles'] as const;
 
+// The look of words, which a text box keeps in its props and a shape in its
+// own `text`.
+const WORD_KEYS = ['color', 'fontSize', 'fontWeight', 'bold', 'fontFamily', 'align', 'valign', 'lineHeight', 'letterSpacing', 'inset'] as const;
+
 export interface StyleClip {
   type: Block['type'];
+  words?: Record<string, unknown>;
   props: Record<string, unknown>;
   block: Partial<Pick<Block, (typeof BLOCK_KEYS)[number]>>;
 }
@@ -25,7 +31,9 @@ export function copyStyle(b: Block): StyleClip {
   for (const k of PROP_KEYS) if (k in p) props[k] = structuredClone(p[k]);
   const block: StyleClip['block'] = {};
   for (const k of BLOCK_KEYS) if (b[k] !== undefined) (block as Record<string, unknown>)[k] = structuredClone(b[k]);
-  return { type: b.type, props, block };
+  const t = textPropsOf(b) as unknown as Record<string, unknown> | undefined;
+  const words = t && Object.fromEntries(WORD_KEYS.filter((k) => t[k] !== undefined).map((k) => [k, structuredClone(t[k])]));
+  return { type: b.type, props, block, ...(words ? { words } : {}) };
 }
 
 // Mutates `b`. Returns how many settings changed.
@@ -43,6 +51,16 @@ export function applyStyle(b: Block, clip: StyleClip): number {
     }
     if (!same && !(supports(b.type, k) ?? k in p)) continue;
     if (JSON.stringify(p[k]) !== JSON.stringify(clip.props[k])) { p[k] = structuredClone(clip.props[k]); n++; }
+  }
+  // Words to words, when a shape is on either side (text box to text box is
+  // the props above).
+  const t = textPropsOf(b) as unknown as Record<string, unknown> | undefined;
+  if (t && clip.words && (b.type === 'shape' || clip.type === 'shape')) {
+    for (const k of WORD_KEYS) {
+      if (JSON.stringify(t[k]) === JSON.stringify(clip.words[k])) continue;
+      if (clip.words[k] === undefined) delete t[k]; else t[k] = structuredClone(clip.words[k]);
+      n++;
+    }
   }
   for (const k of BLOCK_KEYS) {
     const v = clip.block[k];

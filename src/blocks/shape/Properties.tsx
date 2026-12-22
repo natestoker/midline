@@ -3,6 +3,8 @@ import type { LineEndSize, LineEndType, ShapeProps } from '../../schema/types';
 import { ButtonField, ColorInput, Field, NumberInput, Row, SelectInput } from '../../editor/fields';
 import { SHAPE_LABELS } from './geometry';
 import { ShapePicker } from './ShapePicker';
+import { asTextBlock, canHoldText, textPropsOf } from '../../shared/shapeText';
+import { TextProperties } from '../text/Properties';
 import { useUiStore } from '../../state/uiStore';
 
 const END_TYPES: { value: LineEndType; label: string }[] = [
@@ -110,6 +112,28 @@ export function ShapeProperties({ block, onUpdateProps }: PropertiesRendererProp
           <NumberInput value={props.cornerRadius} onChange={(v) => onUpdateProps((p: ShapeProps) => { p.cornerRadius = Math.max(0, v); })} />
         </Field>
       </Row>
+      {canHoldText(block) && <ShapeWords block={block} onUpdateProps={onUpdateProps} />}
+    </>
+  );
+}
+
+// The words in a shape: the same settings a text box has.
+function ShapeWords({ block, onUpdateProps }: PropertiesRendererProps) {
+  const text = textPropsOf(block);
+  if (!text) {
+    return (
+      <>
+        <button className="btn" onClick={() => useUiStore.getState().setEditNewTextId(block.id)} title="Type inside the shape">Add words</button>
+        <p className="hint">Or double-click the shape on the slide and type.</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="divider" />
+      <h3 className="panel-title">Words in the shape</h3>
+      <TextProperties block={asTextBlock(block, text)} onUpdateProps={(fn, history) => onUpdateProps((p: ShapeProps) => { if (p.text) fn(p.text); }, history)} />
+      <button className="btn btn-ghost" onClick={() => onUpdateProps((p: ShapeProps) => { delete p.text; })}>Remove the words</button>
     </>
   );
 }

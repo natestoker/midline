@@ -1,3 +1,4 @@
+import { textPropsOf } from '../shared/shapeText';
 import { useEffect, useState } from 'react';
 import { realSlides } from '../engine/masters';
 import type { ReactNode } from 'react';
@@ -56,8 +57,10 @@ function blockLabel(b: Block, max = 60): string {
       return `Statement: ${short((b.props as { heading: string }).heading)}`;
     case 'multipleChoice':
       return `Question: ${short((b.props as { question: string }).question)}`;
-    default:
-      return `${b.type.charAt(0).toUpperCase()}${b.type.slice(1)} block`;
+    default: {
+      const words = textPropsOf(b)?.html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+      return words ? `Shape: ${short(words)}` : `${b.type.charAt(0).toUpperCase()}${b.type.slice(1)} block`;
+    }
   }
 }
 

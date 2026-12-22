@@ -11,6 +11,7 @@ import type { Runtime } from '../engine/runtime';
 export type UpdateProps = (fn: (props: any) => void, history?: boolean) => void;
 
 export interface CanvasRendererProps {
+  preview?: boolean; // a slide thumbnail: never takes typing
   block: Block;
   selected: boolean;
   onUpdateProps: UpdateProps;

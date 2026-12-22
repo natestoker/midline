@@ -1,3 +1,4 @@
+import { asTextBlock, textPropsOf } from '../../shared/shapeText';
 import { isThemeFont, themeFontOptions } from '../../shared/theme';
 import { TEXT_DEFAULT_COLOR } from '../../schema/buttonLooks';
 import { useProjectStore, useSelectedBlock } from '../../state/projectStore';
@@ -18,6 +19,7 @@ export function RibbonObject() {
   const updateBlock = useProjectStore((s) => s.updateBlock);
   const mutate = useProjectStore((s) => s.mutate);
   if (!block) return null;
+  const words = textPropsOf(block);
   const kind = BLOCKS[block.type]?.label ?? block.type;
   const setProps = <T,>(fn: (p: T) => void) => updateBlock(block.id, (b) => { fn(b.props as unknown as T); });
   const set = (fn: (b: Block) => void) => updateBlock(block.id, fn);
@@ -26,6 +28,9 @@ export function RibbonObject() {
     <>
       {block.type === 'text' && <TextGroups block={block} setProps={setProps} mutate={mutate} kind={kind} />}
       {block.type === 'shape' && <ShapeGroup block={block} setProps={setProps} />}
+      {block.type === 'shape' && words && (
+        <TextGroups block={asTextBlock(block, words)} setProps={(fn) => updateBlock(block.id, (b) => { const t = textPropsOf(b); if (t) fn(t as never); })} mutate={mutate} kind="Words" brief />
+      )}
       {block.type === 'image' && <ImageGroup block={block} setProps={setProps} />}
       {block.type === 'button' && <ButtonGroup block={block} setProps={setProps} mutate={mutate} />}
       {!['text', 'shape', 'image', 'button'].includes(block.type) && (
@@ -52,7 +57,7 @@ function addFont(mutate: Mutate, family: string) {
   mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), family])]; });
 }
 
-function TextGroups({ block, setProps, mutate, kind }: { block: Block; setProps: SetProps; mutate: Mutate; kind: string }) {
+function TextGroups({ block, setProps, mutate, kind, brief }: { block: Block; setProps: SetProps; mutate: Mutate; kind: string; brief?: boolean }) {
   const p = block.props as TextProps;
   const weight = p.fontWeight ?? (p.bold ? 700 : 400);
   const align = p.align ?? 'left';
@@ -92,7 +97,8 @@ function TextGroups({ block, setProps, mutate, kind }: { block: Block; setProps:
         </div>
         <span className="ribbon-group-title">{kind}</span>
       </div>
-      <div className="ribbon-group">
+      {/* A shape shows its own settings beside these, so only the common ones fit. */}
+      {!brief && <div className="ribbon-group">
         <div className="ribbon-items" style={{ gap: 8 }}>
           <Field label="Line height">
             <NumberInput ariaLabel="Line height" value={p.lineHeight ?? 1.35} min={0.8} max={3} step={0.05} onChange={(v) => setProps<TextProps>((x) => { x.lineHeight = v; })} />
@@ -102,7 +108,7 @@ function TextGroups({ block, setProps, mutate, kind }: { block: Block; setProps:
           </Field>
         </div>
         <span className="ribbon-group-title">Paragraph</span>
-      </div>
+      </div>}
     </>
   );
 }

@@ -204,6 +204,9 @@ export interface ShapeProps {
   // lineStart draws at the line's first point, lineEnd at its second.
   lineStart?: LineEnd;
   lineEnd?: LineEnd;
+  // Words typed into the shape, with the settings a text box has. Absent =
+  // a plain shape. Lines and open paths never have any.
+  text?: TextProps;
 }
 
 export type LineEndType = 'none' | 'triangle' | 'stealth' | 'open' | 'oval' | 'diamond';
@@ -1578,6 +1581,9 @@ export interface StorySource {
   hash: string;     // SHA-256 of the file
   fileName: string;
   seed: string;     // the id seed of the import (schema/factory.ts withSeededIds)
+  // How a shape with words came in: 'inside' = one block. Absent = opened
+  // before 0.2.200, as a shape and a text block over it.
+  words?: 'inside';
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

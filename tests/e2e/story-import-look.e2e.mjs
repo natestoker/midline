@@ -124,12 +124,12 @@ eq('its look: square corners, heavy letter-spaced type, the accent bar', [start.
 const arch = by('Arch');
 check('a same-side rounded shape is drawn as a path, round on top', Array.isArray(arch.props.nodes) && arch.props.nodes.some((n) => n.h1 || n.h2), JSON.stringify(arch.props).slice(0, 200));
 eq('an offset shadow comes across', [arch.shadow?.color, arch.shadow?.distance, arch.shadow?.angle, arch.shadow?.blur, arch.shadow?.opacity], ['#AA5533', 9.9, 45, 0, 1]);
-check('the words over a shadowed shape carry no shadow of their own', !by('Arch text')?.shadow);
+check('the words of a shadowed shape are part of the shape', Boolean(arch.props.text) && !by('Arch text'));
 check('a text box with nothing to cast gets no shadow', !by('No shadow')?.shadow);
 
 const card = by('Card');
 eq('a resized shape is drawn at its Normal state\'s size', [card.w, card.h], [281, 270]);
-eq('and with that copy\'s text margins', by('Card text')?.props.inset, { top: 172, right: 11, bottom: 7, left: 11 });
+eq('and with that copy\'s text margins', card.props.text?.inset, { top: 172, right: 11, bottom: 7, left: 11 });
 
 const side = by('Sideways');
 eq('sideways text turns the box a quarter more, about the same centre', [side.x, side.y, side.w, side.h, side.rotation], [260, 200, 140, 60, 300]);

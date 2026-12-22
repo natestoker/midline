@@ -1,18 +1,20 @@
 import type { RuntimeRendererProps } from '../blockApi';
 import type { ShapeProps } from '../../schema/types';
-import { ShapeSvg } from './Canvas';
+import { asTextBlock, textPropsOf } from '../../shared/shapeText';
+import { TextRuntime } from '../text/Runtime';
+import { ShapeSvg, ShapeWithWords } from './Canvas';
 
-export function ShapeRuntime({ block, stateStyle }: RuntimeRendererProps) {
+export function ShapeRuntime(all: RuntimeRendererProps) {
+  const { block, stateStyle } = all;
   const base = block.props as ShapeProps;
   const props = stateStyle
     ? { ...base, fill: stateStyle.fill ?? base.fill, borderColor: stateStyle.borderColor ?? base.borderColor }
     : base;
+  const text = textPropsOf(block);
+  if (!text) return <ShapeSvg props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
   return (
-    <ShapeSvg
-      props={props}
-      w={block.w}
-      h={block.h}
-      innerShadow={block.shadow?.inner ? block.shadow : undefined}
-    />
+    <ShapeWithWords block={block} props={props}>
+      <TextRuntime {...all} block={asTextBlock(block, stateStyle?.textColor ? { ...text, color: stateStyle.textColor } : text)} />
+    </ShapeWithWords>
   );
 }

@@ -4,7 +4,8 @@
 // text's own colors, and a solid fill under it (a shape, a button, or the
 // slide's color or gradient). Text over a picture or video is skipped.
 import { resolveMasters } from '../engine/masters';
-import type { Block, Project, Slide } from '../schema/types';
+import type { Block, Project, ShapeProps, Slide } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 import { contrast, parseHex } from '../shared/accent';
 
 type RGB = [number, number, number];
@@ -95,13 +96,16 @@ export function lowContrastText(authored: Project): ContrastFinding[] {
         let size = 16;
         let weight = 400;
         let bgs: RGB[] | null = null;
-        if (b.type === 'text') {
-          const p = b.props as { html?: string; color?: string; fontSize?: number; fontWeight?: number; bold?: boolean };
+        const p = textPropsOf(b);
+        if (p) {
           if (!p.html || !hasWords(p.html)) return;
           fgs = textColors(p.html, p.color);
           size = p.fontSize ?? 16;
           weight = p.fontWeight ?? (p.bold ? 700 : 400);
-          bgs = backdrop(slide, li, bi, b);
+          // Words in a shape sit on its own fill, or on what shows through it.
+          const s = b.type === 'shape' ? (b.props as ShapeProps) : null;
+          const own = s && !s.noFill && s.fill && s.fill !== 'transparent' ? parseColor(s.fill) : undefined;
+          bgs = own ? [own] : own === null ? null : backdrop(slide, li, bi, b);
         } else if (b.type === 'button') {
           const p = b.props as { label?: string; fill?: string; textColor?: string; variant?: string; fontSize?: number; fontWeight?: number };
           // Midline picks a readable ink itself when the author set none.

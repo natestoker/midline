@@ -1,3 +1,4 @@
+import { textPropsOf } from '../shared/shapeText';
 import { isDarkHex, TEXT_ON_DARK } from '../schema/buttonLooks';
 import { resolveColor } from '../shared/theme';
 import { create } from 'zustand';
@@ -240,8 +241,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   saveTextStyle: (name, blockId) => {
     const all = get().project.slides.flatMap((s) => s.layers.flatMap((l) => walkBlocks(l.blocks)));
     const b = all.find((x) => x.id === blockId);
-    if (!b || b.type !== 'text') return;
-    const tp = b.props as TextProps;
+    const tp = b && textPropsOf(b);
+    if (!tp) return;
     const style: TextStyle = {
       id: uid('ts'), name,
       tag: outerTagOf(tp.html) || undefined,
@@ -265,8 +266,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       for (const s of p.slides) {
         for (const l of s.layers) {
           for (const b of walkBlocks(l.blocks)) {
-            if (!ids.has(b.id) || b.type !== 'text') continue;
-            const tp = b.props as TextProps;
+            const tp = ids.has(b.id) ? textPropsOf(b) : undefined;
+            if (!tp) continue;
             tp.fontFamily = style.fontFamily;
             tp.fontSize = style.fontSize;
             tp.color = style.color;

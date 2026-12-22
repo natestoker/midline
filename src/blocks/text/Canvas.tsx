@@ -92,15 +92,17 @@ function toSemanticHtml(html: string): string {
   return tmp.innerHTML;
 }
 
-export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
+// onHeight: what "Resize box to fit text" changes; a shape with words passes its
+// own, since its words may fill only part of it.
+export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRendererProps & { onHeight?: (h: number) => void }) {
   const props = block.props as TextProps;
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   // A box that was just added from Insert opens ready to type in.
   const newId = useUiStore((s) => s.editNewTextId);
   useEffect(() => {
-    if (newId === block.id) { useUiStore.getState().setEditNewTextId(null); setEditing(true); }
-  }, [newId, block.id]);
+    if (newId === block.id && !preview) { useUiStore.getState().setEditNewTextId(null); setEditing(true); }
+  }, [newId, block.id, preview]);
   // The selection inside the editable, saved on every keyboard/mouse move.
   // The format <select> steals focus when opened, collapsing the live
   // selection, so we restore this range before applying formatBlock.
@@ -117,7 +119,9 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
     const run = () => {
       const pad = parseFloat(getComputedStyle(o).paddingTop) + parseFloat(getComputedStyle(o).paddingBottom);
       const need = Math.ceil(i.getBoundingClientRect().height / (o.getBoundingClientRect().height / o.offsetHeight || 1) + pad);
-      if (need > 0 && Math.abs(need - block.h) > 1) useProjectStore.getState().updateBlock(block.id, (b) => { b.h = need; }, false);
+      if (!(need > 0 && Math.abs(need - block.h) > 1)) return;
+      if (onHeight) onHeight(need);
+      else useProjectStore.getState().updateBlock(block.id, (b) => { b.h = need; }, false);
     };
     run();
     document.fonts?.ready.then(run).catch(() => {});
@@ -264,9 +268,9 @@ export function TextCanvas({ block, onUpdateProps }: CanvasRendererProps) {
           ref={ref}
           className="text-block editing"
           data-theme-font={props.fontFamily ? undefined : ''}
-          // Editing is a single element: merge outer + content styling, and
-          // override justify to top so the caret starts sensibly.
-          style={{ ...textStyle(props), ...textContentStyle(props), justifyContent: 'flex-start' }}
+          // Editing is a single element: merge outer + content styling. It is a
+          // plain block, so the words keep their place from top to bottom.
+          style={{ ...textStyle(props), ...textContentStyle(props), display: 'block', alignContent: props.valign === 'bottom' ? 'safe end' : props.valign === 'center' ? 'safe center' : 'start' }}
           contentEditable
           suppressContentEditableWarning
           onPointerDown={(e) => e.stopPropagation()}

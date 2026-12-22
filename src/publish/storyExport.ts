@@ -1,5 +1,6 @@
 import { picksItself } from './storyPicks';
 import { joinWords, wordsIn } from './storyJoinWords';
+import { wordsShare } from '../shared/shapeText';
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
@@ -8,7 +9,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
+import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -1111,6 +1112,15 @@ function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; f
     tail: `${DIAL}<textMargin l="${n(i.l)}" t="${n(i.t)}" r="${n(i.r)}" b="${n(i.b)}" /><bounds l="${n(i.l)}" t="${n(i.t)}" r="${n(Math.max(i.l + 1, b.w - i.r))}" b="${n(Math.max(i.t + 1, b.h - i.b))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain><hLinkLst />`
   };
 }
+// Text options, in a text box or a shape: right-to-left and sideways text
+// have known attributes. Storyline's shrink-on-overflow, stacked text and
+// columns are not known in the file yet, so they are reported.
+function textDirection(ctx: Ctx, p: Record<string, unknown>): 'rot90' | 'rot270' | 'not' {
+  if (p.direction === 'stacked') warn(ctx, 'stacked text was saved as horizontal text; set Text Direction > Stacked again in Storyline');
+  if (p.autofit === 'shrink') warn(ctx, 'text set to shrink on overflow was saved as a fixed-size box; set Autofit > Shrink text on overflow again in Storyline');
+  if (Number(p.columns) > 1) warn(ctx, 'text in columns was saved as one column; set Columns again in Storyline');
+  return p.direction === 'rot90' || p.direction === 'rot270' ? p.direction : 'not';
+}
 const valignAttr = (v: string | undefined) => (v === 'center' ? 'm' : v === 'bottom' ? 'b' : 't');
 const halignAttr = (a: string | undefined) => (a === 'center' ? 'c' : a === 'right' ? 'r' : 'l');
 
@@ -1150,13 +1160,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
 
   if (b.type === 'text') {
     const spec = textSpec(ctx, p);
-    // Text options: right-to-left and sideways text have known attributes.
-    // Storyline's shrink-on-overflow, stacked text and columns are not
-    // known in the file yet, so they are reported.
-    const dir = p.direction === 'rot90' ? 'rot90' : p.direction === 'rot270' ? 'rot270' : 'not';
-    if (p.direction === 'stacked') warn(ctx, 'stacked text was saved as horizontal text; set Text Direction > Stacked again in Storyline');
-    if (p.autofit === 'shrink') warn(ctx, 'text set to shrink on overflow was saved as a fixed-size box; set Autofit > Shrink text on overflow again in Storyline');
-    if (Number(p.columns) > 1) warn(ctx, 'text in columns was saved as one column; set Columns again in Storyline');
+    const dir = textDirection(ctx, p);
     return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
       const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec);
       const fit = p.autofit === 'grow' ? 'resize' : p.autofit === 'shrink' || dir !== 'not' ? 'none' : t.fits ? 'none' : 'resize';
@@ -1214,7 +1218,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   let extra = ''; // attributes only some shapes carry
   let fillA = 1;
   let calloutAlign = false;
-  let wordsRtl = false, wordsGrow = false;
+  let wordsRtl = false, wordsGrow = false, wordsFixed = false, wordsDir = 'not';
   if (b.type === 'shape') {
     const kind = String(p.kind);
     const nodes = p.nodes as PathNode[] | undefined;
@@ -1262,9 +1266,15 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     fillA = alphaOf(p.fill);
     lineW = Number(p.borderWidth) || 0;
     line = lineW > 0 && p.borderColor !== 'transparent' ? hex6(p.borderColor as string, '000000') : null;
-    // Words that were opened out of this shape go back into it.
     const words = wordsIn(b);
-    if (words) { text = textSpec(ctx, words); wordsRtl = words.rtl === true; wordsGrow = words.autofit === 'grow'; }
+    if (words) {
+      text = textSpec(ctx, words); wordsRtl = words.rtl === true; wordsGrow = words.autofit === 'grow'; wordsDir = textDirection(ctx, words);
+      // Sideways words can't be measured against the box; shrunk ones fit it.
+      wordsFixed = words.autofit === 'shrink' || wordsDir !== 'not';
+      // A callout written as one outline, tail and all: its words stay in the
+      // body, clear of the tail.
+      if (!calloutAlign && wordsShare(p as unknown as ShapeProps) < 1) text.inset = { ...text.inset, b: text.inset.b + b.h * (1 - wordsShare(p as unknown as ShapeProps)) };
+    }
   } else if (b.type === 'button') {
     tag = 'roundRect';
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
@@ -1324,7 +1334,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1339,7 +1349,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
   }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !wordsFixed && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state

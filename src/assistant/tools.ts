@@ -1,3 +1,5 @@
+import { canHoldText, htmlHasContent, newShapeText } from '../shared/shapeText';
+import type { ShapeProps } from '../schema/types';
 import type {
   Action, ActionType, Block, BlockType, Layer, Model3dHotspot, Model3dNamedView, Model3dProps, Model3dView, Project, Slide, Trigger, TriggerEvent, Variable, VariableValue
 } from '../schema/types';
@@ -475,12 +477,26 @@ function applyProps(block: Block, props: unknown): void {
   const before = block.type === 'model3d' ? new Map(((target.hotspots as Model3dHotspot[] | undefined) ?? []).map((h) => [h.id, JSON.stringify(h.position)])) : null;
   const placedBefore = new Map(block.type === 'model3d' ? ((target.hotspots as Model3dHotspot[] | undefined) ?? []).filter((h) => isObject(h) && asVec3(h.position)).map((h) => [h.id, asVec3(h.position)!]) : []);
   const viewsBefore = new Set(block.type === 'model3d' ? ((target.views as Model3dNamedView[] | undefined) ?? []).map((v) => JSON.stringify(v)) : []);
+  let words: Record<string, unknown> | null = null;
   for (const [key, value] of Object.entries(props)) {
     if (block.type === 'group' && key === 'blocks') fail('Change the blocks inside a group one at a time, by their own ids.');
     if (typeof value === 'string' && value.startsWith(EMBEDDED)) continue; // the stub get_slide showed; the file stays
     if (typeof value === 'string' && /^\s*javascript:/i.test(value)) fail(`${key} cannot be a javascript: link.`);
     if (value === null) delete target[key];
-    else target[key] = value;
+    // Words in a shape: plain words or only some of the settings will do; the
+    // rest stays as it was, or starts as when an author types in the shape.
+    else if (block.type === 'shape' && key === 'text') {
+      if (!canHoldText(block)) fail('A line cannot hold words. Add a text block next to it.');
+      if (typeof value !== 'string' && !isObject(value)) fail('text must be an object like {html: "<p>Words</p>", fontSize: 24, align: "center"}.');
+      const patch = typeof value === 'string' ? { html: /<[a-z]/i.test(value) ? value : `<p>${value.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` } : (value as Record<string, unknown>);
+      words = { ...(words ?? {}), ...patch };
+    } else target[key] = value;
+  }
+  if (words) {
+    // After the other props, so new words start readable on the new fill.
+    const p = block.props as ShapeProps;
+    p.text = { ...(typeof p.text?.html === 'string' ? p.text : newShapeText(p)), ...words };
+    if (!htmlHasContent(String(p.text.html ?? ''))) delete p.text;
   }
   fillIds(target);
   // A hotspot can name a part of the model instead of (or as well as) giving

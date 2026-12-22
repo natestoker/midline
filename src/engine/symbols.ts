@@ -1,3 +1,4 @@
+import { textPropsOf } from '../shared/shapeText';
 import type { Action, Block, GroupProps, Project, Slide, SymbolOverride, SymbolProps, Trigger } from '../schema/types';
 
 // Symbols (Flash's symbols, Figma's components).
@@ -62,6 +63,7 @@ export function overridableObjects(symbol: Slide): { block: Block; key: typeof O
     const props = b.props as unknown as Record<string, unknown>;
     const key = OVERRIDE_KEYS.find((k) => typeof props[k] === 'string');
     if (key) out.push({ block: b, key, value: props[key] as string });
+    else if (textPropsOf(b)) out.push({ block: b, key: 'html', value: textPropsOf(b)!.html });
   }
   return out;
 }
@@ -98,6 +100,7 @@ function applyOverride(b: Block, o: SymbolOverride | undefined): Block {
   if (!o) return b;
   const props = { ...(b.props as unknown as Record<string, unknown>) };
   for (const k of OVERRIDE_KEYS) if (typeof o[k] === 'string' && typeof props[k] === 'string') props[k] = o[k];
+  if (typeof o.html === 'string' && b.type === 'shape' && textPropsOf(b)) props.text = { ...textPropsOf(b), html: o.html };
   return { ...b, props: props as unknown as Block['props'] };
 }
 

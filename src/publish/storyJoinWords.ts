@@ -1,20 +1,21 @@
-// A Storyline shape holds its own words; Midline opens it as a shape with a
-// text block over it, named "<shape> text". Saving puts the two back into one
-// object, so a styled button comes back as the one button it was and not as a
+// A Storyline shape holds its own words, and so does a Midline one. Before
+// 0.2.200 such a shape opened as a shape with a text block over it, named
+// "<shape> text". Saving puts such a pair back into one object, so a styled button comes back as the one button it was and not as a
 // shape and a text box that each carry the click.
 import type { Block, Project, Slide, Trigger } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 import { fingerprint } from './storyPrint';
 
 type Words = Record<string, unknown>;
-// The text block's settings, on the shape they are written into.
-export const wordsIn = (b: Block): Words | undefined => (b.props as unknown as { storyWords?: Words }).storyWords;
+// The words a shape is written with.
+export const wordsIn = (b: Block): Words | undefined => textPropsOf(b) as unknown as Words | undefined;
 
 const CALLOUTS = new Set(['calloutRectangle', 'calloutRoundRect']);
 
 function belongs(shape: Block, text: Block): boolean {
   if (shape.type !== 'shape' || text.type !== 'text' || !shape.name || text.name !== `${shape.name} text`) return false;
   const p = shape.props as unknown as Words, t = text.props as unknown as Words;
-  if (p.isLine || p.openPath || t.autofit === 'shrink' || t.direction || Number(t.columns) > 1) return false;
+  if (typeof (p.text as { html?: unknown } | undefined)?.html === 'string' || p.isLine || p.openPath || t.autofit === 'shrink' || t.direction || Number(t.columns) > 1) return false;
   const h = CALLOUTS.has(String(p.kind)) && p.tail ? shape.h * 0.7 : shape.h;
   const near = (a: number, b: number) => Math.abs(a - b) <= 1;
   if (!near(shape.x, text.x) || !near(shape.y, text.y) || !near(Math.max(20, shape.w), text.w) || !near(Math.max(16, h), text.h)) return false;
@@ -34,7 +35,7 @@ export function joinWords(project: Project, apart?: (textId: string) => boolean)
         const b = blocks[i], next = blocks[i + 1];
         if (next && belongs(b, next) && !apart?.(next.id)) {
           into.set(next.id, b.id);
-          out.push({ ...b, props: { ...b.props, storyWords: next.props } as unknown as Block['props'] });
+          out.push({ ...b, props: { ...b.props, text: next.props } as unknown as Block['props'] });
           i++;
         } else if (b.type === 'group') out.push({ ...b, props: { ...b.props, blocks: walk((b.props as { blocks?: Block[] }).blocks ?? []) } as unknown as Block['props'] });
         else out.push(b);
