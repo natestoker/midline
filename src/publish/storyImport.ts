@@ -2,7 +2,7 @@ import { fromStoryKey } from './storyKeys';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { SliderProps, SliderLook, CodeProps,
+import type { ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -11,6 +11,7 @@ import type { SliderProps, SliderLook, CodeProps,
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
+import { textPropsOf } from '../shared/shapeText';
 import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
 import { PRSTGEOM_TO_KIND, SHAPE_PATHS, SHAPE_POINTS, pathFromRings } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
@@ -507,6 +508,7 @@ function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number
 }
 
 interface Ctx {
+  splitWords: boolean; // see readStory
   picks: Map<string, PickQuestion>;    // interaction g -> question
   pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
@@ -1550,11 +1552,8 @@ async function importShapes(
         const margin = kid(host, 'textMargin');
         const va = host.getAttribute('vertAlign') ?? shape.getAttribute('vertAlign');
         const ha = host.getAttribute('horzAlign') ?? shape.getAttribute('horzAlign');
-        made.push({
-          // The shape block under the words carries the shadow.
-          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined,
-          ...(name ? { name: visible ? `${name} text` : name } : {}),
-          props: {
+        const dir = isBox ? null : shape.getAttribute('textDir');
+        const words: TextProps = {
             html: text.html, fontSize: text.fontSize,
             align: ha === 'c' ? 'center' : ha === 'r' ? 'right' : text.align,
             valign: va === 'm' ? 'center' : va === 'b' ? 'bottom' : va === 't' ? 'top' : isBox ? 'top' : 'center',
@@ -1564,7 +1563,19 @@ async function importShapes(
             ...(text.letterSpacing ? { letterSpacing: text.letterSpacing } : {}),
             ...(shape.getAttribute('rtl') === 'true' ? { rtl: true } : {}),
             inset: insetOf(margin)
-          }
+        };
+        // A shape holds its own words. They are a block of their own when
+        // there is no shape to hold them (a plain text box, a picture fill),
+        // when the shape becomes a dial (its words stay still), and for a
+        // course that was opened before shapes could hold words.
+        const holder = made[made.length - 1];
+        if (!ctx.splitWords && !(isDial && asDial) && holder?.type === 'shape' && !open) {
+          (holder.props as ShapeProps).text = { ...words, ...(dir === 'rot90' || dir === 'vert' ? { direction: 'rot90' as const } : dir === 'rot270' || dir === 'vert270' ? { direction: 'rot270' as const } : {}) };
+        } else made.push({
+          // The shape block under the words carries the shadow.
+          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined,
+          ...(name ? { name: visible ? `${name} text` : name } : {}),
+          props: words
         } as Block);
       }
     } else if (tag.startsWith('clkArea')) {
@@ -1774,8 +1785,11 @@ async function importShapes(
     }
 
     const styles = stateStylesOf(shape, theme, ctx.fonts);
-    if (styles) made.forEach((b) => { b.stateStyles = styles; });
     const custom = customStatesOf(shape, theme, ctx.fonts);
+    // A state whose words are the shape's own color follows that color.
+    const ink = !ctx.splitWords && made.length === 1 && made[0].type === 'shape' ? textPropsOf(made[0])?.color : undefined;
+    if (ink) for (const st of [...Object.values(styles ?? {}), ...Object.values(custom ?? {})]) if (st?.textColor === ink) delete st.textColor;
+    if (styles) made.forEach((b) => { b.stateStyles = styles; });
     // A picture's state with a different picture of its own (a character's
     // pose or face) keeps that picture.
     if (custom && shape.tagName === 'pic' && made.length === 1 && made[0].type === 'image') {
@@ -2622,17 +2636,19 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9)): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName));
+  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...sourceOf };
   return result;
 }
 
 type SourceParts = Omit<StorySource, 'hash' | 'fileName' | 'seed'>;
-async function readStory(file: Uint8Array, fileName: string): Promise<StoryImportResult & { sourceOf: SourceParts }> {
+// splitWords: read a shape with words as a shape and a text block over it, as
+// Midline did before 0.2.200, to compare with a course opened back then.
+async function readStory(file: Uint8Array, fileName: string, splitWords: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
@@ -2640,7 +2656,7 @@ async function readStory(file: Uint8Array, fileName: string): Promise<StoryImpor
   const warnings: string[] = [];
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
+    splitWords, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
     picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();

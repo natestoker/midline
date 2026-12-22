@@ -153,8 +153,7 @@ if (project) {
   const go = by('Go');
   eq('a filled shape keeps fill, outline and corner shape', [go.type, go.props.kind, go.props.fill, go.props.borderColor, go.props.borderWidth], ['shape', 'roundedRectangle', 'theme:accent1', '#000000', 2]);
   eq('states become state styles', [go.stateStyles.hover.fill, go.stateStyles.visited.fill], ['#00AA00', 'theme:accent2']);
-  const goText = by('Go text');
-  eq('shape text is white from the theme', goText.props.color, 'theme:lt1');
+  eq('the words of a shape stay in the shape, white from the theme', [go.props.text?.color, Boolean(by('Go text'))], ['theme:lt1', false]);
   check('the unknown object leaves a placeholder', Boolean(by('Volume slider (not converted)')));
   eq('layers come across, hidden to start', s1.layers.slice(1).map((l) => [l.name, l.visibleByDefault]), [['More info', false]]);
   eq('notes', s1.notes, 'Say hello.');
@@ -166,7 +165,7 @@ if (project) {
   const find = (pred) => t.find(pred);
   const jump = find((x) => x.event === 'onClick' && x.sourceBlockId === go.id && x.actions[0].type === 'goToSlide');
   eq('click jumps to the right slide', jump?.actions[0].slideId, s2.id);
-  check('the click also works on the shape\'s text', Boolean(find((x) => x.event === 'onClick' && x.sourceBlockId === goText.id && x.actions[0].type === 'goToSlide')));
+  eq('one object, one click trigger', t.filter((x) => x.event === 'onClick' && x.actions[0].type === 'goToSlide' && x.actions[0].slideId === s2.id).length, 1);
   eq('add to a number variable', find((x) => x.actions[0].type === 'adjustVariable')?.actions[0].delta, 1);
   const js = find((x) => x.actions[0].type === 'executeJs');
   check('an unknown action is kept as a JavaScript trigger that names it', /FutureActionXyz/.test(js?.actions[0].code ?? ''), js?.actions[0].code);

@@ -1,12 +1,14 @@
 import type { Block } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 
 // Natural text a block carries, used for the default "expose only if it has
 // text" rule and as the announced name when no explicit label is set.
 export function blockText(block: Block): string {
   const p = block.props as unknown as Record<string, unknown>;
-  if (block.type === 'text') {
+  const words = textPropsOf(block);
+  if (words) {
     const div = document.createElement('div');
-    div.innerHTML = String(p.html ?? '');
+    div.innerHTML = String(words.html ?? '');
     return (div.textContent ?? '').trim();
   }
   if (block.type === 'image') return String(p.alt ?? '').trim();

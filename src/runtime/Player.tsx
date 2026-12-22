@@ -8,6 +8,7 @@ import { deriveAccent } from '../shared/accent';
 import { liveModels } from '../blocks/model3d/shared';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { textPropsOf } from '../shared/shapeText';
 import type { Project, Slide } from '../schema/types';
 import { swipeDirection } from './swipe';
 import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
@@ -1321,7 +1322,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                       ...(tState ? { ...(entrance ? {} : { opacity: tState.present ? tState.opacity : 0 }), pointerEvents: tState.present ? undefined : 'none' as const, visibility: tState.present ? undefined : 'hidden' as const } : {}),
                       ...(entrance && revealed ? { transitionDelay: `${seen.get(block.id) ?? 0}ms` } : {}),
                       ...(block.type === 'image' || block.type === 'video' ? { aspectRatio: `${block.w} / ${block.h}` } : {}),
-                      ...(block.type === 'text' ? { zoom: reflowFontScale((block.props as { fontSize?: number }).fontSize ?? 16) } : {}),
+                      ...(textPropsOf(block) ? { zoom: reflowFontScale(textPropsOf(block)!.fontSize ?? 16) } : {}),
                       ...(block.type === 'button' ? { minHeight: 48 } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {

@@ -10,7 +10,7 @@
 // object from the fresh copy. Objects Midline has no equivalent for are never
 // touched. A change that can't be placed safely throws CannotPatch, and
 // storyMerge.ts then rebuilds the slide.
-import type { Block, Layer, Slide, Trigger } from '../schema/types';
+import type { Block, Layer, ShapeProps, Slide, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
 import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
@@ -66,9 +66,20 @@ const wordsOf = (doc: string) => [...quoted(doc).matchAll(/&lt;Span Text="([^"]*
 const hasWords = (xml: string, t: Span | undefined) => !!t && wordsOf(innerOf(xml, t)).trim() !== '';
 const inkOf = (doc: string) => /ForegroundColor="([^"]*)"/.exec(quoted(doc))?.[1];
 
+// A shape that has words before and after is looked at as the shape and its
+// words, so each change goes to the narrow edit that knows it.
+function apartWords({ from, to }: { from: Block; to: Block }): { from: Block; to: Block }[] {
+  const words = (b: Block) => (b.type === 'shape' ? (b.props as ShapeProps).text : undefined);
+  const a = words(from), b = words(to);
+  if (!a || !b || same(a, b)) return [{ from, to }];
+  const bare = (x: Block): Block => ({ ...x, props: { ...x.props, text: undefined } as unknown as Block['props'] });
+  return [{ from: bare(from), to: bare(to) }, { from: { ...from, type: 'text', props: a }, to: { ...to, type: 'text', props: b } }];
+}
+
 // One element of the file changed to match its blocks. `fresh` is the same
 // object as Midline writes it (null when it writes none or several).
-function patchElement(xml: string, pairs: { from: Block; to: Block }[], fresh: string | null): string {
+function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: string | null): string {
+  const pairs = blocks.flatMap(apartWords);
   const doc = readSpans(xml);
   const el = doc.kids[0];
   const tag = el.name;
@@ -191,6 +202,26 @@ function patchElement(xml: string, pairs: { from: Block; to: Block }[], fresh: s
     }
   }
 
+  // Words typed into a shape that had none: its outline, fill and states stay,
+  // and every state shows the words.
+  const typed = fields.filter((p) => p.to.type === 'shape' && p.diff.has('props.text') && !(p.from.props as ShapeProps).text);
+  if (typed.length) {
+    const theirs = fel ?? readSpans(need()).kids[0];
+    const parts = ['text', 'plain', 'textMargin', 'bounds'].map((n) => kidOf(theirs, n) ?? no('its words have no Storyline form'));
+    const owners = [el, ...(states?.kids ?? []).flatMap((st) => (kidOf(st, 'shapeLst')?.kids ?? []).filter((s) => s.name === tag).slice(0, 1))];
+    for (const o of owners) {
+      if (hasWords(xml, kidOf(o, 'text'))) return no('it has words on some of its states');
+      for (const part of parts) {
+        const mine = kidOf(o, part.name);
+        if (mine) e.replace(mine, textOf(fresh!, part));
+        else if (part.name === 'text') e.insert((kidOf(o, 'fmtText') ?? kidOf(o, 'propBag') ?? no('it has no place for words')).start, textOf(fresh!, part));
+        else return no(`it has no ${part.name}`);
+      }
+      const values = Object.fromEntries(['autoFit', 'horzAlign', 'vertAlign', 'rtl', 'textDir'].map((n) => [n, attrOf(fresh!, theirs, n) ?? '']));
+      if (o === el) Object.assign(root, values); else e.attrs(o, values);
+    }
+  }
+
   const painted = fields.filter((p) => p.to.type === 'shape' && [...p.diff].some((k) => PAINT.has(k)));
   if (painted.length) {
     need();
@@ -220,6 +251,7 @@ function patchElement(xml: string, pairs: { from: Block; to: Block }[], fresh: s
     if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'props.alt') continue;
     if (WORDS.has(k) && to.type === 'text') continue;
     if (PAINT.has(k) && to.type === 'shape') continue;
+    if (k === 'props.text' && typed.length) continue;
     no(`its ${k.replace('props.', '')} changed`);
   }
   if (Object.keys(root).length) e.attrs(el, root);
@@ -239,6 +271,14 @@ function takeFresh(xml: string, fresh: string): string {
   for (const s of kidOf(fel, 'stateLst')?.kids ?? []) {
     const g = byName.get(attrOf(fresh, s, 'name') ?? '');
     if (g) e.attrs(s, { g });
+  }
+  // Triggers name the object's emphasis by id, so it stays the file's.
+  const emph = kidOf(kidOf(el, 'animEffect'), 'emphAnims');
+  const fanim = kidOf(fel, 'animEffect'), femph = kidOf(fanim, 'emphAnims');
+  if (emph?.kids.length && fanim) {
+    if (femph) e.replace(femph, textOf(xml, emph));
+    else if (fanim.end === fanim.openEnd) e.replace(fanim, `<animEffect>${textOf(xml, emph)}</animEffect>`);
+    else e.insert(fanim.closeStart, textOf(xml, emph));
   }
   return e.apply();
 }

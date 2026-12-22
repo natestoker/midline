@@ -1258,6 +1258,10 @@ select.input { appearance: auto; }
   color: #1c211d;
   padding: 8px;
 }
+/* A shape with words typed in it: the drawing, and the words over it. */
+.shape-with-words { position: relative; width: 100%; height: 100%; }
+.shape-with-words > .shape-art { position: absolute; inset: 0; }
+.shape-with-words > .shape-words { position: absolute; left: 0; top: 0; width: 100%; }
 /* Theme heading font: headings in text that has no font of its own. */
 .text-block[data-theme-font] :is(h1, h2, h3, h4, h5, h6) { font-family: var(--theme-heading, inherit); }
 .text-block.editing {
@@ -4785,6 +4789,9 @@ label.cs-line { cursor: default; }
 .slide-props .insp-grid { display: flex; flex-direction: column; gap: var(--sp-2); }
 .slide-props .field { margin-bottom: 0; }
 .slide-props .btn { align-self: flex-start; }
+/* In the ribbon a color is one row: swatch, hex, theme colors. */
+.ribbon-body .color-field { flex-direction: row; align-items: center; }
+.ribbon-body .color-field .color-input input.input { width: 84px; min-width: 0; }
 .rbn-grid4 { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 2px; }
 .rbn-grid5 { display: grid; grid-template-columns: repeat(5, auto); gap: 2px 2px; }
 .rbn-grid3 { gap: 2px 2px; }
@@ -4811,6 +4818,14 @@ label.cs-line { cursor: default; }
 .player-stage.reflow .player-block { position: static; width: 100%; min-width: 0; }
 .player-stage.reflow .player-block > div, .player-stage.reflow .player-block > div > div { height: auto !important; }
 .player-stage.reflow .player-block img, .player-stage.reflow .player-block video { width: 100%; height: 100%; object-fit: contain; }
+/* On a phone the words set the height and the shape is drawn behind them. */
+.player-stage.reflow .player-block .shape-with-words { display: grid; grid-template-rows: 1fr; min-height: 48px; }
+.player-stage.reflow .player-block .shape-with-words.callout { grid-template-rows: 7fr 3fr; }
+.player-stage.reflow .player-block .shape-with-words > .shape-art { height: 100% !important; }
+.player-stage.reflow .player-block .shape-with-words > .shape-words { position: relative; height: auto !important; grid-area: 1 / 1; align-self: center; }
+.player-stage.reflow .player-block .shape-with-words.figure { aspect-ratio: var(--figure-ratio); width: 100%; max-width: max(var(--figure-w), 200px); margin: 0 auto; }
+/* A column has room for a line, so sideways words lie flat in it. */
+.player-stage.reflow .player-block .shape-words .text-block { writing-mode: horizontal-tb !important; transform: none !important; }
 .player-stage.reflow .pw-ring-wrap { max-width: 160px; aspect-ratio: 1; margin: 0 auto; }
 .player-stage.reflow .dd-target-items { min-height: 96px; }
 .player-stage.reflow .player-modal-backdrop { display: none; }

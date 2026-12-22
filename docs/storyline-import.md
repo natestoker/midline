@@ -30,6 +30,14 @@ courses don't carry these. To know which block was which object, the file is
 read again at save time with the ids it had the first time (`withSeededIds`).
 When the original isn't in the browser the report asks for it.
 
+**Words in shapes.** Since 0.2.200 a shape holds its own words
+(`ShapeProps.text`, helpers in `src/shared/shapeText.ts`) and
+`storySource.words` is `'inside'`. A project opened by an earlier version has
+a text block over the shape instead. Its file is read the old way at save
+(`splitWords`), so its edits still go to the right object. Three kinds of shape
+still open with a text block on top: ones turned into a dial, open paths and
+ones filled with a picture.
+
 ## What comes across
 
 | Storyline | Midline |
@@ -38,7 +46,7 @@ When the original isn't in the browser the report asks for it.
 | Slide size | Slide size |
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
 | Pictures and SVGs | Image blocks, with alt text and rotation |
-| Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; a shape's text becomes a text block on top of it |
+| Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
 | Buttons | Button blocks |
 | Markers | The marker icon, plus a layer holding its label (click the icon to open, click the label to close) |

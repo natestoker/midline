@@ -4886,3 +4886,15 @@ A second sample course, made to show what Midline does and how much of it carrie
 - A question's choices no longer gain extra click triggers each time a course goes to Storyline and back.
 - Text entry fields and web objects keep their start and end times when saved. A rounded rectangle with square corners keeps them.
 - Checked in Storyline itself: seven files saved this way from a one-slide course (no edits, an object moved, added and deleted, a variable and trigger added, a slide added after and before) all opened. A large course has not been tried yet.
+
+# 0.2.200-alpha
+
+- **Shapes hold their own words.** Double-click a shape on the slide and type, or use Add words in the inspector. The words move, resize, turn and hide with the shape, and one click trigger covers both. They have every setting a text box has: font, size, color, alignment, margins, columns, direction, autofit and saved text styles. The Format tab shows the common ones beside the shape's own.
+- **A Storyline shape with words opens as one object.** It used to open as a shape with a text block on top. Words you type into a plain shape are written into that shape in the `.story` file, and the rest of the object stays as Storyline saved it. Projects opened with an earlier version keep their separate text blocks and still save correctly.
+- Find and replace, translation, the contrast check, screen readers, the format painter, symbols and the AI assistant all work with words in shapes.
+- **On a phone** a box, oval or callout is as tall as its words, a star or arrow keeps its proportions, and sideways words lie flat.
+- A state whose words are the same color as the shape's own follows that color when you change it.
+- Words in the middle or at the bottom of a box stay there while you type. They used to jump to the top.
+- In the Format tab, each color fits on one row, so nothing is cut off.
+- Resizing an object that a trigger pulses no longer breaks that trigger in the saved `.story`.
+- Not checked in Storyline yet: words typed into shapes, and shapes with words that were edited here.

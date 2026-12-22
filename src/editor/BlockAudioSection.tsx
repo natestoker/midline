@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Block, TextProps } from '../schema/types';
+import type { Block } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 import { useProjectStore } from '../state/projectStore';
 import { ImagePicker } from './fields';
 import { AudioBaker } from './AudioBaker';
@@ -11,9 +12,10 @@ import { AudioBaker } from './AudioBaker';
 
 // What the element would say when baked (tags stripped, entities decoded).
 function spokenTextFor(block: Block): string {
-  if (block.type === 'text') {
+  const words = textPropsOf(block);
+  if (words) {
     const el = document.createElement('div');
-    el.innerHTML = (block.props as TextProps).html ?? '';
+    el.innerHTML = words.html ?? '';
     return (el.textContent ?? '').trim();
   }
   return '';

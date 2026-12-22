@@ -1,3 +1,4 @@
+import { textPropsOf } from '../shared/shapeText';
 import type { Block, Layer, Project, Slide, Trigger } from '../schema/types';
 import { blockResultVariable, createBlock, createLayer, createSlide, uid } from '../schema/factory';
 import { keepMastersLast, realSlides } from '../engine/masters';
@@ -78,23 +79,23 @@ const asHtml = (s: string) => (/<(p|h[1-6]|ul|ol|li|strong|em|br)\b/i.test(s) ? 
 interface TextLook { fontSize: number; color?: string; fontFamily?: string; fontWeight?: number; align?: 'left' | 'center' | 'right' }
 function textBlocks(slide: Slide): Block[] {
   const out: Block[] = [];
-  const walk = (bs: Block[]) => bs.forEach((b) => { if (b.type === 'group') walk((b.props as { blocks: Block[] }).blocks); else if (b.type === 'text') out.push(b); });
+  const walk = (bs: Block[]) => bs.forEach((b) => { if (b.type === 'group') walk((b.props as { blocks: Block[] }).blocks); else if (textPropsOf(b)) out.push(b); });
   slide.layers.forEach((l) => walk(l.blocks));
   return out;
 }
 const lookOf = (b: Block): TextLook => {
-  const p = b.props as unknown as TextLook & { bold?: boolean };
+  const p = textPropsOf(b) as unknown as TextLook & { bold?: boolean };
   return { fontSize: p.fontSize, color: p.color, fontFamily: p.fontFamily, fontWeight: p.fontWeight ?? (p.bold ? 700 : undefined), align: p.align };
 };
 // The title is the biggest text on the slide; body text the most common
 // smaller size. Looks are taken from this slide, then from any slide.
 function looks(project: Project, slide: Slide): { title: TextLook; body: TextLook } {
   const pick = (s: Slide) => {
-    const ts = textBlocks(s).filter((b) => plain(String((b.props as { html?: string }).html ?? '')));
+    const ts = textBlocks(s).filter((b) => plain(String(textPropsOf(b)?.html ?? '')));
     if (!ts.length) return null;
-    const big = ts.reduce((a, b) => (Number((b.props as { fontSize: number }).fontSize) > Number((a.props as { fontSize: number }).fontSize) ? b : a));
+    const big = ts.reduce((a, b) => (Number(textPropsOf(b)?.fontSize) > Number(textPropsOf(a)?.fontSize) ? b : a));
     const rest = ts.filter((b) => b !== big);
-    const body = rest.length ? rest.sort((a, b) => plain(String((b.props as { html?: string }).html)).length - plain(String((a.props as { html?: string }).html)).length)[0] : null;
+    const body = rest.length ? rest.sort((a, b) => plain(String(textPropsOf(b)?.html)).length - plain(String(textPropsOf(a)?.html)).length)[0] : null;
     return { title: lookOf(big), body: body ? lookOf(body) : null };
   };
   const here = pick(slide);
@@ -304,10 +305,10 @@ export const RECIPE_RUN: Record<string, Run> = {
     const texts = textBlocks(s);
     let target: Block | undefined = layer.blocks.find((b) => b.id === ref || (b.name ?? '').toLowerCase() === ref.toLowerCase());
     if (!target && /^title$/i.test(ref)) {
-      const max = Math.max(0, ...texts.map((b) => Number((b.props as { fontSize: number }).fontSize) || 0));
-      target = texts.find((b) => Number((b.props as { fontSize: number }).fontSize) === max);
+      const max = Math.max(0, ...texts.map((b) => Number(textPropsOf(b)?.fontSize) || 0));
+      target = texts.find((b) => Number(textPropsOf(b)?.fontSize) === max);
     }
-    if (!target) target = texts.find((b) => plain(String((b.props as { html?: string }).html ?? '')).toLowerCase().includes(ref.toLowerCase()));
+    if (!target) target = texts.find((b) => plain(String(textPropsOf(b)?.html ?? '')).toLowerCase().includes(ref.toLowerCase()));
     if (!target) fail(`no object "${ref}" on this slide. Objects: ${layer.blocks.map((b) => `"${b.name || b.type}"`).join(', ') || 'none'}. Use "title" for the title.`);
     const color = colorIn(input, 'color') ?? '#fde047';
     const pad = Math.max(0, numIn(input, 'padding') ?? 16);
@@ -352,11 +353,11 @@ export const RECIPE_RUN: Record<string, Run> = {
     if (size === undefined && scale === undefined && !color && !font && !align && bold === undefined) fail('Say what to change: font_size, scale, color, font, bold or align. Example: {slide: "all", which: "titles", color: "#ffffff"}.');
     let count = 0;
     for (const s of slides) {
-      const ts = textBlocks(s).filter((b) => plain(String((b.props as { html?: string }).html ?? '')));
+      const ts = textBlocks(s).filter((b) => plain(String(textPropsOf(b)?.html ?? '')));
       if (!ts.length) continue;
-      const max = Math.max(...ts.map((b) => Number((b.props as { fontSize: number }).fontSize) || 0));
+      const max = Math.max(...ts.map((b) => Number(textPropsOf(b)?.fontSize) || 0));
       for (const b of ts) {
-        const p = b.props as unknown as Record<string, unknown>;
+        const p = textPropsOf(b) as unknown as Record<string, unknown>;
         const isTitle = Number(p.fontSize) === max;
         if ((which === 'titles' && !isTitle) || (which === 'body' && isTitle)) continue;
         if (size !== undefined) p.fontSize = Math.max(6, size);

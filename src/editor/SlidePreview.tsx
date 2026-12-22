@@ -45,7 +45,7 @@ export function PreviewBlock({ block: raw }: { block: Block }) {
       {heavy || !def ? (
         <div style={{ width: '100%', height: '100%', background: 'rgba(147,165,152,0.25)', borderRadius: 8 }} />
       ) : (
-        <Scaled scale={block.scale}><def.Canvas block={block} selected={false} onUpdateProps={noop} /></Scaled>
+        <Scaled scale={block.scale}><def.Canvas block={block} selected={false} preview onUpdateProps={noop} /></Scaled>
       )}
     </div>
   );

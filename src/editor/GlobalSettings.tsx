@@ -1,3 +1,4 @@
+import { textPropsOf } from '../shared/shapeText';
 import { isThemeFont, themeFontOptions } from '../shared/theme';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { selectedIds, useCurrentSlide, useProjectStore, useSelectedBlock, walkBlocks } from '../state/projectStore';
@@ -371,7 +372,7 @@ export function PropertyPanel() {
         block={block}
         onUpdateProps={(fn, history = true) => updateBlock(block.id, (b) => fn(b.props), history)}
       />
-      {block.type === 'text' && (
+      {textPropsOf(block) && (
         <>
           <div className="divider" />
           <h3 className="panel-title">Audio</h3>
@@ -449,9 +450,10 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
 
   const fillables = blocks.filter((b) => b.type === 'shape' || b.type === 'button');
   const shapes = blocks.filter((b) => b.type === 'shape');
-  const texts = blocks.filter((b) => b.type === 'text');
+  const texts = blocks.filter((b) => textPropsOf(b)); // text boxes, and shapes with words
   const anyLocked = blocks.some((b) => b.locked);
-  const firstText = texts[0]?.props as TextProps | undefined;
+  const firstText = texts[0] && textPropsOf(texts[0]);
+  const eachText = (fn: (p: TextProps) => void) => each((b) => { const p = textPropsOf(b); if (p) fn(p); });
   const firstShape = shapes[0]?.props as ShapeProps | undefined;
 
   return (
@@ -501,13 +503,13 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
               <NumberInput
                 value={firstText.fontSize}
                 min={6}
-                onChange={(v) => each((b) => { if (b.type === 'text') (b.props as TextProps).fontSize = Math.max(6, v); })}
+                onChange={(v) => eachText((p) => { p.fontSize = Math.max(6, v); })}
               />
             </Field>
             <Field label="Text color">
               <ColorInput
                 value={firstText.color ?? '#e7e9ec'}
-                onChange={(v) => each((b) => { if (b.type === 'text') (b.props as TextProps).color = v; })}
+                onChange={(v) => eachText((p) => { p.color = v; })}
               />
             </Field>
           </Row>
@@ -522,7 +524,7 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
               ]}
               onChange={(v) => {
                 if (v && !isThemeFont(v)) { ensureFont(v); mutate((p) => { p.fonts = [...new Set([...(p.fonts ?? []), v])]; }); }
-                each((b) => { if (b.type === 'text') (b.props as TextProps).fontFamily = v || undefined; });
+                eachText((p) => { p.fontFamily = v || undefined; });
               }}
             />
           </Field>
@@ -531,19 +533,16 @@ function MultiPropertyPanel({ ids }: { ids: string[] }) {
               <SelectInput
                 value={firstText.align}
                 options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }]}
-                onChange={(v) => each((b) => { if (b.type === 'text') (b.props as TextProps).align = v as TextProps['align']; })}
+                onChange={(v) => eachText((p) => { p.align = v as TextProps['align']; })}
               />
             </Field>
             <Field label="Weight">
               <RangeInput
                 value={firstText.fontWeight ?? (firstText.bold ? 700 : 400)}
                 min={100} max={900} step={100}
-                onChange={(v) => each((b) => {
-                  if (b.type === 'text') {
-                    const tp = b.props as TextProps;
-                    tp.fontWeight = v === 400 ? undefined : v;
-                    tp.bold = v >= 700 ? true : undefined;
-                  }
+                onChange={(v) => eachText((p) => {
+                  p.fontWeight = v === 400 ? undefined : v;
+                  p.bold = v >= 700 ? true : undefined;
                 })}
               />
             </Field>

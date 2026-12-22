@@ -65,7 +65,8 @@ function pathLabel(path: Path): string {
     // "choices" + index 0 reads as "choice 1".
     parts.push(typeof next === 'number' ? `${words.replace(/s$/, '')} ${next + 1}` : words);
   }
-  return parts.join(', ');
+  // The words in a shape sit at text.html: "text", not "text, text".
+  return parts.filter((p, i) => p !== parts[i - 1]).join(', ');
 }
 
 function eachBlock(blocks: Block[], fn: (b: Block) => void): void {

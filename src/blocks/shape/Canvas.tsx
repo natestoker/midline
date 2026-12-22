@@ -1,10 +1,17 @@
+import { useEffect, useState } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
-import type { LineEnd, ShadowSpec, ShapeProps } from '../../schema/types';
+import type { Block, LineEnd, ShadowSpec, ShapeProps, TextProps } from '../../schema/types';
 import {
   SHAPE_POINTS, SHAPE_PATHS, CALLOUT_BODY, DEFAULT_TAIL,
   calloutPath, pathFromNodes, pathFromRings, smoothPathFromPoints
 } from './geometry';
 import { shadowOffset } from '../../shared/shadow';
+import { resolveColor } from '../../shared/theme';
+import { asTextBlock, canHoldText, htmlHasContent, newShapeText, textPropsOf, wordsShare } from '../../shared/shapeText';
+import { useProjectStore } from '../../state/projectStore';
+import { useUiStore } from '../../state/uiStore';
+import { TextCanvas } from '../text/Canvas';
 
 // One SVG renderer shared by canvas and runtime. Non-uniform stretch of a
 // 100x100 viewBox matches how PowerPoint scales preset geometry.
@@ -219,14 +226,65 @@ function lineEndMarker(end: LineEnd | undefined, stroke: string, at: 'start' | '
   };
 }
 
-export function ShapeCanvas({ block }: CanvasRendererProps) {
-  const shadow = block.shadow;
+// The shape with its words over it. On a phone the words set the height
+// (see .shape-with-words in styles.css).
+export function ShapeWithWords({ block, props, children, onDoubleClick }: {
+  block: Block; props: ShapeProps; children?: ReactNode; onDoubleClick?: (e: ReactMouseEvent) => void;
+}) {
+  const art = <ShapeSvg props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
+  const share = wordsShare(props);
+  // A star or an arrow pulled wide and flat no longer holds its words.
+  const box = share < 1 || ['rectangle', 'roundedRectangle', 'ellipse'].includes(props.kind) && !props.points && !props.nodes?.length;
   return (
-    <ShapeSvg
-      props={block.props as ShapeProps}
-      w={block.w}
-      h={block.h}
-      innerShadow={shadow?.inner ? shadow : undefined}
-    />
+    <div className={`shape-with-words${share < 1 ? ' callout' : ''}${box ? '' : ' figure'}`} style={box ? undefined : { '--figure-ratio': `${block.w} / ${block.h}`, '--figure-w': `${block.w}px` } as CSSProperties} onDoubleClick={onDoubleClick}>
+      <div className="shape-art">{art}</div>
+      {children && <div className="shape-words" style={{ height: `${share * 100}%` }}>{children}</div>}
+    </div>
+  );
+}
+
+export function ShapeCanvas({ block, selected, preview, onUpdateProps }: CanvasRendererProps) {
+  const props = block.props as ShapeProps;
+  // Words being typed into a shape that has none yet (a double-click, or Add
+  // words in the inspector, both through editNewTextId). They reach the project
+  // when typing ends, so an empty try leaves nothing behind.
+  const [draft, setDraft] = useState<TextProps | null>(null);
+  const typeId = useUiStore((s) => s.editNewTextId);
+  const holds = canHoldText(block);
+  const held = textPropsOf(block);
+  useEffect(() => {
+    if (preview || typeId !== block.id || !holds || held) return;
+    const st = useProjectStore.getState();
+    const bg = st.project.slides.find((s) => s.id === st.selection.slideId)?.background;
+    const behind = bg?.type === 'color' ? bg.color : bg?.type === 'gradient' ? bg.from : undefined;
+    setDraft(newShapeText(props, '', behind && String(resolveColor(behind, st.project.theme))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeId, block.id, holds]);
+  if (!holds) return <ShapeSvg props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
+  const text = held ?? draft;
+  const start = (e: ReactMouseEvent) => {
+    if (text || (e.currentTarget as HTMLElement).closest('.stage-block.locked')) return;
+    useUiStore.getState().setEditNewTextId(block.id);
+  };
+  return (
+    <ShapeWithWords block={block} props={props} onDoubleClick={start}>
+      {text && (
+        <TextCanvas
+          block={asTextBlock(block, text)}
+          selected={selected}
+          preview={preview}
+          onHeight={(h) => useProjectStore.getState().updateBlock(block.id, (b) => { b.h = Math.ceil(h / wordsShare(props)); }, false)}
+          onUpdateProps={(fn, history) => {
+            setDraft(null);
+            onUpdateProps((p: ShapeProps) => {
+              const next = held && p.text ? p.text : { ...text };
+              fn(next);
+              // Clearing the words gives a plain shape again.
+              if (htmlHasContent(next.html)) p.text = next; else delete p.text;
+            }, history);
+          }}
+        />
+      )}
+    </ShapeWithWords>
   );
 }

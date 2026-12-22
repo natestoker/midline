@@ -1,4 +1,5 @@
 import type { Block, Slide } from '../schema/types';
+import { textPropsOf } from '../shared/shapeText';
 
 // How a slide is shown on a phone held upright.
 //   reflow: its blocks become one scrolling column at real text sizes.
@@ -21,6 +22,7 @@ const flat = (blocks: Block[]): Block[] =>
 // instead of stacking it as a strip at the top.
 export function isBackdrop(block: Block, slide: Slide): boolean {
   if (block.type !== 'image' && block.type !== 'shape') return false;
+  if (textPropsOf(block)) return false;
   if (block.stateStyles && Object.keys(block.stateStyles).length) return false;
   if (slide.triggers.some((t) => t.sourceBlockId === block.id)) return false;
   const w = Math.min(block.x + block.w, slide.width) - Math.max(block.x, 0);
@@ -30,7 +32,7 @@ export function isBackdrop(block: Block, slide: Slide): boolean {
 
 export function isDecorative(block: Block, slide: Slide): boolean {
   if (block.type === 'image') return isBackdrop(block, slide);
-  if (block.type !== 'shape') return false;
+  if (block.type !== 'shape' || textPropsOf(block)) return false;
   if (block.stateStyles && Object.keys(block.stateStyles).length) return false;
   return !slide.triggers.some((t) => t.sourceBlockId === block.id);
 }

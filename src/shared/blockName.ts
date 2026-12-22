@@ -1,3 +1,4 @@
+import { textPropsOf } from './shapeText';
 import type { Block, BlockType } from '../schema/types';
 
 const TYPE_LABEL: Record<BlockType, string> = {
@@ -25,10 +26,10 @@ export function blockDisplayName(block: Block): string {
 // What a learner's screen reader calls a clickable object. Its visible words
 // come first, so "Start the course" is announced as that and not as the
 // author's object name ("Start button button"); WCAG 2.5.3, label in name.
-// Objects with no words (hotspots, pictures, shapes) keep their name.
+// Objects with no words (hotspots, pictures, plain shapes) keep their name.
 export function blockAccessibleName(block: Block): string {
-  const p = block.props as { label?: string; html?: string };
-  const raw = block.type === 'button' ? p.label ?? '' : block.type === 'text' ? p.html ?? '' : '';
+  const p = block.props as { label?: string };
+  const raw = block.type === 'button' ? p.label ?? '' : textPropsOf(block)?.html ?? '';
   const text = raw
     .replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
