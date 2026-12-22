@@ -26,7 +26,8 @@ export function publishAvailable(): boolean {
 // JSON goes into an inert script tag; '<' is escaped so learner content
 // containing "</script>" can never break out of the tag.
 export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise', opts: { review?: boolean; video?: boolean } = {}): string {
-  const json = JSON.stringify(project).replace(/</g, '\\u003c');
+  // Where the course was opened from is the author's business, not the learner's.
+  const json = JSON.stringify({ ...project, storySource: undefined }).replace(/</g, '\\u003c');
   // Preload any Google fonts the project uses so published text renders in
   // the chosen face without a flash (the app also lazy-loads them, but the
   // link here covers the very first paint).

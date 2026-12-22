@@ -3,7 +3,18 @@ import type {
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
 
+// While a seed is set, ids come out as seed + a counter, so the same work done
+// twice gives the same ids. Opening a Storyline file uses it: the file can be
+// read again at save time and matched to the project object by object.
+let seeded: { seed: string; n: number } | null = null;
+export async function withSeededIds<T>(seed: string, run: () => Promise<T>): Promise<T> {
+  const before = seeded;
+  seeded = { seed, n: 0 };
+  try { return await run(); } finally { seeded = before; }
+}
+
 export function uid(prefix = 'id'): string {
+  if (seeded) return `${prefix}_${seeded.seed}${(seeded.n++).toString(36)}`;
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
 }
 

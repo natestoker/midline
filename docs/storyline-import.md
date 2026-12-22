@@ -7,6 +7,29 @@ across; pixel-perfect rendering does not.
 
 After a file opens, a report lists anything that had no equivalent, by slide.
 
+## Saving back over the original
+
+File > Save as Storyline writes into the file the course was opened from
+(`src/publish/storyMerge.ts`), so what Midline can't show is still there:
+
+- **Not edited:** the slide's part of the file is copied byte for byte.
+- **Edited:** `storySlidePatch.ts` compares each block with what was read and
+  changes the narrowest thing that covers the edit: position, words, fill,
+  timing, one trigger. An object with no narrower form is written new, and the
+  others on the slide stay as they were.
+- **Past that** (an answer added to a question, objects regrouped): the
+  slide's objects, layers and triggers are written new, inside the slide and
+  layout the file already has. The save report names these slides and why.
+- **Added, deleted and reordered slides** change the scene list, the menu, the
+  package lists and nothing else. Titles and nesting set in Storyline's menu stay.
+
+The original is kept in the browser, by its SHA-256, in a database of its own
+(`src/state/storyOriginals.ts`, the last four files). The project holds its
+name, hash, and a fingerprint per slide (`Project.storySource`); published
+courses don't carry these. To know which block was which object, the file is
+read again at save time with the ids it had the first time (`withSeededIds`).
+When the original isn't in the browser the report asks for it.
+
 ## What comes across
 
 | Storyline | Midline |

@@ -7,8 +7,9 @@ import type { SliderProps, SliderLook, CodeProps,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
-import { createLayer, uid } from '../schema/factory';
+  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+import { createLayer, uid, withSeededIds } from '../schema/factory';
+import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
 import { PRSTGEOM_TO_KIND, SHAPE_PATHS, SHAPE_POINTS, pathFromRings } from '../blocks/shape/geometry';
@@ -54,9 +55,19 @@ let fontScale = 1;
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
 
+// What each Midline object was in the file, by its Storyline id (g). Only
+// Save as Storyline needs these; they are worked out again from the file then.
+export interface StoryMaps {
+  blocks: Map<string, string>;    // block id -> shape g (a shape with words is two blocks, one g)
+  layers: Map<string, string>;    // layer id -> sldLayer g
+  triggers: Map<string, string>;  // trigger id -> trig g
+  paths: Map<string, string>;     // block id -> its motion path's g
+  inherited: Set<string>;         // blocks copied from the slide's layout and master
+}
 export interface StoryImportResult {
   project: Project;
   warnings: string[];
+  maps: StoryMaps;
 }
 
 // ---------- small XML helpers ----------
@@ -2611,7 +2622,17 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story'): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9)): Promise<StoryImportResult> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName));
+  // The browser's hashing is off on a page served without https; the course
+  // still opens, but Save as Storyline can't find its way back to the file.
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...sourceOf };
+  return result;
+}
+
+type SourceParts = Omit<StorySource, 'hash' | 'fileName' | 'seed'>;
+async function readStory(file: Uint8Array, fileName: string): Promise<StoryImportResult & { sourceOf: SourceParts }> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
@@ -2789,6 +2810,10 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
   }
   ctx.sceneOrder = scenes.map((x) => x.id);
 
+  const maps: StoryMaps = { blocks: new Map(), layers: new Map(), triggers: new Map(), paths: new Map(), inherited: new Set() };
+  const varG = new Map(variables.map((v) => [v.id, [...ctx.varByG].find(([, x]) => x === v)?.[0] ?? '']));
+  const sourceScenes: SourceParts['scenes'] = [...ctx.sceneByG].map(([g, id]) => ({ id, g, name: scenes.find((x) => x.id === id)?.name ?? '' }));
+
   const seenPicks = new Set<string>();
   // Pass 2: shapes and layers.
   const pending: { slide: Slide; name: string; el: Element; triggers: { owner: { kind: 'slide' | 'layer' | 'shape'; g: string }; el: Element }[] }[] = [];
@@ -2805,6 +2830,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       const res = await importShapes(kid(owner, 'shapeLst'), ctx, slideTheme, slide.name);
       res.blocks.forEach((b) => { b.locked = true; b.timing = undefined; });
       inherited.push(...res.blocks);
+      res.blocks.forEach((b) => maps.inherited.add(b.id));
     };
     if (layout?.el.getAttribute('showMasterSp') === 'true') await inheritFrom(layout.master?.el);
     await inheritFrom(layout?.el);
@@ -2936,6 +2962,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
     for (const t of p.triggers) {
       for (const trig of convertTrigger(t.el, t.owner, ctx, p.name, p.el)) {
         p.slide.triggers.push(trig);
+        maps.triggers.set(trig.id, t.el.getAttribute('g') ?? '');
         for (const a of trig.actions) {
           if (a.type === 'openLightbox') lightboxed.add(a.slideId);
           if (a.type === 'goToSlide') jumpedTo.add(a.slideId);
@@ -3042,7 +3069,39 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
 
   collapseMidlineToggles(slides, variables);
   collapseMidlineTextTests(slides, variables);
+
+  for (const { el } of pending) {
+    // Plain objects first: a group that did not become a Midline group lists
+    // its members' blocks, which belong to the members.
+    const shapes = [el, ...kids(kid(el, 'sldLayerLst'))].flatMap((o) => kids(kid(o, 'shapeLst')));
+    const isGroup = (e: Element) => e.localName === 'group' || e.localName === 'dragDropPnl';
+    for (const e of [...shapes.filter((x) => !isGroup(x)), ...shapes.filter(isGroup)]) {
+      const g = e.getAttribute('g') ?? '';
+      for (const id of ctx.blocksByG.get(g) ?? []) if (!maps.blocks.has(id)) maps.blocks.set(id, g);
+    }
+    for (const e of shapes) {
+      const id = /Path$/.test(e.localName) ? ctx.blocksByG.get(e.getAttribute('shapeG') ?? '')?.[0] : undefined;
+      if (id && !maps.paths.has(id)) maps.paths.set(id, e.getAttribute('g') ?? '');
+    }
+  }
+  for (const [g, id] of ctx.layerByG) maps.layers.set(id, g);
+  const passingScore = ctx.passScore ?? undefined;
+  const courseTheme = {
+    accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
+    colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
+    fonts: { heading: theme.major, body: theme.minor }
+  };
+  const sourceOf: SourceParts = {
+    slides: pending.map((p) => ({ id: p.slide.id, g: p.el.getAttribute('g') ?? '', print: slidePrint(p.slide) })),
+    variables: variables.map((v) => ({ id: v.id, g: varG.get(v.id) ?? '', print: variablePrint(v) })),
+    scenes: scenes.length > 1 ? sourceScenes : sourceScenes.slice(0, 1).map((x) => ({ ...x, id: null })),
+    theme: fingerprint(courseTheme),
+    resources: fingerprint(resources),
+    ...(passingScore !== undefined ? { passingScore } : {})
+  };
   return {
+    sourceOf,
+    maps,
     project: {
       id: uid('prj'),
       title: fileName.replace(/\.story$/i, ''),
@@ -3054,11 +3113,7 @@ export async function importStory(file: File | Blob, fileName = 'course.story'):
       // Graded questions or a result slide: score the course and keep the pass mark.
       // The file's theme colors and fonts, so references follow them and
       // changing the theme here recolors the course as Storyline would.
-      theme: {
-        accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
-        colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
-        fonts: { heading: theme.major, body: theme.minor }
-      },
+      theme: courseTheme,
       completion: { mode: 'allSlides', ...(ctx.nativeIntr.size || ctx.hasResults || ctx.picks.size ? { autoScore: true, passingScore: ctx.passScore ?? 80, ...(points !== 10 ? { pointsPerQuestion: points } : {}), ...(exactScore ? { exactScore: true } : {}) } : {}), ...(lmsQuiz ? { quizId: lmsQuiz.id } : {}) },
       fonts: [...ctx.fonts]
     },

@@ -1,0 +1,581 @@
+// Change one slide of a Storyline file where the author changed it, and
+// leave the rest of its XML as Storyline wrote it.
+//
+// Three things go in: the slide's own XML, what Midline read from it (before)
+// and what the project has now (after), plus the slide as storyExport.ts
+// would write it now ("fresh"), its pieces marked with the Midline ids they
+// were written for and using the file's own ids. Each object that differs is
+// changed as narrowly as possible: a move edits its position, new words
+// replace its words, and only a change with no narrower form takes the whole
+// object from the fresh copy. Objects Midline has no equivalent for are never
+// touched. A change that can't be placed safely throws CannotPatch, and
+// storyMerge.ts then rebuilds the slide.
+import type { Block, Layer, Slide, Trigger } from '../schema/types';
+import type { StoryMaps } from './storyImport';
+import { picksItself } from './storyPicks';
+import { fingerprint, withoutEditorState } from './storyPrint';
+import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
+
+export class CannotPatch extends Error {}
+const no = (why: string): never => { throw new CannotPatch(why); };
+const ZERO = '00000000-0000-0000-0000-000000000000';
+const same = (a: unknown, b: unknown) => fingerprint(a) === fingerprint(b);
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Blocks that Storyline holds as several objects, layers or a question.
+const COMPOUND = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'results', 'tabs', 'labeledGraphic', 'scenario', 'marker', 'flashcards', 'checklist', 'zoomRegion', 'cursor', 'statement', 'progress', 'table', 'symbol']);
+const isGroup = (b: Block) => b.type === 'group';
+const membersOf = (b: Block): Block[] => (b.props as { blocks?: Block[] }).blocks ?? [];
+
+// Every block of a layer in slide coordinates, groups opened, each with the
+// group it sits in.
+interface Placed { block: Block; parent: string | null }
+function placed(blocks: Block[], dx = 0, dy = 0, parent: string | null = null): Placed[] {
+  return blocks.flatMap((b) => {
+    const at = { ...b, x: b.x + dx, y: b.y + dy };
+    return isGroup(b)
+      ? [{ block: { ...at, props: { ...(b.props as object), blocks: [] } as unknown as Block['props'] }, parent }, ...placed(membersOf(b), at.x, at.y, b.id)]
+      : [{ block: at, parent }];
+  });
+}
+
+// The fields that differ between two versions of a block, props as "props.x".
+function changedFields(a: Block, b: Block): Set<string> {
+  const out = new Set<string>();
+  const A = withoutEditorState(a) as unknown as Record<string, unknown>, B = withoutEditorState(b) as unknown as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) if (k !== 'props' && !same(A[k], B[k])) out.add(k);
+  const pa = (A.props ?? {}) as Record<string, unknown>, pb = (B.props ?? {}) as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) if (!same(pa[k], pb[k])) out.add(`props.${k}`);
+  return out;
+}
+
+const GEOMETRY = new Set(['x', 'y', 'w', 'h']);
+const WORDS = new Set(['props.html', 'props.fontSize', 'props.color', 'props.fontFamily', 'props.align', 'props.valign', 'props.lineHeight', 'props.letterSpacing', 'props.inset', 'props.bold', 'props.fontWeight', 'props.rtl']);
+const PAINT = new Set(['props.fill', 'props.noFill', 'props.borderColor', 'props.borderWidth']);
+// Tags whose drawing simply fills their box, so the box alone can change.
+const RESIZABLE = new Set(['pic', 'svgimage', 'char', 'textBox', 'feedbackTextBox', 'rect', 'roundRect', 'ellipse', 'oval', 'btn', 'feedBackBtn', 'video', 'web', 'clkAreaRect', 'clkAreaOval', 'group', 'textEntry', 'triangle', 'rtTriangle', 'diamond']);
+
+const f = (v: number) => String(Math.round(v * 1e6) / 1e6);
+const numAttr = (xml: string, s: Span, name: string) => Number(attrOf(xml, s, name) ?? 0);
+const moved = (xml: string, loc: Span, dx: number, dy: number, dw: number, dh: number) => ({
+  l: f(numAttr(xml, loc, 'l') + dx), t: f(numAttr(xml, loc, 't') + dy), r: f(numAttr(xml, loc, 'r') + dx + dw), b: f(numAttr(xml, loc, 'b') + dy + dh)
+});
+// Text is held as an escaped document; the quotes in it may be escaped too.
+const quoted = (doc: string) => doc.replace(/&quot;/g, '"');
+const wordsOf = (doc: string) => [...quoted(doc).matchAll(/&lt;Span Text="([^"]*)"/g)].map((m) => m[1].replace(/&amp;#x?A;|&#x?A;|\s+$/gi, '')).join('\n');
+const hasWords = (xml: string, t: Span | undefined) => !!t && wordsOf(innerOf(xml, t)).trim() !== '';
+const inkOf = (doc: string) => /ForegroundColor="([^"]*)"/.exec(quoted(doc))?.[1];
+
+// One element of the file changed to match its blocks. `fresh` is the same
+// object as Midline writes it (null when it writes none or several).
+function patchElement(xml: string, pairs: { from: Block; to: Block }[], fresh: string | null): string {
+  const doc = readSpans(xml);
+  const el = doc.kids[0];
+  const tag = el.name;
+  const e = new Edits(xml);
+  const root: Record<string, string> = {};
+  const fdoc = fresh ? readSpans(fresh) : null;
+  const fel = fdoc?.kids[0];
+  const fkid = (name: string) => (fel ? kidOf(fel, name) : undefined);
+  const need = (): string => fresh ?? no('it has no single Storyline object');
+  const fields = pairs.map((p) => ({ ...p, diff: changedFields(p.from, p.to) }));
+  const all = new Set(fields.flatMap((p) => [...p.diff]));
+  const states = kidOf(el, 'stateLst');
+
+  // Position and size: every block of the object has to agree on the change.
+  if ([...all].some((k) => GEOMETRY.has(k))) {
+    const d = fields.map(({ from, to }) => [to.x - from.x, to.y - from.y, to.w - from.w, to.h - from.h]);
+    if (!d.every((x) => same(x, d[0]))) no('parts of one object were moved apart');
+    const [dx, dy, dw, dh] = d[0];
+    const resized = Math.abs(dw) > 0.001 || Math.abs(dh) > 0.001;
+    if (resized && !RESIZABLE.has(tag)) no('a resized drawing');
+    const textDir = attrOf(xml, el, 'textDir');
+    if (resized && textDir && textDir !== 'not') no('resized sideways text');
+    const loc = kidOf(el, 'loc') ?? no('it has no position');
+    e.attrs(loc, moved(xml, loc, dx, dy, dw, dh));
+    // Each state draws the object again at its own size.
+    if (resized && states && tag !== 'group') {
+      const w = pairs[0].from.w, h = pairs[0].from.h;
+      walkSpans(states, (s) => {
+        if (s.name !== 'loc') return;
+        const sw = numAttr(xml, s, 'r') - numAttr(xml, s, 'l'), sh = numAttr(xml, s, 'b') - numAttr(xml, s, 't');
+        if (Math.abs(sw - w) <= 1.5 && Math.abs(sh - h) <= 1.5) e.attrs(s, moved(xml, s, 0, 0, dw, dh));
+      });
+    }
+  }
+  if (all.has('rotation')) {
+    const textDir = attrOf(xml, el, 'textDir');
+    if (textDir && textDir !== 'not') no('turned sideways text');
+    if (tag === 'group' || el.name.includes('line')) no('a turned group or line');
+    const r = pairs[0].to.rotation;
+    root.rot = r ? f(((r % 360) + 360) % 360) : '-1';
+  }
+  if (all.has('name')) {
+    // A shape with words is two blocks, the second named "... text".
+    const name = fields[0].to.name?.trim() ?? '';
+    if (fields[0].diff.has('name')) { root.typeName = esc(name); root.id = '-1'; }
+  }
+  if (all.has('timing')) {
+    if (fields.some(({ from, to }) => !same(from.timing, fields[0].from.timing) || !same(to.timing, fields[0].to.timing))) no('parts of one object were timed apart');
+    if (/Midline animation: /.test(need())) no('an animation played by a script');
+    const from = fields[0].from.timing, to = fields[0].to.timing;
+    const clock = (list: Span | undefined) => list?.kids.find((k) => /TmCtx$|^tmCtx$/.test(k.name));
+    const mine = clock(kidOf(el, 'tmCtxLst')), theirs = clock(fkid('tmCtxLst'));
+    if (!mine || !theirs) return no('it has no timing of its own');
+    if (from?.start !== to?.start || from?.end !== to?.end) {
+      e.attrs(mine, { start: attrOf(fresh!, theirs, 'start') ?? '0', dur: attrOf(fresh!, theirs, 'dur') ?? '5000', untilEnd: attrOf(fresh!, theirs, 'untilEnd') ?? 'true' });
+    }
+    const fx = (t: Block['timing']) => (t ? { ...t, start: 0, end: 0 } : { start: 0, end: 0 });
+    if (!same(fx(from), fx(to))) {
+      const a = kidOf(el, 'animEffect'), b = fkid('animEffect');
+      if (!a || !b || /<emphAnims|animationGenerationData|lvl="txt/.test(textOf(xml, a))) return no('an animation by paragraph or with emphasis');
+      e.replace(a, textOf(fresh!, b));
+    }
+  }
+  const altChanged = all.has('accLabel') || all.has('props.alt');
+  if (altChanged) {
+    const to = fields.map((p) => p.to.accLabel ?? (p.to.props as { alt?: string }).alt).find((x) => x !== undefined) ?? '';
+    const mine = kidOf(el, 'alt');
+    if (mine) e.replace(mine, to ? `<alt>${esc(to)}</alt>` : '');
+    else if (to) {
+      // After propBag and before dialData, as Storyline orders them.
+      const before = kidOf(el, 'propBag') ?? no('it has no place for alt text');
+      e.insert(before.end, `<alt>${esc(to)}</alt>`);
+    }
+  }
+
+  const words = fields.filter((p) => p.to.type === 'text' && [...p.diff].some((k) => WORDS.has(k)));
+  if (words.length) {
+    need();
+    const mine = kidOf(el, 'text'), theirs = fkid('text');
+    if (!theirs) return no('its words have no Storyline form');
+    const par = kidOf(el, 'parLst');
+    if (par?.kids.length) no('text animated by paragraph');
+    if (kidOf(el, 'langText')?.kids.length) no('text with translations');
+    // The words may sit on the object, on its states, or on both.
+    const inStates: Span[] = [];
+    if (states) walkSpans(states, (s) => { if (s.name === 'text' && hasWords(xml, s)) inStates.push(s); });
+    const old = hasWords(xml, mine) ? innerOf(xml, mine!) : inStates[0] ? innerOf(xml, inStates[0]) : no('its words were not found');
+    const plain = (s: Span | undefined, src: string) => (s && kidOf(s, 'plain') ? innerOf(src, kidOf(s, 'plain')!) : '');
+    const newText = innerOf(fresh!, theirs), newPlain = plain(fel, fresh!);
+    const swap = (owner: Span, ink?: string) => {
+      const t = kidOf(owner, 'text'), p = kidOf(owner, 'plain'), links = kidOf(owner, 'hLinkLst');
+      if (t) e.inner(t, ink ? newText.replace(/(ForegroundColor=(?:"|&quot;))[^"&]*/g, `$1${ink}`) : newText);
+      if (p) e.replace(p, `<plain>${newPlain}</plain>`);
+      if (links?.kids.length) e.replace(links, '<hLinkLst />');
+    };
+    if (hasWords(xml, mine)) swap(el);
+    // A state with the same words follows, in its own color when it has one;
+    // a state with words of its own keeps them. Normal is what the canvas
+    // showed, so it always follows. Storyline may write the same text with
+    // other spacing in each state, so the words are compared, not the XML.
+    for (const st of states?.kids ?? []) {
+      const normal = attrOf(xml, st, 'name') === 'Normal';
+      walkSpans(st, (s) => {
+        const t = kidOf(s, 'text');
+        if (!t || !hasWords(xml, t)) return;
+        const mineNow = innerOf(xml, t);
+        if (wordsOf(mineNow) !== wordsOf(old)) return;
+        swap(s, !normal && inkOf(mineNow) !== inkOf(old) ? inkOf(mineNow) : undefined);
+      });
+    }
+    const d = new Set(words.flatMap((p) => [...p.diff]));
+    const attr = (name: string) => { const v = fel && attrOf(fresh!, fel, name); if (v !== undefined && attrOf(xml, el, name) !== undefined) root[name] = v; };
+    if (d.has('props.align')) attr('horzAlign');
+    if (d.has('props.valign')) attr('vertAlign');
+    if (d.has('props.rtl')) attr('rtl');
+    if (d.has('props.inset')) {
+      const a = kidOf(el, 'textMargin'), b = fkid('textMargin');
+      if (!a || !b) return no('it has no text margins');
+      e.replace(a, textOf(fresh!, b));
+    }
+  }
+
+  const painted = fields.filter((p) => p.to.type === 'shape' && [...p.diff].some((k) => PAINT.has(k)));
+  if (painted.length) {
+    need();
+    const mine = kidOf(el, 'bG'), theirs = fkid('bG');
+    if (!mine || !theirs) return no('it has no fill of its own');
+    const isFill = (s: Span) => /Fill$/.test(s.name) && s.name !== 'gradOvrlyFill';
+    const isLine = (s: Span) => /Line$/.test(s.name);
+    const fill = theirs.kids.find(isFill), line = theirs.kids.find(isLine), style = theirs.kids.find((s) => s.name === 'lineStyle');
+    if (!fill || !/^(solidFill|noFill)$/.test(fill.name)) return no('a fill that is not one color');
+    const d = new Set(painted.flatMap((p) => [...p.diff]));
+    const old = innerOf(xml, mine);
+    const paint = (bg: Span) => {
+      if (d.has('props.fill') || d.has('props.noFill')) { const a = bg.kids.find(isFill); if (a) e.replace(a, textOf(fresh!, fill)); else e.insert(bg.openEnd, textOf(fresh!, fill)); }
+      if (d.has('props.borderColor') || d.has('props.borderWidth')) {
+        const a = bg.kids.find(isLine), st = bg.kids.find((s) => s.name === 'lineStyle');
+        if (line) { if (a) e.replace(a, textOf(fresh!, line)); else if (st) e.insert(st.start, textOf(fresh!, line)); }
+        if (st && style) e.attrs(st, { w: attrOf(fresh!, style, 'w') ?? '0' });
+      }
+    };
+    if (mine.end === mine.openEnd) return no('it has no fill of its own');
+    paint(mine);
+    // The states that looked like the object still do.
+    if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && innerOf(xml, s) === old) paint(s); });
+  }
+
+  for (const { diff, to } of fields) for (const k of diff) {
+    if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'props.alt') continue;
+    if (WORDS.has(k) && to.type === 'text') continue;
+    if (PAINT.has(k) && to.type === 'shape') continue;
+    no(`its ${k.replace('props.', '')} changed`);
+  }
+  if (Object.keys(root).length) e.attrs(el, root);
+  return e.apply();
+}
+
+// An object taken whole from the fresh copy. Its triggers stay the file's
+// (they are matched one by one later) and its states keep their ids, which
+// triggers elsewhere name.
+function takeFresh(xml: string, fresh: string): string {
+  const el = readSpans(xml).kids[0];
+  const fel = readSpans(fresh).kids[0];
+  const e = new Edits(fresh);
+  const t = kidOf(el, 'trigLst'), ft = kidOf(fel, 'trigLst');
+  if (t && ft) e.replace(ft, textOf(xml, t));
+  const byName = new Map((kidOf(el, 'stateLst')?.kids ?? []).map((s) => [attrOf(xml, s, 'name') ?? '', attrOf(xml, s, 'g') ?? '']));
+  for (const s of kidOf(fel, 'stateLst')?.kids ?? []) {
+    const g = byName.get(attrOf(fresh, s, 'name') ?? '');
+    if (g) e.attrs(s, { g });
+  }
+  return e.apply();
+}
+
+const stripMarks = (xml: string) => xml.replace(/<!--\/?mt[^>]*-->/g, '').replace(/(<trig) mt="[^"]*"/g, '$1');
+
+export interface PatchInput {
+  xml: string;    // the slide as the file has it
+  before: Slide;  // what Midline read from it
+  after: Slide;   // what the project has now
+  fresh: string;  // the slide as storyExport.ts writes it now, marked
+  maps: StoryMaps;
+}
+
+export interface PatchResult { xml: string; rewritten: string[] }
+
+export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): PatchResult {
+  const rewritten: string[] = [];
+  // Settings with no narrow form in the file.
+  for (const k of ['question', 'masterId', 'background', 'width', 'height', 'transition'] as const) if (!same(before[k], after[k])) no(`the slide's ${k} changed`);
+  const tl = (s: Slide) => { const { duration: _d, cues: _c, autoAdvance: _a, ...rest } = s.timeline ?? { duration: 0 }; return rest; };
+  if (!same(tl(before), tl(after))) no('the slide\'s narration or captions changed');
+
+  // Pieces of the fresh slide by Midline id.
+  const freshBlocks = new Map<string, string>();
+  for (const m of fresh.matchAll(/<!--mt:([^>]+?)-->([\s\S]*?)<!--\/mt-->/g)) freshBlocks.set(m[1], m[2]);
+  // A shape and its words are written as one object, under the shape's id.
+  const firstOf = new Map<string, string>();
+  for (const [id, g] of maps.blocks) if (!firstOf.has(g)) firstOf.set(g, id);
+  for (const [id, g] of maps.blocks) { const one = freshBlocks.get(firstOf.get(g)!); if (one && !freshBlocks.has(id)) freshBlocks.set(id, one); }
+  const freshDoc = readSpans(fresh);
+  const freshTrigs = new Map<string, { owner: string; xml: string }[]>();
+  walkSpans(freshDoc, (s) => {
+    const list = kidOf(s, 'trigLst');
+    for (const t of list?.kids ?? []) {
+      const id = attrOf(fresh, t, 'mt');
+      if (id) freshTrigs.set(id, [...(freshTrigs.get(id) ?? []), { owner: attrOf(fresh, s, 'g') ?? '', xml: stripMarks(textOf(fresh, t)) }]);
+    }
+  });
+  const freshSld = freshDoc.kids[0];
+  const freshLayers = new Map((kidOf(freshSld, 'sldLayerLst')?.kids ?? []).map((l) => [attrOf(fresh, l, 'g') ?? '', l]));
+  const layerG = new Map([...maps.layers].map(([id, g]) => [id, g]));
+
+  const gone = new Set<string>(); // ids of objects and layers taken out
+
+  // One shapeLst: `list` is its inner XML.
+  const patchShapes = (list: string, a: Layer, b: Layer): string => {
+    if (same(withoutEditorState(a.blocks), withoutEditorState(b.blocks))) return list;
+    const doc = readSpans(list);
+    const items = doc.kids.map((s) => ({ g: attrOf(list, s, 'g') ?? '', parent: attrOf(list, s, 'parentG') ?? '', shape: attrOf(list, s, 'shapeG') ?? '', z: numAttr(list, s, 'zOrder'), tag: s.name, xml: textOf(list, s) }));
+    const byG = new Map(items.map((it) => [it.g, it]));
+    const was = placed(a.blocks), now = placed(b.blocks);
+    const wasBy = new Map(was.map((p) => [p.block.id, p])), nowBy = new Map(now.map((p) => [p.block.id, p]));
+    const gOf = (id: string) => maps.blocks.get(id);
+
+    // The objects of the file, each with the blocks it came in as.
+    const units = new Map<string, string[]>();
+    for (const p of was) {
+      const g = gOf(p.block.id);
+      if (!g || !byG.has(g)) { if (!nowBy.has(p.block.id) || !same(withoutEditorState(p.block), withoutEditorState(nowBy.get(p.block.id)!.block))) no(`"${p.block.name ?? p.block.type}" is not a single object in the file`); continue; }
+      units.set(g, [...(units.get(g) ?? []), p.block.id]);
+    }
+    for (const [id, p] of nowBy) if (wasBy.has(id) && wasBy.get(id)!.parent !== p.parent) no('objects were grouped or ungrouped');
+    const questionRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => it.xml).join('');
+
+    const drop = new Set<string>();
+    const take = (g: string) => {
+      if (questionRefs.includes(g)) no('an answer of the slide\'s question was removed');
+      for (const it of items) if (it.g === g || it.shape === g) { drop.add(it.g); gone.add(it.g); }
+      for (const it of items) if (it.parent === g && !drop.has(it.g)) take(it.g);
+    };
+    for (const [g, ids] of units) {
+      const left = ids.filter((id) => nowBy.has(id));
+      const it = byG.get(g)!;
+      if (!left.length) { take(g); continue; }
+      const pairs = left.map((id) => ({ from: wasBy.get(id)!.block, to: nowBy.get(id)!.block }));
+      if (left.length === ids.length && pairs.every((p) => !changedFields(p.from, p.to).size)) continue;
+      // The first block carries the object's id, so its fresh copy is the
+      // object; the words of a shape come from the text block's copy.
+      const wordy = pairs.find((p) => p.to.type === 'text' && [...changedFields(p.from, p.to)].some((k) => WORDS.has(k)));
+      const own = pairs[0];
+      const freshOf = (id: string) => { const x = freshBlocks.get(id); if (!x) return null; const c = readSpans(x).kids.filter((k) => !/Path$/.test(k.name)); return c.length === 1 ? stripMarks(textOf(x, c[0])) : null; };
+      try {
+        if (left.length !== ids.length) no('part of an object was removed');
+        const others = pairs.map((p) => (p === wordy ? { from: { ...p.from, props: {} } as Block, to: { ...p.to, props: {} } as Block } : p));
+        let out = patchElement(it.xml, wordy ? others : pairs, freshOf(own.to.id));
+        if (wordy) out = patchElement(out, [{ from: { ...wordy.to, props: wordy.from.props }, to: wordy.to }], freshOf(wordy.to.id));
+        it.xml = out;
+      } catch (err) {
+        if (!(err instanceof CannotPatch)) throw err;
+        if (COMPOUND.has(own.to.type) || isGroup(own.to) || questionRefs.includes(g)) throw err;
+        if (pairs.some((p) => !same(p.from.motion, p.to.motion) || !same(p.from.audio, p.to.audio) || !same(p.from.buttonSet, p.to.buttonSet))) throw err;
+        const pieces = [...new Set(pairs.map((p) => freshOf(p.to.id) ?? no(`"${p.to.name ?? p.to.type}" has no single Storyline object`)))];
+        // The object's own id goes on the first piece; a second one follows it.
+        const parent = it.parent && !/ parentG="/.test(pieces[0]) ? it.parent : '';
+        const put = (x: string) => { const el = readSpans(x).kids[0]; let tag = withAttr(x.slice(0, el.openEnd), 'zOrder', String(it.z)); if (parent) tag = withAttr(tag, 'parentG', parent); return tag + x.slice(el.openEnd); };
+        if (pieces.length > 1 && it.parent) no('a grouped shape with words needs rebuilding');
+        it.xml = put(takeFresh(it.xml, withG(pieces[0], g))) + pieces.slice(1).map(put).join('');
+        rewritten.push(own.to.name?.trim() || own.to.type);
+      }
+    }
+    let out = items.filter((it) => !drop.has(it.g));
+
+    // Drawing order: top-level objects sorted by zOrder, with the ones the
+    // project has now in the project's order, and new ones after the object
+    // they follow.
+    const top = (it: { parent: string }) => !it.parent || !byG.has(it.parent);
+    const topIds = (ps: Placed[]) => ps.filter((p) => p.parent === null).map((p) => p.block.id);
+    const unitOrder = (ids: string[]) => [...new Set(ids.map((id) => gOf(id)).filter((g): g is string => !!g && byG.has(g) && !drop.has(g)))];
+    const kept0 = unitOrder(topIds(was)), kept1 = unitOrder(topIds(now));
+    const reordered = !same(kept0.filter((g) => kept1.includes(g)), kept1);
+    for (const p of was) if (isGroup(p.block) && nowBy.has(p.block.id)) {
+      const order = (ps: Placed[]) => ps.filter((x) => x.parent === p.block.id && wasBy.has(x.block.id) && nowBy.has(x.block.id)).map((x) => x.block.id);
+      if (!same(order(was), order(now))) no('objects inside a group were reordered');
+    }
+    const added = now.filter((p) => !wasBy.has(p.block.id));
+    if (added.some((p) => p.parent !== null && wasBy.has(p.parent))) no('an object was added to a group');
+    const fresh1 = added.filter((p) => p.parent === null);
+    if (reordered || fresh1.length) {
+      const list1 = topIds(now);
+      const moveTo = <T extends { g: string }>(seq: T[]): T[] => {
+        if (!reordered) return seq;
+        const want = kept1.map((g) => seq.find((x) => x.g === g)!);
+        let i = 0;
+        return seq.map((x) => (kept1.includes(x.g) ? want[i++] : x));
+      };
+      let z = moveTo(out.filter(top).sort((x, y) => x.z - y.z));
+      // The file lists each object with its members and paths after it.
+      const tail = (g: string) => out.filter((it) => it.g !== g && ((it.parent === g && byG.has(g)) || (it.shape === g && !top(it))));
+      const blocksOf = (head: typeof out[number]): typeof out => [head, ...tail(head.g).flatMap((k) => (k.parent === head.g ? blocksOf(k) : [k]))];
+      const chunks = moveTo(out.filter(top)).map((h) => ({ g: h.g, items: blocksOf(h) }));
+      const total = chunks.reduce((s, c) => s + c.items.length, 0);
+      if (total !== out.length) no('the slide\'s object list has an unusual order');
+      for (const p of fresh1) {
+        const b = p.block;
+        if (COMPOUND.has(b.type) || b.motion || b.audio) no(`a new "${b.name ?? b.type}" needs layers or paths of its own`);
+        const pieces = [b.id, ...(isGroup(b) ? placed([b]).slice(1).map((x) => x.block.id) : [])].map((id) => stripMarks(freshBlocks.get(id) ?? no(`"${b.name ?? b.type}" has no Storyline object`)));
+        const made = pieces.map((x) => ({ g: attrOf(x, readSpans(x).kids[0], 'g') ?? '', parent: '', shape: '', z: 0, tag: '', xml: stripTriggers(x) }));
+        const head = made[0];
+        const i = list1.indexOf(b.id);
+        let after = '';
+        for (let j = i - 1; j >= 0 && !after; j--) { const g = gOf(list1[j]) ?? newG.get(list1[j]) ?? ''; if (z.some((x) => x.g === g)) after = g; }
+        newG.set(b.id, head.g);
+        const put = <T extends { g: string }>(seq: T[], x: T) => { const at = after ? seq.findIndex((y) => y.g === after) + 1 : 0; return [...seq.slice(0, at), x, ...seq.slice(at)]; };
+        z = put(z, head);
+        const next = put(chunks, { g: head.g, items: made });
+        chunks.splice(0, chunks.length, ...next);
+      }
+      const rank = new Map(z.map((it, k) => [it.g, k]));
+      out = chunks.flatMap((c) => c.items);
+      for (const it of out) if (rank.has(it.g)) { const el = readSpans(it.xml).kids[0]; it.xml = withAttr(it.xml.slice(0, el.openEnd), 'zOrder', String(rank.get(it.g))) + it.xml.slice(el.openEnd); }
+    }
+    return out.map((it) => it.xml).join('');
+  };
+  const newG = new Map<string, string>();
+
+  // --- the slide, from the inside out ---
+  const doc = readSpans(xml);
+  const sld = doc.kids[0];
+  const e = new Edits(xml);
+  const shapesOf = (owner: Span, a: Layer, b: Layer, edits: Edits) => {
+    const list = kidOf(owner, 'shapeLst');
+    if (!list) return no('it has no object list');
+    const inner = innerOf(xml, list);
+    const next = patchShapes(inner, a, b);
+    if (next !== inner) edits.inner(list, next);
+  };
+  shapesOf(sld, before.layers[0], after.layers[0], e);
+
+  const layersEl = kidOf(sld, 'sldLayerLst');
+  const elByG = new Map((layersEl?.kids ?? []).map((l) => [attrOf(xml, l, 'g') ?? '', l]));
+  const LAYER_ATTRS: [keyof Layer, string][] = [['name', 'name'], ['modal', 'modal'], ['blockBase', 'modal'], ['pauseBase', 'pause'], ['hideOthers', 'top'], ['allowSeek', 'seek'], ['revisit', 'resetMode']];
+  const wasLayers = new Map(before.layers.slice(1).map((l) => [l.id, l]));
+  const nowLayers = new Map(after.layers.slice(1).map((l) => [l.id, l]));
+  for (const [id, a] of wasLayers) {
+    const el = elByG.get(layerG.get(id) ?? '');
+    const b = nowLayers.get(id);
+    if (b && same(withoutEditorState(a), withoutEditorState(b))) continue;
+    if (!el) return no(`layer "${a.name}" is not a layer in the file`);
+    if (!b) {
+      const g = attrOf(xml, el, 'g')!;
+      if ((kidOf(sld, 'shapeLst') && innerOf(xml, kidOf(sld, 'shapeLst')!).match(new RegExp(`FbG="${g}"`)))) no('a feedback layer was removed');
+      e.replace(el, ''); gone.add(g);
+      walkSpans(el, (s) => { const x = attrOf(xml, s, 'g'); if (x && kidOf(s, 'loc')) gone.add(x); });
+      continue;
+    }
+    for (const k of ['masterId', 'hideBase', 'visibleByDefault'] as const) if (!same(a[k], b[k])) no(`layer "${b.name}": its ${k} changed`);
+    if (!same(a.timeline, b.timeline) && !same({ ...a.timeline, duration: 0 }, { ...b.timeline, duration: 0 })) no(`layer "${b.name}": its narration changed`);
+    const fl = freshLayers.get(attrOf(xml, el, 'g') ?? '');
+    const values: Record<string, string> = {};
+    for (const [k, attr] of LAYER_ATTRS) if (!same(a[k], b[k])) { const v = fl && attrOf(fresh, fl, attr); if (v === undefined) return no(`layer "${b.name}" was not written`); values[attr] = v; }
+    if (Object.keys(values).length) e.attrs(el, values);
+    if (a.timeline?.duration !== b.timeline?.duration && b.timeline) { const t = kidOf(el, 'tmProps'); if (t) e.attrs(t, { min: String(Math.round(b.timeline.duration * 1000)) }); }
+    shapesOf(el, a, b, e);
+  }
+  const order0 = [...wasLayers.keys()].filter((id) => nowLayers.has(id)), order1 = [...nowLayers.keys()].filter((id) => wasLayers.has(id));
+  if (!same(order0, order1)) no('layers were reordered');
+  let addedLayers = '';
+  for (const [id, l] of nowLayers) {
+    if (wasLayers.has(id)) continue;
+    if (l.masterId || placed(l.blocks).some((p) => COMPOUND.has(p.block.type) || p.block.motion)) no(`the new layer "${l.name}" holds something that needs rebuilding`);
+    const g = [...freshLayers.keys()].find((x) => attrOf(fresh, freshLayers.get(x)!, 'name') === esc(l.name) && !elByG.has(x) && !addedLayers.includes(x));
+    if (!g) return no(`the new layer "${l.name}" was not written`);
+    const x = stripMarks(textOf(fresh, freshLayers.get(g)!));
+    addedLayers += withAttr(x.slice(0, readSpans(x).kids[0].openEnd), 'id', String(elByG.size + nowLayers.size)) + x.slice(readSpans(x).kids[0].openEnd);
+  }
+  if (addedLayers) {
+    if (layersEl && layersEl.end !== layersEl.openEnd) e.insert(layersEl.closeStart, addedLayers);
+    else if (layersEl) e.replace(layersEl, `<sldLayerLst nextIdx="0">${addedLayers}</sldLayerLst>`);
+    else e.insert((kidOf(sld, 'navData') ?? no('it has no place for layers')).end, `<sldLayerLst nextIdx="0">${addedLayers}</sldLayerLst>`);
+  }
+
+  // Slide settings.
+  const attrs: Record<string, string> = {};
+  const copy = (attr: string) => { const v = attrOf(fresh, freshSld, attr); if (v !== undefined) attrs[attr] = v; };
+  if (before.name !== after.name) attrs.name = esc(after.name);
+  if (before.revisit !== after.revisit) copy('resetMode');
+  if (!!before.lightbox !== !!after.lightbox) copy('hideToc');
+  if (!!before.timeline?.autoAdvance !== !!after.timeline?.autoAdvance) copy('advMode');
+  if (Object.keys(attrs).length) e.attrs(sld, attrs);
+  if (before.notes !== after.notes) {
+    const a = kidOf(sld, 'note'), b = kidOf(freshSld, 'note');
+    if (a) e.replace(a, b ? textOf(fresh, b) : '<note />');
+    else if (b) e.insert((kidOf(sld, 'trans') ?? no('it has no place for notes')).end, textOf(fresh, b));
+  }
+  if (!same(before.nav, after.nav)) {
+    const a = kidOf(sld, 'navData'), b = kidOf(freshSld, 'navData');
+    if (!a || !b) return no('it has no player settings');
+    const values: Record<string, string> = {};
+    for (const [k, list] of [['back', ['prev']], ['next', ['next']], ['seek', ['seek']], ['menu', ['menu']], ['notes', ['notes']], ['gestures', ['prevGesture', 'nextGesture']]] as [keyof NonNullable<Slide['nav']>, string[]][]) {
+      if (!same(before.nav?.[k], after.nav?.[k])) for (const at of list) values[at] = attrOf(fresh, b, at) ?? 'true';
+    }
+    if (!same(before.nav?.submit, after.nav?.submit)) values.submit = after.nav?.submit === 'show' ? 'true' : 'false';
+    if (Object.keys(values).length) e.attrs(a, values);
+  }
+  if (after.timeline && before.timeline?.duration !== after.timeline.duration) {
+    const t = kidOf(sld, 'tmProps');
+    if (t) e.attrs(t, { min: String(Math.round(after.timeline.duration * 1000)) });
+  }
+  let out = e.apply();
+
+  out = patchTriggers(out, before, after, freshTrigs, maps, gone);
+  // Whatever still names an object that is gone names nothing, which is what
+  // Storyline does when an object is deleted.
+  for (const g of gone) out = out.split(`<g>${g}</g>`).join('').split(`="${g}"`).join(`="${ZERO}"`);
+  return { xml: out, rewritten };
+}
+
+function withG(xml: string, g: string): string {
+  const el = readSpans(xml).kids[0];
+  const old = attrOf(xml, el, 'g');
+  return old && old !== g ? xml.split(old).join(g) : xml;
+}
+// A new object's triggers are added with the other new triggers.
+function stripTriggers(xml: string): string {
+  const el = readSpans(xml).kids[0];
+  const t = kidOf(el, 'trigLst');
+  if (!t) return xml;
+  const e = new Edits(xml);
+  e.replace(t, '<trigLst />');
+  return e.apply();
+}
+
+function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<string, { owner: string; xml: string }[]>, maps: StoryMaps, gone: Set<string>): string {
+  const cueTime = (s: Slide, t: Trigger) => (t.cueId ? s.timeline?.cues?.find((c) => c.id === t.cueId)?.time : undefined);
+  const live = new Set(after.layers.flatMap((l) => placed(l.blocks).map((p) => p.block.id)));
+  // An action on an object that is gone is not a change of the trigger.
+  const tidy = (t: Trigger) => ({ ...t, actions: t.actions.filter((a) => !('blockId' in a) || a.blockId === 'self' || live.has(a.blockId as string)) });
+  const was = new Map(before.triggers.map((t) => [t.id, t])), now = new Map(after.triggers.map((t) => [t.id, t]));
+  const changed: Trigger[] = [], added: Trigger[] = [], removed: string[] = [];
+  for (const t of after.triggers) {
+    const old = was.get(t.id);
+    if (!old) added.push(t);
+    else if (!same(tidy(old), tidy(t)) || cueTime(before, old) !== cueTime(after, t)) changed.push(t);
+  }
+  for (const id of was.keys()) if (!now.has(id)) removed.push(id);
+  const order = (a: Trigger[], b: Map<string, Trigger>) => a.filter((t) => b.has(t.id)).map((t) => t.id);
+  const reordered = !same(order(before.triggers, now), order(after.triggers, was));
+  if (!changed.length && !added.length && !removed.length && !reordered) return xml;
+  if (reordered) no('triggers were reordered');
+
+  const doc = readSpans(xml);
+  const lists = new Map<string, { owner: Span; list: Span | undefined }>();
+  const trigs = new Map<string, Span>();
+  walkSpans(doc, (s) => {
+    const g = attrOf(xml, s, 'g');
+    const list = kidOf(s, 'trigLst');
+    if (!g || !list || lists.has(g)) return;
+    lists.set(g, { owner: s, list });
+    for (const t of list.kids) trigs.set(attrOf(xml, t, 'g') ?? '', t);
+  });
+  // One Storyline trigger can be several here (a Submit with its right and
+  // wrong sides); those, and ones Midline made up itself, are not edited alone.
+  const uses = new Map<string, number>();
+  // A trigger on a shape with words is one trigger here on each of the two:
+  // changed or deleted on both, it is still one change in the file.
+  const family = new Map<string, string[]>();
+  for (const [id, g] of maps.triggers) if (was.has(id)) family.set(g, [...(family.get(g) ?? []), id]);
+  const gonePair = new Set<string>();
+  for (const [g, ids] of family) {
+    const bare = (t: Trigger) => { const { id: _i, sourceBlockId: s, ...rest } = t; return fingerprint({ ...rest, on: s && maps.blocks.get(s) }); };
+    const twins = ids.length > 1 && ids.every((id) => bare(was.get(id)!) === bare(was.get(ids[0])!));
+    const after1 = ids.map((id) => now.get(id));
+    const together = twins && (after1.every((t) => !t) || (after1.every(Boolean) && after1.every((t) => bare(t!) === bare(after1[0]!))));
+    uses.set(g, together ? 1 : ids.length);
+    if (together) for (const id of ids.slice(1)) gonePair.add(id);
+  }
+  const source = (id: string): Span | null => {
+    const g = maps.triggers.get(id);
+    if (!g || (uses.get(g) ?? 0) > 1) return no('a trigger that belongs to the slide\'s question or start state changed');
+    return trigs.get(g) ?? null;
+  };
+  const written = (t: Trigger) => {
+    if (t.actions.some((a) => a.type === 'pulseBlock')) no('an emphasis trigger changed');
+    const list = fresh.get(t.id);
+    if (!list?.length) return no('a changed trigger has no Storyline form');
+    // The slide keeps its own timeline markers, so a time stands on its own.
+    return list.map((x) => ({ ...x, xml: x.xml.replace(/(event="OnTimelineEvent"[\s\S]*?cuePoint=")[^"]*"/, '$10"') }));
+  };
+  const e = new Edits(xml);
+  const tail = new Map<string, string>();
+  for (const id of removed) { if (gonePair.has(id) || (!maps.triggers.get(id) && picksItself(before, was.get(id)!))) continue; const s = source(id); if (s) e.replace(s, ''); }
+  for (const t of changed) {
+    if (gonePair.has(t.id)) continue;
+    const s = source(t.id);
+    const pieces = written(t);
+    const home = s && [...lists].find(([, v]) => v.list?.kids.includes(s))?.[0];
+    if (s && pieces.every((p) => p.owner === home)) e.replace(s, pieces.map((p, i) => (i === 0 ? withAttr(p.xml.slice(0, p.xml.indexOf('>') + 1), 'g', attrOf(xml, s, 'g')!) + p.xml.slice(p.xml.indexOf('>') + 1) : p.xml)).join(''));
+    else { if (s) e.replace(s, ''); pieces.forEach((p) => tail.set(p.owner, (tail.get(p.owner) ?? '') + p.xml)); }
+  }
+  for (const t of added) for (const p of written(t)) tail.set(p.owner, (tail.get(p.owner) ?? '') + p.xml);
+  for (const [g, x] of tail) {
+    if (gone.has(g)) continue;
+    const at = lists.get(g);
+    if (!at?.list) return no('a trigger\'s object was not found in the file');
+    if (at.list.end === at.list.openEnd) e.replace(at.list, `<trigLst>${x}</trigLst>`);
+    else e.insert(at.list.closeStart, x);
+  }
+  return e.apply();
+}

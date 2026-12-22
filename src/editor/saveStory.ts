@@ -1,0 +1,50 @@
+// Save as Storyline, from the File menu and from the save report. A course
+// opened from a .story file is saved over that file, so everything not
+// edited here goes back as Storyline wrote it. When the file is not in this
+// browser any more, the save starts from a blank Storyline project instead
+// and the report offers to take the original.
+import type { Project } from '../schema/types';
+import type { StoryExportResult } from '../publish/storyExport';
+import { findOriginal, isOriginal, rememberOriginal } from '../state/storyOriginals';
+import { useUiStore } from '../state/uiStore';
+
+export async function saveAsStory(project: Project, picked?: File): Promise<void> {
+  const ui = useUiStore.getState();
+  try {
+    const src = project.storySource;
+    if (picked && src) {
+      if (!(await isOriginal(picked, src.hash))) {
+        alert(`${picked.name} is not the file this course was opened from (${src.fileName}), or it has been saved again since. Pick the copy that was opened.`);
+        return;
+      }
+      void rememberOriginal(src.hash, picked);
+    }
+    ui.setToast({ message: 'Saving for Storyline\u2026' });
+    const original = src ? picked ?? (await findOriginal(src.hash)) : null;
+    let result: StoryExportResult | null = null;
+    let couldNot = '';
+    if (src && original) {
+      const { saveOverStory } = await import('../publish/storyMerge');
+      // A file that can't be written into still gets saved, the older way,
+      // and the report says so.
+      try { result = await saveOverStory(project, original); } catch (err) { couldNot = err instanceof Error ? err.message : 'unknown reason'; }
+    }
+    const needsOriginal = !!src && !original;
+    if (!result) {
+      const { exportStory } = await import('../publish/storyExport');
+      result = await exportStory(project);
+      if (couldNot) result.warnings.unshift(`the original file could not be written into (${couldNot}), so this one starts from a blank Storyline project: player settings, masters and anything Midline has no equivalent for are missing`);
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(result.blob);
+    a.download = `${(project.title || 'course').replace(/[\\/:*?"<>|]/g, '_')}.story`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    useUiStore.getState().setStoryImportReport({
+      fileName: a.download, slides: result.slides, warnings: result.warnings, kept: result.kept, saved: true,
+      ...(result.original ? { original: result.original } : {}), ...(needsOriginal ? { needsOriginal: src!.fileName } : {})
+    });
+  } catch (err) {
+    alert(err instanceof Error ? err.message : 'Could not save a Storyline file.');
+  }
+}

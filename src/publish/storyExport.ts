@@ -1,3 +1,5 @@
+import { picksItself } from './storyPicks';
+import { joinWords, wordsIn } from './storyJoinWords';
 import { toStoryKey } from './storyKeys';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
@@ -45,7 +47,27 @@ import { splitAnimations, animationScript, motionScript, storylineObjectId } fro
 // timing, common entrance animations, notes, variables, and the triggers that
 // have a confirmed Storyline form.
 
-export interface StoryExportResult { blob: Blob; warnings: string[]; kept: string[]; slides: number }
+export interface StoryExportResult { blob: Blob; warnings: string[]; kept: string[]; slides: number; original?: StoryOriginalReport }
+// What became of the slides of the .story file the course was opened from.
+export interface StoryOriginalReport { fileName: string; same: number; patched: number; rebuilt: { slide: string; why: string }[]; added: number; removed: number }
+
+export interface QuizIds { g: string; resultSlideG: string; score: string; scorePct: string; pass: string; passPct: string }
+// Saving over the file a course was opened from (storyMerge.ts): the
+// Storyline ids things already have there, and the slides that need writing.
+// With these set, each object and trigger is marked with the Midline id it
+// was written for, so the merge can take single pieces.
+export interface StoryKeep {
+  only: Set<string>;
+  slides: Map<string, string>;
+  layers: Map<string, string>;
+  blocks: Map<string, string>;
+  variables: Map<string, string>;
+  paths: Map<string, string>;     // block id -> its motion path's g
+  builtIns: Map<string, string>;  // name -> g
+  quizzes: Map<string, QuizIds>;  // result slide id -> its quiz
+  mainQuiz?: QuizIds;             // the quiz other slides' score conditions read
+}
+export interface BuiltStory { zip: JSZip; slideFiles: Map<string, string>; result: Omit<StoryExportResult, 'blob'> }
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const PX_TO_PT = 3 / 4;
@@ -486,6 +508,7 @@ interface Ctx {
   // names its score variables from the quiz id.
   quiz: { g: string; resultSlideG: string; score: string; scorePct: string; pass: string; passPct: string } | null;
   hasResults: boolean;          // the project has a results block somewhere
+  keep?: StoryKeep;
   questionSlides: string[];     // slide ids (ours) that hold a question, in order
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
@@ -806,13 +829,13 @@ async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Pro
   ctx.looseFiles.set(thumbFile, Uint8Array.from(atob(c.toDataURL('image/jpeg', 0.8).split(',')[1]), (ch) => ch.charCodeAt(0)));
   ctx.slideMedia.add(thumbFile);
   ctx.slideRelIds.set(thumbFile, relId);
-  return WEB_OBJECT
+  return timed(WEB_OBJECT
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', ctx.blockG.get(b.id)!).replace(/@@NAME@@/g, xa(b.name || w.label)).replace('@@Z@@', String(z))
     .replace('@@ASSET@@', g).replace('@@DUR@@', String(totalMs))
     .replace('@@W@@', String(ctx.w)).replace('@@H@@', String(ctx.h))
     .replace('@@L@@', n(b.x)).replace('@@T@@', n(b.y)).replace('@@R@@', n(b.x + b.w)).replace('@@B@@', n(b.y + b.h))
-    .replace('@@MORPH@@', morph).replace('@@URL@@', `C:\\Midline\\${xa(asset.name.replace(/\.zip$/, ''))}\\index.html`).replace('@@THUMBREL@@', relId);
+    .replace('@@MORPH@@', morph).replace('@@URL@@', `C:\\Midline\\${xa(asset.name.replace(/\.zip$/, ''))}\\index.html`).replace('@@THUMBREL@@', relId), b, totalMs);
 }
 
 // ---------- video ----------
@@ -952,6 +975,12 @@ function tmCtx(kind: 'tmCtx' | 'txtTmCtx', b: Block, totalMs: number): string {
   const dur = Math.max(250, end - start);
   return `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><${kind} ${gv()} start="${start}" dur="${dur}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" /></tmCtxLst>`;
 }
+// The same start and end on an object written from a template.
+function timed(xml: string, b: Block, totalMs: number): string {
+  if (!b.timing?.start && b.timing?.end === undefined) return xml;
+  const want = /start="\d+" dur="\d+"/.exec(tmCtx('tmCtx', b, totalMs))![0];
+  return xml.replace(/<\w*[tT]mCtx [^>]*>/, (t) => t.replace(/start="[^"]*"/, want.split(' ')[0]).replace(/ dur="[^"]*"/, ` ${want.split(' ')[1]}`).replace(/untilEnd="[^"]*"/, `untilEnd="${b.timing?.end === undefined}"`));
+}
 // A button set is Storyline's grpId: objects with the same grpId take turns
 // being Selected (Storyline's own Pick One answers carry grpId="Pick One").
 const grpAttr = (set: string | undefined) => (set ? ` grpId="${xa(set)}"` : '');
@@ -1054,6 +1083,19 @@ const fitsBox = (h: number, textH: number, t: number, b: number, size: number) =
 interface TextOpts { spacing?: number; lineHeight?: number; html: string; size: number; color: string; font: string; align: string; valign: string; bold: boolean; inset: { l: number; t: number; r: number; b: number } }
 // An empty text document, as Storyline writes one into a shape with no words.
 const EMPTY_TEXT = `<text>${xa('<Document xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Content><Block><Style FlowDirection="LeftToRight" TrailingMargin="0" FirstLineMargin="0" Justification="Center" ListLevel="1" LineSpacingRule="Multiple" LineSpacing="20" SpacingBefore="0" SpacingAfter="0" /><Span Text=""><Style FontFamily="+major" FontSize="18" FontIsBold="False" FontIsItalic="False" FontIsUnderline="False" FontIsStrikeout="False" ForegroundColor="window" BackgroundColor="#000000,00" Elevation="Normal" Spacing="0" DisplayCase="AsIs" LinkColor="window" /></Span></Block></Content></Document>')}</text>`;
+// How a text block's settings are written, on its own or inside a shape.
+function textSpec(ctx: Ctx, p: Record<string, unknown>): TextOpts {
+  const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
+  return {
+    html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || (ctx.project.theme?.fonts?.body ? THEME_AUTO_FONT : DEFAULT_FONT)),
+    align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
+    lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
+    // Midline pads a text block by 8px unless it has margins of its own;
+    // Storyline's margin carries either.
+    inset: p.inset ? { l: inset.left ?? 0, t: inset.top ?? 0, r: inset.right ?? 0, b: inset.bottom ?? 0 }
+      : { l: 8, t: 8, r: 8, b: 8 }
+  };
+}
 function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; fits: boolean } {
   if (!t) {
     return { text: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
@@ -1107,16 +1149,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const p = b.props as unknown as Record<string, unknown>;
 
   if (b.type === 'text') {
-    const inset = (p.inset ?? {}) as { top?: number; right?: number; bottom?: number; left?: number };
-    const spec = {
-      html: String(p.html ?? ''), size: Number(p.fontSize) || 16, color: hex6(p.color as string, '000000'), font: String(p.fontFamily || (ctx.project.theme?.fonts?.body ? THEME_AUTO_FONT : DEFAULT_FONT)),
-      align: String(p.align ?? 'left'), valign: String(p.valign ?? 'top'), bold: Boolean(p.bold) || Number(p.fontWeight) >= 600,
-      lineHeight: Number(p.lineHeight) || undefined, spacing: Number(p.letterSpacing) || undefined,
-      // Midline pads a text block by 8px unless it has margins of its own;
-      // Storyline's margin carries either.
-      inset: p.inset ? { l: inset.left ?? 0, t: inset.top ?? 0, r: inset.right ?? 0, b: inset.bottom ?? 0 }
-        : { l: 8, t: 8, r: 8, b: 8 }
-    };
+    const spec = textSpec(ctx, p);
     // Text options: right-to-left and sideways text have known attributes.
     // Storyline's shrink-on-overflow, stacked text and columns are not
     // known in the file yet, so they are reported.
@@ -1181,11 +1214,12 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   let extra = ''; // attributes only some shapes carry
   let fillA = 1;
   let calloutAlign = false;
+  let wordsRtl = false, wordsGrow = false;
   if (b.type === 'shape') {
     const kind = String(p.kind);
     const nodes = p.nodes as PathNode[] | undefined;
     const tail = p.tail as { x: number; y: number } | undefined;
-    if (kind === 'roundedRectangle') { tag = 'roundRect'; geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (Number(p.cornerRadius) || 12) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`; }
+    if (kind === 'roundedRectangle') { tag = 'roundRect'; geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (p.cornerRadius === undefined ? 12 : Number(p.cornerRadius) || 0) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`; }
     else if (kind === 'ellipse') { tag = 'oval'; geom = '<prstGeom><oval vertexSet="false" /></prstGeom>'; }
     else if (kind === 'triangle') { tag = 'triangle'; geom = '<prstGeom><triangle vertexSet="false" v="0.5" /></prstGeom>'; }
     else if (kind === 'star' && nodes && nodes.length >= 6 && nodes.length % 2 === 0) {
@@ -1228,6 +1262,9 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     fillA = alphaOf(p.fill);
     lineW = Number(p.borderWidth) || 0;
     line = lineW > 0 && p.borderColor !== 'transparent' ? hex6(p.borderColor as string, '000000') : null;
+    // Words that were opened out of this shape go back into it.
+    const words = wordsIn(b);
+    if (words) { text = textSpec(ctx, words); wordsRtl = words.rtl === true; wordsGrow = words.autofit === 'grow'; }
   } else if (b.type === 'button') {
     tag = 'roundRect';
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
@@ -1287,7 +1324,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !tt.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1302,7 +1339,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
   }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !t.fits ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="not"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state
@@ -1342,6 +1379,8 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 
 // ---------- triggers ----------
 interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+// The Midline trigger being written, when the pieces are marked (StoryKeep).
+let trigMark = '';
 function trigXml(owner: string, t: TrigParts): string {
   // "When the state of" names the watched state last and lists the objects.
   // The watched all / any / none goes on the <shape> even when the action
@@ -1352,7 +1391,7 @@ function trigXml(owner: string, t: TrigParts): string {
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig${trigMark} g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1710,7 +1749,10 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   const blockTrigs = new Map<string, string>();
   const push = (m: Map<string, string>, k: string, x: string) => m.set(k, (m.get(k) ?? '') + x);
 
+  const asked = savesAsQuestion(slide);
   for (const t of slide.triggers) {
+    if (asked && picksItself(slide, t)) continue; // the question object does it
+    trigMark = ctx.keep ? ` mt="${xa(t.id)}"` : '';
     // A click on a 3D model's hotspot: the model is a web object, which
     // writes the hotspot's id to a text variable on each click (blank first,
     // so a second click on the same one changes it again). The trigger runs
@@ -1905,6 +1947,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
       }
     }
   }
+  trigMark = '';
   return { slideTrigs, layerTrigs, blockTrigs, customNext, customBack };
 }
 
@@ -2940,14 +2983,14 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       const kk = scaleOf(ctx);
       // An imported field keeps its own colours, font and margins.
       const noLine = tp.borderColor === 'transparent';
-      out += entryFieldXml(ctx, {
+      out += timed(entryFieldXml(ctx, {
         trigs: blockTrigs.get(b.id) ?? '', g: ctx.blockG.get(b.id)!, varG, name: b.name || 'Text entry', z: z++, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, placeholder: tp.placeholder || 'Type here', size: Number(tp.fontSize) || 18,
         padX: tp.inset ? tp.inset.left : 12 * kk, padY: tp.inset ? tp.inset.top : 8 * kk, numeric: !!tp0.numeric, ...(tp.inset ? { padR: tp.inset.right, padB: tp.inset.bottom } : {}), lineW: noLine ? 0 : Math.max(1, Math.round(1.5 * kk)), multi: !!tp.multiline,
         ...(tp.fill ? { fill: tp.fill === 'transparent' ? null : hex6(tp.fill, 'FFFFFF') } : {}),
         ...(tp.borderColor ? { line: noLine ? null : hex6(tp.borderColor, 'A9B5AC') } : {}),
         ...(tp.textColor ? { color: hex6(tp.textColor, '5B6660') } : {}),
         ...(tp.fontFamily ? { font: tp.fontFamily.split(',')[0].replace(/["']/g, '').trim() } : {})
-      });
+      }), b, totalMs);
       return;
     }
     if (b.type === 'flashcards') {
@@ -2990,12 +3033,16 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     const pathG = ctx.pathG.get(b.id);
     if (pathG) out += linePathXml(ctx, b, pathG, z++, totalMs);
     };
+  const marked = (id: string, xml: string) => (ctx.keep && xml ? `<!--mt:${id}-->${xml}<!--/mt-->` : xml);
   for (const b of blocks) {
     for (const gi of plan.starts.get(b.id) ?? []) {
-      out += groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids);
+      out += marked(gi.block.id, groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids));
       stack.push({ z: z + 1, group: gi.block }); z = 0;
     }
+    const before = out;
+    out = '';
     await one(b);
+    out = before + marked(b.id, out);
     for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
       const top = stack.pop();
       if (!top) continue;
@@ -3019,7 +3066,9 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   // Sounds go last, each at its block's start time.
   for (const b of flatBlocks(layer.blocks)) {
     const a = ctx.blockAudio.get(b.id);
-    if (a) out += soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined, b.type === 'audio' ? blockTrigs.get(b.id) ?? '' : '');
+    if (!a) continue;
+    const sound = soundXml(ctx, a, z++, Math.max(0, Math.round((b.timing?.start ?? 0) * 1000)), b.type === 'audio' ? ctx.blockG.get(b.id) : undefined, b.type === 'audio' ? blockTrigs.get(b.id) ?? '' : '');
+    out += b.type === 'audio' ? marked(b.id, sound) : sound;
   }
   return out ? `<shapeLst>${out}</shapeLst>` : '<shapeLst />';
 }
@@ -3090,7 +3139,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     for (const b of movers(layer.blocks)) {
       if (!b.motion) continue;
       if (!PATH_OK.has(b.type) || ctx.blockVideo.has(b.id)) { warn(ctx, 'a motion path on a video, or on a block Storyline cannot move this way, was left out'); continue; }
-      ctx.pathG.set(b.id, guid());
+      ctx.pathG.set(b.id, ctx.keep?.paths.get(b.id) ?? guid());
       const move = `moveG="${ctx.blockG.get(b.id)}" motionPathG="${ctx.pathG.get(b.id)}" `;
       // A looping path: Storyline plays it again each time it ends, by a Move
       // trigger on the object "when the animation completes" that names the
@@ -3253,11 +3302,18 @@ export function withButtonStates(project: Project): Project {
 }
 
 export async function exportStory(authored: Project): Promise<StoryExportResult> {
+  const { zip, result } = await buildStory(authored);
+  return { blob: await storyBlob(zip), ...result };
+}
+export const storyBlob = (zip: JSZip): Promise<Blob> => zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
+
+export async function buildStory(authored: Project, keep?: StoryKeep): Promise<BuiltStory> {
   // Storyline's own master XML is not written yet: every slide is saved with
   // its own copy of its master's objects.
   const input = resolveMasters(authored);
-  const sets = withButtonSets(withButtonStates(input));
-  const project = withResultSlide(sets.project);
+  const sets = withButtonSets(withButtonStates(joinWords(input, keep && ((id) => keep.blocks.has(id)))));
+  // Saved over a Storyline file, the quizzes and result slides are that file's.
+  const project = keep ? sets.project : withResultSlide(sets.project);
   const zip = await JSZip.loadAsync(STORY_SHELL_BASE64, { base64: true });
   exportTheme = authored.theme;
   // No folder entries: a .story is an OPC package, and Storyline's reader
@@ -3266,12 +3322,12 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const read = async (p: string) => (await zip.file(p)!.async('string')).replace(/^\uFEFF/, '');
   const first = project.slides[0];
   const ctx: Ctx = {
-    project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
+    keep, project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
   };
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
-    ctx.slideG.set(s.id, guid());
+    ctx.slideG.set(s.id, keep?.slides.get(s.id) ?? guid());
     if (savesAsQuestion(s)) ctx.slideIntrG.set(s.id, guid());
     // Scoring and feedback by choice have no known Storyline XML yet.
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
@@ -3280,24 +3336,25 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     if (s.question?.kind === 'dragDrop' && s.question.drag && Object.keys(s.question.drag).length) warn(ctx, 'drag and drop options (snapping, one item per target, one at a time, when the drop states show) were not saved; set them again in Storyline under Drag & Drop Options');
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
-      ctx.layerG.set(l.id, guid());
-      for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, guid());
+      ctx.layerG.set(l.id, keep?.layers.get(l.id) ?? guid());
+      for (const b of flatBlocks(l.blocks)) ctx.blockG.set(b.id, keep?.blocks.get(b.id) ?? guid());
       const groups = (bs: Block[]) => bs.forEach((b) => {
         if (b.type !== 'group') return;
         const kids = (b.props as { blocks?: Block[] }).blocks ?? [];
         // A group written as Storyline's own group has a g of its own.
-        if (groupOk(b)) ctx.blockG.set(b.id, guid());
+        if (groupOk(b)) ctx.blockG.set(b.id, keep?.blocks.get(b.id) ?? guid());
         ctx.groupKids.set(b.id, flatBlocks(kids).map((c) => c.id));
         groups(kids);
       });
       groups(l.blocks);
     }
   }
-  project.variables.forEach((v) => ctx.varG.set(v.id, guid()));
+  project.variables.forEach((v) => ctx.varG.set(v.id, keep?.variables.get(v.id) ?? guid()));
   sets.notes.forEach((m) => warn(ctx, m));
   // Storyline's Focus Order has no confirmed XML form yet.
   for (const s of project.slides) if (s.focusOrder?.length) warn(ctx, `"${s.name}": the custom focus order was not saved (set it again in Storyline with Focus Order)`);
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
+  keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
   fontScale = 960 / ctx.w;
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
@@ -3319,8 +3376,13 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   const slideIds: string[] = [];
   let overrides = '';
   const slideXmls: [string, string][] = [];
+  const slideFiles = new Map<string, string>();
+  const ownQuiz = ctx.quiz;
   for (const [i, slide] of project.slides.entries()) {
     const name = `slide${i === 0 ? '' : (i + 1).toString(16)}.xml`;
+    if (keep && !keep.only.has(slide.id)) continue;
+    if (keep) ctx.quiz = keep.quizzes.get(slide.id) ?? (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.type === 'results') ? ownQuiz : keep.mainQuiz ?? ownQuiz);
+    slideFiles.set(slide.id, name);
     ctx.slideMedia = new Set();
     // Last line of defence: text margins must be whole numbers everywhere.
     const xml = (await slideXml(ctx, slide, layoutG)).replace(/<textMargin [^>]*\/>/g, (m) => m.replace(/"(-?\d+\.\d+)"/g, (_, v) => `"${Math.round(Number(v))}"`));
@@ -3333,6 +3395,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
     slideRels.push({ type: 'slide', target: `/story/slides/${name}`, id });
     overrides += `<Override PartName="/story/slides/${name}" ContentType="application/slide+xml" />`;
   }
+  if (keep) ctx.quiz = ownQuiz;
   // The score step depends on how many questions the whole course has.
   if (usedStandInScore) ctx.needsScore = true;
   usedStandInScore = false; scoreRefs = {};
@@ -3539,8 +3602,7 @@ export async function exportStory(authored: Project): Promise<StoryExportResult>
   void oldG;
   put('docProps/summary.xml', BOM + summary);
 
-  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
-  return { blob, slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)), kept: [...ctx.kept].map(([m, c]) => `${m} (${c} ${c === 1 ? 'object' : 'objects'})`) };
+  return { zip, slideFiles, result: { slides: project.slides.length, warnings: [...ctx.warnings].map(([m, c]) => (c > 1 ? `${m} (${c} times)` : m)), kept: [...ctx.kept].map(([m, c]) => `${m} (${c} ${c === 1 ? 'object' : 'objects'})`) } };
 }
 
 // Scenes for the export: one per Midline scene, or a single unnamed scene
