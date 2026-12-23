@@ -45,7 +45,7 @@ ones filled with a picture.
 | Scenes and slide order | Slides in the same order; two or more scenes become Midline scenes with their names (one scene is just Storyline's default and is dropped) |
 | Slide size | Slide size |
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
-| Pictures and SVGs | Image blocks, with alt text and rotation |
+| Pictures and SVGs | Image blocks, with alt text and rotation, and with their crop, crop to an oval or rounded corners, flip, recolor, brightness, contrast and overlaid color, also when a state has its own |
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
 | Buttons | Button blocks |
@@ -165,7 +165,7 @@ writes a blended quiz as one quiz over all its questions.
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
 - Player settings (menu, colours, glossary, resources).
-- Picture crops, gradients beyond two stops, shadows and other effects.
+- Gradients beyond two stops, shadows and other effects.
 
 ## Saving back to .story
 
@@ -239,7 +239,10 @@ Written:
   `seek` (`auto`, `y`, `n`), following CourseCraft's notes on real files;
   not yet opened in Storyline. Hide objects on base layer is not written.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
-- Pictures (all saved as PNG), with alt text and rotation.
+- Pictures (all saved as PNG), with alt text, rotation, crop, oval or rounded
+  corners, flip, recolor, brightness and contrast. In a file opened from
+  Storyline only the settings that changed are written. A picture clipped to
+  any other shape is saved as a rectangle, with a warning.
 - Rectangles, rounded rectangles, ovals, triangles, lines, stars, down
   arrows and rounded callouts. Pen shapes and every other preset are saved
   as their outline (a merged-shape path). A shape made with Merge shapes

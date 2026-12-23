@@ -3,7 +3,7 @@ import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
+import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -15,6 +15,7 @@ import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
 import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
+import { ROUND_CORNER, cleanLook } from '../blocks/image/look';
 import { PRSTGEOM_TO_KIND, SHAPE_PATHS, SHAPE_POINTS, pathFromRings } from '../blocks/shape/geometry';
 import { boundsOf, normalizeNodes, parsePathData, starNodes, type Subpath } from '../blocks/shape/pathTools';
 import { md5 } from './md5';
@@ -54,6 +55,8 @@ const PT_TO_PX = 4 / 3;
 // Storyline point sizes are defined on a 960-wide slide and grow with the
 // slide, so a 1920-wide story renders the same number twice as large.
 let fontScale = 1;
+// Read the file as Midline did before 0.2.202 (see StorySource.since).
+let asBefore202 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -662,6 +665,87 @@ async function keyOut(src: string, clrKey: string | null): Promise<string> {
   }
 }
 
+const pictureFillOf = (el: Element | undefined) => kid(kid(el, 'bG'), 'picFill');
+const PICTURE_TAGS = new Set(['pic', 'svgimage', 'char']);
+
+// Width and height of a picture file, as the browser shows it.
+const pictureSizes = new Map<string, { w: number; h: number } | null>();
+async function pictureSize(src: string): Promise<{ w: number; h: number } | null> {
+  const known = pictureSizes.get(src);
+  if (known !== undefined) return known;
+  const size = typeof Image === 'undefined' ? null : await new Promise<{ w: number; h: number } | null>((res) => {
+    const img = new Image();
+    img.onload = () => res(img.naturalWidth && img.naturalHeight ? { w: img.naturalWidth, h: img.naturalHeight } : null);
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+  pictureSizes.set(src, size);
+  return size;
+}
+
+// Crop, flip, crop to shape and color changes of a picture. Like any shape
+// with states, a picture is drawn from its Normal state's copy (face).
+async function pictureLook(ctx: Ctx, slideName: string, shape: Element, face: Element | undefined, theme: Theme, src: string): Promise<{ look?: PictureLook; clipKind?: ShapeKind }> {
+  if (asBefore202) return {};
+  const el = face && PICTURE_TAGS.has(face.localName) ? face : shape;
+  const look: PictureLook = {};
+  const loc = kid(shape, 'loc');
+  if (num(loc, 'l') > num(loc, 'r')) look.flipH = true;
+  if (num(loc, 't') > num(loc, 'b')) look.flipV = true;
+
+  // The crop is measured in the picture file's own pixels, and what is left
+  // is stretched to the object's box.
+  const rect = kid(kid(el, 'crop'), 'rect');
+  if (rect) {
+    const size = await pictureSize(src);
+    const part = (v: number, of: number) => Math.min(1, Math.max(0, Math.round((v / of) * 1e5) / 1e5));
+    const l = num(rect, 'l'), t = num(rect, 't'), r = num(rect, 'r'), b = num(rect, 'b');
+    if (size && r > l && b > t) look.crop = { l: part(l, size.w), t: part(t, size.h), r: part(size.w - r, size.w), b: part(size.h - b, size.h), ar: Math.round((size.w / size.h) * 1e4) / 1e4 };
+    else ctx.note(slideName, 'the crop of a picture could not be read; the whole picture shows');
+  }
+
+  let clipKind: ShapeKind | undefined;
+  const geom = kid(el, 'prstGeom')?.firstElementChild;
+  if (geom?.localName === 'oval' || geom?.localName === 'ellipse') clipKind = 'ellipse';
+  else if (geom?.localName === 'roundRect') { const r = num(geom, 'radius', ROUND_CORNER); look.corners = [r, r]; }
+  else if (geom?.localName === 'roundDiagCorner') look.corners = [num(geom, 'l', ROUND_CORNER), num(geom, 'r')];
+  else if (geom && !/^(roundedCorners|rect)$/.test(geom.localName)) ctx.note(slideName, `a picture cropped to the shape "${geom.localName}" shows as a rectangle`);
+
+  Object.assign(look, pictureTone(ctx, slideName, kid(kid(el, 'picFormat'), 'pic'), theme));
+  const clean = cleanLook(look);
+  return { ...(clean ? { look: clean } : {}), ...(clipKind ? { clipKind } : {}) };
+}
+
+// Color changes: <pic> in a picture's <picFormat> or in a shape's <picFill>.
+function pictureTone(ctx: Ctx, slideName: string, pic: Element | undefined, theme: Theme): PictureLook {
+  const look: PictureLook = {};
+  const rc = kid(pic, 'recolor'), name = rc?.getAttribute('val') ?? 'None';
+  const preset = /^(Accent[1-6]|Background|Text)(Dark|Light)$/.exec(name);
+  if (name === 'Grayscale') look.recolor = { kind: 'grayscale', preset: name };
+  else if (name === 'Custom') look.recolor = { kind: 'color', color: solid(colorOf(kid(rc, 'clr'), theme)), preset: name };
+  else if (preset) {
+    const slot = preset[1] === 'Background' ? 'lt2' : preset[1] === 'Text' ? 'dk2' : preset[1].toLowerCase();
+    const color = theme.refColors && isThemeSlot(slot) ? themeRef(slot, 0) : theme.colors[slot];
+    if (color) look.recolor = { kind: preset[2] === 'Dark' ? 'dark' : 'light', color, preset: name };
+  } else if (name !== 'None') ctx.note(slideName, `a picture's color preset "${name}" is not known yet; it shows in its own colors`);
+  const level = (tag: string) => num(kid(pic, tag), 'level');
+  // "Normal" with a level left over from before is still Normal.
+  if (kid(pic, 'brightness')?.getAttribute('val') === 'Custom') look.brightness = level('brightness');
+  if (kid(pic, 'contrast')?.getAttribute('val') === 'Custom') look.contrast = level('contrast');
+  const blend = kid(pic, 'blend'), mode = blend?.getAttribute('mode');
+  if (mode === 'mult' || mode === 'ovrly') {
+    const color = colorOf(kid(blend, 'clr'), theme);
+    if (color) look.blend = { mode: mode === 'mult' ? 'multiply' : 'overlay', color: solid(color) };
+  }
+  return look;
+}
+
+// A color without its see-through part.
+function solid(c: string | null): string {
+  const m = /^rgba\((\d+), (\d+), (\d+)/.exec(c ?? '');
+  return m ? '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase() : c ?? '#000000';
+}
+
 async function mediaDataUrl(ctx: Ctx, assetG: string | null | undefined): Promise<string | null> {
   if (!assetG) return null;
   const path = ctx.mediaByAsset.get(assetG);
@@ -954,7 +1038,13 @@ function locOf(shape: Element): { x: number; y: number; w: number; h: number } {
   // A shape can hold more than one <loc> (text frames have their own); the
   // direct child is the object's box.
   const loc = kid(shape, 'loc');
-  const l = num(loc, 'l'), t = num(loc, 't'), r = num(loc, 'r'), b = num(loc, 'b');
+  let l = num(loc, 'l'), t = num(loc, 't'), r = num(loc, 'r'), b = num(loc, 'b');
+  // An object turned over has its box the wrong way round. A line runs from
+  // one corner to the other, so there it is the direction.
+  if (!asBefore202 && !/^(line|arrow)$/i.test(shape.localName) && !/Path$|^connect/.test(shape.localName)) {
+    if (l > r) [l, r] = [r, l];
+    if (t > b) [t, b] = [b, t];
+  }
   return { x: Math.round(l), y: Math.round(t), w: Math.max(1, Math.round(r - l)), h: Math.max(1, Math.round(b - t)) };
 }
 
@@ -1077,7 +1167,8 @@ function drawnBoxOf(shape: Element): { x: number; y: number; w: number; h: numbe
   const face = normalFaceOf(shape);
   const fl = face ? kid(face, 'loc') : undefined;
   if (fl) {
-    const w = Math.round(num(fl, 'r') - num(fl, 'l')), h = Math.round(num(fl, 'b') - num(fl, 't'));
+    const size = (v: number) => (asBefore202 ? v : Math.abs(v));
+    const w = Math.round(size(num(fl, 'r') - num(fl, 'l'))), h = Math.round(size(num(fl, 'b') - num(fl, 't')));
     if (w > 1 && h > 1 && (Math.abs(w - box.w) > 1 || Math.abs(h - box.h) > 1)) return { ...box, w, h };
   }
   return box;
@@ -1543,7 +1634,7 @@ async function importShapes(
       const src = raw ? await keyOut(raw, shape.getAttribute('clrKey')) : raw;
       if (src && isDial && asDial) made.push(dialFromData(ctx, slideName, { id: uid('blk'), type: 'image', ...box, ...common, name } as Block, asDial, src, rotation));
       // Storyline stretches a picture to its box; it never letterboxes.
-      else if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '' } } as Block);
+      else if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'fill', alt: alt ?? '', ...(await pictureLook(ctx, slideName, shape, normalFaceOf(shape), theme, src)) } } as Block);
       else if (mediaIsEmf(ctx, shape.getAttribute('assetG'))) {
         // A vector EMF can't be drawn here. A placeholder keeps its place,
         // its states and the triggers that click or watch it.
@@ -1715,7 +1806,9 @@ async function importShapes(
       if (geo?.note) ctx.note(slideName, geo.note);
       if (paint.fillImageG) {
         const src = await mediaDataUrl(ctx, paint.fillImageG);
-        if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'cover', alt: alt ?? '', ...(kind !== 'rectangle' ? { clipKind: kind } : {}) } } as Block);
+        const face = normalFaceOf(shape);
+        const look = asBefore202 ? undefined : cleanLook(pictureTone(ctx, slideName, kid(pictureFillOf(face) ?? pictureFillOf(shape), 'pic'), theme));
+        if (src) made.push({ id: uid('blk'), type: 'image', ...box, ...common, props: { src, fit: 'cover', alt: alt ?? '', ...(look ? { look } : {}), ...(kind !== 'rectangle' ? { clipKind: kind } : {}) } } as Block);
       } else if (visible || (!text && kids(kid(shape, 'stateLst')).length > 1)) {
         // A shape with nothing to show in its Normal state still has to exist
         // when other states draw it (a marker that appears when selected).
@@ -1975,7 +2068,24 @@ async function importShapes(
     if (styles) made.forEach((b) => { b.stateStyles = styles; });
     // A picture's state with a different picture of its own (a character's
     // pose or face) keeps that picture.
-    if (custom && shape.tagName === 'pic' && made.length === 1 && made[0].type === 'image') {
+    if (!asBefore202 && made.length === 1 && made[0].type === 'image') {
+      const base = made[0].props as ImageProps;
+      const own = shape.getAttribute('assetG') ?? pictureFillOf(normalFaceOf(shape) ?? shape)?.getAttribute('assetG');
+      for (const st of kids(kid(shape, 'stateLst'), 'state')) {
+        const name = (st.getAttribute('name') ?? '').trim();
+        const style = custom?.[name] ?? styles?.[name.toLowerCase() as StyledState];
+        const faces = kids(kid(st, 'shapeLst'));
+        const inner = faces.find((k) => PICTURE_TAGS.has(k.localName));
+        const fill = inner ? undefined : pictureFillOf(faces[0]);
+        if (!style || !(inner ?? fill)) continue;
+        const g = (inner ?? fill)!.getAttribute('assetG');
+        const raw = g && g !== own ? await mediaDataUrl(ctx, g) : null;
+        const src = raw ? await keyOut(raw, inner?.getAttribute('clrKey') ?? null) : null;
+        if (src) style.src = src;
+        const look = inner ? (await pictureLook(ctx, slideName, inner, undefined, theme, src ?? base.src)).look : cleanLook(pictureTone(ctx, slideName, kid(fill, 'pic'), theme));
+        if (JSON.stringify(look ?? {}) !== JSON.stringify(base.look ?? {})) style.look = look ?? {};
+      }
+    } else if (custom && shape.tagName === 'pic' && made.length === 1 && made[0].type === 'image') {
       const own = shape.getAttribute('assetG');
       for (const st of kids(kid(shape, 'stateLst'), 'state')) {
         const name = (st.getAttribute('name') ?? '').trim();
@@ -2833,12 +2943,14 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+  pictureSizes.clear();
+  asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: 201 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : 202 as const }), ...sourceOf };
   return result;
 }
 

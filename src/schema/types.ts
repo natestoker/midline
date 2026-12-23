@@ -54,6 +54,9 @@ export interface ImageProps {
   clipKind?: ShapeKind;
   clipNodes?: PathNode[];
   clipPoints?: string;
+  // Crop, flip, rounded corners and color changes. The file in src stays as
+  // it is (see blocks/image/look.ts).
+  look?: PictureLook;
   // Who made the picture and its license, for the author's credits list.
   // Not shown to the learner.
   credit?: string;
@@ -67,6 +70,20 @@ export interface ImageProps {
   // states lists the state names the builder made (poses and faces), so a
   // later edit replaces those and keeps the author's own.
   character?: { generator: string; parts: Record<string, string>; colors: Record<string, string>; flip?: boolean; states?: string[] };
+}
+
+export interface PictureLook {
+  crop?: VideoCrop;            // what is cut off each side
+  flipH?: boolean;
+  flipV?: boolean;
+  corners?: [number, number];  // rounded corners, as a fraction of the shorter side: top left and bottom right, then the other two
+  // grayscale: gray. color: black to the color. dark and light: Storyline's
+  // theme presets, from black to a pale tint of the color, or from a deep
+  // shade of it to white. preset is the name Storyline gave it, when it has one.
+  recolor?: { kind: 'grayscale' | 'color' | 'dark' | 'light'; color?: string; preset?: string };
+  brightness?: number;         // -100..100, 0 = as it is
+  contrast?: number;           // -100..100, 0 = as it is
+  blend?: { mode: 'multiply' | 'overlay'; color: string }; // a color laid over the picture
 }
 
 // One anchor of an editable vector path (0..100 space, stretched to the
@@ -998,6 +1015,8 @@ export interface StateStyle {
   // shown in place of ImageProps.src. Storyline keeps a picture per state
   // the same way.
   src?: string;
+  // A picture's look in this state, in place of ImageProps.look ({} = none).
+  look?: PictureLook;
 }
 
 export interface StateDecor {
@@ -1590,7 +1609,8 @@ export interface StorySource {
   // Set from 0.2.201 on: explosions, script comments and the reasons on
   // unconverted triggers come in the newer way. The file is read again at save
   // the way it was first read, or an edited slide could not be matched to it.
-  since?: 201;
+  // 202 adds crops, flips and color changes on pictures.
+  since?: 201 | 202;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

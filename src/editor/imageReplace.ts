@@ -1,5 +1,6 @@
 import type { ImageProps } from '../schema/types';
 import { useProjectStore } from '../state/projectStore';
+import { setLook } from '../blocks/image/look';
 import { readFileAsDataUrl } from './fields';
 
 // Picture placeholders (the PowerPoint / Storyline kind): double-click an
@@ -17,6 +18,7 @@ export function isClipped(p: ImageProps): boolean {
 // instead of leaving gaps inside a circle. "fill" (stretch) and "cover" are
 // author choices and stay as they are.
 export function applyPicture(p: ImageProps, src: string, name?: string): void {
+  if (p.look?.crop && src !== p.src) setLook(p, { crop: undefined }); // the crop was made for the old picture
   p.src = src;
   if (name) p.alt = name;
   if (isClipped(p) && p.fit !== 'cover' && p.fit !== 'fill') p.fit = 'cover';

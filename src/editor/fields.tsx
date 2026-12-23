@@ -70,12 +70,13 @@ export function NumberInput(props: {
 export function RangeInput(props: {
   value: number; onChange: (v: number) => void;
   min: number; max: number; step?: number; disabled?: boolean;
-  format?: (v: number) => string;
+  format?: (v: number) => string; ariaLabel?: string;
 }) {
   return (
     <div className="range-input">
       <input
         className="range-slider"
+        aria-label={props.ariaLabel}
         type="range"
         value={props.value}
         min={props.min}
