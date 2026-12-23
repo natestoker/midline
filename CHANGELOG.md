@@ -4918,6 +4918,6 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Pictures from a .story file look the way Storyline shows them.** Recolor, brightness, contrast, a color laid over the picture, crop, crop to an oval or rounded corners, and flips now come in. They used to open as the plain, whole picture. States with a look of their own (a brighter hover, a gray visited) keep it, and so do shapes filled with a picture.
 - **The same settings can be changed in Midline.** Select a picture: the Properties tab has Recolor, Brightness, Contrast, Crop, Flip, and rounded corners under Clip to shape. The picture file itself is never changed.
-- Saving over the original writes only the picture settings that changed. Everything else about the picture stays as Storyline saved it. The changed files have not been opened in Storyline yet.
+- Saving over the original writes only the picture settings that changed. Everything else about the picture stays as Storyline saved it. Three small test files, two of them with changed pictures, opened in Storyline.
 - Brightness, contrast and the dark and light theme recolors are drawn as close matches, not with Storyline's own code.
 - A project opened with an earlier version still saves over its original the same way. To see the picture settings in it, open the .story file again.
