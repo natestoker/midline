@@ -145,7 +145,7 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
 
 // A named text style from the slide master (<textStyle lev="H1">): what a
 // paragraph with StyleKey="H1" starts from before its spans override it.
-interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number }
+interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number; align?: TextResult['align'] }
 // refColors / refFonts: this master's theme is the project's theme, so its
 // scheme colors and +major / +minor fonts come in as theme references
 // (shared/theme.ts) instead of fixed values. A master with a theme of its
@@ -156,7 +156,7 @@ const DEFAULT_THEME: Theme = {
   major: 'Open Sans', minor: 'Open Sans'
 };
 
-function readTheme(master: Document | null): Theme {
+function readTheme(master: Document | null, asBefore201 = false): Theme {
   if (!master) return DEFAULT_THEME;
   const colors = { ...DEFAULT_THEME.colors };
   const list = master.getElementsByTagName('clrLst')[0];
@@ -170,7 +170,12 @@ function readTheme(master: Document | null): Theme {
     const lev = ts.getAttribute('lev');
     const base = ts.getElementsByTagName('baseSpStl')[0];
     if (!lev || !base) continue;
-    styles[lev] = {
+    // An author's own style is asked for by its name; its level only says
+    // where it sits in Storyline's list.
+    const custom = !asBefore201 && /Custom$/.test(ts.getAttribute('typ') ?? '');
+    const just = asBefore201 ? null : kid(ts, 'bStyle')?.getAttribute('just');
+    styles[custom ? ts.getAttribute('name') ?? lev : lev] = {
+      ...(just === 'Center' ? { align: 'center' as const } : just === 'Right' ? { align: 'right' as const } : {}),
       ...(base.getAttribute('fFam') ? { font: base.getAttribute('fFam')! } : {}),
       ...(base.getAttribute('fSize') ? { size: Number(base.getAttribute('fSize')) } : {}),
       bold: base.getAttribute('bold') === 'true',
@@ -265,6 +270,22 @@ function paintOf(shape: Element, theme: Theme): Paint {
   return paintFrom(kid(shape, 'bG'), theme);
 }
 
+// The paint Storyline draws. A shape with states is drawn through its Normal
+// state's copy, and a color or line set there wins; the object's own can be
+// left over from an earlier theme. What the copy does not set stays.
+function drawnPaintOf(shape: Element, theme: Theme): Paint {
+  const own = paintOf(shape, theme);
+  const face = normalFaceOf(shape);
+  const bG = kid(face, 'bG');
+  if (!bG || face?.localName !== shape.localName) return own;
+  const top = paintOf(face, theme);
+  const out = { ...own };
+  if (top.fill || top.fillImageG) { out.fill = top.fill; out.fillImageG = top.fillImageG; }
+  if (kid(bG, 'noLine')) { out.border = null; out.borderWidth = 0; }
+  else if (top.border) { out.border = top.border; out.borderWidth = num(kid(bG, 'lineStyle'), 'w', 0) > 0 ? top.borderWidth : own.borderWidth || top.borderWidth; }
+  return out;
+}
+
 // The same, from a paint element itself (a shape's bG, a slider track's bg).
 function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
   const out: Paint = { fill: null, fillImageG: null, border: null, borderWidth: 0 };
@@ -342,8 +363,10 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
 
   blocks.forEach((block, bi) => {
     const pStyle = kid(block, 'Style');
+    // The paragraph's named style (StyleKey), else Normal Text ("P").
+    const base = theme.styles?.[pStyle?.getAttribute('StyleKey') ?? 'P'] ?? theme.styles?.P ?? {};
     const just = pStyle?.getAttribute('Justification');
-    const pAlign = just === 'Center' ? 'center' : just === 'Right' ? 'right' : 'left';
+    const pAlign = just === 'Center' ? 'center' : just === 'Right' ? 'right' : just ? 'left' : base.align ?? 'left';
     if (bi === 0) {
       align = pAlign;
       const rule = pStyle?.getAttribute('LineSpacingRule') ?? 'Single';
@@ -357,8 +380,6 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     const listType = kid(pStyle, 'ListStyle')?.getAttribute('ListType') ?? 'None';
     const list: '' | 'ul' | 'ol' = listType === 'None' ? '' : listType === 'Bullet' ? 'ul' : 'ol';
 
-    // The paragraph's named style (StyleKey), else Normal Text ("P").
-    const base = theme.styles?.[pStyle?.getAttribute('StyleKey') ?? 'P'] ?? theme.styles?.P ?? {};
     const runs: string[] = [];
     const spans = kids(block, 'Span');
     for (const span of spans) {
@@ -1377,11 +1398,11 @@ function fillPlaceholders(list: Element | undefined, layout: Element, master: El
   const onMaster = kids(kid(master, 'shapeLst'), 'ph');
   for (const sh of kids(list)) {
     const ph = kid(sh, 'ph');
-    if (!ph || (sh.localName !== 'feedbackTextBox' && sh.localName !== 'feedBackBtn')) continue;
+    if (!ph || !['feedbackTextBox', 'feedBackBtn', 'textBox'].includes(sh.localName)) continue;
     const own = onLayout.find((e) => e.getAttribute('g') === ph.getAttribute('g'));
     const loc = kid(sh, 'loc'), at = own && kid(own, 'loc');
     if (loc && at && sh.hasAttribute('state') && !(num(sh, 'state', 0) & OWN_PLACE)) for (const side of ['l', 't', 'r', 'b']) loc.setAttribute(side, at.getAttribute(side) ?? '0');
-    if (sh.localName !== 'feedbackTextBox') continue;
+    if (sh.localName === 'feedBackBtn') continue;
     const base = onMaster.find((e) => kid(e, 'ph')?.getAttribute('type') === ph.getAttribute('type'));
     const from = [own, base].filter((e): e is Element => !!e);
     const unset = (v: string | null) => !v || v === 'not';
@@ -1396,7 +1417,8 @@ function fillPlaceholders(list: Element | undefined, layout: Element, master: El
     // Words with no alignment of their own are centered on Storyline's stock
     // feedback master, and start at the left on a master with no placeholder.
     const said = (e: Element) => /Justification="(\w+)"/.exec(kid(e, 'text')?.textContent ?? '')?.[1];
-    if (unset(sh.getAttribute('horzAlign')) && !said(sh)) {
+    // A slide's own title follows its text style instead.
+    if (sh.localName === 'feedbackTextBox' && unset(sh.getAttribute('horzAlign')) && !said(sh)) {
       const just = (own && said(own)) ?? (base ? 'Center' : 'Left');
       sh.setAttribute('horzAlign', just === 'Center' ? 'c' : just === 'Right' ? 'r' : 'l');
     }
@@ -1667,7 +1689,7 @@ async function importShapes(
       if (merged) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
     } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
-      const paint = paintOf(shape, theme);
+      const paint = ctx.asBefore201 ? paintOf(shape, theme) : drawnPaintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
       // shape itself is empty.
@@ -2944,7 +2966,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const t = await readText(zip, path);
     if (!t) continue;
     const doc = parseXml(t);
-    const master: Master = { el: doc.documentElement, theme: readTheme(doc) };
+    const master: Master = { el: doc.documentElement, theme: readTheme(doc, asBefore201) };
     if (theme === DEFAULT_COPY && t.includes('<clrLst')) theme = master.theme;
     const rels = await readText(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'));
     if (!rels) continue;
@@ -3026,6 +3048,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     if (layout?.el.getAttribute('showMasterSp') === 'true') await inheritFrom(layout.master?.el);
     await inheritFrom(layout?.el);
     ctx.captions = null;
+    if (layout && !ctx.asBefore201) fillPlaceholders(kid(el, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
     const main = await importShapes(kid(el, 'shapeLst'), ctx, slideTheme, slide.name);
     const slideCaptions = ctx.captions as string | null;
     if (!ctx.firstQuestionSlide && kids(kid(el, 'shapeLst')).some((x) => x.localName.endsWith('Intr') && x.localName !== 'rsltsIntr')) ctx.firstQuestionSlide = slide.id;

@@ -252,7 +252,11 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (mine.end === mine.openEnd) return no('it has no fill of its own');
     paint(mine);
     // The states that looked like the object still do.
-    if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && innerOf(xml, s) === old) paint(s); });
+    // Normal is what the canvas showed, so it always follows.
+    const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
+    const shown = normal && kidOf(kidOf(normal, 'shapeLst')?.kids[0], 'bG');
+    const drawn = shown && shown.end !== shown.openEnd ? innerOf(xml, shown) : old;
+    if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && (s === shown || [old, drawn].includes(innerOf(xml, s)))) paint(s); });
   }
 
   for (const { diff, to } of fields) for (const k of diff) {

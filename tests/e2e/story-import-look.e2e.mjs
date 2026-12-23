@@ -22,6 +22,8 @@ const slide = `<?xml version="1.0" encoding="utf-8"?><sld g="sld-1" name="Looks"
 <shapeLst>
   <textBox g="t-title" name="Title" rot="-1" vertAlign="t">${ctx()}<trigLst /><stateLst /><bG><noFill /></bG><loc l="40" t="20" r="640" b="80" /><animEffect />
     <text>${rich(para('StyleKey="H1"', span('HEADING', 'Spacing="3"')))}</text><textMargin l="-1" t="-1" r="-1" b="-1" /></textBox>
+  <textBox g="t-ask" name="Ask" rot="-1" state="98311" vertAlign="not" horzAlign="not">${ctx()}<ph g="ph-ask" type="title" /><trigLst /><stateLst /><bG><noFill /></bG><loc l="0" t="0" r="50" b="20" /><animEffect />
+    <text>${rich(para('StyleKey="Asked"', span('Which one?', '')))}</text><textMargin l="-1" t="-1" r="-1" b="-1" /></textBox>
   <textBox g="t-body" name="Body" rot="-1">${ctx()}<trigLst /><stateLst /><bG><noFill /></bG><loc l="40" t="100" r="640" b="200" /><animEffect />
     <text>${rich(
       para('LineSpacingRule="Multiple" LineSpacing="20" SpacingAfter="3"', span('Lead in.\n', 'FontFamily="Gotham Black" FontSize="14"')),
@@ -82,8 +84,9 @@ const master = `<?xml version="1.0" encoding="utf-8"?><master g="m1" name="Clean
 <textStyles>
   <textStyle name="Normal Text" lev="P"><bStyle lsRule="Multiple" lineSp="20"><baseSpStl fFam="+minor" fSize="14" bold="false" italic="false" spc="0" /></bStyle></textStyle>
   <textStyle name="Heading 1" lev="H1"><bStyle lsRule="Multiple" lineSp="20"><baseSpStl fFam="Gotham Black" fSize="32" bold="false" italic="false" spc="0" /></bStyle></textStyle>
+  <textStyle name="Asked" lev="H1" typ="ModifiedCustom"><bStyle just="Center" lsRule="Multiple" lineSp="20"><baseSpStl fFam="Arial" fSize="18" bold="true" italic="false" spc="0" /></bStyle></textStyle>
 </textStyles></master>`;
-const layout = `<?xml version="1.0" encoding="utf-8"?><layout g="lay-file" internalG="lay-1" showMasterSp="false"><bg /><shapeLst /></layout>`;
+const layout = `<?xml version="1.0" encoding="utf-8"?><layout g="lay-file" internalG="lay-1" showMasterSp="false"><bg /><shapeLst><ph g="ph-ask" name="Placeholder" vertAlign="m" horzAlign="c"><ph type="title" /><loc l="600" t="450" r="900" b="530" /><textMargin l="-1" t="-1" r="-1" b="-1" /></ph></shapeLst></layout>`;
 const rels = (items) => `<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([id, type, target]) => `<Relationship Type="${type}" Target="${target}" Id="${id}" />`).join('')}</Relationships>`;
 
 const zip = new JSZip();
@@ -111,6 +114,10 @@ const by = (name) => blocks.find((b) => b.name === name);
 const title = by('Title');
 eq('a heading takes its master style (font, size) and its spacing', [title.props.fontFamily, title.props.fontSize, title.props.letterSpacing], ['Gotham Black', 43, 4]);
 eq('Storyline\'s default text margins (10 across, 5 down)', title.props.inset, { top: 5, right: 10, bottom: 5, left: 10 });
+
+const ask = by('Ask');
+eq('an author\'s own text style is found by its name, not its level', [ask.props.fontFamily, ask.props.fontSize, ask.props.align], ['Arial', 24, 'center']);
+eq('a title nobody moved sits where its layout has it, centered top to bottom', [ask.x, ask.y, ask.w, ask.h, ask.props.valign], [600, 450, 300, 80, 'center']);
 
 const body = by('Body');
 check('paragraph space after and before come across, the first space before is skipped', /margin: 0px 0 4px;/.test(body.props.html) && /margin: 8px 0 0px;/.test(body.props.html), body.props.html);
