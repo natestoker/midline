@@ -10,7 +10,7 @@
 // object from the fresh copy. Objects Midline has no equivalent for are never
 // touched. A change that can't be placed safely throws CannotPatch, and
 // storyMerge.ts then rebuilds the slide.
-import type { Block, Layer, ShapeProps, Slide, Trigger } from '../schema/types';
+import type { Block, ImageProps, Layer, PictureLook, ShapeProps, Slide, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
 import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
@@ -57,9 +57,21 @@ const RESIZABLE = new Set(['pic', 'svgimage', 'char', 'textBox', 'feedbackTextBo
 
 const f = (v: number) => String(Math.round(v * 1e6) / 1e6);
 const numAttr = (xml: string, s: Span, name: string) => Number(attrOf(xml, s, name) ?? 0);
-const moved = (xml: string, loc: Span, dx: number, dy: number, dw: number, dh: number) => ({
-  l: f(numAttr(xml, loc, 'l') + dx), t: f(numAttr(xml, loc, 't') + dy), r: f(numAttr(xml, loc, 'r') + dx + dw), b: f(numAttr(xml, loc, 'b') + dy + dh)
-});
+// An object turned over has its box the wrong way round: it grows at the
+// other end, and turning it over (flipH, flipV) swaps the two ends.
+const moved = (xml: string, loc: Span, dx: number, dy: number, dw: number, dh: number, flipH = false, flipV = false) => {
+  const side = (a: string, b: string, d: number, grow: number, flip: boolean) => {
+    const p = numAttr(xml, loc, a), q = numAttr(xml, loc, b), over = p > q;
+    const ends = [p + d + (over ? grow : 0), q + d + (over ? 0 : grow)].map(f);
+    return flip ? ends.reverse() : ends;
+  };
+  const [l, r] = side('l', 'r', dx, dw, flipH), [t, b] = side('t', 'b', dy, dh, flipV);
+  return { l, t, r, b };
+};
+const widthOf = (xml: string, s: Span) => Math.abs(numAttr(xml, s, 'r') - numAttr(xml, s, 'l'));
+const heightOf = (xml: string, s: Span) => Math.abs(numAttr(xml, s, 'b') - numAttr(xml, s, 't'));
+// Settings of a picture that can change without touching the rest of it.
+const PICTURE = new Set(['props.look', 'props.clipKind']);
 // Text is held as an escaped document; the quotes in it may be escaped too.
 const quoted = (doc: string) => doc.replace(/&quot;/g, '"');
 const wordsOf = (doc: string) => [...quoted(doc).matchAll(/&lt;Span Text="([^"]*)"/g)].map((m) => m[1].replace(/&amp;#x?A;|&#x?A;|\s+$/gi, '')).join('\n');
@@ -93,8 +105,22 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
   const all = new Set(fields.flatMap((p) => [...p.diff]));
   const states = kidOf(el, 'stateLst');
 
+  // A picture turned over in Midline: its box is swapped, on its states too.
+  const lookOf = (b: Block) => (b.props as ImageProps).look;
+  const picture = tag === 'pic' && fields.length === 1 && [...all].some((k) => PICTURE.has(k));
+  // A shape filled with a picture comes in as a picture too. Its colors can
+  // change in place; a crop or a flip has no form there.
+  const TONES = ['brightness', 'contrast', 'recolor', 'blend'] as const;
+  const pictureFill = (s: Span | undefined) => kidOf(kidOf(kidOf(s, 'bG'), 'picFill'), 'pic');
+  const toned = !picture && fields.length === 1 && fields[0].to.type === 'image' && all.has('props.look') && !!pictureFill(el) && (() => {
+    const rest = (b: Block) => { const { brightness: _b, contrast: _c, recolor: _r, blend: _l, ...x } = lookOf(b) ?? {}; return x; };
+    return same(rest(fields[0].from), rest(fields[0].to));
+  })();
+  const flipH = picture && !!lookOf(fields[0].from)?.flipH !== !!lookOf(fields[0].to)?.flipH;
+  const flipV = picture && !!lookOf(fields[0].from)?.flipV !== !!lookOf(fields[0].to)?.flipV;
+
   // Position and size: every block of the object has to agree on the change.
-  if ([...all].some((k) => GEOMETRY.has(k))) {
+  if (flipH || flipV || [...all].some((k) => GEOMETRY.has(k))) {
     const d = fields.map(({ from, to }) => [to.x - from.x, to.y - from.y, to.w - from.w, to.h - from.h]);
     if (!d.every((x) => same(x, d[0]))) no('parts of one object were moved apart');
     const [dx, dy, dw, dh] = d[0];
@@ -107,18 +133,18 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     // own <loc> can be somewhere else. Once moved it needs a place of its own,
     // and the bit of its state that says so (0x2000), or Storyline ignores it.
     const ph = kidOf(el, 'ph'), state = Number(attrOf(xml, el, 'state'));
-    const { x, y } = fields[0].from, away = [x - numAttr(xml, loc, 'l'), y - numAttr(xml, loc, 't'), fields[0].from.w - (numAttr(xml, loc, 'r') - numAttr(xml, loc, 'l')), fields[0].from.h - (numAttr(xml, loc, 'b') - numAttr(xml, loc, 't'))];
+    const { x, y } = fields[0].from, away = [x - Math.min(numAttr(xml, loc, 'l'), numAttr(xml, loc, 'r')), y - Math.min(numAttr(xml, loc, 't'), numAttr(xml, loc, 'b')), fields[0].from.w - widthOf(xml, loc), fields[0].from.h - heightOf(xml, loc)];
     const onLayout = !!ph && Number.isInteger(state) && !(state & 0x2000) && /[1-9a-f]/i.test(attrOf(xml, ph, 'g') ?? '');
     if (onLayout) root.state = String(state | 0x2000);
     const [ox, oy, ow, oh] = onLayout && away.some((v) => Math.abs(v) > 1) ? away : [0, 0, 0, 0];
-    e.attrs(loc, moved(xml, loc, dx + ox, dy + oy, dw + ow, dh + oh));
+    e.attrs(loc, moved(xml, loc, dx + ox, dy + oy, dw + ow, dh + oh, flipH, flipV));
     // Each state draws the object again at its own size.
-    if (resized && states && tag !== 'group') {
+    if ((resized || flipH || flipV) && states && tag !== 'group') {
       const w = pairs[0].from.w, h = pairs[0].from.h;
       walkSpans(states, (s) => {
         if (s.name !== 'loc') return;
-        const sw = numAttr(xml, s, 'r') - numAttr(xml, s, 'l'), sh = numAttr(xml, s, 'b') - numAttr(xml, s, 't');
-        if (Math.abs(sw - w) <= 1.5 && Math.abs(sh - h) <= 1.5) e.attrs(s, moved(xml, s, 0, 0, dw, dh));
+        const sw = widthOf(xml, s), sh = heightOf(xml, s);
+        if (Math.abs(sw - w) <= 1.5 && Math.abs(sh - h) <= 1.5) e.attrs(s, moved(xml, s, 0, 0, dw, dh, flipH, flipV));
       });
     }
   }
@@ -259,7 +285,71 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && (s === shown || [old, drawn].includes(innerOf(xml, s)))) paint(s); });
   }
 
+  if (picture) {
+    need();
+    if (!fel || fel.name !== 'pic') return no('its picture has no Storyline form');
+    const parts = ['prstGeom', 'crop', 'picFormat'] as const;
+    const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
+    const picOf = (st: Span | undefined) => kidOf(st, 'shapeLst')?.kids.find((k) => k.name === 'pic');
+    const looks = (s: Span) => parts.map((p) => { const k = kidOf(s, p); return k ? textOf(xml, k) : ''; }).join('');
+    const face = picOf(normal), shown = looks(face ?? el);
+    // Only the settings that changed are written, so the rest keep
+    // Storyline's own numbers.
+    const from = lookOf(fields[0].from) ?? {}, to = lookOf(fields[0].to) ?? {};
+    const other = (k: keyof PictureLook) => !same(from[k] ?? null, to[k] ?? null);
+    const reshaped = other('corners') || fields[0].diff.has('props.clipKind');
+    const tones = TONES.filter(other);
+    const put = (s: Span) => {
+      const swap = (part: 'prstGeom' | 'crop', next: string) => {
+        const mine = kidOf(s, part), theirs = kidOf(fel, part), text = theirs ? textOf(fresh!, theirs) : '';
+        if (mine) e.replace(mine, text);
+        else if (text) e.insert((kidOf(s, next) ?? no(`it has no place for its ${part}`)).start, text);
+      };
+      if (reshaped) swap('prstGeom', 'dialData');
+      const crop = kidOf(s, 'crop');
+      if (other('crop')) swap('crop', 'picFormat');
+      else if (crop && (flipH || flipV)) {
+        e.attrs(crop, { ...(flipH ? { scaleX: f(-numAttr(xml, crop, 'scaleX')) } : {}), ...(flipV ? { scaleY: f(-numAttr(xml, crop, 'scaleY')) } : {}) });
+      }
+      const pic = (o: Span, src: string) => kidOf(kidOf(o, 'picFormat'), 'pic') ?? no(`it has no ${src} settings`);
+      for (const tone of tones) {
+        const a = kidOf(pic(s, 'picture'), tone), b = kidOf(pic(fel, 'picture'), tone);
+        if (!a || !b) return no(`it has no ${tone} setting`);
+        e.replace(a, textOf(fresh!, b));
+      }
+    };
+    put(el);
+    // Normal is what the canvas showed, so it always follows, and so does a
+    // state that looked the same. A state with a look of its own keeps it.
+    for (const st of states?.kids ?? []) {
+      const p = picOf(st);
+      if (p && (p === face || looks(p) === shown)) put(p);
+    }
+  }
+
+  if (toned) {
+    need();
+    const theirs = kidOf(kidOf(fel, 'picFormat'), 'pic') ?? no('its picture has no Storyline form');
+    const tones = TONES.filter((k) => !same(lookOf(fields[0].from)?.[k] ?? null, lookOf(fields[0].to)?.[k] ?? null));
+    const drawing = (st: Span) => kidOf(st, 'shapeLst')?.kids[0];
+    const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
+    const shown = (normal && pictureFill(drawing(normal))) ?? pictureFill(el)!;
+    const put = (pic: Span) => {
+      for (const tone of tones) {
+        const a = kidOf(pic, tone), b = kidOf(theirs, tone);
+        if (!a || !b) return no(`it has no ${tone} setting`);
+        e.replace(a, textOf(fresh!, b));
+      }
+    };
+    put(pictureFill(el)!);
+    for (const st of states?.kids ?? []) {
+      const p = pictureFill(drawing(st));
+      if (p && (p === shown || textOf(xml, p) === textOf(xml, shown))) put(p);
+    }
+  }
+
   for (const { diff, to } of fields) for (const k of diff) {
+    if ((picture && PICTURE.has(k)) || (toned && k === 'props.look')) continue;
     if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'props.alt') continue;
     if (WORDS.has(k) && to.type === 'text') continue;
     if (PAINT.has(k) && to.type === 'shape') continue;

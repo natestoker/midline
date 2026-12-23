@@ -98,7 +98,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds);
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);

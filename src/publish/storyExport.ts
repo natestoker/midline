@@ -9,7 +9,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
+import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
@@ -30,7 +30,7 @@ import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, mod
 import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
-import { hasVideoEdits } from '../blocks/video/edit';
+import { cleanCrop, hasVideoEdits } from '../blocks/video/edit';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { splitAnimations, animationScript, motionScript, storylineObjectId } from './storyAnimJs';
 
@@ -637,6 +637,66 @@ async function mediaFor(ctx: Ctx, src: string, name: string, shown?: { w: number
   return m.g;
 }
 
+// Width and height of a PNG, from its header.
+const pngSize = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset, b.byteLength); return b.length > 24 ? { w: v.getUint32(16), h: v.getUint32(20) } : null; };
+
+interface PictureXml { geom: string; crop: string; format: string; flipH: boolean; flipV: boolean }
+const PIC_FORMAT_PLAIN = '<picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat>';
+
+// The part of the picture that shows, in its own pixels, and the box it
+// fills. Storyline always stretches a picture to its box, so "fill the box"
+// is a crop and "show all" is a smaller box.
+function pictureFrame(p: ImageProps, look: PictureLook | undefined, size: { w: number; h: number } | null, box: { x: number; y: number; w: number; h: number }): { rect: [number, number, number, number] | null; box: { x: number; y: number; w: number; h: number } } {
+  const c = cleanCrop(look?.crop);
+  if (!size || (!c && p.fit === 'fill')) return { rect: null, box };
+  let l = (c?.l ?? 0) * size.w, t = (c?.t ?? 0) * size.h, r = size.w - (c?.r ?? 0) * size.w, b = size.h - (c?.b ?? 0) * size.h;
+  const shape = (r - l) / (b - t), want = box.w / box.h;
+  const off = Math.abs(shape / want - 1) > 0.01;
+  if (off && p.fit === 'cover') {
+    if (shape > want) { const cut = ((r - l) - (b - t) * want) / 2; l += cut; r -= cut; }
+    else { const cut = ((b - t) - (r - l) / want) / 2; t += cut; b -= cut; }
+  } else if (off && p.fit === 'contain') {
+    const w = shape > want ? box.w : box.h * shape, h = shape > want ? box.w / shape : box.h;
+    box = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+  }
+  return { rect: c || (off && p.fit === 'cover') ? [l, t, r, b] : null, box };
+}
+
+function pictureXml(ctx: Ctx, p: ImageProps, look: PictureLook | undefined, assetG: string, box: { x: number; y: number; w: number; h: number }): PictureXml {
+  const bytes = [...ctx.media.values()].find((m) => m.g === assetG)?.bytes;
+  const { rect } = pictureFrame(p, look, bytes ? pngSize(bytes) : null, box);
+  let crop = '';
+  if (rect) {
+    const [l, t, r, b] = rect;
+    crop = `<crop scaleX="${n((look?.flipH ? -1 : 1) * box.w / (r - l))}" scaleY="${n((look?.flipV ? -1 : 1) * box.h / (b - t))}"><rect l="${n(l)}" t="${n(t)}" r="${n(r)}" b="${n(b)}" /></crop>`;
+  }
+  let geom = '';
+  const corners = look?.corners;
+  if (p.clipNodes?.length || p.clipPoints || (p.clipKind && p.clipKind !== 'ellipse')) warn(ctx, 'a picture clipped to a shape other than an oval or rounded corners was saved as a rectangle; use Crop to Shape in Storyline');
+  else if (p.clipKind === 'ellipse') geom = '<oval vertexSet="false" />';
+  else if (corners && corners[0] === corners[1]) geom = `<roundRect vertexSet="true" radius="${n(corners[0])}" />`;
+  else if (corners) geom = `<roundDiagCorner vertexSet="false" l="${n(corners[0])}" r="${n(corners[1])}" />`;
+  const rc = look?.recolor;
+  let format = PIC_FORMAT_PLAIN;
+  if (rc || look?.brightness || look?.contrast || look?.blend) {
+    const clr = (c: string | undefined) => `<clr><srgbClr val="${hex6(c, '000000')}" /></clr>`;
+    // Only names Storyline itself was seen to write. A dark or light preset
+    // needs one of the six accents.
+    const shade = rc?.kind === 'dark' ? 'Dark' : 'Light';
+    const accent = /^theme:accent([1-6])$/.exec(rc?.color ?? '')?.[1];
+    const name = !rc ? '' : rc.kind === 'grayscale' ? 'Grayscale' : rc.kind === 'color' ? 'Custom' : rc.preset ?? (accent ? `Accent${accent}${shade}` : 'Custom');
+    if (name === 'Custom' && rc && rc.kind !== 'color') warn(ctx, 'a picture recolored in a dark or light shade that is not one of the theme accents was saved as one plain color');
+    const recolor = !name ? '<recolor><clr /></recolor>' : `<recolor val="${name}">${name === 'Custom' ? clr(rc!.color) : '<clr />'}</recolor>`;
+    const level = (tag: string, v: number | undefined) => (v ? `<${tag} val="Custom" level="${Math.round(v)}" />` : `<${tag} />`);
+    const blend = look?.blend ? `<blend mode="${look.blend.mode === 'multiply' ? 'mult' : 'ovrly'}">${clr(look.blend.color)}</blend>` : '<blend><clr /></blend>';
+    format = PIC_FORMAT_PLAIN.replace(/<pic>.*<\/pic>/, `<pic>${level('brightness', look?.brightness)}${level('contrast', look?.contrast)}${recolor}${blend}</pic>`);
+  }
+  return { geom: geom && `<prstGeom>${geom}</prstGeom>`, crop, format, flipH: !!look?.flipH, flipV: !!look?.flipV };
+}
+
+// A picture turned over has its box written the wrong way round.
+export const flipLoc = (xml: string, h: boolean, v: boolean) => xml.replace(/<loc l="([^"]*)" t="([^"]*)" r="([^"]*)" b="([^"]*)"/, (_, l, t, r, b) => `<loc l="${h ? r : l}" t="${v ? b : t}" r="${h ? l : r}" b="${v ? t : b}"`);
+
 // ---------- audio ----------
 // Sample rate from the first MPEG audio frame header (after any ID3 tag).
 function mp3Rate(b: Uint8Array): number {
@@ -1176,13 +1236,14 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   }
 
   if (b.type === 'image') {
+    const pp = b.props as ImageProps;
     const assetG = await mediaFor(ctx, String(p.src ?? ''), b.name || 'Picture', { w: b.w, h: b.h });
     if (assetG) {
       // A picture's states show the same picture, unless a state has a
       // picture of its own (a character's pose or face), which Storyline
       // keeps in that state the same way. Either way a trigger can set them.
       const stateAssets = new Map<string, string>();
-      for (const st of Object.values(b.customStates ?? {})) {
+      for (const st of [...Object.values(b.customStates ?? {}), ...Object.values(b.stateStyles ?? {})]) {
         if (st?.src && !stateAssets.has(st.src)) {
           const a = await mediaFor(ctx, st.src, b.name || 'Picture', { w: b.w, h: b.h });
           if (a) stateAssets.set(st.src, a);
@@ -1192,7 +1253,13 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
       // old 110663 made a picture hard to click in Storyline's editor (it
       // took several clicks, and with states it could only be selected by
       // dragging a box round it).
-      return withStates(ctx, b, g, z, trigLst, anim, (o, st) => `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${(st.src && stateAssets.get(st.src)) || assetG}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${propBag()}${DIAL}<langAltText /><picFormat><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFormat></pic>`, '2');
+      const bytes = [...ctx.media.values()].find((m) => m.g === assetG)?.bytes;
+      const box = { ...b, ...pictureFrame(pp, pp.look, bytes ? pngSize(bytes) : null, b).box };
+      return withStates(ctx, box, g, z, trigLst, anim, (o, st) => {
+        const asset = (st.src && stateAssets.get(st.src)) || assetG;
+        const px = pictureXml(ctx, pp, st.look ?? pp.look, asset, box);
+        return `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${asset}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${flipLoc(o.loc, px.flipH, px.flipV)}${o.anim}${hLink}${propBag()}${px.geom}${DIAL}<langAltText />${px.crop}${px.format}</pic>`;
+      }, '2');
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
   }
