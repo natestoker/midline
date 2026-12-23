@@ -126,6 +126,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
       } catch (err) {
         xml = rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s);
         assertXml(xml, `"${s.name}"`);
+        warnings.push(...new Set(keep.held.get(s.id) ?? []));
         report.rebuilt.push({ slide: s.name, why: err instanceof Error ? err.message : 'it could not be edited in place' });
       }
       pending.push({ slide: s, path, xml, from });
@@ -338,7 +339,14 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
     only, slides, layers, blocks, paths,
     variables,
     builtIns: new Map([...story.matchAll(/<var [^>]*>/g)].filter(([t]) => / type="builtIn"/.test(t)).map(([t]) => [/ name="([^"]+)"/.exec(t)?.[1] ?? '', / g="([^"]+)"/.exec(t)?.[1] ?? ''])),
-    quizzes, ...(mainQuiz ? { mainQuiz } : {})
+    quizzes, ...(mainQuiz ? { mainQuiz } : {}),
+    asWas: new Set(authored.slides.flatMap((s) => {
+      const first = again?.project.slides.find((x) => x.id === s.id);
+      if (!first) return [];
+      const was = new Map(first.triggers.map((t) => [t.id, fingerprint(t)]));
+      return [...s.triggers.filter((t) => was.get(t.id) === fingerprint(t)).map((t) => t.id), ...(s.question && fingerprint(s.question) === fingerprint(first.question) ? [s.id] : [])];
+    })),
+    held: new Map()
   };
   return { keep, project };
 }

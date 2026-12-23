@@ -15,6 +15,7 @@ import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
 import { createSlApi } from './slApi';
 import { readyForStoryScripts, screenRect } from './storyDom';
+import { scriptsOn, StoryPage } from '../shared/storyPage';
 import { JsConsole } from './JsConsole';
 import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
@@ -289,7 +290,10 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const duration = audioDuration ?? configuredDuration;
   const [t, setT] = useState(0);
-  const readsSeekbar = useMemo(() => slide.triggers.some((tr) => tr.actions.some((a) => a.type === 'executeJs' && a.code.includes('progressBar'))), [slide]);
+  const scripts = useMemo(() => scriptsOn(slide).join('\n'), [slide]);
+  const readsSeekbar = scripts.includes('progressBar');
+  const drawsOnPage = scripts.includes('.slide-content');
+  const asStoryline = scripts.includes('data-model-id');
   const timedMediaRef = useRef<TimedMedia>(new TimedMedia());
   const clockRef = useRef<TimelineClock | null>(null);
   const pulseRef = useRef<Map<string, () => void>>(new Map());
@@ -351,7 +355,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       } else if (action.type === 'seekTimeline') {
         clockRef.current?.seek(action.seconds);
       } else if (action.type === 'executeJs') {
-        readyForStoryScripts(stageAnimRef.current, [action.code, ...runtime.currentSlide().triggers.flatMap((tr) => tr.actions.flatMap((a) => (a.type === 'executeJs' ? [a.code] : [])))]);
+        readyForStoryScripts(stageAnimRef.current, [action.code, ...scriptsOn(runtime.currentSlide())]);
         runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
@@ -1241,6 +1245,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           style={camera.scale !== 1 ? { transform: `scale(${camera.scale.toFixed(4)}) translate(${(-camera.x).toFixed(2)}px, ${(-camera.y).toFixed(2)}px)`, ...slideBackgroundStyle(slide.background) } : undefined}
           data-zoom={camera.scale !== 1 ? camera.scale.toFixed(3) : undefined}
         >
+        <StoryPage.Provider value={asStoryline && !reflow}>
         {slide.layers.map((layer, layerIndex) => {
           const layerVisible = runtime.isLayerVisible(layer.id);
           // Topmost visible modal layer: everything under it is dimmed and inert.
@@ -1320,6 +1325,8 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                 const draggable = !reflow && !disabled && runtime.isDragSource(block.id);
                 const dragOff = runtime.dragOffsetOf(block.id);
                 const entrance = reflow && Boolean(block.timing?.animIn || block.timing?.animInStack?.length);
+                const place = { x: block.x + (dragOff?.x ?? 0), y: block.y + (dragOff?.y ?? 0) };
+                const timedStyle = tState ? styleFor(tState) : {};
                 const revealed = seen.has(block.id) && (!tState || tState.present);
                 return (
                   <div
@@ -1339,10 +1346,12 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                       ...(block.type === 'button' ? { minHeight: 48 } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
-                      left: block.x + (dragOff?.x ?? 0), top: block.y + (dragOff?.y ?? 0), width: block.w, height: block.h,
+                      left: place.x, top: place.y, width: block.w, height: block.h,
                       ...(stackAt !== undefined ? { zIndex: kbDrag?.id === block.id ? 999 : stackAt } : {}),
                       ...(draggable ? { touchAction: 'none' as const } : {}),
-                      ...(tState ? styleFor(tState) : {}),
+                      ...timedStyle,
+                      // Storyline places an object with its transform.
+                      ...(asStoryline ? { left: 0, top: 0, transform: `translate(${place.x}px, ${place.y}px)${timedStyle.transform ? ` ${timedStyle.transform}` : ''}` } : {}),
                       ...(stateStyle?.opacity !== undefined ? { opacity: stateStyle.opacity } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     }}
@@ -1439,8 +1448,17 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             </div>
           ) : null;
         })}
+        </StoryPage.Provider>
         </div>
       </div>
+      {/* Where Storyline scripts draw over the slide (lines between two
+          objects, say). Not scaled: they work in screen pixels there. New for
+          each slide, so a drawing leaves with its slide. */}
+      {drawsOnPage && !reflow && (
+        <div className="player-script-page">
+          <div key={slide.id} className="slide-content" style={{ width: slide.width * scale, height: slide.height * scale }} />
+        </div>
+      )}
       {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} stageScale={reflow ? 1 : scale} />}
       {phone?.mode === 'fit' && !fitHintOff && (
         <div className="player-fit-hint" role="status">

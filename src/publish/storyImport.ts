@@ -7,7 +7,7 @@ import type { ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+  DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
@@ -486,6 +486,33 @@ function attemptsOf(v: string | null | undefined): number | undefined {
 // A Storyline hotspot question. Submitted with the player's Submit (subm
 // "plyr", every one in the sample files) it becomes the slide's own hotspot
 // question; one graded on click keeps the click triggers.
+// A fill-in or drag and drop question on the slide's own objects: it becomes
+// Slide.question, so the slide keeps its design, its feedback layers and
+// whatever its triggers and scripts do with them.
+interface OwnQuestion {
+  kind: 'textEntry' | 'dragDrop';
+  entryG?: string; answers?: string[]; caseSensitive?: boolean;
+  drags?: { g: string; targetG: string }[]; options?: SlideDragOptions;
+  correctLayerG: string; incorrectLayerG: string; tryLayerG: string;
+  attempts?: number; points?: number; noFeedback?: boolean;
+}
+// Drag & Drop Options. "tile" and "any" are seen in a real file; the other
+// words are matched by what they most likely contain.
+function dragOptionsOf(intr: Element): SlideDragOptions | undefined {
+  const o = kid(intr, 'dragDrop');
+  if (!o) return undefined;
+  const loc = (o.getAttribute('snapLoc') ?? '').toLowerCase();
+  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') ? 'center' : loc.includes('rand') ? 'stackRandom' : undefined;
+  const back = o.getAttribute('returnStart') === 'false' ? 'never' as const : /^cor/i.test(o.getAttribute('returnMode') ?? '') ? 'correct' as const : undefined;
+  const d: SlideDragOptions = {
+    ...(snap ? { snap } : {}), ...(back ? { returnTo: back } : {}),
+    ...(o.getAttribute('revealDrag') === 'true' ? { oneAtATime: true } : {}),
+    ...(o.getAttribute('onlyOne') === 'true' ? { onePerTarget: true } : {}),
+    ...(o.getAttribute('delay') === 'false' ? { dropStates: 'drop' as const } : {})
+  };
+  return Object.keys(d).length ? d : undefined;
+}
+
 interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean; points?: number }
 
 // ---------- import context ----------
@@ -538,6 +565,8 @@ interface Ctx {
   deadShapes: Set<string>;             // Submit buttons those blocks make redundant
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: HotspotQuestion[];
+  ownQuestions: Map<string, OwnQuestion>; // question g -> it, made Slide.question
+  dragShapes: Set<string>; // drag items of those: never folded into a group
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
   resultBlocks: { block: Block; okG: string; failG: string }[];
   groupIds: Set<string>; // Storyline groups that came in as Midline groups
@@ -1104,6 +1133,15 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     // They also need room for their rows and a Check button.
     ({ block: { id: uid('blk'), type, name, ...box, h: Math.max(box.h, Math.round(rowsNeeded(type, p) * blockScale)), props: p, ...(type !== 'text' && blockScale > 1 ? { scale: blockScale } : {}) } as unknown as Block, consumed, layers });
 
+  const onSlide = (q: Pick<OwnQuestion, 'kind' | 'entryG' | 'answers' | 'caseSensitive' | 'drags' | 'options'>): NativeQuestion => {
+    ctx.ownQuestions.set(intr.getAttribute('g') ?? '', {
+      ...q, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '',
+      attempts: attemptsOf(props?.getAttribute('attempts')), ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}), ...questionPoints(ctx, props)
+    });
+    return { block: null, consumed: new Set(), layers: [] };
+  };
+  const onlyQuestion = !ctx.asBefore201 && all.filter((e) => e.localName.endsWith('Intr')).length === 1;
+
   if (tag in PICK_FORMS) {
     const shapes = children.filter((e) => ['radio', 'checkBox', 'wordBankItem'].includes(e.localName)).sort(byTop);
     if (shapes.length < 2) return null;
@@ -1178,6 +1216,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
       eat(entry);
       return { ...make('textEntry', locOf(entry), { placeholder: 'Type your answer', fontSize: size, multiline: entry.getAttribute('multi') === 'true' }, 'Answer'), layers: [] };
     }
+    if (onlyQuestion && tag === 'freeTextEntryIntr' && entry?.localName === 'textEntry') return onSlide({ kind: 'textEntry', entryG: entry.getAttribute('g') ?? '', answers, caseSensitive: intr.getAttribute('case') === 'true' });
     const formTitle = tag === 'freeTextEntryIntr' ? undefined : title;
     eat(entry, formTitle);
     const box = formTitle ? unionBox([intr, formTitle]) : { ...locOf(entry!), h: Math.max(locOf(entry!).h, 150) };
@@ -1188,6 +1227,14 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const free = kids(kid(intr, 'choices'), 'intrFreeChoice');
     const drags = free.map((c) => ({ shape: byG(c.getAttribute('shpG')), target: byG(c.getAttribute('matchShpG')) })).filter((d) => d.shape);
     const targetEls = [...new Set(drags.map((d) => d.target).filter((t): t is Element => !!t))];
+    const asIs = (): NativeQuestion => {
+      const place = kids(kid(intr, 'order'), 'g').map((x) => x.textContent ?? '');
+      const at = (d: { shape?: Element }) => { const i = place.indexOf(d.shape!.getAttribute('g') ?? ''); return i < 0 ? place.length : i; };
+      const list = [...drags].sort((a, b) => at(a) - at(b)).map((d) => ({ g: d.shape!.getAttribute('g') ?? '', targetG: d.target?.getAttribute('g') ?? '' }));
+      list.forEach((d) => ctx.dragShapes.add(d.g));
+      return onSlide({ kind: 'dragDrop', drags: list, options: dragOptionsOf(intr) });
+    };
+    if (onlyQuestion && targetEls.length) return asIs();
     // Picture-only drag items have no words to rebuild a block from.
     if (drags.length < 2 || !targetEls.length || drags.some((d) => !wordsOf(d.shape))) return null;
     // Slots often all carry the same prompt ("Drop here") and are named by a
@@ -1529,7 +1576,14 @@ async function importShapes(
       // (a styled answer button, for one). Read them from there when the
       // shape itself is empty.
       const host = textHostOf(shape);
-      const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
+      const said = kid(host, 'text')?.textContent;
+      let text = parseText(said, theme, ctx.fonts);
+      // Feedback nobody has edited ("That's right! You selected the correct
+      // response.") is kept as bare words, not as a text document.
+      if (!text && !ctx.asBefore201 && rawTag === 'feedbackTextBox' && said?.trim() && !said.trim().startsWith('<')) {
+        const size = kid(shape, 'ph')?.getAttribute('type') === 'title' ? 24 : 12;
+        text = parseText(`<Document><Content><Block><Style FontSize="${size}" Justification="Center" /><Span Text="${escapeHtml(said.trim())}"><Style FontSize="${size}" /></Span></Block></Content></Document>`, theme, ctx.fonts);
+      }
       const isBox = tag === 'textBox';
       const free = freeformNodes(tag, shape);
       // A picture imported as vectors arrives as pieces, each an outline in
@@ -1857,7 +1911,7 @@ async function importShapes(
     // A scrolling panel keeps its window whatever it holds (Midline's
     // scrolling group can hold any object), even when it is empty.
     const panel = el.localName === 'dragDropPnl';
-    const plain = panel
+    const plain = children.some((c) => ctx.dragShapes.has(c)) ? false : panel
       ? members.length === ids.length && new Set(ids).size === ids.length
       : members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
     if (!plain) { ctx.blocksByG.set(g, ids); return; }
@@ -2104,6 +2158,7 @@ function convertTrigger(
       // A hotspot question made the slide's own question is graded by Submit.
       const hq = ctx.hotspotByIntr.get(submitG);
       if (hq && !hq.onClick) { actions = [{ type: 'submitQuestion' }]; break; }
+      if (ctx.ownQuestions.has(submitG)) { actions = [{ type: 'submitQuestion' }]; break; }
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
@@ -2681,7 +2736,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2927,7 +2982,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     else if (resetMode === 'auto') slide.revisit = 'auto';
     // A script that reads the seekbar needs the slide's length, even when
     // nothing on the slide is timed.
-    const readsSeekbar = !ctx.asBefore201 && triggers.some((t) => kid(kid(t.el, 'data'), 'other')?.getAttribute('js')?.includes('progressBar'));
+    const readsSeekbar = !ctx.asBefore201 && triggers.some((t) => kid(t.el, 'data')?.getAttribute('enabled') !== 'false' && kid(kid(t.el, 'data'), 'other')?.getAttribute('js')?.includes('progressBar'));
     if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions || readsSeekbar) {
       endMs = Math.max(endMs, num(kid(el, 'tmProps'), 'min', 0));
       slide.timeline = { duration: Math.max(1, endMs / 1000), autoAdvance: el.getAttribute('advMode') === 'auto' , ...(slideCaptions ? { captionsVtt: slideCaptions } : {}) };
@@ -2990,6 +3045,22 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
         const layerId = ctx.layerByG.get(spot.correct ? hq.correctLayerG : hq.incorrectLayerG);
         if (blockId && layerId) slide.triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: blockId, conditions: [], actions: [{ type: spot.correct ? 'markCorrect' : 'markIncorrect' }, { type: 'showLayer', layerId }] });
       }
+    }
+    for (const intr of kids(kid(el, 'shapeLst'))) {
+      const oq = ctx.ownQuestions.get(intr.getAttribute('g') ?? '');
+      if (!oq || slide.question) continue;
+      const lid = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
+      const block = (g: string | undefined) => (ctx.blocksByG.get(g ?? '') ?? [])[0];
+      const [right, wrong, again] = oq.noFeedback ? [] : [lid(oq.correctLayerG), lid(oq.incorrectLayerG), lid(oq.tryLayerG)];
+      slide.question = {
+        kind: oq.kind,
+        choices: (oq.drags ?? []).filter((d) => block(d.g)).map((d) => ({ blockId: block(d.g)!, ...(block(d.targetG) ? { targetId: block(d.targetG) } : {}) })),
+        ...(oq.kind === 'textEntry' ? { entryBlockId: block(oq.entryG), answers: oq.answers, ...(oq.caseSensitive ? { caseSensitive: true } : {}) } : {}),
+        ...(oq.options ? { drag: oq.options } : {}),
+        ...(right ? { correctLayerId: right } : {}), ...(wrong ? { incorrectLayerId: wrong } : {}), ...(again ? { tryAgainLayerId: again } : {}),
+        ...(oq.attempts !== undefined ? { maxAttempts: oq.attempts } : {}), ...(oq.points !== undefined ? { points: oq.points } : {}),
+        ...(right || wrong ? {} : { noFeedback: true })
+      };
     }
     const fresh = new Map([...ctx.picks].filter(([g]) => !seenPicks.has(g)));
     slide.triggers.push(...pickSelectionTriggers({ ...ctx, picks: fresh }));

@@ -46,6 +46,7 @@ const script = `(function () {
   function $(id) { return document.querySelector('[data-model-id="' + id + '"]'); }
   var tab = $('${got.Tab}'), place = $('${got.Place}'), plus = $('${got.Plus}'), inside = $('${got['Inside one']}');
   window.__found = [!!tab, !!place, !!plus, !!inside, object('${got.Tab}').name];
+  window.__drawn = [tab.style.transform, getComputedStyle(tab).left, (tab.querySelector('path') || { getAttribute: function () {} }).getAttribute('fill'), !!document.querySelector('.slide-content')];
   var from = tab.offsetParent.getBoundingClientRect(), r = tab.getBoundingClientRect();
   tab.style.cssText += 'position:absolute !important;left:0 !important;top:0 !important;';
   gsap.set(tab, { x: r.left - from.left, y: r.top - from.top });
@@ -60,9 +61,13 @@ const script = `(function () {
   window.__bar = function () { return [Number(bar.getAttribute('max')), parseFloat(/width:\\s*([\\d.]+)%/.exec(fill.getAttribute('style'))[1])]; };
 })();`;
 back.slides[0].triggers.push({ id: 'js', event: 'onSlideLoad', conditions: [], actions: [{ type: 'executeJs', code: script }] });
+// A script that is turned off changes nothing about how the others run.
+back.slides[0].triggers.push({ id: 'js-off', enabled: false, event: 'onSlideLoad', conditions: [], actions: [{ type: 'executeJs', code: 'window.__off = true; document.onclick = function (e) { return e.clientX; };' }] });
 const pl = await playerPage(browser, back);
 await pl.waitForFunction(() => window.__found, null, { timeout: 5000 });
 eq('the script finds every object', await pl.evaluate(() => window.__found.join()), 'true,true,true,true,Tab');
+eq('objects are drawn the way Storyline publishes them: placed by transform, shapes as a path', (await pl.evaluate(() => window.__drawn)).map((v) => String(v).toLowerCase().replace(/(px\)) .*/, '$1')), ['translate(600px, 200px)', '0px', '#1f6f54', 'true']);
+check('a script that is turned off does not run', await pl.evaluate(() => window.__off !== true));
 const at = (name) => pl.locator(`[data-model-id="${got[name]}"]`).boundingBox();
 await at('Tab');
 await pl.waitForTimeout(300);

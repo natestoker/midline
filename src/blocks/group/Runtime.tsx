@@ -1,4 +1,6 @@
 import { Block, GroupProps, StyledState } from '../../schema/types';
+import { useContext } from 'react';
+import { StoryPage } from '../../shared/storyPage';
 import { RuntimeRendererProps } from '../blockApi';
 import { BLOCKS } from '../registry';
 import { shadowStyle } from '../../shared/shadow';
@@ -12,6 +14,7 @@ export function contentHeight(blocks: Block[], boxH: number): number {
 
 export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
   const props = block.props as GroupProps;
+  const asStoryline = useContext(StoryPage);
   // As in Storyline, a group that is Selected, Visited or Disabled (a button
   // set member, a question's answer) shows each object's own look for that
   // state, when the object has one and is not in a state of its own.
@@ -53,8 +56,9 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
         } : undefined}
         style={{
           position: 'absolute',
-          left: child.x,
-          top: child.y,
+          left: asStoryline ? 0 : child.x,
+          top: asStoryline ? 0 : child.y,
+          transform: asStoryline ? `translate(${child.x}px, ${child.y}px)` : undefined,
           width: child.w,
           height: child.h,
           opacity: isVisible ? 1 : 0,

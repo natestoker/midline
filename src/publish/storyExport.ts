@@ -67,6 +67,8 @@ export interface StoryKeep {
   builtIns: Map<string, string>;  // name -> g
   quizzes: Map<string, QuizIds>;  // result slide id -> its quiz
   mainQuiz?: QuizIds;             // the quiz other slides' score conditions read
+  asWas: Set<string>;             // ids of triggers nobody changed, and of slides whose question is as it was: the file's own copy stays
+  held: Map<string, string[]>;    // slide id -> warnings about those, for a slide that ends up written new
 }
 export interface BuiltStory { zip: JSZip; slideFiles: Map<string, string>; result: Omit<StoryExportResult, 'blob'> }
 
@@ -528,6 +530,7 @@ interface Ctx {
   cueNum: Map<string, { id: number; ms: number; name: string }>; // cue id -> its marker
   pathG: Map<string, string>;  // block id -> its motion path object
   emphG: Map<string, string>;  // block id -> its emphasis animation
+  holding?: boolean;           // writing a trigger that is as it was in the file
 }
 // One narration clip as Storyline stores it: the MP3, what it decodes to, and
 // an optional caption file.
@@ -543,7 +546,11 @@ interface VideoAsset {
   ms: number; w: number; h: number; thumbG: string | null;
   vtt: { g: string; file: string; bytes: Uint8Array; hash: string; name: string } | null;
 }
-const warn = (ctx: Ctx, msg: string) => ctx.warnings.set(msg, (ctx.warnings.get(msg) ?? 0) + 1);
+const warn = (ctx: Ctx, msg: string) => {
+  if (!ctx.holding) { ctx.warnings.set(msg, (ctx.warnings.get(msg) ?? 0) + 1); return; }
+  const held = ctx.keep!.held;
+  held.set(ctx.currentSlideId, [...(held.get(ctx.currentSlideId) ?? []), msg]);
+};
 // Things kept in another form that still works (scripts that play when
 // published): listed apart from the warnings, since nothing needs fixing.
 const keep = (ctx: Ctx, msg: string) => ctx.kept.set(msg, (ctx.kept.get(msg) ?? 0) + 1);
@@ -1763,6 +1770,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
   for (const t of slide.triggers) {
     if (asked && picksItself(slide, t)) continue; // the question object does it
     trigMark = ctx.keep ? ` mt="${xa(t.id)}"` : '';
+    ctx.holding = Boolean(ctx.keep?.asWas.has(t.id));
     // A click on a 3D model's hotspot: the model is a web object, which
     // writes the hotspot's id to a text variable on each click (blank first,
     // so a second click on the same one changes it again). The trigger runs
@@ -1958,6 +1966,7 @@ function sortTriggers(ctx: Ctx, slide: Slide): { slideTrigs: string; layerTrigs:
     }
   }
   trigMark = '';
+  ctx.holding = false;
   return { slideTrigs, layerTrigs, blockTrigs, customNext, customBack };
 }
 
@@ -3343,7 +3352,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
     if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
     if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as ordinary questions; make them survey questions again in Storyline');
-    if (s.question?.kind === 'dragDrop' && s.question.drag && Object.keys(s.question.drag).length) warn(ctx, 'drag and drop options (snapping, one item per target, one at a time, when the drop states show) were not saved; set them again in Storyline under Drag & Drop Options');
+    if (s.question?.kind === 'dragDrop' && s.question.drag && Object.keys(s.question.drag).length && !keep?.asWas.has(s.id)) warn(ctx, 'drag and drop options (snapping, one item per target, one at a time, when the drop states show) were not saved; set them again in Storyline under Drag & Drop Options');
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
       ctx.layerG.set(l.id, keep?.layers.get(l.id) ?? guid());
