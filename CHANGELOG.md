@@ -4898,3 +4898,8 @@ A second sample course, made to show what Midline does and how much of it carrie
 - In the Format tab, each color fits on one row, so nothing is cut off.
 - Resizing an object that a trigger pulses no longer breaks that trigger in the saved `.story`.
 - Not checked in Storyline yet: words typed into shapes, and shapes with words that were edited here.
+
+# 0.2.201-alpha
+
+- **Storyline's two explosion shapes open as explosions.** They used to open as rectangles. The outlines are Office's; they have not been compared with Storyline's own drawing yet.
+- **The import report says why a trigger was kept as JavaScript.** It tells apart a trigger that names nothing, one whose clip, layer, object or motion path is no longer on the slide, and one whose target is there but did not come in.

@@ -681,12 +681,18 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // - callouts: <v x y> is the tail tip as a fraction of the size, measured
 //   from the centre. A tip inside the body hides the tail entirely, so the
 //   shape draws as its plain body.
+// Office's two explosion outlines (irregularSeal1 and irregularSeal2), on its
+// 21600 grid. Storyline's shapes of the same name are taken to be the same.
+const EXPLOSION_1: Array<[number, number]> = [[10800, 5800], [14522, 0], [14155, 5325], [18380, 4457], [16702, 7315], [21097, 8137], [17607, 10475], [21600, 13290], [16837, 12942], [18145, 18095], [14020, 14457], [13247, 19737], [10532, 14935], [8485, 21600], [7715, 15627], [4762, 17617], [5667, 13937], [135, 14587], [3722, 11775], [0, 8615], [4627, 7617], [370, 2295], [7312, 6320], [8352, 2295]];
+const EXPLOSION_2: Array<[number, number]> = [[11462, 4342], [14790, 0], [14525, 5777], [18007, 3172], [16380, 6532], [21600, 6645], [16985, 9402], [18270, 11290], [16380, 12310], [18877, 15632], [14640, 14350], [14942, 17370], [12180, 15935], [11612, 18842], [9872, 17370], [8700, 19712], [7527, 18125], [4917, 21600], [4805, 18240], [1285, 17825], [3330, 15370], [0, 12877], [3935, 11592], [1172, 8270], [5372, 7817], [4502, 3625], [8550, 6382], [9722, 1887]];
+
 function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
   // Shapes Midline has no preset for, drawn from the settings Storyline keeps
   // in <prstGeom>. Multiply, equal, half frame and the hexagon were matched
   // against the outlines in Storyline's published output.
   const r = (v: number) => Math.round(v * 1000) / 1000;
+  if (tag === 'explosion1' || tag === 'explosion2') return { nodes: (tag === 'explosion1' ? EXPLOSION_1 : EXPLOSION_2).map(([x, y]) => ({ x: r(x / 216), y: r(y / 216) })) };
   if (tag === 'multiply' && size && size.w > 0 && size.h > 0) {
     // A square X at 45 degrees, centered and sized from the shorter side
     // (published: arm 0.7 x cy of that side thick, reaching 0.35 of it
@@ -1990,6 +1996,15 @@ function convertTrigger(
     return [{ type: 'executeJs', code: `// Imported from Storyline, not converted: ${describe(data)}\n// ${why}` }];
   };
 
+  // Why a target could not be used. One the author deleted (Storyline leaves
+  // such triggers behind, "unassigned") does nothing in Storyline either, which
+  // is not the same as one Midline failed to bring in.
+  const missing = (g: string | null | undefined, what: string): string => {
+    if (!g || g === ZERO_G) return `it names no ${what}, so it does nothing in Storyline either`;
+    const here = Array.from(slideEl.getElementsByTagName('*')).find((e) => e.getAttribute('g') === g);
+    return here ? `the ${what} it names is on the slide but did not come in (${here.localName})` : `the ${what} it names is not on this slide. Storyline leaves a trigger behind when its ${what} is deleted`;
+  };
+
   // ----- actions
   let actions: Action[] = [];
   let submit: PickQuestion | null = null;
@@ -2027,7 +2042,7 @@ function convertTrigger(
       // not imported (seen on a client course's quiz slides).
       const own = data.getAttribute('actSubType') === 'me' ? ownLayerId(owner, ownerBlocks, ctx) : undefined;
       const id = (lg ? ctx.layerByG.get(lg) : undefined) ?? own;
-      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported('the layer was not found');
+      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported(missing(lg, 'layer'));
       break;
     }
     case 'adjustVar': {
@@ -2101,8 +2116,9 @@ function convertTrigger(
     case 'SubmitQuizSL': actions = [{ type: 'submitResults' }]; break;
     case 'Move': {
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
-      const ids = targets(other?.getAttribute('moveG'));
-      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      const moveG = other?.getAttribute('moveG');
+      const ids = targets(moveG);
+      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported(path ? missing(moveG, 'object') : missing(other?.getAttribute('motionPathG'), 'motion path')); break; }
       // "When the animation completes, move along the same path" on the
       // moving object itself is how Storyline loops a path: it comes in as a
       // looping path, not as a trigger.
@@ -2202,7 +2218,7 @@ function convertTrigger(
       else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
         actions = slideBlocksDeep(ctx.currentSlide).filter((b) => b.type === 'audio' || b.type === 'video').map((b) => ({ type: 'stopMedia', blockId: b.id }) as Action);
         if (!actions.length) return [];
-      } else actions = unsupported('the audio or video it plays was not found');
+      } else actions = unsupported(missing(el?.getAttribute(`${verb}G`), 'audio or video'));
       break;
     }
     case 'resumeTimeline': case 'ResumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
