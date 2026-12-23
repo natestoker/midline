@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
 import { textStyle, textContentStyle } from './Canvas';
 import { buildUnits, applyTextAnim, type TextUnit } from './textAnim';
 import { useShrinkFit } from './fit';
+import { openLinksOutside } from '../../shared/links';
 
 export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   const props = block.props as TextProps;
@@ -25,6 +26,7 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
     const el = ref.current;
     if (!el) return;
     el.innerHTML = html;
+    openLinksOutside(el);
     unitsRef.current = animated ? buildUnits(el, anim) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [html, anim]);
@@ -44,10 +46,14 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
 
   useShrinkFit(outerRef, ref, props.autofit === 'shrink', [html, props.fontSize, props.fontFamily, props.columns, props.direction, props.lineHeight, block.w, block.h]);
 
+  // A link in the words of an object that can be clicked or dragged is still a
+  // link: the object doesn't react to it.
+  const ownLink = (e: SyntheticEvent) => { if ((e.target as HTMLElement).closest?.('a[href]')) e.stopPropagation(); };
+
   // ref points at the inner content element (normal block flow), so animated
   // word/letter spans flow inline; the outer .text-block handles valign.
   return (
-    <div ref={outerRef} className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)}>
+    <div ref={outerRef} className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)} onClick={ownLink} onPointerDown={ownLink} onKeyDown={(e) => { if (e.key === 'Enter') ownLink(e); }}>
       <div ref={ref} className="text-content" style={textContentStyle(props)} />
     </div>
   );

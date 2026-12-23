@@ -90,6 +90,26 @@ function apartWords({ from, to }: { from: Block; to: Block }): { from: Block; to
 
 // One element of the file changed to match its blocks. `fresh` is the same
 // object as Midline writes it (null when it writes none or several).
+// The links in a fresh object's words, for the object or state `g` they go
+// on: each owner has link ids and triggers of its own.
+function linkParts(fresh: string, fel: Span | undefined, g: string): { list: string; trigs: string; ids: (s: string) => string } {
+  const list = kidOf(fel, 'hLinkLst');
+  const trigs = (kidOf(fel, 'trigLst')?.kids ?? []).filter((t) => t.name === 'hlinkTrig').map((t) => textOf(fresh, t)).join('');
+  const own = new Map([...trigs.matchAll(/<hlinkTrig g="([^"]+)"/g), ...(list ? textOf(fresh, list).matchAll(/<item id="([^"]+)"/g) : [])].map((m) => [m[1], crypto.randomUUID()]));
+  const ids = (s: string) => { let out = s; for (const [from, to] of own) out = out.split(from).join(to); return out; };
+  return { list: list?.kids.length ? ids(textOf(fresh, list)) : '<hLinkLst />', trigs: ids(trigs).replace(/copiedG="[^"]*"/g, `copiedG="${g}"`), ids };
+}
+// Puts them on an object of the file, in place of the ones it had.
+function putLinks(e: Edits, xml: string, owner: Span, links: { list: string; trigs: string }): void {
+  const list = kidOf(owner, 'hLinkLst'), trigs = kidOf(owner, 'trigLst');
+  if (list && (list.kids.length || links.trigs)) e.replace(list, links.list);
+  const old = trigs?.kids.filter((t) => t.name === 'hlinkTrig') ?? [];
+  if (!old.length && !links.trigs) return;
+  if (!list || !trigs) return no('it has no place for a link');
+  const rest = trigs.kids.filter((t) => t.name !== 'hlinkTrig').map((t) => textOf(xml, t)).join('') + links.trigs;
+  e.replace(trigs, rest ? `<trigLst>${rest}</trigLst>` : '<trigLst />');
+}
+
 function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: string | null): string {
   const pairs = blocks.flatMap(apartWords);
   const doc = readSpans(xml);
@@ -204,10 +224,11 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const plain = (s: Span | undefined, src: string) => (s && kidOf(s, 'plain') ? innerOf(src, kidOf(s, 'plain')!) : '');
     const newText = innerOf(fresh!, theirs), newPlain = plain(fel, fresh!);
     const swap = (owner: Span, ink?: string) => {
-      const t = kidOf(owner, 'text'), p = kidOf(owner, 'plain'), links = kidOf(owner, 'hLinkLst');
-      if (t) e.inner(t, ink ? newText.replace(/(ForegroundColor=(?:"|&quot;))[^"&]*/g, `$1${ink}`) : newText);
+      const t = kidOf(owner, 'text'), p = kidOf(owner, 'plain'), links = linkParts(fresh!, fel, attrOf(xml, owner, 'g') ?? '');
+      const said = links.ids(newText);
+      if (t) e.inner(t, ink ? said.replace(/(ForegroundColor=(?:"|&quot;))[^"&]*/g, `$1${ink}`) : said);
       if (p) e.replace(p, `<plain>${newPlain}</plain>`);
-      if (links?.kids.length) e.replace(links, '<hLinkLst />');
+      putLinks(e, xml, owner, links);
     };
     if (hasWords(xml, mine)) swap(el);
     // A state with the same words follows, in its own color when it has one;
@@ -245,12 +266,14 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const owners = [el, ...(states?.kids ?? []).flatMap((st) => (kidOf(st, 'shapeLst')?.kids ?? []).filter((s) => s.name === tag).slice(0, 1))];
     for (const o of owners) {
       if (hasWords(xml, kidOf(o, 'text'))) return no('it has words on some of its states');
+      const links = linkParts(fresh!, theirs, attrOf(xml, o, 'g') ?? '');
       for (const part of parts) {
         const mine = kidOf(o, part.name);
-        if (mine) e.replace(mine, textOf(fresh!, part));
-        else if (part.name === 'text') e.insert((kidOf(o, 'fmtText') ?? kidOf(o, 'propBag') ?? no('it has no place for words')).start, textOf(fresh!, part));
+        if (mine) e.replace(mine, links.ids(textOf(fresh!, part)));
+        else if (part.name === 'text') e.insert((kidOf(o, 'fmtText') ?? kidOf(o, 'propBag') ?? no('it has no place for words')).start, links.ids(textOf(fresh!, part)));
         else return no(`it has no ${part.name}`);
       }
+      putLinks(e, xml, o, links);
       const values = Object.fromEntries(['autoFit', 'horzAlign', 'vertAlign', 'rtl', 'textDir'].map((n) => [n, attrOf(fresh!, theirs, n) ?? '']));
       if (o === el) Object.assign(root, values); else e.attrs(o, values);
     }
@@ -368,7 +391,11 @@ function takeFresh(xml: string, fresh: string): string {
   const fel = readSpans(fresh).kids[0];
   const e = new Edits(fresh);
   const t = kidOf(el, 'trigLst'), ft = kidOf(fel, 'trigLst');
-  if (t && ft) e.replace(ft, textOf(xml, t));
+  if (t && ft) {
+    // The links in its words are triggers too, and go with the new words.
+    const all = [...t.kids.filter((k) => k.name !== 'hlinkTrig').map((k) => textOf(xml, k)), ...ft.kids.filter((k) => k.name === 'hlinkTrig').map((k) => textOf(fresh, k))].join('');
+    e.replace(ft, all ? `<trigLst>${all}</trigLst>` : '<trigLst />');
+  }
   const byName = new Map((kidOf(el, 'stateLst')?.kids ?? []).map((s) => [attrOf(xml, s, 'name') ?? '', attrOf(xml, s, 'g') ?? '']));
   for (const s of kidOf(fel, 'stateLst')?.kids ?? []) {
     const g = byName.get(attrOf(fresh, s, 'name') ?? '');
@@ -400,7 +427,7 @@ export interface PatchResult { xml: string; rewritten: string[] }
 export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): PatchResult {
   const rewritten: string[] = [];
   // Settings with no narrow form in the file.
-  for (const k of ['question', 'masterId', 'background', 'width', 'height', 'transition'] as const) if (!same(before[k], after[k])) no(`the slide's ${k} changed`);
+  for (const k of ['question', 'masterId', 'background', 'width', 'height'] as const) if (!same(before[k], after[k])) no(`the slide's ${k} changed`);
   const tl = (s: Slide) => { const { duration: _d, cues: _c, autoAdvance: _a, ...rest } = s.timeline ?? { duration: 0 }; return rest; };
   if (!same(tl(before), tl(after))) no('the slide\'s narration or captions changed');
 
@@ -552,6 +579,14 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
 
   const layersEl = kidOf(sld, 'sldLayerLst');
   const elByG = new Map((layersEl?.kids ?? []).map((l) => [attrOf(xml, l, 'g') ?? '', l]));
+  // A transition Midline doesn't know stays until the author picks another.
+  const transOf = (owner: Span, from: Span | undefined, a: Slide | Layer, b: Slide | Layer) => {
+    if (same([a.transition, a.transitionSeconds], [b.transition, b.transitionSeconds])) return;
+    const x = kidOf(owner, 'trans'), y = kidOf(from, 'trans');
+    if (!x || !y) return no('it has no place for a transition');
+    e.replace(x, textOf(fresh, y));
+  };
+  transOf(sld, freshSld, before, after);
   const LAYER_ATTRS: [keyof Layer, string][] = [['name', 'name'], ['modal', 'modal'], ['blockBase', 'modal'], ['pauseBase', 'pause'], ['hideOthers', 'top'], ['allowSeek', 'seek'], ['revisit', 'resetMode']];
   const wasLayers = new Map(before.layers.slice(1).map((l) => [l.id, l]));
   const nowLayers = new Map(after.layers.slice(1).map((l) => [l.id, l]));
@@ -573,6 +608,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const values: Record<string, string> = {};
     for (const [k, attr] of LAYER_ATTRS) if (!same(a[k], b[k])) { const v = fl && attrOf(fresh, fl, attr); if (v === undefined) return no(`layer "${b.name}" was not written`); values[attr] = v; }
     if (Object.keys(values).length) e.attrs(el, values);
+    transOf(el, fl, a, b);
     if (a.timeline?.duration !== b.timeline?.duration && b.timeline) { const t = kidOf(el, 'tmProps'); if (t) e.attrs(t, { min: String(Math.round(b.timeline.duration * 1000)) }); }
     shapesOf(el, a, b, e);
   }
@@ -634,13 +670,15 @@ function withG(xml: string, g: string): string {
   const old = attrOf(xml, el, 'g');
   return old && old !== g ? xml.split(old).join(g) : xml;
 }
-// A new object's triggers are added with the other new triggers.
+// A new object's triggers are added with the other new triggers. The links in
+// its words are its own.
 function stripTriggers(xml: string): string {
   const el = readSpans(xml).kids[0];
   const t = kidOf(el, 'trigLst');
   if (!t) return xml;
   const e = new Edits(xml);
-  e.replace(t, '<trigLst />');
+  const links = t.kids.filter((k) => k.name === 'hlinkTrig').map((k) => textOf(xml, k)).join('');
+  e.replace(t, links ? `<trigLst>${links}</trigLst>` : '<trigLst />');
   return e.apply();
 }
 

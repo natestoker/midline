@@ -1,6 +1,6 @@
 // Morph transition: which objects are the same on two slides, and the
 // frames each one animates through.
-import { moveFrames, planMorph } from '../src/engine/morph';
+import { moveFrames, planLayerMorph, planMorph } from '../src/engine/morph';
 import { createBlock } from '../src/schema/factory';
 import type { Block, Slide } from '../src/schema/types';
 
@@ -16,6 +16,13 @@ const slide = (id: string, blocks: Block[], more: Block[] = [], shown = false): 
   id, name: id, width: 960, height: 540, triggers: [],
   layers: [{ id: `${id}_base`, name: 'Base layer', visibleByDefault: true, blocks }, ...(more.length ? [{ id: `${id}_l1`, name: 'Layer', visibleByDefault: shown, blocks: more }] : [])]
 } as Slide);
+
+// ---- a layer morphs from the base layer --------------------------------------------
+{
+  const s = slide('s', [blk('shape', 's1', { name: 'Card', x: 10, y: 10 })], [blk('shape', 's2', { name: 'Card', x: 500, y: 10 }), blk('text', 's3', { name: 'New' })]);
+  const p = planLayerMorph(s, 's_l1');
+  eq('its object moves from the matching one on the base layer', [p.moves.map((m) => [m.id, m.fromId]), p.fresh], [[['s2', 's1']], ['s3']]);
+}
 
 // ---- matching ---------------------------------------------------------------------
 const a = slide('a', [blk('shape', 'a1', { name: 'Card', x: 10, y: 10 }), blk('text', 'a2', { x: 300, y: 40 }), blk('image', 'a3', { name: 'Logo', x: 800, y: 20 })]);
