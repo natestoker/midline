@@ -1,4 +1,5 @@
 import { fromStoryKey } from './storyKeys';
+import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
@@ -566,6 +567,7 @@ interface Ctx {
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: HotspotQuestion[];
   ownQuestions: Map<string, OwnQuestion>; // question g -> it, made Slide.question
+  layoutButtons: Element[]; // the button placeholders on the layout of the layer being read
   dragShapes: Set<string>; // drag items of those: never folded into a group
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
   resultBlocks: { block: Block; okG: string; failG: string }[];
@@ -1313,6 +1315,94 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
   return null;
 }
 
+// Black or white, whichever reads better on a solid #rrggbb fill.
+function readableOn(hex: string): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const rgb: [number, number, number] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return contrast(rgb, [255, 255, 255]) >= 4.5 || contrast(rgb, [255, 255, 255]) >= contrast(rgb, [0, 0, 0]) ? '#FFFFFF' : '#000000';
+}
+
+// A layout's or master's shapes, placed for this slide. Storyline leaves each
+// one at the size of the slide it was drawn on (its sldSz) and stretches it
+// when it shows: a 720-wide feedback panel is a third wider on a 960-wide
+// slide. A group already moved to this slide's size can still hold members at
+// the old one, so those are fitted to the group's box.
+function shapesFor(list: Element | undefined, w: number, h: number): Element | undefined {
+  if (!list) return undefined;
+  const out = list.cloneNode(true) as Element;
+  const all = kids(out);
+  const sizeOf = (e: Element) => { const z = kid(e, 'sldSz'); return { w: num(z, 'w', 0) || w, h: num(z, 'h', 0) || h }; };
+  type Edges = { l: number; t: number; r: number; b: number };
+  const edges = (e: Element): Edges | null => { const l = kid(e, 'loc'); return l ? { l: num(l, 'l'), t: num(l, 't'), r: num(l, 'r'), b: num(l, 'b') } : null; };
+  const place = (e: Element, fx: (x: number) => number, fy: (y: number) => number) => {
+    const at = edges(e), loc = kid(e, 'loc');
+    if (!at || !loc) return;
+    loc.setAttribute('l', String(fx(at.l))); loc.setAttribute('r', String(fx(at.r)));
+    loc.setAttribute('t', String(fy(at.t))); loc.setAttribute('b', String(fy(at.b)));
+  };
+  const visit = (e: Element, fx: (x: number) => number, fy: (y: number) => number) => {
+    const members = all.filter((c) => c.getAttribute('parentG') && c.getAttribute('parentG') === e.getAttribute('g'));
+    const own = sizeOf(e);
+    place(e, fx, fy);
+    const box = edges(e);
+    const boxes = members.map(edges).filter((x): x is Edges => !!x);
+    const stale = members.some((c) => sizeOf(c).w !== own.w || sizeOf(c).h !== own.h);
+    if (!stale || !box || !boxes.length) { members.forEach((c) => visit(c, fx, fy)); return; }
+    const l = Math.min(...boxes.map((x) => x.l)), r = Math.max(...boxes.map((x) => x.r)), t = Math.min(...boxes.map((x) => x.t)), b = Math.max(...boxes.map((x) => x.b));
+    const kx = r > l ? (box.r - box.l) / (r - l) : 1, ky = b > t ? (box.b - box.t) / (b - t) : 1;
+    members.forEach((c) => visit(c, (x) => box.l + (x - l) * kx, (y) => box.t + (y - t) * ky));
+  };
+  const gs = new Set(all.map((e) => e.getAttribute('g')));
+  for (const e of all) {
+    if (e.getAttribute('parentG') && gs.has(e.getAttribute('parentG'))) continue;
+    const z = sizeOf(e), at = edges(e);
+    if (e.localName === 'group' && at) {
+      // A group (the round check mark) keeps its proportions, about its center.
+      const k = Math.min(w / z.w, h / z.h), cx = (at.l + at.r) / 2, cy = (at.t + at.b) / 2;
+      visit(e, (x) => (cx * w) / z.w + (x - cx) * k, (y) => (cy * h) / z.h + (y - cy) * k);
+    } else visit(e, (x) => (x * w) / z.w, (y) => (y * h) / z.h);
+  }
+  return out;
+}
+
+// The bit of an object's state that says it has a place of its own. Without it
+// Storyline draws a placeholder where its layout has it, whatever its <loc>.
+const OWN_PLACE = 0x2000;
+
+// What a feedback layer's title, words and button take from the layout, and
+// from the feedback master behind it: place, margins and alignment. Written
+// onto the layer's own objects, so the rest of the import reads them there.
+function fillPlaceholders(list: Element | undefined, layout: Element, master: Element | undefined, w: number, h: number): void {
+  const onLayout = kids(shapesFor(kid(layout, 'shapeLst'), w, h));
+  const onMaster = kids(kid(master, 'shapeLst'), 'ph');
+  for (const sh of kids(list)) {
+    const ph = kid(sh, 'ph');
+    if (!ph || (sh.localName !== 'feedbackTextBox' && sh.localName !== 'feedBackBtn')) continue;
+    const own = onLayout.find((e) => e.getAttribute('g') === ph.getAttribute('g'));
+    const loc = kid(sh, 'loc'), at = own && kid(own, 'loc');
+    if (loc && at && sh.hasAttribute('state') && !(num(sh, 'state', 0) & OWN_PLACE)) for (const side of ['l', 't', 'r', 'b']) loc.setAttribute(side, at.getAttribute(side) ?? '0');
+    if (sh.localName !== 'feedbackTextBox') continue;
+    const base = onMaster.find((e) => kid(e, 'ph')?.getAttribute('type') === ph.getAttribute('type'));
+    const from = [own, base].filter((e): e is Element => !!e);
+    const unset = (v: string | null) => !v || v === 'not';
+    const va = from.map((e) => e.getAttribute('vertAlign')).find((v) => !unset(v));
+    if (va && unset(sh.getAttribute('vertAlign'))) sh.setAttribute('vertAlign', va);
+    const margin = kid(sh, 'textMargin');
+    for (const side of ['l', 't', 'r', 'b']) {
+      if (num(margin, side, -1) >= 0) continue;
+      const v = from.map((e) => num(kid(e, 'textMargin'), side, -1)).find((x) => x >= 0);
+      if (margin && v !== undefined) margin.setAttribute(side, String(v));
+    }
+    // Words with no alignment of their own are centered on Storyline's stock
+    // feedback master, and start at the left on a master with no placeholder.
+    const said = (e: Element) => /Justification="(\w+)"/.exec(kid(e, 'text')?.textContent ?? '')?.[1];
+    if (unset(sh.getAttribute('horzAlign')) && !said(sh)) {
+      const just = (own && said(own)) ?? (base ? 'Center' : 'Left');
+      sh.setAttribute('horzAlign', just === 'Center' ? 'c' : just === 'Right' ? 'r' : 'l');
+    }
+  }
+}
+
 async function importShapes(
   list: Element | undefined, ctx: Ctx, theme: Theme, slideName: string
 ): Promise<{ blocks: Block[]; endMs: number; hidden: string[]; popups: Layer[]; popupTriggers: Trigger[]; shapeTriggers: { owner: string; el: Element }[] }> {
@@ -1402,7 +1492,7 @@ async function importShapes(
     };
     const made: Block[] = [];
 
-    if (tag === 'ph') continue; // an empty placeholder on a layout or master
+    if (tag === 'ph' || (tag === 'btnPh' && !ctx.asBefore201)) continue; // an empty placeholder on a layout or master
     if (rawTag === 'freePickOneIntr' || rawTag === 'freePickManyIntr') {
       // The question itself is invisible: it only says which shapes are the
       // choices and which are right. The Submit trigger is built from it.
@@ -1483,7 +1573,13 @@ async function importShapes(
       const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text') ?? kid(normal, 'text'))?.textContent, theme, ctx.fonts);
-      const paint = paintOf(face ?? shape, theme);
+      let paint = paintOf(face ?? shape, theme);
+      // A feedback button with no fill of its own wears the one on the
+      // layout button it stands for. Copied layouts repeat that button's g,
+      // so it is looked up on the layer's own layout.
+      const worn = !paint.fill && rawTag === 'feedBackBtn' ? ctx.layoutButtons.find((b) => b.getAttribute('g') === kid(shape, 'ph')?.getAttribute('g')) ?? ctx.layoutButtons[0] : undefined;
+      if (worn) paint = { ...paint, fill: paintOf(normalFaceOf(worn) ?? worn, theme).fill };
+      const wornText = worn && paint.fill && /^#/.test(paint.fill) && !text?.color ? readableOn(paint.fill) : undefined;
       // A styled button keeps its words in the rich text only; <plain> is empty.
       const rich = text ? text.html.replace(/<br\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim() : '';
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || rich || name || 'Button';
@@ -1492,7 +1588,7 @@ async function importShapes(
         props: {
           label, variant: 'solid', fontSize: text?.fontSize ?? 16,
           ...(paint.fill && paint.fill !== 'transparent' ? { fill: paint.fill } : {}),
-          ...(text?.color ? { textColor: text.color } : {}),
+          ...(text?.color ? { textColor: text.color } : wornText ? { textColor: wornText } : {}),
           ...buttonLook(face, normal, text, theme)
         }
       } as Block);
@@ -2736,7 +2832,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2938,6 +3034,22 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     main.shapeTriggers.forEach((t) => triggers.push({ owner: { kind: 'shape', g: t.owner }, el: t.el }));
     for (const t of kids(kid(el, 'trigLst'), 'trig')) triggers.push({ owner: { kind: 'slide', g: el.getAttribute('g') ?? '' }, el: t });
     slide.layers.push(base);
+    // What a feedback layer shows from its layout and the feedback master: the
+    // tint over the slide, the panel, the icon. On these layouts
+    // showMasterSp="true" is the box that hides the master's objects (read off
+    // Storyline's own thumbnails of a client course's layers).
+    const feedbackBackdrop = async (lay: Element, on: Slide, look: Theme): Promise<Block[]> => {
+      const from = ctx.asBefore201 || lay.localName !== 'feedBackLayer' ? undefined : layouts.get(lay.getAttribute('layoutG') ?? '');
+      if (!from || from.master?.el.getAttribute('role') !== 'Feedback') return [];
+      const out: Block[] = [];
+      const bg = kid(lay, 'bg');
+      const tint = backgroundOf(['solidFill', 'gradFill', 'noFill'].some((k) => kid(bg, k)) ? bg : kid(from.el, 'bg'), look);
+      if (tint?.type === 'color') out.push({ id: uid('blk'), type: 'shape', name: 'Feedback background', x: 0, y: 0, w: on.width, h: on.height, props: { kind: 'rectangle', fill: tint.color, borderColor: 'transparent', borderWidth: 0, cornerRadius: 0 } } as Block);
+      const owners = [...(from.el.getAttribute('showMasterSp') === 'true' ? [] : [from.master.el]), from.el];
+      for (const owner of owners) out.push(...(await importShapes(shapesFor(kid(owner, 'shapeLst'), on.width, on.height), ctx, look, on.name)).blocks);
+      for (const b of out) { b.locked = true; b.timing = undefined; maps.inherited.add(b.id); }
+      return out;
+    };
     const popups: Layer[] = [...main.popups];
     slide.triggers.push(...main.popupTriggers);
 
@@ -2958,8 +3070,11 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       const seek = lay.getAttribute('seek');
       if (seek === 'n') layer.allowSeek = false;
       else if (seek === 'y') layer.allowSeek = true;
+      const layout = ctx.asBefore201 || lay.localName !== 'feedBackLayer' ? undefined : layouts.get(lay.getAttribute('layoutG') ?? '');
+      ctx.layoutButtons = kids(kid(layout?.el, 'shapeLst'), 'btnPh');
+      if (layout) fillPlaceholders(kid(lay, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
       const res = await importShapes(kid(lay, 'shapeLst'), ctx, slideTheme, slide.name);
-      layer.blocks = res.blocks;
+      layer.blocks = [...(await feedbackBackdrop(lay, slide, slideTheme)), ...res.blocks];
       startHidden.push(...res.hidden);
       if (res.blocks.some((b) => b.timing)) {
         layer.timeline = { duration: Math.max(1, res.endMs / 1000), autoAdvance: false };

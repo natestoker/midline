@@ -294,8 +294,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
 const themeCore = (t: NonNullable<Project['theme']>) => ({ accent: t.accent, colors: t.colors, fonts: t.fonts });
 
 function withoutInherited(slide: Slide, inherited: Set<string>): Slide {
-  const [base, ...rest] = slide.layers;
-  return { ...slide, layers: [{ ...base, blocks: base.blocks.filter((b) => !inherited.has(b.id)) }, ...rest] };
+  return { ...slide, layers: slide.layers.map((l) => (l.blocks.some((b) => inherited.has(b.id)) ? { ...l, blocks: l.blocks.filter((b) => !inherited.has(b.id)) } : l)) };
 }
 
 // The ids the file already has, and the project as it should be written:
@@ -327,7 +326,7 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
   const inheritedOk = (s: Slide): boolean => {
     const was = again?.project.slides.find((x) => x.id === s.id);
     if (!was || !again) return false;
-    const list = (x: Slide) => x.layers[0].blocks.filter((b) => again.maps.inherited.has(b.id)).map((b) => { const { locked: _l, editorHidden: _h, ...rest } = b as Block; return rest; });
+    const list = (x: Slide) => x.layers.flatMap((l) => l.blocks).filter((b) => again.maps.inherited.has(b.id)).map((b) => { const { locked: _l, editorHidden: _h, ...rest } = b as Block; return rest; });
     return fingerprint(list(was)) === fingerprint(list(s)) && fingerprint(was.background) === fingerprint(s.background);
   };
   const project: Project = { ...authored, slides: authored.slides.map((s) => {

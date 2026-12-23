@@ -102,6 +102,12 @@ feedback layers come in named Correct, Incorrect and Try again, and Submit
 shows the right one. A question with no correct answer (a survey or rating)
 shows its Thank you layer.
 
+A feedback layer also shows what its layout and the feedback master draw behind
+it: the dimming, the panel and the icon, locked and scaled to the slide (Storyline
+stores them at the size the master was drawn for, `sldSz`). A title, text or
+button whose `state` lacks the bit 0x2000 is drawn in the layout's place, not at
+its own `<loc>`. This was read off the thumbnails Storyline keeps in the file.
+
 A freeform **Text Entry** or **Drag and Drop** question that is the only
 question on its slide stays on its own objects too: it becomes the slide's
 question, with its feedback layers, attempts, points and Drag & Drop Options.
@@ -153,8 +159,6 @@ writes a blended quiz as one quiz over all its questions.
 ## Not converted yet
 
 - Question banks and numeric questions that use a range.
-- The panel and artwork a feedback layer takes from the feedback master or its
-  layout. The layer's own objects and words come in.
 - Scrolling panels and web objects: a labelled outline marks where each
   one was. Sliders and dials come in as Midline's slider block, bound to
   their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
