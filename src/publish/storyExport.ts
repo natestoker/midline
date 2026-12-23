@@ -1185,7 +1185,10 @@ function linkXml(paras: Para[], owner: string): { list: string; trigs: string } 
     const g = guid();
     const mail = /^mailto:/i.test(to);
     list += `<item id="${id}"><txtHlink enabled="true" trigG="${g}" g="${id}" /></item>`;
-    trigs += trigXml(owner, { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: /\?/.test(to) ? to : to.slice(7) } : { open: to, custom: `<customData enumName="" data="${xa(to)}" g="${ZERO}" bool="false" />` }) })
+    // The trigger panel reads a hyperlink's address from customData, for an
+    // email as well: without it the address shows as unassigned until opened.
+    const at = !mail ? to : /\?/.test(to) ? to : to.slice(7);
+    trigs += trigXml(owner, { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
       .replace(/^<trig mt="[^"]*"|^<trig/, '<hlinkTrig').replace(/<\/trig>$/, '</hlinkTrig>');
   }
   return { list: list ? `<hLinkLst>${list}</hLinkLst>` : '<hLinkLst />', trigs };

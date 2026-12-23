@@ -113,7 +113,9 @@ const linksIn = (xml) => ed.evaluate((x) => {
       if (!t || i.children[0].getAttribute('trigG') !== t.getAttribute('g') || i.children[0].getAttribute('g') !== i.getAttribute('id')) { bad.push('trigger'); return; }
       if (t.getAttribute('copiedG') !== o.getAttribute('g')) bad.push('owner');
       seen.push(t.getAttribute('g'), i.getAttribute('id'));
-      out.push([d.getAttribute('action'), kid(d, 'other').getAttribute(d.getAttribute('action') === 'sendEmail' ? 'email' : 'open')]);
+      const at = kid(d, 'other').getAttribute(d.getAttribute('action') === 'sendEmail' ? 'email' : 'open');
+      // Storyline's trigger panel reads the address from customData.
+      out.push([d.getAttribute('action'), kid(d, 'customData')?.getAttribute('data') === at ? at : `${at} without customData`]);
     });
     if (trigs.length !== items.length) bad.push('count');
   }
