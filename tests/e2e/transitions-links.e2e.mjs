@@ -99,7 +99,9 @@ check('and only on the slide that has them', /<trans \/>/.test(before[slidePath(
 
 // Every linked run has its item, its trigger and its owner.
 const linksIn = (xml) => ed.evaluate((x) => {
-  const doc = new DOMParser().parseFromString(x, 'application/xml');
+  // Some Chromium versions refuse XML that starts with a byte order mark.
+  const doc = new DOMParser().parseFromString(x.replace(/^\uFEFF/, ''), 'application/xml');
+  if (doc.querySelector('parsererror')) return { bad: ['the slide does not parse'], out: [] };
   const kid = (e, n) => [...e.children].find((c) => c.localName === n);
   const seen = [], bad = [], out = [];
   for (const o of doc.querySelectorAll('*')) {
