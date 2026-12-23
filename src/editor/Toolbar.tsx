@@ -113,11 +113,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       useUiStore.getState().setStoryImportReport(null);
       useUiStore.getState().setToast({ message: `Opening ${file.name}…` });
       const { project: imported, warnings } = await importStory(file, file.name);
-      if (imported.storySource) void rememberOriginal(imported.storySource.hash, file);
+      const kept = imported.storySource ? rememberOriginal(imported.storySource.hash, file) : undefined;
       setProject(imported);
       // Storyline slides often stack many layers. Start with only the base
       // layer showing on the canvas; the eye in the Layers panel brings one back.
       useUiStore.setState({ hiddenLayerIds: Object.fromEntries(imported.slides.flatMap((s) => s.layers.slice(1).map((l) => [l.id, true]))) });
+      // The report says the course is open, so the original is stored by then.
+      await kept;
       useUiStore.getState().setStoryImportReport({ fileName: file.name, slides: imported.slides.length, warnings });
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Could not open that Storyline file.');

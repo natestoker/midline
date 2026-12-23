@@ -98,7 +98,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside' }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds);
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
@@ -126,6 +126,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
       } catch (err) {
         xml = rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s);
         assertXml(xml, `"${s.name}"`);
+        warnings.push(...new Set(keep.held.get(s.id) ?? []));
         report.rebuilt.push({ slide: s.name, why: err instanceof Error ? err.message : 'it could not be edited in place' });
       }
       pending.push({ slide: s, path, xml, from });
@@ -293,8 +294,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
 const themeCore = (t: NonNullable<Project['theme']>) => ({ accent: t.accent, colors: t.colors, fonts: t.fonts });
 
 function withoutInherited(slide: Slide, inherited: Set<string>): Slide {
-  const [base, ...rest] = slide.layers;
-  return { ...slide, layers: [{ ...base, blocks: base.blocks.filter((b) => !inherited.has(b.id)) }, ...rest] };
+  return { ...slide, layers: slide.layers.map((l) => (l.blocks.some((b) => inherited.has(b.id)) ? { ...l, blocks: l.blocks.filter((b) => !inherited.has(b.id)) } : l)) };
 }
 
 // The ids the file already has, and the project as it should be written:
@@ -326,7 +326,7 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
   const inheritedOk = (s: Slide): boolean => {
     const was = again?.project.slides.find((x) => x.id === s.id);
     if (!was || !again) return false;
-    const list = (x: Slide) => x.layers[0].blocks.filter((b) => again.maps.inherited.has(b.id)).map((b) => { const { locked: _l, editorHidden: _h, ...rest } = b as Block; return rest; });
+    const list = (x: Slide) => x.layers.flatMap((l) => l.blocks).filter((b) => again.maps.inherited.has(b.id)).map((b) => { const { locked: _l, editorHidden: _h, ...rest } = b as Block; return rest; });
     return fingerprint(list(was)) === fingerprint(list(s)) && fingerprint(was.background) === fingerprint(s.background);
   };
   const project: Project = { ...authored, slides: authored.slides.map((s) => {
@@ -338,7 +338,14 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
     only, slides, layers, blocks, paths,
     variables,
     builtIns: new Map([...story.matchAll(/<var [^>]*>/g)].filter(([t]) => / type="builtIn"/.test(t)).map(([t]) => [/ name="([^"]+)"/.exec(t)?.[1] ?? '', / g="([^"]+)"/.exec(t)?.[1] ?? ''])),
-    quizzes, ...(mainQuiz ? { mainQuiz } : {})
+    quizzes, ...(mainQuiz ? { mainQuiz } : {}),
+    asWas: new Set(authored.slides.flatMap((s) => {
+      const first = again?.project.slides.find((x) => x.id === s.id);
+      if (!first) return [];
+      const was = new Map(first.triggers.map((t) => [t.id, fingerprint(t)]));
+      return [...s.triggers.filter((t) => was.get(t.id) === fingerprint(t)).map((t) => t.id), ...(s.question && fingerprint(s.question) === fingerprint(first.question) ? [s.id] : [])];
+    })),
+    held: new Map()
   };
   return { keep, project };
 }

@@ -1499,6 +1499,19 @@ select.input { appearance: auto; }
 /* Room above the slide for the menu button and the Resources / Glossary
    tabs, so they never cover slide content. The scale math subtracts it. */
 .player-stage-area.clear-top { padding-top: 52px; }
+.player-script-page {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.player-script-page .slide-content { position: relative; flex-shrink: 0; }
 .player-info-tabs {
   position: absolute;
   top: 10px;
@@ -1807,7 +1820,9 @@ select.input { appearance: auto; }
   transform-origin: center center;
   flex-shrink: 0;
 }
-.player-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+/* Its own stack: a base object a script lifts to z-index 1000 stays under the
+   layers above it. */
+.player-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; isolation: isolate; }
 /* Runtime hit-testing: only blocks that are click-trigger sources take the
    click at the wrapper level. Everything else is transparent so stacked
    blocks (an empty video over a question, a shape behind text) never eat

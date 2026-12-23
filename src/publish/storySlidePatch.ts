@@ -103,7 +103,15 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const textDir = attrOf(xml, el, 'textDir');
     if (resized && textDir && textDir !== 'not') no('resized sideways text');
     const loc = kidOf(el, 'loc') ?? no('it has no position');
-    e.attrs(loc, moved(xml, loc, dx, dy, dw, dh));
+    // A placeholder that never moved is drawn where its layout has it, and its
+    // own <loc> can be somewhere else. Once moved it needs a place of its own,
+    // and the bit of its state that says so (0x2000), or Storyline ignores it.
+    const ph = kidOf(el, 'ph'), state = Number(attrOf(xml, el, 'state'));
+    const { x, y } = fields[0].from, away = [x - numAttr(xml, loc, 'l'), y - numAttr(xml, loc, 't'), fields[0].from.w - (numAttr(xml, loc, 'r') - numAttr(xml, loc, 'l')), fields[0].from.h - (numAttr(xml, loc, 'b') - numAttr(xml, loc, 't'))];
+    const onLayout = !!ph && Number.isInteger(state) && !(state & 0x2000) && /[1-9a-f]/i.test(attrOf(xml, ph, 'g') ?? '');
+    if (onLayout) root.state = String(state | 0x2000);
+    const [ox, oy, ow, oh] = onLayout && away.some((v) => Math.abs(v) > 1) ? away : [0, 0, 0, 0];
+    e.attrs(loc, moved(xml, loc, dx + ox, dy + oy, dw + ow, dh + oh));
     // Each state draws the object again at its own size.
     if (resized && states && tag !== 'group') {
       const w = pairs[0].from.w, h = pairs[0].from.h;
@@ -244,7 +252,11 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (mine.end === mine.openEnd) return no('it has no fill of its own');
     paint(mine);
     // The states that looked like the object still do.
-    if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && innerOf(xml, s) === old) paint(s); });
+    // Normal is what the canvas showed, so it always follows.
+    const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
+    const shown = normal && kidOf(kidOf(normal, 'shapeLst')?.kids[0], 'bG');
+    const drawn = shown && shown.end !== shown.openEnd ? innerOf(xml, shown) : old;
+    if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && (s === shown || [old, drawn].includes(innerOf(xml, s)))) paint(s); });
   }
 
   for (const { diff, to } of fields) for (const k of diff) {

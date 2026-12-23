@@ -87,7 +87,7 @@ ones filled with a picture.
 | Jump to URL | Open URL |
 | Jump to file (a file on the author's computer) | Open file, aimed at an empty Resources entry named after the file; attach the file under Course settings, Resources. A packed resource with the same name is used instead. Saving to Storyline writes Open file on a web resource as Jump to URL/file; a packed file is left out with a note. |
 | Complete course, exit course | Complete course / exit course |
-| Execute JavaScript | Run JavaScript, with a note that GetPlayer() calls need rewriting |
+| Execute JavaScript | Run JavaScript, unchanged. `GetPlayer()`, `object('id')`, `data-model-id` lookups, `text tspan` and the seekbar's `data-ref` elements work in the player (`src/runtime/storyDom.ts`) |
 | Conditions on variables and object states | Conditions (and / or) |
 
 Anything else is kept as a **Run JavaScript** trigger whose code is a comment
@@ -102,9 +102,18 @@ feedback layers come in named Correct, Incorrect and Try again, and Submit
 shows the right one. A question with no correct answer (a survey or rating)
 shows its Thank you layer.
 
-Storyline's **form questions** (the ones built in Form view) and the other
-freeform types carry their answers as data, so they arrive as Midline quiz
-blocks. The block replaces the Storyline shapes that drew the question and
+A feedback layer also shows what its layout and the feedback master draw behind
+it: the dimming, the panel and the icon, locked and scaled to the slide (Storyline
+stores them at the size the master was drawn for, `sldSz`). A title, text or
+button whose `state` lacks the bit 0x2000 is drawn in the layout's place, not at
+its own `<loc>`. This was read off the thumbnails Storyline keeps in the file.
+
+A freeform **Text Entry** or **Drag and Drop** question that is the only
+question on its slide stays on its own objects too: it becomes the slide's
+question, with its feedback layers, attempts, points and Drag & Drop Options.
+
+Storyline's **form questions** (the ones built in Form view) carry their
+answers as data, so they arrive as Midline quiz blocks. The block replaces the Storyline shapes that drew the question and
 shows the feedback text from its Correct and Incorrect layers.
 
 | Storyline question | Arrives as |
@@ -114,8 +123,8 @@ shows the feedback text from its Correct and Incorrect layers.
 | Matching Drag and Drop, Matching Drop-down | Matching |
 | Sequence Drag and Drop, Sequence Drop-down | Sequence |
 | Fill-in-the-Blank, Numeric ("equal to") | Fill in the blank |
-| Freeform Text Entry | Fill in the blank, placed where the field was |
-| Freeform Drag and Drop | Matching when every slot takes one item, otherwise drag and drop |
+| Freeform Text Entry | The slide's own question, on its own field |
+| Freeform Drag and Drop | The slide's own question, on its own objects |
 | Hotspot, freeform Hotspot | The hotspots, each showing the Correct or Incorrect layer when clicked |
 | Short Answer, Essay, How Many | A plain text field (no right answer) |
 | Pick One, Pick Many, Likert, Ranking (survey) | The choices as a list (no right answer) |
@@ -149,8 +158,7 @@ writes a blended quiz as one quiz over all its questions.
 
 ## Not converted yet
 
-- Question banks, numeric questions that use a range, and picture-only drag
-  items (those stay as their original shapes).
+- Question banks and numeric questions that use a range.
 - Scrolling panels and web objects: a labelled outline marks where each
   one was. Sliders and dials come in as Midline's slider block, bound to
   their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
@@ -206,7 +214,9 @@ Written:
   (`timerMode`) and the player's timer format (`TimerFormat`).
 - Drag and drop options on a freeform question (snap style, one item per
   target, one at a time, return to start, when the drop states show) are
-  not written or read: their XML is not known. The export reports them. The
+  read from the question's `<dragDrop>` element (`snapTarget`, `snapLoc`,
+  `onlyOne`, `revealDrag`, `returnStart`, `returnMode`, `delay`). They are not
+  written yet: a question you changed or made in Midline is reported. The
   Drop Correct, Drop Incorrect and Drag Over states themselves come and go
   as custom states with those names, and Midline switches to them by name.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in

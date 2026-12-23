@@ -810,6 +810,9 @@ export interface Block {
   id: string;
   type: BlockType;
   name?: string; // author label; falls back to a humanized type
+  // The object's id in a course Storyline publishes (data-model-id), when it
+  // came from a .story file. Scripts there find objects by it. Never saved back.
+  storyId?: string;
   x: number;
   y: number;
   w: number;
@@ -1584,6 +1587,10 @@ export interface StorySource {
   // How a shape with words came in: 'inside' = one block. Absent = opened
   // before 0.2.200, as a shape and a text block over it.
   words?: 'inside';
+  // Set from 0.2.201 on: explosions, script comments and the reasons on
+  // unconverted triggers come in the newer way. The file is read again at save
+  // the way it was first read, or an edited slide could not be matched to it.
+  since?: 201;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

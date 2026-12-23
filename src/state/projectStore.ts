@@ -2,7 +2,7 @@ import { textPropsOf } from '../shared/shapeText';
 import { isDarkHex, TEXT_ON_DARK } from '../schema/buttonLooks';
 import { resolveColor } from '../shared/theme';
 import { create } from 'zustand';
-import type { Block, BlockType, Project, TextProps, TextStyle } from '../schema/types';
+import type { Block, BlockType, GroupProps, Project, TextProps, TextStyle } from '../schema/types';
 import {
   blockResultVariable, cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide,
   outerTagOf, reassignBlockIds, setOuterTag, uid
@@ -10,6 +10,8 @@ import {
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { FEEDBACK_SLOT_NAME, feedbackMasters, keepMastersLast, realSlides, slideMasters } from '../engine/masters';
 import { detachInstance, isSymbolSlide, makeSymbol, newInstance, symbolInstances, symbolSlides, syncSymbolSizes } from '../engine/symbols';
+
+const storyIdsIn = (blocks: Block[]): string[] => blocks.flatMap((b) => [...(b.storyId ? [b.storyId] : []), ...(b.type === 'group' ? storyIdsIn((b.props as GroupProps).blocks) : [])]);
 
 // History design note (open question #1 from the brief):
 // snapshot history behind a single record() gate. Every user-visible mutation
@@ -668,6 +670,10 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         // Paste in place: keep the original coordinates. Duplicate (Ctrl+D)
         // nudges via a separate path so a same-layer copy stays visible.
         if (pasteOffset) { clone.x += 20; clone.y += 20; }
+        // Two objects on a slide can't share a Storyline id: the copy loses it.
+        const used = new Set(slide.layers.flatMap((l) => storyIdsIn(l.blocks)));
+        const free = (x: Block) => { if (x.storyId && used.has(x.storyId)) delete x.storyId; if (x.type === 'group') (x.props as GroupProps).blocks.forEach(free); };
+        free(clone);
         layer.blocks.push(clone);
         newIds.push(clone.id);
       }

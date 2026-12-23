@@ -118,13 +118,13 @@ await ed.waitForSelector('.story-report'); await ed.locator('.story-report .btn-
 const back = await ed.evaluate(() => {
   const p = window.__forgeStore.getState().project;
   const types = (i) => p.slides[i].layers[0].blocks.map((b) => b.type);
-  const fb = p.slides[1].layers[0].blocks.find((b) => b.type === 'fillBlank');
-  return { slides: p.slides.map((s) => s.name), fill: fb?.props.correctAnswers ?? null, types1: types(1), completion: p.completion,
+  const q = p.slides[1].question;
+  return { slides: p.slides.map((s) => s.name), fill: q ? [q.kind, q.answers, p.slides[1].layers[0].blocks.some((b) => b.id === q.entryBlockId)] : null, types1: types(1), completion: p.completion,
     resText: p.slides[5].layers[0].blocks.filter((b) => b.type === 'text').map((b) => b.props.html).join(' '),
     conds: p.slides[5].triggers.filter((t) => t.actions[0]?.type === 'showLayer').map((t) => [t.conditions[0]?.score, t.conditions[0]?.operator, t.conditions[0]?.value]) };
 });
 eq('slides survive the round trip', back.slides, project.slides.map((s) => s.name));
-eq('the fill-in comes back as a fill-in block with its answers', back.fill, ['oxide', 'Oxide']);
+eq('the fill-in comes back as a question on its own field, with its answers', back.fill, ['textEntry', ['oxide', 'Oxide'], true]);
 eq('the pass mark comes back', back.completion, { mode: 'allSlides', autoScore: true, passingScore: 60 });
 check('the result slide comes back with live score text', back.resText.includes('%Score%') && back.resText.includes('%PassPercent%'), back.resText);
 eq('and its layers still follow the score', back.conds, [[true, 'gte', 60], [true, 'lt', 60]]);

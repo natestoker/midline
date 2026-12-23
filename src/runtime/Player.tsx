@@ -14,6 +14,8 @@ import { swipeDirection } from './swipe';
 import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
 import { createSlApi } from './slApi';
+import { readyForStoryScripts, screenRect } from './storyDom';
+import { scriptsOn, StoryPage } from '../shared/storyPage';
 import { JsConsole } from './JsConsole';
 import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
@@ -288,6 +290,10 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const duration = audioDuration ?? configuredDuration;
   const [t, setT] = useState(0);
+  const scripts = useMemo(() => scriptsOn(slide).join('\n'), [slide]);
+  const readsSeekbar = scripts.includes('progressBar');
+  const drawsOnPage = scripts.includes('.slide-content');
+  const asStoryline = scripts.includes('data-model-id');
   const timedMediaRef = useRef<TimedMedia>(new TimedMedia());
   const clockRef = useRef<TimelineClock | null>(null);
   const pulseRef = useRef<Map<string, () => void>>(new Map());
@@ -349,6 +355,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       } else if (action.type === 'seekTimeline') {
         clockRef.current?.seek(action.seconds);
       } else if (action.type === 'executeJs') {
+        readyForStoryScripts(stageAnimRef.current, [action.code, ...scriptsOn(runtime.currentSlide())]);
         runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
@@ -475,7 +482,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       const id = el.getAttribute('data-block-id');
       if (!id || id === self || el.closest(`[data-block-id="${self}"]`)) return false;
       if (el.closest('[inert]') || getComputedStyle(el).visibility === 'hidden') return false;
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     }).map((el) => el.getAttribute('data-block-id')!);
     if (!under.length) return null;
@@ -505,7 +512,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.01) return null;
         node = node.parentElement;
       }
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     };
     runtime.setRectSource(measure);
@@ -997,7 +1004,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   // pointer by position (inert layers are skipped by hit testing) and log it.
   const noteBlockedClick = (stage: HTMLElement, x: number, y: number) => {
     const under = [...stage.querySelectorAll<HTMLElement>('[data-block-id]')].filter((el) => {
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     });
     const top = under[under.length - 1];
@@ -1211,6 +1218,14 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             ...themeFonts
           }}
         >
+        {/* Storyline's seekbar as its scripts read it: the fill's width and
+            the length in ms. Only for slides with a script that looks for it. */}
+        {readsSeekbar && (
+          <div hidden>
+            <input type="range" data-ref="progressBar" readOnly tabIndex={-1} min={0} max={Math.round(duration * 1000)} step={1} value={Math.round(Math.min(t, duration) * 1000)} />
+            <div data-ref="progressBarFill" style={{ width: `${duration > 0 ? (Math.min(t, duration) / duration) * 100 : 0}%` }} />
+          </div>
+        )}
         {reviewOn && !reflow && <ReviewPins review={review} slideId={slide.id} />}
                 {hotspotMark && !reflow && (
           <div className="player-hotspot-mark" aria-hidden="true" style={{ left: hotspotMark.x, top: hotspotMark.y }} />
@@ -1230,6 +1245,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           style={camera.scale !== 1 ? { transform: `scale(${camera.scale.toFixed(4)}) translate(${(-camera.x).toFixed(2)}px, ${(-camera.y).toFixed(2)}px)`, ...slideBackgroundStyle(slide.background) } : undefined}
           data-zoom={camera.scale !== 1 ? camera.scale.toFixed(3) : undefined}
         >
+        <StoryPage.Provider value={asStoryline && !reflow}>
         {slide.layers.map((layer, layerIndex) => {
           const layerVisible = runtime.isLayerVisible(layer.id);
           // Topmost visible modal layer: everything under it is dimmed and inert.
@@ -1263,7 +1279,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           return layerVisible ? (
             <div
               key={layer.id}
-              className="player-layer"
+              className="player-layer slide-layer"
               style={baseHidden ? { visibility: 'hidden' } : undefined}
               {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >
@@ -1309,12 +1325,16 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                 const draggable = !reflow && !disabled && runtime.isDragSource(block.id);
                 const dragOff = runtime.dragOffsetOf(block.id);
                 const entrance = reflow && Boolean(block.timing?.animIn || block.timing?.animInStack?.length);
+                const place = { x: block.x + (dragOff?.x ?? 0), y: block.y + (dragOff?.y ?? 0) };
+                const timedStyle = tState ? styleFor(tState) : {};
                 const revealed = seen.has(block.id) && (!tState || tState.present);
                 return (
                   <div
                     key={block.id}
                     data-block-id={block.id}
-                    className={`player-block ${clickable ? 'clickable' : ''}${(block.buttonSet || choice) && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${answerMark === true ? ' q-right' : answerMark === false && (on || !choice) ? ' q-wrong' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
+                    data-model-id={block.storyId}
+                    data-acc-text={block.storyId ? acc.label ?? block.accLabel : undefined}
+                    className={`player-block ${block.storyId ? 'slide-object ' : ''}${clickable ? 'clickable' : ''}${(block.buttonSet || choice) && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${answerMark === true ? ' q-right' : answerMark === false && (on || !choice) ? ' q-wrong' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
                     ref={entrance && !seen.has(block.id) ? (el) => { if (el) revealObserver.current?.observe(el); } : undefined}
                     style={reflow ? {
                       // One column: natural height, full width. Timed blocks fade
@@ -1326,10 +1346,12 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                       ...(block.type === 'button' ? { minHeight: 48 } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
-                      left: block.x + (dragOff?.x ?? 0), top: block.y + (dragOff?.y ?? 0), width: block.w, height: block.h,
+                      left: place.x, top: place.y, width: block.w, height: block.h,
                       ...(stackAt !== undefined ? { zIndex: kbDrag?.id === block.id ? 999 : stackAt } : {}),
                       ...(draggable ? { touchAction: 'none' as const } : {}),
-                      ...(tState ? styleFor(tState) : {}),
+                      ...timedStyle,
+                      // Storyline places an object with its transform.
+                      ...(asStoryline ? { left: 0, top: 0, transform: `translate(${place.x}px, ${place.y}px)${timedStyle.transform ? ` ${timedStyle.transform}` : ''}` } : {}),
                       ...(stateStyle?.opacity !== undefined ? { opacity: stateStyle.opacity } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     }}
@@ -1426,8 +1448,17 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             </div>
           ) : null;
         })}
+        </StoryPage.Provider>
         </div>
       </div>
+      {/* Where Storyline scripts draw over the slide (lines between two
+          objects, say). Not scaled: they work in screen pixels there. New for
+          each slide, so a drawing leaves with its slide. */}
+      {drawsOnPage && !reflow && (
+        <div className="player-script-page">
+          <div key={slide.id} className="slide-content" style={{ width: slide.width * scale, height: slide.height * scale }} />
+        </div>
+      )}
       {runtime.getLightbox() && <Lightbox runtime={runtime} slide={runtime.getLightbox()!} stageW={slide.width} stageH={slide.height} stageScale={reflow ? 1 : scale} />}
       {phone?.mode === 'fit' && !fitHintOff && (
         <div className="player-fit-hint" role="status">

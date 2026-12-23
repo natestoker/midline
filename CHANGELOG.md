@@ -4898,3 +4898,18 @@ A second sample course, made to show what Midline does and how much of it carrie
 - In the Format tab, each color fits on one row, so nothing is cut off.
 - Resizing an object that a trigger pulses no longer breaks that trigger in the saved `.story`.
 - Not checked in Storyline yet: words typed into shapes, and shapes with words that were edited here.
+
+# 0.2.201-alpha
+
+- **Storyline's two explosion shapes open as explosions.** They used to open as rectangles. The outlines are Office's; they have not been compared with Storyline's own drawing yet.
+- **The import report says why a trigger was kept as JavaScript.** It tells apart a trigger that names nothing, one whose clip, layer, object or motion path is no longer on the slide, and one whose target is there but did not come in.
+- **Scripts written for a published Storyline course work on opened slides.** Each object from a .story file now carries the id Storyline publishes, so a script that looks objects up by `data-model-id` finds them, and so does `object('id')`. Before, every lookup failed and the slide did nothing.
+- For those scripts the player also takes clicks and hovers on any object a script listens to, lets a short text be read and changed through `text tspan`, offers the seekbar as `progressBar` and `progressBarFill`, and measures objects in slide pixels, so a script that moves one object onto another lands at any player size. A slide with a script that uses the pointer's screen position keeps screen pixels; a script that is turned off doesn't count.
+- On a slide whose script looks objects up by id, objects are drawn the way Storyline publishes them: placed by their transform, with plain shapes as an SVG path, so a script that reads a card's color or position gets the real one. Scripts that draw over the slide through `.slide-content` have it, and a layer always covers base objects a script lifted.
+- **Fill-in and drag and drop questions keep their design.** A freeform one from a .story file used to be replaced by a Midline quiz block. Now it stays on the slide's own objects, with its feedback layers, attempts, points and Drag & Drop Options, and the slide's triggers and scripts still work with it. The player shows its Submit button for them.
+- Feedback layers nobody has edited show their words ("That's right! You selected the correct response."). They used to open empty.
+- **Feedback layers come in with their panel.** The panel, the icon and the dimming that Storyline takes from the feedback master show behind the words, scaled to the slide. The words and the Continue button sit where the layout puts them, in its alignment and color, unless they were moved. None of it is copied onto the slide when the course is saved.
+- Moving a title or feedback text that Storyline still kept on its layout now marks it as moved in the saved file. Without that mark, Storyline would draw it back in the layout's place.
+- **Shapes with states open in the color Storyline shows.** Storyline draws the Normal state's copy, and the shape's own color can be left over from an older theme. Midline used the old one.
+- **An author's own text styles are read.** Words in a style the author added in Storyline get its font, size and alignment. A slide title nobody moved sits where its layout has it.
+- A project opened with an earlier version still saves over its original the same way.

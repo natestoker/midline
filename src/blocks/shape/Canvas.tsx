@@ -18,8 +18,20 @@ import { TextCanvas } from '../text/Canvas';
 // Outer shadows are applied by the block wrappers (a CSS drop-shadow that
 // follows the silhouette); ShapeSvg only renders INNER shadows, which need
 // the geometry itself (an SVG filter).
-export function ShapeSvg({ props, w = 100, h = 100, innerShadow }: {
-  props: ShapeProps; w?: number; h?: number; innerShadow?: ShadowSpec;
+// A rectangle, rounded rectangle or ellipse as one path in pixels, the way a
+// published Storyline course draws it. Its outline stays inside the box.
+function plainPath(props: ShapeProps, w: number, h: number): string {
+  const e = Math.max(0, props.borderWidth) / 2;
+  const x = w - e, y = h - e, rx = w / 2 - e, ry = h / 2 - e;
+  if (props.kind === 'ellipse') return `M${e} ${h / 2}A${rx} ${ry} 0 1 1 ${x} ${h / 2}A${rx} ${ry} 0 1 1 ${e} ${h / 2}Z`;
+  const r = props.kind === 'roundedRectangle' ? Math.max(0, Math.min(props.cornerRadius - e, rx, ry)) : 0;
+  if (!r) return `M${e} ${e}H${x}V${y}H${e}Z`;
+  const turn = (tx: number, ty: number) => `A${r} ${r} 0 0 1 ${tx} ${ty}`;
+  return `M${e + r} ${e}H${x - r}${turn(x, e + r)}V${y - r}${turn(x - r, y)}H${e + r}${turn(e, y - r)}V${e + r}${turn(e + r, e)}Z`;
+}
+
+export function ShapeSvg({ props, w = 100, h = 100, innerShadow, asPath }: {
+  props: ShapeProps; w?: number; h?: number; innerShadow?: ShadowSpec; asPath?: boolean;
 }) {
   if (props.isLine) {
     const stroke = props.borderColor || '#1c222b';
@@ -71,6 +83,14 @@ export function ShapeSvg({ props, w = 100, h = 100, innerShadow }: {
   }
 
   const hasCustom = Boolean(props.nodes && props.nodes.length >= 3) || Boolean(props.points);
+
+  if (asPath && !innerShadow && !hasCustom && ['rectangle', 'roundedRectangle', 'ellipse'].includes(props.kind)) {
+    return (
+      <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ display: 'block', overflow: 'visible' }}>
+        <path d={plainPath(props, w, h)} fill={props.noFill ? 'none' : props.fill} stroke={props.borderWidth > 0 ? props.borderColor : 'none'} strokeWidth={props.borderWidth} />
+      </svg>
+    );
+  }
 
   if ((props.kind === 'rectangle' || props.kind === 'roundedRectangle') && !hasCustom) {
     return (
@@ -228,10 +248,10 @@ function lineEndMarker(end: LineEnd | undefined, stroke: string, at: 'start' | '
 
 // The shape with its words over it. On a phone the words set the height
 // (see .shape-with-words in styles.css).
-export function ShapeWithWords({ block, props, children, onDoubleClick }: {
-  block: Block; props: ShapeProps; children?: ReactNode; onDoubleClick?: (e: ReactMouseEvent) => void;
+export function ShapeWithWords({ block, props, children, onDoubleClick, asPath }: {
+  asPath?: boolean; block: Block; props: ShapeProps; children?: ReactNode; onDoubleClick?: (e: ReactMouseEvent) => void;
 }) {
-  const art = <ShapeSvg props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
+  const art = <ShapeSvg asPath={asPath} props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
   const share = wordsShare(props);
   // A star or an arrow pulled wide and flat no longer holds its words.
   const box = share < 1 || ['rectangle', 'roundedRectangle', 'ellipse'].includes(props.kind) && !props.points && !props.nodes?.length;

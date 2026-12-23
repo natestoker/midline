@@ -1,4 +1,5 @@
 import { fromStoryKey } from './storyKeys';
+import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
@@ -7,8 +8,9 @@ import type { ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
-  Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
+  DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid, withSeededIds } from '../schema/factory';
+import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -143,7 +145,7 @@ function buttonLook(face: Element | undefined, normal: Element | undefined, text
 
 // A named text style from the slide master (<textStyle lev="H1">): what a
 // paragraph with StyleKey="H1" starts from before its spans override it.
-interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number }
+interface TextStyleDef { font?: string; size?: number; bold?: boolean; italic?: boolean; spacing?: number; align?: TextResult['align'] }
 // refColors / refFonts: this master's theme is the project's theme, so its
 // scheme colors and +major / +minor fonts come in as theme references
 // (shared/theme.ts) instead of fixed values. A master with a theme of its
@@ -154,7 +156,7 @@ const DEFAULT_THEME: Theme = {
   major: 'Open Sans', minor: 'Open Sans'
 };
 
-function readTheme(master: Document | null): Theme {
+function readTheme(master: Document | null, asBefore201 = false): Theme {
   if (!master) return DEFAULT_THEME;
   const colors = { ...DEFAULT_THEME.colors };
   const list = master.getElementsByTagName('clrLst')[0];
@@ -168,7 +170,12 @@ function readTheme(master: Document | null): Theme {
     const lev = ts.getAttribute('lev');
     const base = ts.getElementsByTagName('baseSpStl')[0];
     if (!lev || !base) continue;
-    styles[lev] = {
+    // An author's own style is asked for by its name; its level only says
+    // where it sits in Storyline's list.
+    const custom = !asBefore201 && /Custom$/.test(ts.getAttribute('typ') ?? '');
+    const just = asBefore201 ? null : kid(ts, 'bStyle')?.getAttribute('just');
+    styles[custom ? ts.getAttribute('name') ?? lev : lev] = {
+      ...(just === 'Center' ? { align: 'center' as const } : just === 'Right' ? { align: 'right' as const } : {}),
       ...(base.getAttribute('fFam') ? { font: base.getAttribute('fFam')! } : {}),
       ...(base.getAttribute('fSize') ? { size: Number(base.getAttribute('fSize')) } : {}),
       bold: base.getAttribute('bold') === 'true',
@@ -263,6 +270,22 @@ function paintOf(shape: Element, theme: Theme): Paint {
   return paintFrom(kid(shape, 'bG'), theme);
 }
 
+// The paint Storyline draws. A shape with states is drawn through its Normal
+// state's copy, and a color or line set there wins; the object's own can be
+// left over from an earlier theme. What the copy does not set stays.
+function drawnPaintOf(shape: Element, theme: Theme): Paint {
+  const own = paintOf(shape, theme);
+  const face = normalFaceOf(shape);
+  const bG = kid(face, 'bG');
+  if (!bG || face?.localName !== shape.localName) return own;
+  const top = paintOf(face, theme);
+  const out = { ...own };
+  if (top.fill || top.fillImageG) { out.fill = top.fill; out.fillImageG = top.fillImageG; }
+  if (kid(bG, 'noLine')) { out.border = null; out.borderWidth = 0; }
+  else if (top.border) { out.border = top.border; out.borderWidth = num(kid(bG, 'lineStyle'), 'w', 0) > 0 ? top.borderWidth : own.borderWidth || top.borderWidth; }
+  return out;
+}
+
 // The same, from a paint element itself (a shape's bG, a slider track's bg).
 function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
   const out: Paint = { fill: null, fillImageG: null, border: null, borderWidth: 0 };
@@ -340,8 +363,10 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
 
   blocks.forEach((block, bi) => {
     const pStyle = kid(block, 'Style');
+    // The paragraph's named style (StyleKey), else Normal Text ("P").
+    const base = theme.styles?.[pStyle?.getAttribute('StyleKey') ?? 'P'] ?? theme.styles?.P ?? {};
     const just = pStyle?.getAttribute('Justification');
-    const pAlign = just === 'Center' ? 'center' : just === 'Right' ? 'right' : 'left';
+    const pAlign = just === 'Center' ? 'center' : just === 'Right' ? 'right' : just ? 'left' : base.align ?? 'left';
     if (bi === 0) {
       align = pAlign;
       const rule = pStyle?.getAttribute('LineSpacingRule') ?? 'Single';
@@ -355,8 +380,6 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     const listType = kid(pStyle, 'ListStyle')?.getAttribute('ListType') ?? 'None';
     const list: '' | 'ul' | 'ol' = listType === 'None' ? '' : listType === 'Bullet' ? 'ul' : 'ol';
 
-    // The paragraph's named style (StyleKey), else Normal Text ("P").
-    const base = theme.styles?.[pStyle?.getAttribute('StyleKey') ?? 'P'] ?? theme.styles?.P ?? {};
     const runs: string[] = [];
     const spans = kids(block, 'Span');
     for (const span of spans) {
@@ -485,6 +508,33 @@ function attemptsOf(v: string | null | undefined): number | undefined {
 // A Storyline hotspot question. Submitted with the player's Submit (subm
 // "plyr", every one in the sample files) it becomes the slide's own hotspot
 // question; one graded on click keeps the click triggers.
+// A fill-in or drag and drop question on the slide's own objects: it becomes
+// Slide.question, so the slide keeps its design, its feedback layers and
+// whatever its triggers and scripts do with them.
+interface OwnQuestion {
+  kind: 'textEntry' | 'dragDrop';
+  entryG?: string; answers?: string[]; caseSensitive?: boolean;
+  drags?: { g: string; targetG: string }[]; options?: SlideDragOptions;
+  correctLayerG: string; incorrectLayerG: string; tryLayerG: string;
+  attempts?: number; points?: number; noFeedback?: boolean;
+}
+// Drag & Drop Options. "tile" and "any" are seen in a real file; the other
+// words are matched by what they most likely contain.
+function dragOptionsOf(intr: Element): SlideDragOptions | undefined {
+  const o = kid(intr, 'dragDrop');
+  if (!o) return undefined;
+  const loc = (o.getAttribute('snapLoc') ?? '').toLowerCase();
+  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') ? 'center' : loc.includes('rand') ? 'stackRandom' : undefined;
+  const back = o.getAttribute('returnStart') === 'false' ? 'never' as const : /^cor/i.test(o.getAttribute('returnMode') ?? '') ? 'correct' as const : undefined;
+  const d: SlideDragOptions = {
+    ...(snap ? { snap } : {}), ...(back ? { returnTo: back } : {}),
+    ...(o.getAttribute('revealDrag') === 'true' ? { oneAtATime: true } : {}),
+    ...(o.getAttribute('onlyOne') === 'true' ? { onePerTarget: true } : {}),
+    ...(o.getAttribute('delay') === 'false' ? { dropStates: 'drop' as const } : {})
+  };
+  return Object.keys(d).length ? d : undefined;
+}
+
 interface HotspotQuestion { spots: { g: string; correct: boolean }[]; correctLayerG: string; incorrectLayerG: string; tryLayerG: string; attempts?: number; onClick: boolean; points?: number }
 
 // ---------- import context ----------
@@ -509,6 +559,7 @@ function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number
 
 interface Ctx {
   splitWords: boolean; // see readStory
+  asBefore201: boolean; // see StorySource.since
   picks: Map<string, PickQuestion>;    // interaction g -> question
   pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
@@ -536,6 +587,9 @@ interface Ctx {
   deadShapes: Set<string>;             // Submit buttons those blocks make redundant
   hasResults: boolean;                 // the file has a result slide
   hotspotQuestions: HotspotQuestion[];
+  ownQuestions: Map<string, OwnQuestion>; // question g -> it, made Slide.question
+  layoutButtons: Element[]; // the button placeholders on the layout of the layer being read
+  dragShapes: Set<string>; // drag items of those: never folded into a group
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
   resultBlocks: { block: Block; okG: string; failG: string }[];
   groupIds: Set<string>; // Storyline groups that came in as Midline groups
@@ -681,12 +735,21 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // - callouts: <v x y> is the tail tip as a fraction of the size, measured
 //   from the centre. A tip inside the body hides the tail entirely, so the
 //   shape draws as its plain body.
+// Office's two explosion outlines (irregularSeal1 and irregularSeal2), on its
+// 21600 grid. Storyline's shapes of the same name are taken to be the same.
+const EXPLOSION_1: Array<[number, number]> = [[10800, 5800], [14522, 0], [14155, 5325], [18380, 4457], [16702, 7315], [21097, 8137], [17607, 10475], [21600, 13290], [16837, 12942], [18145, 18095], [14020, 14457], [13247, 19737], [10532, 14935], [8485, 21600], [7715, 15627], [4762, 17617], [5667, 13937], [135, 14587], [3722, 11775], [0, 8615], [4627, 7617], [370, 2295], [7312, 6320], [8352, 2295]];
+const EXPLOSION_2: Array<[number, number]> = [[11462, 4342], [14790, 0], [14525, 5777], [18007, 3172], [16380, 6532], [21600, 6645], [16985, 9402], [18270, 11290], [16380, 12310], [18877, 15632], [14640, 14350], [14942, 17370], [12180, 15935], [11612, 18842], [9872, 17370], [8700, 19712], [7527, 18125], [4917, 21600], [4805, 18240], [1285, 17825], [3330, 15370], [0, 12877], [3935, 11592], [1172, 8270], [5372, 7817], [4502, 3625], [8550, 6382], [9722, 1887]];
+
+// The id Storyline gives an object in a published course, from its GUID.
+const modelId = (g: string): string | undefined => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(g) ? partId(g).slice(1) : undefined);
+
 function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
   // Shapes Midline has no preset for, drawn from the settings Storyline keeps
   // in <prstGeom>. Multiply, equal, half frame and the hexagon were matched
   // against the outlines in Storyline's published output.
   const r = (v: number) => Math.round(v * 1000) / 1000;
+  if (tag === 'explosion1' || tag === 'explosion2') return { nodes: (tag === 'explosion1' ? EXPLOSION_1 : EXPLOSION_2).map(([x, y]) => ({ x: r(x / 216), y: r(y / 216) })) };
   if (tag === 'multiply' && size && size.w > 0 && size.h > 0) {
     // A square X at 45 degrees, centered and sized from the shorter side
     // (published: arm 0.7 x cy of that side thick, reaching 0.35 of it
@@ -1093,6 +1156,15 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     // They also need room for their rows and a Check button.
     ({ block: { id: uid('blk'), type, name, ...box, h: Math.max(box.h, Math.round(rowsNeeded(type, p) * blockScale)), props: p, ...(type !== 'text' && blockScale > 1 ? { scale: blockScale } : {}) } as unknown as Block, consumed, layers });
 
+  const onSlide = (q: Pick<OwnQuestion, 'kind' | 'entryG' | 'answers' | 'caseSensitive' | 'drags' | 'options'>): NativeQuestion => {
+    ctx.ownQuestions.set(intr.getAttribute('g') ?? '', {
+      ...q, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '',
+      attempts: attemptsOf(props?.getAttribute('attempts')), ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}), ...questionPoints(ctx, props)
+    });
+    return { block: null, consumed: new Set(), layers: [] };
+  };
+  const onlyQuestion = !ctx.asBefore201 && all.filter((e) => e.localName.endsWith('Intr')).length === 1;
+
   if (tag in PICK_FORMS) {
     const shapes = children.filter((e) => ['radio', 'checkBox', 'wordBankItem'].includes(e.localName)).sort(byTop);
     if (shapes.length < 2) return null;
@@ -1167,6 +1239,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
       eat(entry);
       return { ...make('textEntry', locOf(entry), { placeholder: 'Type your answer', fontSize: size, multiline: entry.getAttribute('multi') === 'true' }, 'Answer'), layers: [] };
     }
+    if (onlyQuestion && tag === 'freeTextEntryIntr' && entry?.localName === 'textEntry') return onSlide({ kind: 'textEntry', entryG: entry.getAttribute('g') ?? '', answers, caseSensitive: intr.getAttribute('case') === 'true' });
     const formTitle = tag === 'freeTextEntryIntr' ? undefined : title;
     eat(entry, formTitle);
     const box = formTitle ? unionBox([intr, formTitle]) : { ...locOf(entry!), h: Math.max(locOf(entry!).h, 150) };
@@ -1177,6 +1250,14 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const free = kids(kid(intr, 'choices'), 'intrFreeChoice');
     const drags = free.map((c) => ({ shape: byG(c.getAttribute('shpG')), target: byG(c.getAttribute('matchShpG')) })).filter((d) => d.shape);
     const targetEls = [...new Set(drags.map((d) => d.target).filter((t): t is Element => !!t))];
+    const asIs = (): NativeQuestion => {
+      const place = kids(kid(intr, 'order'), 'g').map((x) => x.textContent ?? '');
+      const at = (d: { shape?: Element }) => { const i = place.indexOf(d.shape!.getAttribute('g') ?? ''); return i < 0 ? place.length : i; };
+      const list = [...drags].sort((a, b) => at(a) - at(b)).map((d) => ({ g: d.shape!.getAttribute('g') ?? '', targetG: d.target?.getAttribute('g') ?? '' }));
+      list.forEach((d) => ctx.dragShapes.add(d.g));
+      return onSlide({ kind: 'dragDrop', drags: list, options: dragOptionsOf(intr) });
+    };
+    if (onlyQuestion && targetEls.length) return asIs();
     // Picture-only drag items have no words to rebuild a block from.
     if (drags.length < 2 || !targetEls.length || drags.some((d) => !wordsOf(d.shape))) return null;
     // Slots often all carry the same prompt ("Drop here") and are named by a
@@ -1255,6 +1336,95 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
   return null;
 }
 
+// Black or white, whichever reads better on a solid #rrggbb fill.
+function readableOn(hex: string): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const rgb: [number, number, number] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return contrast(rgb, [255, 255, 255]) >= 4.5 || contrast(rgb, [255, 255, 255]) >= contrast(rgb, [0, 0, 0]) ? '#FFFFFF' : '#000000';
+}
+
+// A layout's or master's shapes, placed for this slide. Storyline leaves each
+// one at the size of the slide it was drawn on (its sldSz) and stretches it
+// when it shows: a 720-wide feedback panel is a third wider on a 960-wide
+// slide. A group already moved to this slide's size can still hold members at
+// the old one, so those are fitted to the group's box.
+function shapesFor(list: Element | undefined, w: number, h: number): Element | undefined {
+  if (!list) return undefined;
+  const out = list.cloneNode(true) as Element;
+  const all = kids(out);
+  const sizeOf = (e: Element) => { const z = kid(e, 'sldSz'); return { w: num(z, 'w', 0) || w, h: num(z, 'h', 0) || h }; };
+  type Edges = { l: number; t: number; r: number; b: number };
+  const edges = (e: Element): Edges | null => { const l = kid(e, 'loc'); return l ? { l: num(l, 'l'), t: num(l, 't'), r: num(l, 'r'), b: num(l, 'b') } : null; };
+  const place = (e: Element, fx: (x: number) => number, fy: (y: number) => number) => {
+    const at = edges(e), loc = kid(e, 'loc');
+    if (!at || !loc) return;
+    loc.setAttribute('l', String(fx(at.l))); loc.setAttribute('r', String(fx(at.r)));
+    loc.setAttribute('t', String(fy(at.t))); loc.setAttribute('b', String(fy(at.b)));
+  };
+  const visit = (e: Element, fx: (x: number) => number, fy: (y: number) => number) => {
+    const members = all.filter((c) => c.getAttribute('parentG') && c.getAttribute('parentG') === e.getAttribute('g'));
+    const own = sizeOf(e);
+    place(e, fx, fy);
+    const box = edges(e);
+    const boxes = members.map(edges).filter((x): x is Edges => !!x);
+    const stale = members.some((c) => sizeOf(c).w !== own.w || sizeOf(c).h !== own.h);
+    if (!stale || !box || !boxes.length) { members.forEach((c) => visit(c, fx, fy)); return; }
+    const l = Math.min(...boxes.map((x) => x.l)), r = Math.max(...boxes.map((x) => x.r)), t = Math.min(...boxes.map((x) => x.t)), b = Math.max(...boxes.map((x) => x.b));
+    const kx = r > l ? (box.r - box.l) / (r - l) : 1, ky = b > t ? (box.b - box.t) / (b - t) : 1;
+    members.forEach((c) => visit(c, (x) => box.l + (x - l) * kx, (y) => box.t + (y - t) * ky));
+  };
+  const gs = new Set(all.map((e) => e.getAttribute('g')));
+  for (const e of all) {
+    if (e.getAttribute('parentG') && gs.has(e.getAttribute('parentG'))) continue;
+    const z = sizeOf(e), at = edges(e);
+    if (e.localName === 'group' && at) {
+      // A group (the round check mark) keeps its proportions, about its center.
+      const k = Math.min(w / z.w, h / z.h), cx = (at.l + at.r) / 2, cy = (at.t + at.b) / 2;
+      visit(e, (x) => (cx * w) / z.w + (x - cx) * k, (y) => (cy * h) / z.h + (y - cy) * k);
+    } else visit(e, (x) => (x * w) / z.w, (y) => (y * h) / z.h);
+  }
+  return out;
+}
+
+// The bit of an object's state that says it has a place of its own. Without it
+// Storyline draws a placeholder where its layout has it, whatever its <loc>.
+const OWN_PLACE = 0x2000;
+
+// What a feedback layer's title, words and button take from the layout, and
+// from the feedback master behind it: place, margins and alignment. Written
+// onto the layer's own objects, so the rest of the import reads them there.
+function fillPlaceholders(list: Element | undefined, layout: Element, master: Element | undefined, w: number, h: number): void {
+  const onLayout = kids(shapesFor(kid(layout, 'shapeLst'), w, h));
+  const onMaster = kids(kid(master, 'shapeLst'), 'ph');
+  for (const sh of kids(list)) {
+    const ph = kid(sh, 'ph');
+    if (!ph || !['feedbackTextBox', 'feedBackBtn', 'textBox'].includes(sh.localName)) continue;
+    const own = onLayout.find((e) => e.getAttribute('g') === ph.getAttribute('g'));
+    const loc = kid(sh, 'loc'), at = own && kid(own, 'loc');
+    if (loc && at && sh.hasAttribute('state') && !(num(sh, 'state', 0) & OWN_PLACE)) for (const side of ['l', 't', 'r', 'b']) loc.setAttribute(side, at.getAttribute(side) ?? '0');
+    if (sh.localName === 'feedBackBtn') continue;
+    const base = onMaster.find((e) => kid(e, 'ph')?.getAttribute('type') === ph.getAttribute('type'));
+    const from = [own, base].filter((e): e is Element => !!e);
+    const unset = (v: string | null) => !v || v === 'not';
+    const va = from.map((e) => e.getAttribute('vertAlign')).find((v) => !unset(v));
+    if (va && unset(sh.getAttribute('vertAlign'))) sh.setAttribute('vertAlign', va);
+    const margin = kid(sh, 'textMargin');
+    for (const side of ['l', 't', 'r', 'b']) {
+      if (num(margin, side, -1) >= 0) continue;
+      const v = from.map((e) => num(kid(e, 'textMargin'), side, -1)).find((x) => x >= 0);
+      if (margin && v !== undefined) margin.setAttribute(side, String(v));
+    }
+    // Words with no alignment of their own are centered on Storyline's stock
+    // feedback master, and start at the left on a master with no placeholder.
+    const said = (e: Element) => /Justification="(\w+)"/.exec(kid(e, 'text')?.textContent ?? '')?.[1];
+    // A slide's own title follows its text style instead.
+    if (sh.localName === 'feedbackTextBox' && unset(sh.getAttribute('horzAlign')) && !said(sh)) {
+      const just = (own && said(own)) ?? (base ? 'Center' : 'Left');
+      sh.setAttribute('horzAlign', just === 'Center' ? 'c' : just === 'Right' ? 'r' : 'l');
+    }
+  }
+}
+
 async function importShapes(
   list: Element | undefined, ctx: Ctx, theme: Theme, slideName: string
 ): Promise<{ blocks: Block[]; endMs: number; hidden: string[]; popups: Layer[]; popupTriggers: Trigger[]; shapeTriggers: { owner: string; el: Element }[] }> {
@@ -1286,7 +1456,7 @@ async function importShapes(
     if (replaced.has(selfG) || replaced.has(shape.getAttribute('parentG') ?? '')) { ctx.blocksByG.set(selfG, []); continue; }
     const native = natives.get(selfG);
     if (native) {
-      if (native.block) blocks.push(native.block);
+      if (native.block) { native.block.storyId = modelId(selfG); blocks.push(native.block); }
       ctx.blocksByG.set(selfG, native.block ? [native.block.id] : []);
       continue;
     }
@@ -1344,7 +1514,7 @@ async function importShapes(
     };
     const made: Block[] = [];
 
-    if (tag === 'ph') continue; // an empty placeholder on a layout or master
+    if (tag === 'ph' || (tag === 'btnPh' && !ctx.asBefore201)) continue; // an empty placeholder on a layout or master
     if (rawTag === 'freePickOneIntr' || rawTag === 'freePickManyIntr') {
       // The question itself is invisible: it only says which shapes are the
       // choices and which are right. The Submit trigger is built from it.
@@ -1425,7 +1595,13 @@ async function importShapes(
       const normal = kids(kid(shape, 'stateLst'), 'state').find((s) => s.getAttribute('name') === 'Normal');
       const face = kids(kid(normal, 'shapeLst'))[0];
       const text = parseText((kid(shape, 'text') ?? kid(face, 'text') ?? kid(normal, 'text'))?.textContent, theme, ctx.fonts);
-      const paint = paintOf(face ?? shape, theme);
+      let paint = paintOf(face ?? shape, theme);
+      // A feedback button with no fill of its own wears the one on the
+      // layout button it stands for. Copied layouts repeat that button's g,
+      // so it is looked up on the layer's own layout.
+      const worn = !paint.fill && rawTag === 'feedBackBtn' ? ctx.layoutButtons.find((b) => b.getAttribute('g') === kid(shape, 'ph')?.getAttribute('g')) ?? ctx.layoutButtons[0] : undefined;
+      if (worn) paint = { ...paint, fill: paintOf(normalFaceOf(worn) ?? worn, theme).fill };
+      const wornText = worn && paint.fill && /^#/.test(paint.fill) && !text?.color ? readableOn(paint.fill) : undefined;
       // A styled button keeps its words in the rich text only; <plain> is empty.
       const rich = text ? text.html.replace(/<br\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim() : '';
       const label = kid(shape, 'plain')?.textContent?.trim() || kid(face, 'plain')?.textContent?.trim() || rich || name || 'Button';
@@ -1434,7 +1610,7 @@ async function importShapes(
         props: {
           label, variant: 'solid', fontSize: text?.fontSize ?? 16,
           ...(paint.fill && paint.fill !== 'transparent' ? { fill: paint.fill } : {}),
-          ...(text?.color ? { textColor: text.color } : {}),
+          ...(text?.color ? { textColor: text.color } : wornText ? { textColor: wornText } : {}),
           ...buttonLook(face, normal, text, theme)
         }
       } as Block);
@@ -1513,18 +1689,25 @@ async function importShapes(
       if (merged) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
     } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
-      const paint = paintOf(shape, theme);
+      const paint = ctx.asBefore201 ? paintOf(shape, theme) : drawnPaintOf(shape, theme);
       // Storyline sometimes keeps a shape's words only on its Normal state
       // (a styled answer button, for one). Read them from there when the
       // shape itself is empty.
       const host = textHostOf(shape);
-      const text = parseText(kid(host, 'text')?.textContent, theme, ctx.fonts);
+      const said = kid(host, 'text')?.textContent;
+      let text = parseText(said, theme, ctx.fonts);
+      // Feedback nobody has edited ("That's right! You selected the correct
+      // response.") is kept as bare words, not as a text document.
+      if (!text && !ctx.asBefore201 && rawTag === 'feedbackTextBox' && said?.trim() && !said.trim().startsWith('<')) {
+        const size = kid(shape, 'ph')?.getAttribute('type') === 'title' ? 24 : 12;
+        text = parseText(`<Document><Content><Block><Style FontSize="${size}" Justification="Center" /><Span Text="${escapeHtml(said.trim())}"><Style FontSize="${size}" /></Span></Block></Content></Document>`, theme, ctx.fonts);
+      }
       const isBox = tag === 'textBox';
       const free = freeformNodes(tag, shape);
       // A picture imported as vectors arrives as pieces, each an outline in
       // <points> and <types> scaled to its own box.
       const vec = tag === 'importedVector' ? gdiOutline(kids(kid(shape, 'points'), 'point').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(shape, 'types')?.textContent?.trim() ?? '') : null;
-      const geo = free ? { nodes: free.nodes } : vec ?? specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const geo = free ? { nodes: free.nodes } : vec ?? (ctx.asBefore201 && tag.startsWith('explosion') ? null : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box));
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
       const open = !!free?.open || !!geo?.open;
       const visible = (!open && paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
@@ -1819,6 +2002,8 @@ async function importShapes(
       if (knob) made[at] = dialFromData(ctx, slideName, made[at], asDial, knob, rotation);
       else ctx.note(slideName, `"${name ?? tag}" is a shape turned into a dial in Storyline; it came in as a still shape, without turning`);
     }
+    // Its id in the published course: the main piece when it became several.
+    if (made[0]) made[0].storyId = modelId(g);
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }
@@ -1844,7 +2029,7 @@ async function importShapes(
     // A scrolling panel keeps its window whatever it holds (Midline's
     // scrolling group can hold any object), even when it is empty.
     const panel = el.localName === 'dragDropPnl';
-    const plain = panel
+    const plain = children.some((c) => ctx.dragShapes.has(c)) ? false : panel
       ? members.length === ids.length && new Set(ids).size === ids.length
       : members.length >= 2 && members.length === ids.length && new Set(ids).size === ids.length && members.every((b) => GROUPABLE.has(b.type) && !b.motion);
     if (!plain) { ctx.blocksByG.set(g, ids); return; }
@@ -1857,7 +2042,7 @@ async function importShapes(
     const { timing, endMs: end } = timingOf(el);
     endMs = Math.max(endMs, end);
     const group = {
-      id: uid('blk'), type: 'group', ...(name ? { name } : {}), x, y, w: r - x, h: bt - y,
+      id: uid('blk'), type: 'group', ...(name ? { name } : {}), storyId: modelId(g), x, y, w: r - x, h: bt - y,
       ...(grpId ? { buttonSet: grpId } : {}), ...(alt ? { accLabel: alt } : {}), ...(timing ? { timing } : {}),
       ...(el.getAttribute('acc') === 'false' ? { aria: 'exclude' } : {}),
       props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })), ...(panel ? { scroll: true } : {}) }
@@ -1985,9 +2170,19 @@ function convertTrigger(
   const enabled = data.getAttribute('enabled') !== 'false';
   const ownerBlocks = owner.kind === 'shape' ? ctx.blocksByG.get(owner.g) ?? [] : [];
   const field = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'textEntry');
-  const unsupported = (why: string): Action[] => {
-    ctx.note(slideName, `trigger kept as JavaScript: ${why}`);
+  const unsupported = (reason: string, before201?: string): Action[] => {
+    ctx.note(slideName, `trigger kept as JavaScript: ${reason}`);
+    const why = (ctx.asBefore201 && before201) || reason;
     return [{ type: 'executeJs', code: `// Imported from Storyline, not converted: ${describe(data)}\n// ${why}` }];
+  };
+
+  // Why a target could not be used. One the author deleted (Storyline leaves
+  // such triggers behind, "unassigned") does nothing in Storyline either, which
+  // is not the same as one Midline failed to bring in.
+  const missing = (g: string | null | undefined, what: string): string => {
+    if (!g || g === ZERO_G) return `it names no ${what}, so it does nothing in Storyline either`;
+    const here = Array.from(slideEl.getElementsByTagName('*')).find((e) => e.getAttribute('g') === g);
+    return here ? `the ${what} it names is on the slide but did not come in (${here.localName})` : `the ${what} it names is not on this slide. Storyline leaves a trigger behind when its ${what} is deleted`;
   };
 
   // ----- actions
@@ -2027,7 +2222,7 @@ function convertTrigger(
       // not imported (seen on a client course's quiz slides).
       const own = data.getAttribute('actSubType') === 'me' ? ownLayerId(owner, ownerBlocks, ctx) : undefined;
       const id = (lg ? ctx.layerByG.get(lg) : undefined) ?? own;
-      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported('the layer was not found');
+      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported(missing(lg, 'layer'), 'the layer was not found');
       break;
     }
     case 'adjustVar': {
@@ -2081,6 +2276,7 @@ function convertTrigger(
       // A hotspot question made the slide's own question is graded by Submit.
       const hq = ctx.hotspotByIntr.get(submitG);
       if (hq && !hq.onClick) { actions = [{ type: 'submitQuestion' }]; break; }
+      if (ctx.ownQuestions.has(submitG)) { actions = [{ type: 'submitQuestion' }]; break; }
       // A question rebuilt as a quiz block checks itself.
       if (ctx.nativeIntr.has(submitG)) { if (owner.kind === 'shape') ctx.deadShapes.add(owner.g); return []; }
       const q = ctx.picks.get(submitG);
@@ -2101,8 +2297,9 @@ function convertTrigger(
     case 'SubmitQuizSL': actions = [{ type: 'submitResults' }]; break;
     case 'Move': {
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
-      const ids = targets(other?.getAttribute('moveG'));
-      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported('the motion path or the object it moves was not found'); break; }
+      const moveG = other?.getAttribute('moveG');
+      const ids = targets(moveG);
+      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported(path ? missing(moveG, 'object') : missing(other?.getAttribute('motionPathG'), 'motion path'), 'the motion path or the object it moves was not found'); break; }
       // "When the animation completes, move along the same path" on the
       // moving object itself is how Storyline loops a path: it comes in as a
       // looping path, not as a trigger.
@@ -2168,12 +2365,12 @@ function convertTrigger(
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
       const js = other?.getAttribute('js') ?? '';
       // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
-      // and so on), so the script comes in as it is. Only object ids differ:
-      // Storyline's ids are not in the file, so object() needs names.
+      // and so on) and gives each object its Storyline id, so the script comes
+      // in as it is.
       // Midline's own set score (0.2.166) comes back as set score.
       const ms = js.startsWith('// From Midline: set score.') ? /api\.SetScore\((\d+(?:\.\d+)?), 100, 0\)/.exec(js) : null;
       if (ms) { actions = [{ type: 'setScore', score: Number(ms[1]) }]; break; }
-      actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
+      actions = [{ type: 'executeJs', code: ctx.asBefore201 && /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }
     // Storyline writes these capitalized (PauseTimeline, ResumeTimeline,
@@ -2202,7 +2399,7 @@ function convertTrigger(
       else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
         actions = slideBlocksDeep(ctx.currentSlide).filter((b) => b.type === 'audio' || b.type === 'video').map((b) => ({ type: 'stopMedia', blockId: b.id }) as Action);
         if (!actions.length) return [];
-      } else actions = unsupported('the audio or video it plays was not found');
+      } else actions = unsupported(missing(el?.getAttribute(`${verb}G`), 'audio or video'), 'the audio or video it plays was not found');
       break;
     }
     case 'resumeTimeline': case 'ResumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
@@ -2636,19 +2833,19 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords));
+  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: 201 as const }), ...sourceOf };
   return result;
 }
 
 type SourceParts = Omit<StorySource, 'hash' | 'fileName' | 'seed'>;
 // splitWords: read a shape with words as a shape and a text block over it, as
 // Midline did before 0.2.200, to compare with a course opened back then.
-async function readStory(file: Uint8Array, fileName: string, splitWords: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
+async function readStory(file: Uint8Array, fileName: string, splitWords: boolean, asBefore201: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
@@ -2656,8 +2853,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const warnings: string[] = [];
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    splitWords, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -2769,7 +2966,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const t = await readText(zip, path);
     if (!t) continue;
     const doc = parseXml(t);
-    const master: Master = { el: doc.documentElement, theme: readTheme(doc) };
+    const master: Master = { el: doc.documentElement, theme: readTheme(doc, asBefore201) };
     if (theme === DEFAULT_COPY && t.includes('<clrLst')) theme = master.theme;
     const rels = await readText(zip, path.replace(/([^/]+)$/, '_rels/$1.rels'));
     if (!rels) continue;
@@ -2851,6 +3048,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     if (layout?.el.getAttribute('showMasterSp') === 'true') await inheritFrom(layout.master?.el);
     await inheritFrom(layout?.el);
     ctx.captions = null;
+    if (layout && !ctx.asBefore201) fillPlaceholders(kid(el, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
     const main = await importShapes(kid(el, 'shapeLst'), ctx, slideTheme, slide.name);
     const slideCaptions = ctx.captions as string | null;
     if (!ctx.firstQuestionSlide && kids(kid(el, 'shapeLst')).some((x) => x.localName.endsWith('Intr') && x.localName !== 'rsltsIntr')) ctx.firstQuestionSlide = slide.id;
@@ -2859,6 +3057,22 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     main.shapeTriggers.forEach((t) => triggers.push({ owner: { kind: 'shape', g: t.owner }, el: t.el }));
     for (const t of kids(kid(el, 'trigLst'), 'trig')) triggers.push({ owner: { kind: 'slide', g: el.getAttribute('g') ?? '' }, el: t });
     slide.layers.push(base);
+    // What a feedback layer shows from its layout and the feedback master: the
+    // tint over the slide, the panel, the icon. On these layouts
+    // showMasterSp="true" is the box that hides the master's objects (read off
+    // Storyline's own thumbnails of a client course's layers).
+    const feedbackBackdrop = async (lay: Element, on: Slide, look: Theme): Promise<Block[]> => {
+      const from = ctx.asBefore201 || lay.localName !== 'feedBackLayer' ? undefined : layouts.get(lay.getAttribute('layoutG') ?? '');
+      if (!from || from.master?.el.getAttribute('role') !== 'Feedback') return [];
+      const out: Block[] = [];
+      const bg = kid(lay, 'bg');
+      const tint = backgroundOf(['solidFill', 'gradFill', 'noFill'].some((k) => kid(bg, k)) ? bg : kid(from.el, 'bg'), look);
+      if (tint?.type === 'color') out.push({ id: uid('blk'), type: 'shape', name: 'Feedback background', x: 0, y: 0, w: on.width, h: on.height, props: { kind: 'rectangle', fill: tint.color, borderColor: 'transparent', borderWidth: 0, cornerRadius: 0 } } as Block);
+      const owners = [...(from.el.getAttribute('showMasterSp') === 'true' ? [] : [from.master.el]), from.el];
+      for (const owner of owners) out.push(...(await importShapes(shapesFor(kid(owner, 'shapeLst'), on.width, on.height), ctx, look, on.name)).blocks);
+      for (const b of out) { b.locked = true; b.timing = undefined; maps.inherited.add(b.id); }
+      return out;
+    };
     const popups: Layer[] = [...main.popups];
     slide.triggers.push(...main.popupTriggers);
 
@@ -2879,8 +3093,11 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       const seek = lay.getAttribute('seek');
       if (seek === 'n') layer.allowSeek = false;
       else if (seek === 'y') layer.allowSeek = true;
+      const layout = ctx.asBefore201 || lay.localName !== 'feedBackLayer' ? undefined : layouts.get(lay.getAttribute('layoutG') ?? '');
+      ctx.layoutButtons = kids(kid(layout?.el, 'shapeLst'), 'btnPh');
+      if (layout) fillPlaceholders(kid(lay, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
       const res = await importShapes(kid(lay, 'shapeLst'), ctx, slideTheme, slide.name);
-      layer.blocks = res.blocks;
+      layer.blocks = [...(await feedbackBackdrop(lay, slide, slideTheme)), ...res.blocks];
       startHidden.push(...res.hidden);
       if (res.blocks.some((b) => b.timing)) {
         layer.timeline = { duration: Math.max(1, res.endMs / 1000), autoAdvance: false };
@@ -2901,7 +3118,10 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const resetMode = el.getAttribute('resetMode');
     if (resetMode === 'n') slide.revisit = 'resume';
     else if (resetMode === 'auto') slide.revisit = 'auto';
-    if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions) {
+    // A script that reads the seekbar needs the slide's length, even when
+    // nothing on the slide is timed.
+    const readsSeekbar = !ctx.asBefore201 && triggers.some((t) => kid(t.el, 'data')?.getAttribute('enabled') !== 'false' && kid(kid(t.el, 'data'), 'other')?.getAttribute('js')?.includes('progressBar'));
+    if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions || readsSeekbar) {
       endMs = Math.max(endMs, num(kid(el, 'tmProps'), 'min', 0));
       slide.timeline = { duration: Math.max(1, endMs / 1000), autoAdvance: el.getAttribute('advMode') === 'auto' , ...(slideCaptions ? { captionsVtt: slideCaptions } : {}) };
     }
@@ -2963,6 +3183,22 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
         const layerId = ctx.layerByG.get(spot.correct ? hq.correctLayerG : hq.incorrectLayerG);
         if (blockId && layerId) slide.triggers.push({ id: uid('trg'), event: 'onClick', sourceBlockId: blockId, conditions: [], actions: [{ type: spot.correct ? 'markCorrect' : 'markIncorrect' }, { type: 'showLayer', layerId }] });
       }
+    }
+    for (const intr of kids(kid(el, 'shapeLst'))) {
+      const oq = ctx.ownQuestions.get(intr.getAttribute('g') ?? '');
+      if (!oq || slide.question) continue;
+      const lid = (g: string) => (g && g !== ZERO_G ? ctx.layerByG.get(g) : undefined);
+      const block = (g: string | undefined) => (ctx.blocksByG.get(g ?? '') ?? [])[0];
+      const [right, wrong, again] = oq.noFeedback ? [] : [lid(oq.correctLayerG), lid(oq.incorrectLayerG), lid(oq.tryLayerG)];
+      slide.question = {
+        kind: oq.kind,
+        choices: (oq.drags ?? []).filter((d) => block(d.g)).map((d) => ({ blockId: block(d.g)!, ...(block(d.targetG) ? { targetId: block(d.targetG) } : {}) })),
+        ...(oq.kind === 'textEntry' ? { entryBlockId: block(oq.entryG), answers: oq.answers, ...(oq.caseSensitive ? { caseSensitive: true } : {}) } : {}),
+        ...(oq.options ? { drag: oq.options } : {}),
+        ...(right ? { correctLayerId: right } : {}), ...(wrong ? { incorrectLayerId: wrong } : {}), ...(again ? { tryAgainLayerId: again } : {}),
+        ...(oq.attempts !== undefined ? { maxAttempts: oq.attempts } : {}), ...(oq.points !== undefined ? { points: oq.points } : {}),
+        ...(right || wrong ? {} : { noFeedback: true })
+      };
     }
     const fresh = new Map([...ctx.picks].filter(([g]) => !seenPicks.has(g)));
     slide.triggers.push(...pickSelectionTriggers({ ...ctx, picks: fresh }));

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { StoryPage } from '../../shared/storyPage';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { ShapeProps } from '../../schema/types';
 import { asTextBlock, textPropsOf } from '../../shared/shapeText';
@@ -11,9 +13,10 @@ export function ShapeRuntime(all: RuntimeRendererProps) {
     ? { ...base, fill: stateStyle.fill ?? base.fill, borderColor: stateStyle.borderColor ?? base.borderColor }
     : base;
   const text = textPropsOf(block);
-  if (!text) return <ShapeSvg props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
+  const asPath = useContext(StoryPage);
+  if (!text) return <ShapeSvg asPath={asPath} props={props} w={block.w} h={block.h} innerShadow={block.shadow?.inner ? block.shadow : undefined} />;
   return (
-    <ShapeWithWords block={block} props={props}>
+    <ShapeWithWords block={block} props={props} asPath={asPath}>
       <TextRuntime {...all} block={asTextBlock(block, stateStyle?.textColor ? { ...text, color: stateStyle.textColor } : text)} />
     </ShapeWithWords>
   );

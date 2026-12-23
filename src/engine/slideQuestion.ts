@@ -88,7 +88,7 @@ export function questionProblems(slide: Slide): string[] {
 export function questionWantsSubmit(slide: Slide): boolean {
   const q = slide.question;
   if (!q || q.kind === 'shortcutKey') return false;
-  return !slide.triggers.some((t) => t.enabled !== false && t.actions.some((a) => a.type === 'submitQuestion'));
+  return !slide.triggers.some((t) => t.enabled !== false && t.event !== 'onSubmit' && t.actions.some((a) => a.type === 'submitQuestion'));
 }
 
 // Does the typed text match an accepted answer?

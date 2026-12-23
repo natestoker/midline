@@ -42,9 +42,9 @@ const match = sld('sld-match', 'Matching',
 // 3. A freeform fill-in: accepted answers are bare words on the question.
 const fill = sld('sld-fill', 'Fill in',
   textBox('f-title', 'Prompt', [80, 40, 880, 100], 'Rust is iron ___.') +
-  box('textEntry', 'f-entry', 'Answer field', [80, 200, 600, 260], '', 'multi="false"') +
+  box('textEntry', 'f-entry', 'Answer field', [80, 200, 600, 260], '', 'multi="false"').replace('<trigLst />', '<trigLst><textEntryTrig g="t-entry"><data enabled="true" event="OnLostFocus" action="adjustVar"><other varG="v-typed" /></data></textEntryTrig></trigLst>') +
   box('freeTextEntryIntr', 'q-fill', '', [0, 0, 10, 10], `${intrProps(Z, 'f-cor', 'f-inc')}<choices><intrFreeChoice compType="none"><scoringData correct="false" /><text>oxide</text></intrFreeChoice><intrFreeChoice compType="none"><scoringData correct="false" /><text>Oxide</text></intrFreeChoice></choices>`, `textEntryG="f-entry" case="false"`) +
-  box('roundRect', 'f-submit', 'Submit', [700, 420, 880, 480], `<trigLst>${trig({ event: 'OnClick', action: 'submitInteraction', inner: '<interaction submitG="q-fill" />' })}</trigLst>`).replace('<trigLst />', ''),
+  box('roundRect', 'f-submit', 'Submit', [700, 420, 880, 480], `<text>${doc('Submit')}</text><plain>Submit</plain><trigLst>${trig({ event: 'OnClick', action: 'submitInteraction', inner: '<interaction submitG="q-fill" />' })}</trigLst>`).replace('<trigLst />', ''),
   fbLayer('f-cor', 'Yes.') + fbLayer('f-inc', 'No.'));
 
 // 4. Result slide: text reads the quiz variables, layers follow the score.
@@ -59,6 +59,7 @@ const result = sld('sld-res', 'Results',
 
 const story = `<?xml version="1.0" encoding="utf-8"?><story>
 <varLst>
+  <var g="v-typed" name="TextEntry" dataType="text" val="" type="user" />
   <var g="v-score" name="Quiz1.ScorePoints" dataType="num" val="0" type="prop" />
   <var g="v-pass" name="Quiz1.PassPoints" dataType="num" val="0" type="prop" />
 </varLst>
@@ -108,12 +109,14 @@ const q2 = only(s2, 'matching')[0];
 check('matching by drag and drop becomes a matching block', !!q2, JSON.stringify(s2.layers[0].blocks.map((b) => b.type)));
 if (q2) eq('each row keeps its own pair', q2.props.pairs.map((p) => [p.left, p.right]), [['Mercury', 'Closest to the Sun'], ['Jupiter', 'Largest planet']]);
 
-// Fill in the blank
-const q3 = only(s3, 'fillBlank')[0];
-check('a freeform fill-in becomes a fill-in block where the field was', !!q3 && q3.x === 80 && q3.y === 200, JSON.stringify(q3 && [q3.x, q3.y]));
-if (q3) eq('accepted answers', q3.props.correctAnswers, ['oxide', 'Oxide']);
+// Fill in the blank: it stays on its own field, with its own layers.
+const q3 = s3.question;
+eq('a freeform fill-in is a question on its own field', [q3?.kind, q3?.answers], ['textEntry', ['oxide', 'Oxide']]);
+const entry = s3.layers[0].blocks.find((b) => b.id === q3?.entryBlockId);
+check('the field is where it was', entry?.x === 80 && entry?.y === 200, JSON.stringify(entry && [entry.type, entry.x, entry.y]));
 check('the prompt text stays on the slide', only(s3, 'text').some((b) => /iron ___/.test(b.props.html)));
-check('the old Submit button is gone, since the block checks itself', !s3.layers[0].blocks.some((b) => b.name === 'Submit'), JSON.stringify(s3.layers[0].blocks.map((b) => b.name)));
+check('its Submit button stays, and submits', s3.layers[0].blocks.some((b) => /Submit/.test(b.name)) && s3.triggers.some((t) => t.actions[0]?.type === 'submitQuestion'));
+check('its feedback layers stay', s3.layers.length === 3 && !!q3?.correctLayerId && !!q3?.incorrectLayerId);
 
 // Result slide
 eq('the pass mark comes from the quiz', project.completion, { mode: 'allSlides', autoScore: true, passingScore: 60 });
@@ -132,7 +135,7 @@ check('the right choice shows the Storyline feedback', (await page.locator('.mc-
 const next = async () => { await page.locator('button:has-text("Next")').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(500); };
 await next(); await next();
 await page.locator('.fb-input, input[type="text"]').first().fill('oxide');
-await page.locator('.fb-check').first().click();
+await page.locator(`[data-block-id="${s3.layers[0].blocks.find((b) => /Submit/.test(b.name)).id}"]`).click();
 await page.waitForTimeout(300);
 await next();
 await page.waitForTimeout(500);
