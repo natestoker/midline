@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
-import type { Layer } from '../schema/types';
+import type { Layer, LayerTransition } from '../schema/types';
+import { LAYER_SECONDS } from '../shared/transitions';
 import { feedbackMasters } from '../engine/masters';
 
 // Storyline's layer properties, as small switches beside "default" and "modal".
@@ -301,6 +302,29 @@ export function LayersPanel() {
                         <span>{o.label}</span>
                       </label>
                     ))}
+                  <label className="layer-master" title="How this layer comes in when it is shown">
+                    <span>transition</span>
+                    <select
+                      className="input"
+                      aria-label={`Transition for ${layer.name}`}
+                      value={layer.transition ?? ''}
+                      onChange={(e) => setLayerProp(layer.id, (l) => { if (e.target.value) l.transition = e.target.value as LayerTransition; else { delete l.transition; delete l.transitionSeconds; } })}
+                    >
+                      <option value="">None</option>
+                      <option value="fade">Fade</option>
+                      <option value="morph">Morph from the base layer</option>
+                    </select>
+                    {layer.transition && (
+                      <input
+                        className="input input-number"
+                        type="number" min={0} max={10} step={0.1}
+                        aria-label={`Transition length in seconds for ${layer.name}`}
+                        title="Seconds"
+                        value={layer.transitionSeconds ?? LAYER_SECONDS}
+                        onChange={(e) => { const v = Number(e.target.value); setLayerProp(layer.id, (l) => { l.transitionSeconds = Math.max(0, Math.min(10, v)); }); }}
+                      />
+                    )}
+                  </label>
                   {fbMasters.length > 0 && (
                     <label className="layer-master" title="Show a feedback master's objects under this layer's own">
                       <span>feedback master</span>

@@ -12,6 +12,7 @@ import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, Slide
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
+import { linkAddress } from '../shared/links';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
 import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
@@ -57,6 +58,7 @@ const PT_TO_PX = 4 / 3;
 let fontScale = 1;
 // Read the file as Midline did before 0.2.202 (see StorySource.since).
 let asBefore202 = false;
+let asBefore203 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -346,7 +348,27 @@ function shadowOf(shape: Element, theme: Theme): ShadowSpec | null {
 // ---------- rich text ----------
 interface TextResult { html: string; fontSize: number; align: 'left' | 'center' | 'right'; color: string | null; font: string | null; lineHeight: number | null; letterSpacing: number | null }
 
-function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<string>): TextResult | null {
+// The links in an object's words. A linked run names an item of the object's
+// <hLinkLst>, which names an <hlinkTrig> among its triggers. The address is
+// null for a link that does something other than open a page or an email.
+type TextLinks = Map<string, string | null>;
+function linksOf(host: Element): TextLinks {
+  const out: TextLinks = new Map();
+  if (asBefore203) return out;
+  const trigs = new Map(kids(kid(host, 'trigLst'), 'hlinkTrig').map((t) => [t.getAttribute('g') ?? '', t]));
+  for (const item of kids(kid(host, 'hLinkLst'), 'item')) {
+    const t = trigs.get(kid(item, 'txtHlink')?.getAttribute('trigG') ?? '');
+    const data = kid(t, 'data');
+    const other = kid(data, 'other');
+    const plain = !!data && data.getAttribute('enabled') !== 'false' && !kids(kid(t, 'condLst')).length;
+    const what = data?.getAttribute('action');
+    const to = !plain ? null : what === 'jumpToFileUrl' ? linkAddress(other?.getAttribute('open')) : what === 'sendEmail' ? linkAddress(`mailto:${(other?.getAttribute('email') ?? '').replace(/^mailto:/i, '')}`) : null;
+    out.set(item.getAttribute('id') ?? '', to);
+  }
+  return out;
+}
+
+function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<string>, links?: TextLinks): TextResult | null {
   if (!escaped || !escaped.trim()) return null;
   const doc = parseXml(escaped);
   const blocks = Array.from(doc.getElementsByTagName('Block'));
@@ -384,6 +406,7 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
     const list: '' | 'ul' | 'ol' = listType === 'None' ? '' : listType === 'Bullet' ? 'ul' : 'ol';
 
     const runs: string[] = [];
+    let linkTo = ''; // the address of the link the last run is in
     const spans = kids(block, 'Span');
     for (const span of spans) {
       const text = span.getAttribute('Text') ?? '';
@@ -428,7 +451,13 @@ function parseText(escaped: string | null | undefined, theme: Theme, fonts: Set<
       if (italicAttr === 'True' || (italicAttr == null && base.italic)) part = `<em>${part}</em>`;
       if (st?.getAttribute('FontIsUnderline') === 'True') part = `<u>${part}</u>`;
       if (st?.getAttribute('FontIsStrikeout') === 'True') part = `<s>${part}</s>`;
-      runs.push(part);
+      // A link is underlined by being one. Runs of one link make one link.
+      const id = links?.size ? st?.getAttribute('LinkId') ?? '' : '';
+      const to = id && links!.has(id) ? links!.get(id) : undefined;
+      if (to === null) part = `<u>${part}</u>`;
+      if (to && to === linkTo) runs.push(`${runs.pop()!.replace(/<\/a>$/, '')}${part}</a>`);
+      else runs.push(to ? `<a href="${escapeHtml(to)}" style="color: inherit;">${part}</a>` : part);
+      linkTo = to ?? '';
     }
     if (runs.length) any = true;
 
@@ -1786,7 +1815,9 @@ async function importShapes(
       // shape itself is empty.
       const host = textHostOf(shape);
       const said = kid(host, 'text')?.textContent;
-      let text = parseText(said, theme, ctx.fonts);
+      const links = linksOf(host);
+      let text = parseText(said, theme, ctx.fonts, links);
+      if ([...links.values()].includes(null)) ctx.note(slideName, `a link in the words of "${name ?? 'Text'}" does something other than open a web page or an email. It shows underlined here and stays as it is in the Storyline file unless those words are edited`);
       // Feedback nobody has edited ("That's right! You selected the correct
       // response.") is kept as bare words, not as a text document.
       if (!text && !ctx.asBefore201 && rawTag === 'feedbackTextBox' && said?.trim() && !said.trim().startsWith('<')) {
@@ -2001,6 +2032,7 @@ async function importShapes(
       const mp = kid(shape, 'markerProps');
       const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts);
       const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts);
+      if ([kid(mp, 'titleShp'), kid(mp, 'descShp')].some((t) => t && kids(kid(t, 'trigLst'), 'hlinkTrig').length)) ctx.note(slideName, 'a link in the words of a marker shows as plain text. It stays in the Storyline file unless the marker is edited');
       const bgEl = kid(mp, 'contentBg');
       const pos = mp?.getAttribute('pos') ?? 'auto';
       const lblH = num(mp, 'lblH', 0);
@@ -2943,14 +2975,27 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean } = {}): Promise<StoryImportResult> {
+// <trans dur="PT0.5S"><fade dur="PT1S" type="smooth" /></trans>: the outer
+// length is the real one. Fade and morph are the only kinds seen in files.
+function readTransition(owner: Element, to: { transition?: string; transitionSeconds?: number }, ctx: Pick<Ctx, 'note'>, slideName: string): void {
+  const trans = kid(owner, 'trans');
+  const fx = kids(trans)[0];
+  if (asBefore203 || !fx || fx.localName === 'none') return;
+  if (fx.localName === 'fade' || fx.localName === 'morph') {
+    to.transition = fx.localName;
+    to.transitionSeconds = isoSeconds(trans!.getAttribute('dur'), 0.5);
+  } else ctx.note(slideName, `the "${fx.localName}" transition was not recognized. It stays as it is in the Storyline file`);
+}
+
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
+  asBefore203 = asBefore202 || !!opts.asBefore203;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : 202 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : 203 as const }), ...sourceOf };
   return result;
 }
 
@@ -3159,6 +3204,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     };
     if (layout?.el.getAttribute('showMasterSp') === 'true') await inheritFrom(layout.master?.el);
     await inheritFrom(layout?.el);
+    readTransition(el, slide, ctx, slide.name);
     ctx.captions = null;
     if (layout && !ctx.asBefore201) fillPlaceholders(kid(el, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
     const main = await importShapes(kid(el, 'shapeLst'), ctx, slideTheme, slide.name);
@@ -3202,6 +3248,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       if (lay.getAttribute('modal') === 'true') layer.blockBase = true;
       if (lay.localName === 'sldLayer' && lay.getAttribute('top') === 'true') layer.hideOthers = true;
       if (lay.getAttribute('resetMode') === 'n') layer.revisit = 'resume';
+      readTransition(lay, layer, ctx, slide.name);
       const seek = lay.getAttribute('seek');
       if (seek === 'n') layer.allowSeek = false;
       else if (seek === 'y') layer.allowSeek = true;

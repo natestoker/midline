@@ -4921,3 +4921,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Saving over the original writes only the picture settings that changed. Everything else about the picture stays as Storyline saved it. Three small test files, two of them with changed pictures, opened in Storyline.
 - Brightness, contrast and the dark and light theme recolors are drawn as close matches, not with Storyline's own code.
 - A project opened with an earlier version still saves over its original the same way. To see the picture settings in it, open the .story file again.
+
+# 0.2.203-alpha
+
+- **Slide and layer transitions come in from a .story file and go back.** Fade and Morph keep their length. Any other kind is named in the report and stays in the file until you pick another one.
+- **Layers can have a transition in Midline.** Select a layer in the Layers panel and pick Fade or Morph from the base layer, with its length in seconds. Slides have a length too, next to Transition.
+- **Links inside text come in and go back.** A link on a few words, to a web page or an email address, works in the course and is saved as a Storyline hyperlink. This covers words in shapes too. A link that does something else, such as jumping to a slide, shows underlined and stays in the file unless those words are edited. Small test files with web links, email links and transitions opened in Storyline.
+- A link in a course now opens beside it instead of replacing it, and a click on a link no longer sets off the triggers of the object it sits in.
+- The Link button shows the address a link already has, adds the missing https:// or mailto:, and removes the link when left empty. Clicking a link on the canvas no longer leaves the editor.
+- Links inside questions, tables and panels are saved to Storyline as underlined words, and the report says so. A link in a marker's words shows as plain text.
+- A project opened with an earlier version still saves over its original the same way. To see its transitions and links, open the .story file again.

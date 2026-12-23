@@ -1,4 +1,7 @@
 import { picksItself } from './storyPicks';
+import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
+import { linkAddress } from '../shared/links';
+import type { SlideTransition } from '../schema/types';
 import { joinWords, wordsIn } from './storyJoinWords';
 import { wordsShare } from '../shared/shapeText';
 import { toStoryKey } from './storyKeys';
@@ -232,13 +235,15 @@ function paintBg(fill: string | null, line: string | null, lineW: number, shadow
 }
 
 // ---------- text ----------
-interface Run { text: string; bold: boolean; italic: boolean; underline: boolean; strike: boolean; sup: boolean; color: string; size: number; font: string; spacing?: number }
+interface Run { text: string; bold: boolean; italic: boolean; underline: boolean; strike: boolean; sup: boolean; color: string; size: number; font: string; spacing?: number; link?: { to: string; id: string } }
 interface Para { runs: Run[]; align: string; list: '' | 'ul' | 'ol'; before?: number; after?: number; lead?: number; bullet?: string }
 
 // Midline's built-in score references, as the Storyline names (or plain
 // numbers) they are written as on the slide being saved.
 let scoreRefs: Record<string, string> = {};
 let usedStandInScore = false;
+let badLinks = 0; // links to something that is not a page or an email
+let flatLinks = 0; // links in words Midline builds an object for itself
 let mathCount = 0; // equations written as LaTeX text in this save
 function mapScoreRefs(html: string): string {
   return html.replace(/%([A-Za-z_]\w*)%/g, (m, name: string) => {
@@ -292,6 +297,12 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
     if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') next.strike = true;
     if (tag === 'SUP') next.sup = true;
     const s = el.style;
+    if (tag === 'A' && el.hasAttribute('href')) {
+      const to = linkAddress(el.getAttribute('href'));
+      next.underline = true;
+      if (to) next.link = { to, id: guid() }; else badLinks++;
+      if (!s.color) next.color = '0000EE'; // a browser's own link blue, which the course shows
+    }
     if (s.color) next.color = hex6(s.color, next.color);
     if (s.fontSize && s.fontSize.endsWith('px')) next.size = parseFloat(s.fontSize);
     if (s.fontFamily) {
@@ -347,7 +358,7 @@ function documentXml(paras: Para[], lineHeight?: number): string {
     const spans = runs.map((r) => {
       const c = `#${r.color}`;
       const b = (v: boolean) => (v ? 'True' : 'False');
-      return `<Span Text="${xa(r.text).replace(/\n/g, '&#xA;')}"><Style FontFamily="${xa(storyFont(r.font))}" FontSize="${n(fontPt(r.size))}" FontIsBold="${b(r.bold)}" FontIsItalic="${b(r.italic)}" FontIsUnderline="${b(r.underline)}" FontIsStrikeout="${b(r.strike)}" ForegroundColor="${c}" Elevation="${r.sup ? 'Superscript' : 'Normal'}" DisplayCase="AsIs" LinkColor="${c}"${r.spacing ? ` Spacing="${n(fontPt(r.spacing))}"` : ''} /></Span>`;
+      return `<Span Text="${xa(r.text).replace(/\n/g, '&#xA;')}"><Style FontFamily="${xa(storyFont(r.font))}" FontSize="${n(fontPt(r.size))}" FontIsBold="${b(r.bold)}" FontIsItalic="${b(r.italic)}" ${r.link ? '' : `FontIsUnderline="${b(r.underline)}" `}FontIsStrikeout="${b(r.strike)}" ForegroundColor="${c}" Elevation="${r.sup ? 'Superscript' : 'Normal'}" DisplayCase="AsIs" LinkColor="${c}"${r.link ? ` LinkId="${r.link.id}"` : ''}${r.spacing ? ` Spacing="${n(fontPt(r.spacing))}"` : ''} /></Span>`;
     }).join('');
     return `<Block>${style}${spans}</Block>`;
   }).join('');
@@ -1164,19 +1175,43 @@ function textSpec(ctx: Ctx, p: Record<string, unknown>): TextOpts {
       : { l: 8, t: 8, r: 8, b: 8 }
   };
 }
-function textTail(b: Block, t: TextOpts | null): { text: string; tail: string; fits: boolean } {
+// A link in an object's words is three things: the run's LinkId, an item of
+// the object's hLinkLst and a trigger of the object. Seen for web addresses
+// in real files; an email uses the same trigger with "Send email to".
+function linkXml(paras: Para[], owner: string): { list: string; trigs: string } {
+  const links = new Map(paras.flatMap((p) => p.runs).flatMap((r) => (r.link ? [[r.link.id, r.link.to] as const] : [])));
+  let list = '', trigs = '';
+  for (const [id, to] of links) {
+    const g = guid();
+    const mail = /^mailto:/i.test(to);
+    list += `<item id="${id}"><txtHlink enabled="true" trigG="${g}" g="${id}" /></item>`;
+    // The trigger panel reads a hyperlink's address from customData, for an
+    // email as well: without it the address shows as unassigned until opened.
+    const at = !mail ? to : /\?/.test(to) ? to : to.slice(7);
+    trigs += trigXml(owner, { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
+      .replace(/^<trig mt="[^"]*"|^<trig/, '<hlinkTrig').replace(/<\/trig>$/, '</hlinkTrig>');
+  }
+  return { list: list ? `<hLinkLst>${list}</hLinkLst>` : '<hLinkLst />', trigs };
+}
+const withLinks = (trigLst: string, links: string) => (!links ? trigLst : trigLst === '<trigLst />' ? `<trigLst>${links}</trigLst>` : trigLst.replace(/<\/trigLst>$/, `${links}</trigLst>`));
+
+// ownerG: the object the words are written on, which holds their links.
+function textTail(b: Block, t: TextOpts | null, ownerG?: string): { text: string; tail: string; fits: boolean; links: string } {
   if (!t) {
-    return { text: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
+    return { text: '', links: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
   }
   const paras = htmlToParas(t.html, { color: t.color, size: t.size, font: t.font, align: t.align, bold: t.bold, spacing: t.spacing });
+  if (!ownerG) for (const r of paras.flatMap((x) => x.runs)) if (r.link) { delete r.link; flatLinks++; }
+  const links = linkXml(paras, ownerG ?? '');
   const i = { l: Math.round(t.inset.l), r: Math.round(t.inset.r), t: Math.round(t.inset.t), b: Math.round(t.inset.b) };
   // A variable reference is longer than the value it shows, so measuring it
   // says nothing; those boxes keep their size.
   const fits = /%[A-Za-z_][\w.]*%/.test(t.html) || fitsBox(b.h, textHeight(t.html, b.w - i.l - i.r, t.size, plainFont(t.font), t.bold, t.lineHeight), i.t, i.b, t.size);
   return {
     fits,
+    links: links.trigs,
     text: `<text>${xa(documentXml(paras, t.lineHeight))}</text>`,
-    tail: `${DIAL}<textMargin l="${n(i.l)}" t="${n(i.t)}" r="${n(i.r)}" b="${n(i.b)}" /><bounds l="${n(i.l)}" t="${n(i.t)}" r="${n(Math.max(i.l + 1, b.w - i.r))}" b="${n(Math.max(i.t + 1, b.h - i.b))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain><hLinkLst />`
+    tail: `${DIAL}<textMargin l="${n(i.l)}" t="${n(i.t)}" r="${n(i.r)}" b="${n(i.b)}" /><bounds l="${n(i.l)}" t="${n(i.t)}" r="${n(Math.max(i.l + 1, b.w - i.r))}" b="${n(Math.max(i.t + 1, b.h - i.b))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain>${links.list}`
   };
 }
 // Text options, in a text box or a shape: right-to-left and sideways text
@@ -1197,6 +1232,14 @@ async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: s
   const xml = await shapeXmlRaw(ctx, b, z, totalMs, trigs);
   if ((b.type === 'image' || b.type === 'shape') && accessibilityFor(b).hidden) return xml.replace('acc="true"', 'acc="false"');
   return xml;
+}
+
+// Fade and morph are the only transitions seen in real files, so the rest
+// are reported and not guessed at.
+function transXml(ctx: Ctx, kind: SlideTransition | undefined, seconds: number): string {
+  if (!kind || kind === 'none') return '<trans />';
+  if (kind !== 'fade' && kind !== 'morph') { warn(ctx, `the "${TRANSITION_OPTIONS.find((o) => o.value === kind)?.label ?? kind}" transition was not saved; pick it again in Storyline on the Transitions tab`); return '<trans />'; }
+  return `<trans dur="PT${n(seconds)}S"><${kind} dur="PT1S"${kind === 'fade' ? ' type="smooth"' : ''} /></trans>`;
 }
 
 async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
@@ -1229,9 +1272,9 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const spec = textSpec(ctx, p);
     const dir = textDirection(ctx, p);
     return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
-      const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec);
+      const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec, o.g);
       const fit = p.autofit === 'grow' ? 'resize' : p.autofit === 'shrink' || dir !== 'not' ? 'none' : t.fits ? 'none' : 'resize';
-      return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
+      return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(o.trigs, t.links)}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
     });
   }
 
@@ -1393,14 +1436,15 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     line = 'C2410C'; lineW = 1;
     text = { html: `<p>${xa(`${b.name || b.type} (Midline ${b.type} block, not converted)`)}</p>`, size: 14, color: 'C2410C', font: DEFAULT_FONT, align: 'center', valign: 'center', bold: false, inset: { l: 7, t: 3, r: 7, b: 3 } };
   }
-  const t0 = textTail(b, text);
+  const t0 = textTail(b, text, g);
   const t = tag === 'downArrow' && !t0.text ? { ...t0, text: EMPTY_TEXT } : t0;
   // One copy of the shape per state, each with that state's colours. A
   // trigger can only switch to a state the object actually has.
   // wordsOnly: a see-through copy that only carries the words, drawn above
   // a state's own shapes so a hover bar does not cover the label.
   const copy = (st: StateStyle, wordsOnly = false): string => {
-    const tt = text && st.textColor ? textTail(b, { ...text, color: hex6(st.textColor, text.color) }) : t;
+    const cg = guid();
+    const tt = text && (st.textColor || t.links) ? textTail(b, st.textColor ? { ...text, color: hex6(st.textColor, text.color) } : text, cg) : t;
     const f = wordsOnly ? null : st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
     // A border in the state's own fill colour only makes the shape a pixel
     // bigger on that state (a hover that seems to grow), so it is left out.
@@ -1408,7 +1452,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks('<trigLst />', tt.links)}<stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1423,7 +1467,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
   }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !wordsFixed && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${trigLst}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !wordsFixed && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(trigLst, t.links)}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state
@@ -1432,15 +1476,17 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
 // a state's <shapeLst>.
 // copy: true for a state's copy of the object; hasStates: the object has
 // states (both let a picture write the flags Storyline does).
-interface StateParts { head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string; copy: boolean; hasStates: boolean }
+interface StateParts { g: string; head: (fallbackName: string, state?: string) => string; trigs: string; states: string; loc: string; anim: string; copy: boolean; hasStates: boolean }
 function withStates(ctx: Ctx, b: Block, g: string, z: number, trigLst: string, anim: string, mk: (o: StateParts, st: StateStyle) => string, stateFlag?: string): string {
-  const copy = (st: StateStyle): string => mk({
+  const copy = (st: StateStyle, cg = guid()): string => mk({
+    g: cg,
     // A state's copy of the object is not a set member: only the object is.
-    head: (name, state = '110855') => head({ ...b, rotation: undefined, buttonSet: undefined }, guid(), 0, state, name),
+    head: (name, state = '110855') => head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, state, name),
     trigs: '<trigLst />', states: '<stateLst />', loc: locXml(ctx, { ...b, x: 0, y: 0 }), anim: '<animEffect />', copy: true, hasStates: true
   }, st);
-  const states = statesXml(b, copy, undefined, stateFlag);
+  const states = statesXml(b, (st) => copy(st), undefined, stateFlag);
   return mk({
+    g,
     head: (name, state = '110855') => head(b, g, z, state, name).replace('initState=""', `initState="${states ? 'Normal' : ''}"`),
     trigs: trigLst, states: states ? `<stateLst>${states}</stateLst>` : '<stateLst />', loc: locXml(ctx, b), anim, copy: false, hasStates: Boolean(states)
   }, {});
@@ -3292,15 +3338,17 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const fbTag = fbName ? 'feedBackLayer' : 'sldLayer';
     const fbAttrs = fbName ? ` seekInheritable="n" choiceG="${ZERO}" defaultName="${fbName}"` : '';
     const fbTrig = fbName === 'Correct' ? trigXml(lg, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP_OWN@@" boolVal="True"` }) : '';
-    layers += `<${fbTag} g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"${fbAttrs}><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt || fbTrig ? `<trigLst>${lt ?? ''}${fbTrig}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></${fbTag}>`;
+    layers += `<${fbTag} g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"${fbAttrs}><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt || fbTrig ? `<trigLst>${lt ?? ''}${fbTrig}</trigLst>` : '<trigLst />'}<localizedName />${transXml(ctx, layer.transition, layer.transitionSeconds ?? LAYER_SECONDS)}<thumbProv g="${guid()}" sz="30" /></${fbTag}>`;
   }
   const bg = SLIDE_BG;
+  const kind = slide.transition ?? ctx.project.slideTransition;
+  const trans = transXml(ctx, kind, (slide.transition && slide.transitionSeconds) ?? transitionPace(kind ?? 'none'));
   const nav = `${submitTrig}${customNext ? '' : defaultNext(g)}${customBack ? '' : defaultPrev(g)}`;
   // Per-slide player features. The seekbar shows unless the slide hides it;
   // Storyline's read-only value isn't confirmed yet, so it goes out as shown.
   const gesture = slide.nav?.gestures === false ? 'false' : 'true';
   const seekOut = slide.nav?.seek === 'hide' ? 'false' : 'true';
-  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName /><trans />${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="${playerSubmit ? 'true' : 'false'}" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
+  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName />${trans}${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="${playerSubmit ? 'true' : 'false'}" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
 }
 
 const BOM = '\uFEFF';
@@ -3487,6 +3535,9 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   usedStandInScore = false; scoreRefs = {};
   if (mathCount) warn(ctx, `${mathCount} equation${mathCount === 1 ? ' was' : 's were'} saved as LaTeX text: Storyline's own equations can't be written yet, so rebuild ${mathCount === 1 ? 'it' : 'them'} with Insert > Equation in Storyline`);
   mathCount = 0;
+  if (badLinks) warn(ctx, `${badLinks} link${badLinks === 1 ? '' : 's'} in text ${badLinks === 1 ? 'does' : 'do'} not lead to a web page or an email address, so ${badLinks === 1 ? 'it was' : 'they were'} saved as underlined words`);
+  if (flatLinks) warn(ctx, `${flatLinks} link${flatLinks === 1 ? '' : 's'} inside a question, table or panel ${flatLinks === 1 ? 'was' : 'were'} saved as underlined words; add ${flatLinks === 1 ? 'it' : 'them'} again in Storyline with Insert > Hyperlink`);
+  badLinks = flatLinks = 0;
   const keepScore = ctx.needsScore && !project.variables.some((v) => v.name === 'Score');
   // Whole numbers only, shared out so a full set of right answers is 100.
   const count = Math.max(1, ctx.questionCount);

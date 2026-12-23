@@ -152,7 +152,7 @@ export function PropertyPanel() {
             onChange={(v) =>
               mutate((p) => {
                 const s = p.slides.find((sl) => sl.id === slide.id);
-                if (s) s.transition = v === '' ? undefined : (v as Slide['transition']);
+                if (s) { s.transition = v === '' ? undefined : (v as Slide['transition']); if (!v || v === 'none') delete s.transitionSeconds; }
               })
             }
           />

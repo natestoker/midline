@@ -15,7 +15,6 @@ export interface MorphPlan {
   same: string[];      // on both slides and unchanged: these stay put
 }
 
-export const MORPH_SECONDS = 0.6;
 export const MORPH_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
 
 const box = (b: Block): MorphBox => ({ x: b.x, y: b.y, w: b.w, h: b.h, rotation: b.rotation ?? 0 });
@@ -50,16 +49,26 @@ function opening(slide: Slide): Block[] {
 }
 
 export function planMorph(prev: Slide | null | undefined, next: Slide): MorphPlan {
+  return planBetween(prev && prev.id !== next.id ? opening(prev) : [], opening(next));
+}
+
+// A layer that morphs in: its objects start from where their match on the
+// base layer sits.
+export function planLayerMorph(slide: Slide, layerId: string): MorphPlan {
+  const layer = slide.layers.find((l) => l.id === layerId);
+  const only = (l: Slide['layers'][number] | undefined) => (l ? opening({ ...slide, layers: [l] }) : []);
+  return planBetween(only(slide.layers[0]), only(layer));
+}
+
+function planBetween(before: Block[], after: Block[]): MorphPlan {
   const plan: MorphPlan = { moves: [], fresh: [], same: [] };
   const waiting = new Map<string, Block[]>();
-  if (prev && prev.id !== next.id) {
-    for (const b of opening(prev)) {
-      const k = keyOf(b);
-      const list = waiting.get(k);
-      if (list) list.push(b); else waiting.set(k, [b]);
-    }
+  for (const b of before) {
+    const k = keyOf(b);
+    const list = waiting.get(k);
+    if (list) list.push(b); else waiting.set(k, [b]);
   }
-  for (const b of opening(next)) {
+  for (const b of after) {
     // Twins on both slides pair up in order: first with first.
     const old = waiting.get(keyOf(b))?.shift();
     if (!old) { plan.fresh.push(b.id); continue; }

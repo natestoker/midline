@@ -46,6 +46,8 @@ ones filled with a picture.
 | Slide size | Slide size |
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
 | Pictures and SVGs | Image blocks, with alt text and rotation, and with their crop, crop to an oval or rounded corners, flip, recolor, brightness, contrast and overlaid color, also when a state has its own |
+| Links in text | Links on the same words, in text and in shapes, when they lead to a web page or an email address. A link that does something else shows underlined and is reported |
+| Slide and layer transitions | Fade and Morph, with their length. Any other kind is reported and stays in the file |
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
 | Buttons | Button blocks |
@@ -239,6 +241,11 @@ Written:
   `seek` (`auto`, `y`, `n`), following CourseCraft's notes on real files;
   not yet opened in Storyline. Hide objects on base layer is not written.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
+- Links in text and shapes (web pages and email addresses), as Storyline
+  hyperlinks, on the object and on each of its states. Inside questions,
+  tables and panels they become underlined words.
+- Fade and Morph transitions on slides and layers, with their length. The
+  other kinds have no known form and are reported.
 - Pictures (all saved as PNG), with alt text, rotation, crop, oval or rounded
   corners, flip, recolor, brightness and contrast. In a file opened from
   Storyline only the settings that changed are written. A picture clipped to

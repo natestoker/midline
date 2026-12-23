@@ -8,7 +8,7 @@ import { NAV_OVERRIDE_OPTIONS } from '../runtime/PlayerChrome';
 import { BakeNarration } from './BakeNarration';
 import { VoiceRecorder } from './VoiceRecorder';
 import { Modal } from './Modal';
-import { TRANSITION_OPTIONS } from '../shared/transitions';
+import { TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
 import { planMorph } from '../engine/morph';
 import { Section } from './Section';
 import { useUiStore } from '../state/uiStore';
@@ -121,7 +121,13 @@ export function SlideProperties() {
               <SelectInput
                 value={slide.transition ?? ''}
                 options={[{ value: '', label: 'Course default' }, ...TRANSITION_OPTIONS]}
-                onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.transition = v === '' ? undefined : (v as Slide['transition']); })}
+                onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) { s.transition = v === '' ? undefined : (v as Slide['transition']); if (!v || v === 'none') delete s.transitionSeconds; } })}
+              />
+            </Field>}
+            {!slide.master && slide.transition && slide.transition !== 'none' && <Field label="Seconds">
+              <NumberInput ariaLabel="Transition length in seconds" min={0} max={10} step={0.1}
+                value={slide.transitionSeconds ?? transitionPace(slide.transition)}
+                onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.transitionSeconds = Math.max(0, Math.min(10, Number.isFinite(v) ? v : 0)); })}
               />
             </Field>}
             {!slide.master && !slide.lightbox && <MorphHint slide={slide} />}

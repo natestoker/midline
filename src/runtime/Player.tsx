@@ -2,7 +2,8 @@ import { buttonStateStyles } from '../schema/buttonLooks';
 import { focusSorted } from '../shared/focusOrder';
 import { gainOf, trimOf } from '../blocks/video/edit';
 import { resolveMasters } from '../engine/masters';
-import { MORPH_EASE, MORPH_SECONDS, moveFrames, planMorph } from '../engine/morph';
+import { MORPH_EASE, moveFrames, planLayerMorph, planMorph, type MorphPlan } from '../engine/morph';
+import { LAYER_SECONDS, transitionPace } from '../shared/transitions';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
 import { deriveAccent } from '../shared/accent';
 import { liveModels } from '../blocks/model3d/shared';
@@ -784,15 +785,11 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   // Animations sit on top of the block's own styles and leave nothing
   // behind, so timeline effects and states are untouched.
   const morphFromRef = useRef<Slide | null>(null);
-  useLayoutEffect(() => {
-    const from = morphFromRef.current;
-    morphFromRef.current = slide;
-    const stage = stageAnimRef.current;
-    if (!stage || effectiveTransition !== 'morph') return;
-    const phoneColumn = stage.classList.contains('reflow');
-    const plan = planMorph(from, slide);
-    const timing: KeyframeAnimationOptions = { duration: MORPH_SECONDS * 1000, easing: MORPH_EASE };
-    const find = (id: string) => stage.querySelector<HTMLElement>(`.player-block[data-block-id="${CSS.escape(id)}"]`);
+  // A slide's own transition can carry its own length.
+  const transitionSeconds = slide.transition ? slide.transitionSeconds : undefined;
+  const playMorph = (within: HTMLElement, plan: MorphPlan, seconds: number, phoneColumn: boolean): Animation[] => {
+    const timing: KeyframeAnimationOptions = { duration: seconds * 1000, easing: MORPH_EASE };
+    const find = (id: string) => within.querySelector<HTMLElement>(`.player-block[data-block-id="${CSS.escape(id)}"]`);
     const running: Animation[] = [];
     for (const m of plan.moves) {
       const el = find(m.id);
@@ -804,30 +801,58 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       const el = find(id);
       if (el?.animate) running.push(el.animate([{ opacity: 0 }, {}], { ...timing, id: 'morph-in' }));
     }
+    return running;
+  };
+  useLayoutEffect(() => {
+    const from = morphFromRef.current;
+    morphFromRef.current = slide;
+    const stage = stageAnimRef.current;
+    if (!stage || effectiveTransition !== 'morph') return;
+    const running = playMorph(stage, planMorph(from, slide), transitionSeconds ?? transitionPace('morph'), stage.classList.contains('reflow'));
     return () => { running.forEach((a) => a.cancel()); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide.id, effectiveTransition]);
+
+  // A layer's own transition plays each time the layer is shown.
+  const shownLayers = slide.layers.slice(1).filter((l) => runtime.isLayerVisible(l.id)).map((l) => l.id);
+  const layersBeforeRef = useRef<{ slide: string; ids: string[] }>({ slide: '', ids: [] });
+  useLayoutEffect(() => {
+    const was = layersBeforeRef.current.slide === slide.id ? layersBeforeRef.current.ids : [];
+    layersBeforeRef.current = { slide: slide.id, ids: shownLayers };
+    const stage = stageAnimRef.current;
+    if (!stage || reduceMotionNow) return;
+    for (const l of slide.layers) {
+      if (!l.transition || !shownLayers.includes(l.id) || was.includes(l.id)) continue;
+      const el = stage.querySelector<HTMLElement>(`.player-layer[data-layer-id="${CSS.escape(l.id)}"]`);
+      if (!el?.animate) continue;
+      const seconds = l.transitionSeconds ?? LAYER_SECONDS;
+      if (l.transition === 'morph') playMorph(el, planLayerMorph(slide, l.id), seconds, stage.classList.contains('reflow'));
+      else el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: seconds * 1000, easing: 'ease-out', id: 'layer-in' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slide.id, shownLayers.join('|')]);
 
   useEffect(() => {
     const el = stageAnimRef.current;
     const kind = effectiveTransition;
     if (!el || kind === 'none' || kind === 'morph') return;
-    if (kind === 'fade') gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, ease: 'power2.out' });
-    else if (kind === 'slide') gsap.fromTo(el, { xPercent: 4, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.45, ease: 'power3.out' });
-    else if (kind === 'slideLeft') gsap.fromTo(el, { xPercent: 8, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' });
-    else if (kind === 'slideRight') gsap.fromTo(el, { xPercent: -8, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' });
-    else if (kind === 'slideUp') gsap.fromTo(el, { yPercent: 8, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' });
-    else if (kind === 'slideDown') gsap.fromTo(el, { yPercent: -8, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' });
-    else if (kind === 'blur') gsap.fromTo(el, { autoAlpha: 0, filter: 'blur(12px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power2.out', clearProps: 'filter' });
+    const secs = transitionSeconds ?? transitionPace(kind);
+    if (kind === 'fade') gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: secs, ease: 'power2.out' });
+    else if (kind === 'slide') gsap.fromTo(el, { xPercent: 4, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: secs, ease: 'power3.out' });
+    else if (kind === 'slideLeft') gsap.fromTo(el, { xPercent: 8, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: secs, ease: 'power3.out' });
+    else if (kind === 'slideRight') gsap.fromTo(el, { xPercent: -8, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: secs, ease: 'power3.out' });
+    else if (kind === 'slideUp') gsap.fromTo(el, { yPercent: 8, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: secs, ease: 'power3.out' });
+    else if (kind === 'slideDown') gsap.fromTo(el, { yPercent: -8, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: secs, ease: 'power3.out' });
+    else if (kind === 'blur') gsap.fromTo(el, { autoAlpha: 0, filter: 'blur(12px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: secs, ease: 'power2.out', clearProps: 'filter' });
     // Wipes and the circle reveal the new slide with a growing clip.
-    else if (kind === 'wipeLeft') gsap.fromTo(el, { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'wipeRight') gsap.fromTo(el, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'wipeUp') gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'wipeDown') gsap.fromTo(el, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'splitHorizontal') gsap.fromTo(el, { clipPath: 'inset(0% 50% 0% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'splitVertical') gsap.fromTo(el, { clipPath: 'inset(50% 0% 50% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'box') gsap.fromTo(el, { clipPath: 'inset(50% 50% 50% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'diamond') gsap.fromTo(el, { clipPath: 'polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)' }, { clipPath: 'polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%)', duration: 0.6, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'wipeLeft') gsap.fromTo(el, { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'wipeRight') gsap.fromTo(el, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'wipeUp') gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'wipeDown') gsap.fromTo(el, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'splitHorizontal') gsap.fromTo(el, { clipPath: 'inset(0% 50% 0% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'splitVertical') gsap.fromTo(el, { clipPath: 'inset(50% 0% 50% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'box') gsap.fromTo(el, { clipPath: 'inset(50% 50% 50% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'diamond') gsap.fromTo(el, { clipPath: 'polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)' }, { clipPath: 'polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
     // Clock and blinds reveal through a mask whose gradient stop moves.
     else if (kind === 'clock' || kind === 'blinds') {
       const state = { p: 0 };
@@ -840,16 +865,16 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       };
       const clear = () => { el.style.maskImage = ''; el.style.removeProperty('-webkit-mask-image'); };
       paint();
-      const tween = gsap.to(state, { p: 1, duration: kind === 'clock' ? 0.7 : 0.55, ease: 'power1.inOut', onUpdate: paint, onComplete: clear });
+      const tween = gsap.to(state, { p: 1, duration: secs, ease: 'power1.inOut', onUpdate: paint, onComplete: clear });
       return () => { tween.kill(); clear(); };
     }
     // Cover: the new slide slides all the way in over the old one.
-    else if (kind === 'cover') gsap.fromTo(el, { xPercent: 100 }, { xPercent: 0, duration: 0.5, ease: 'power3.out', clearProps: 'transform' });
-    else if (kind === 'newsflash') gsap.fromTo(el, { scale: 0.05, rotation: -360, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.6, ease: 'power2.out', transformOrigin: 'center', clearProps: 'transform' });
-    else if (kind === 'circle') gsap.fromTo(el, { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)', duration: 0.6, ease: 'power2.inOut', clearProps: 'clipPath' });
-    else if (kind === 'zoom') gsap.fromTo(el, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, ease: 'power2.out', transformOrigin: 'center' });
-    else if (kind === 'zoomOut') gsap.fromTo(el, { scale: 1.06, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.4, ease: 'power2.out', transformOrigin: 'center' });
-    else if (kind === 'flip') gsap.fromTo(el, { rotationY: 90, autoAlpha: 0 }, { rotationY: 0, autoAlpha: 1, duration: 0.55, ease: 'power3.out', transformOrigin: 'center', transformPerspective: 900 });
+    else if (kind === 'cover') gsap.fromTo(el, { xPercent: 100 }, { xPercent: 0, duration: secs, ease: 'power3.out', clearProps: 'transform' });
+    else if (kind === 'newsflash') gsap.fromTo(el, { scale: 0.05, rotation: -360, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: secs, ease: 'power2.out', transformOrigin: 'center', clearProps: 'transform' });
+    else if (kind === 'circle') gsap.fromTo(el, { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)', duration: secs, ease: 'power2.inOut', clearProps: 'clipPath' });
+    else if (kind === 'zoom') gsap.fromTo(el, { scale: 0.96, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: secs, ease: 'power2.out', transformOrigin: 'center' });
+    else if (kind === 'zoomOut') gsap.fromTo(el, { scale: 1.06, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: secs, ease: 'power2.out', transformOrigin: 'center' });
+    else if (kind === 'flip') gsap.fromTo(el, { rotationY: 90, autoAlpha: 0 }, { rotationY: 0, autoAlpha: 1, duration: secs, ease: 'power3.out', transformOrigin: 'center', transformPerspective: 900 });
     // Page flip: pivots on the LEFT edge (the spine), like a page turning.
     // A tight perspective (vs. the ~900-1600 used elsewhere) is what makes
     // the rotation actually foreshorten into a curl instead of reading as a
@@ -885,6 +910,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         .to(el, { rotationY: -15, scaleX: 0.9, skewY: 6, autoAlpha: 0.92, filter: 'brightness(0.85)', duration: 0.22, ease: 'power1.out' })
         .to([el, shade], { rotationY: 0, scaleX: 1, skewY: 0, autoAlpha: 1, filter: 'brightness(1)', opacity: 0, duration: 0.26, ease: 'back.out(1.7)' })
         .set(el, { clearProps: 'transform,filter' });
+      if (transitionSeconds) tl.duration(transitionSeconds);
       // Cleanup if slide changes before animation completes
       return () => { tl.kill(); shade.remove(); if (area) gsap.set(area, { clearProps: 'perspective,perspectiveOrigin' }); };
     }
@@ -1280,6 +1306,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             <div
               key={layer.id}
               className="player-layer slide-layer"
+              data-layer-id={layer.id}
               style={baseHidden ? { visibility: 'hidden' } : undefined}
               {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >

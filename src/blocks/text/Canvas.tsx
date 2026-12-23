@@ -5,6 +5,7 @@ import type { TextProps } from '../../schema/types';
 import { ensureFont, fontStack, substituteFont, weightFromName } from '../../shared/fonts';
 import { getMathRenderer } from '../../shared/mathHook';
 import { useShrinkFit } from './fit';
+import { linkAddress } from '../../shared/links';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
 
@@ -222,10 +223,19 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
           <span className="rte-sep" />
           <button
             onClick={() => {
-              const url = window.prompt('Link URL');
-              if (url) exec('createLink', url);
+              const at = window.getSelection()?.anchorNode;
+              const link = (at instanceof Element ? at : at?.parentElement)?.closest('a');
+              const asked = window.prompt('Link to a web page or an email address. Leave it empty to remove the link.', link?.getAttribute('href') ?? '');
+              if (asked === null) return;
+              // The whole link is changed, not only the part that is selected.
+              if (link && ref.current?.contains(link)) window.getSelection()?.selectAllChildren(link);
+              const to = linkAddress(asked);
+              if (!asked.trim()) exec('unlink');
+              else if (to) exec('createLink', to);
+              else window.alert('That is not a web or email address.');
             }}
             title="Link"
+            aria-label="Link"
           >{'\u{1F517}'}</button>
           <button onClick={() => exec('removeFormat')} title="Clear formatting">{'\u2717'}</button>
           {mathRender && (
@@ -303,7 +313,7 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
       style={textStyle(props)}
       onDoubleClick={() => setEditing(true)}
     >
-      <div ref={viewInner} className="text-content" style={textContentStyle(props)} dangerouslySetInnerHTML={{ __html: props.html }} />
+      <div ref={viewInner} className="text-content no-links" style={textContentStyle(props)} dangerouslySetInnerHTML={{ __html: props.html }} />
     </div>
   );
 }

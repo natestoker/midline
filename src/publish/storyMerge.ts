@@ -68,7 +68,11 @@ function assertXml(xml: string, what: string): void {
   if (doc.getElementsByTagName('parsererror').length) throw new Error(`${what} could not be written.`);
 }
 
-export async function saveOverStory(authored: Project, original: Blob): Promise<StoryExportResult> {
+export async function saveOverStory(course: Project, original: Blob): Promise<StoryExportResult> {
+  // Reading a file never sets a course transition, so one that is set was
+  // picked here: it goes on every slide without its own.
+  const everywhere = course.slideTransition && course.slideTransition !== 'none' ? course.slideTransition : undefined;
+  const authored: Project = everywhere ? { ...course, slides: course.slides.map((s) => (s.transition || s.master ? s : { ...s, transition: everywhere })) } : course;
   const src = authored.storySource;
   if (!src) throw new Error('This course was not opened from a Storyline file.');
   const zip = await JSZip.loadAsync(await original.arrayBuffer());
@@ -98,7 +102,7 @@ export async function saveOverStory(authored: Project, original: Blob): Promise<
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202 }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds);
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
@@ -404,6 +408,11 @@ function rebuildSlide(mine: string, fresh: string, l: Layouts, was: Slide | null
     const x = kidOf(a, name), y = kidOf(b, name);
     if (name === 'note' && was && was.notes === now.notes) continue;
     if (name === 'navData' && was && fingerprint(was.nav) === fingerprint(now.nav)) continue;
+    if (x && y) e.replace(x, textOf(f, y));
+  }
+  // A transition Midline doesn't know stays unless the author picked another.
+  if (!was || was.transition !== now.transition || was.transitionSeconds !== now.transitionSeconds) {
+    const x = kidOf(a, 'trans'), y = kidOf(b, 'trans');
     if (x && y) e.replace(x, textOf(f, y));
   }
   const la = kidOf(a, 'sldLayerLst'), lb = kidOf(b, 'sldLayerLst');

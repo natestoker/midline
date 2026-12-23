@@ -29,3 +29,11 @@ export const TRANSITION_OPTIONS: { value: SlideTransition; label: string }[] = [
   { value: 'flip', label: 'Flip' },
   { value: 'pageFlip', label: 'Page flip' }
 ];
+
+// How long each kind takes when the slide does not say, in seconds.
+const PACE: Partial<Record<SlideTransition, number>> = {
+  fade: 0.4, slide: 0.45, wipeLeft: 0.55, wipeRight: 0.55, wipeUp: 0.55, wipeDown: 0.55, splitHorizontal: 0.55, splitVertical: 0.55, box: 0.55, diamond: 0.6, newsflash: 0.6, circle: 0.6, zoom: 0.4, zoomOut: 0.4, flip: 0.55, clock: 0.7, blinds: 0.55, pageFlip: 0.7, morph: 0.6
+};
+export const transitionPace = (kind: SlideTransition): number => PACE[kind] ?? 0.5;
+// A layer's transition, which has no pace of its own per kind.
+export const LAYER_SECONDS = 0.5;

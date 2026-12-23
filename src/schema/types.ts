@@ -939,6 +939,11 @@ export interface Layer {
   hideOthers?: boolean;
   hideBase?: boolean;
   blockBase?: boolean;
+  // How the layer comes in when it is shown, and over how many seconds
+  // (absent = 0.5). Absent transition = it is simply there. Morph moves what
+  // is also on the base layer to its place here; the rest fades in.
+  transition?: LayerTransition;
+  transitionSeconds?: number;
   // Storyline's "When revisiting": 'resume' picks the layer's own timeline
   // up where it was when the layer last closed; absent or 'reset' starts it
   // from 0 every time it is shown.
@@ -1208,6 +1213,8 @@ export interface Slide {
   // is the general pattern for slide-level settings that can override a
   // global one without needing to be set everywhere.
   transition?: SlideTransition;
+  // How long that transition takes, in seconds. Absent = its own pace.
+  transitionSeconds?: number;
   // Per-slide override of the global player nav buttons (PlayerSettings.next /
   // back / submit). Absent per button = inherit the global setting. 'hide'
   // removes the button on this slide, 'disable' shows it greyed out, 'show'
@@ -1325,6 +1332,8 @@ export type SlideTransition =
   | 'clock' | 'blinds' | 'cover' | 'newsflash'
   // Objects on both slides glide to their new place and size.
   | 'morph';
+
+export type LayerTransition = 'fade' | 'morph';
 
 export interface GuideLine {
   id: string;
@@ -1609,8 +1618,9 @@ export interface StorySource {
   // Set from 0.2.201 on: explosions, script comments and the reasons on
   // unconverted triggers come in the newer way. The file is read again at save
   // the way it was first read, or an edited slide could not be matched to it.
-  // 202 adds crops, flips and color changes on pictures.
-  since?: 201 | 202;
+  // 202 adds crops, flips and color changes on pictures, 203 transitions and
+  // links in text.
+  since?: 201 | 202 | 203;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
