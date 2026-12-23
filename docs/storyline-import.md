@@ -87,7 +87,7 @@ ones filled with a picture.
 | Jump to URL | Open URL |
 | Jump to file (a file on the author's computer) | Open file, aimed at an empty Resources entry named after the file; attach the file under Course settings, Resources. A packed resource with the same name is used instead. Saving to Storyline writes Open file on a web resource as Jump to URL/file; a packed file is left out with a note. |
 | Complete course, exit course | Complete course / exit course |
-| Execute JavaScript | Run JavaScript, with a note that GetPlayer() calls need rewriting |
+| Execute JavaScript | Run JavaScript, unchanged. `GetPlayer()`, `object('id')`, `data-model-id` lookups, `text tspan` and the seekbar's `data-ref` elements work in the player (`src/runtime/storyDom.ts`) |
 | Conditions on variables and object states | Conditions (and / or) |
 
 Anything else is kept as a **Run JavaScript** trigger whose code is a comment

@@ -4903,3 +4903,6 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Storyline's two explosion shapes open as explosions.** They used to open as rectangles. The outlines are Office's; they have not been compared with Storyline's own drawing yet.
 - **The import report says why a trigger was kept as JavaScript.** It tells apart a trigger that names nothing, one whose clip, layer, object or motion path is no longer on the slide, and one whose target is there but did not come in.
+- **Scripts written for a published Storyline course work on opened slides.** Each object from a .story file now carries the id Storyline publishes, so a script that looks objects up by `data-model-id` finds them, and so does `object('id')`. Before, every lookup failed and the slide did nothing.
+- For those scripts the player also takes clicks and hovers on any object a script listens to, lets a short text be read and changed through `text tspan`, offers the seekbar as `progressBar` and `progressBarFill`, and measures objects in slide pixels, so a script that moves one object onto another lands at any player size. A slide with a script that uses the pointer's screen position keeps screen pixels.
+- A project opened with an earlier version still saves over its original the same way.

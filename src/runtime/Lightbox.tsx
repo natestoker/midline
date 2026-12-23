@@ -96,6 +96,7 @@ export function Lightbox({ runtime, slide, stageW, stageH, stageScale = 1 }: { r
                   <div
                     key={block.id}
                     data-block-id={block.id}
+                    data-model-id={block.storyId}
                     className={`player-block ${clickable ? 'clickable' : ''}`}
                     style={{
                       left: block.x, top: block.y, width: block.w, height: block.h,

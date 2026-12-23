@@ -104,7 +104,7 @@ export function createSlApi(host: SlHost): Record<string, unknown> {
 
   const findBlock = (key: string): Block | undefined => {
     const all = slide().layers.flatMap((l) => walk(l.blocks));
-    return all.find((b) => b.id === key) ?? all.find((b) => b.name === key);
+    return all.find((b) => b.id === key) ?? all.find((b) => b.storyId === key) ?? all.find((b) => b.name === key);
   };
   const elementOf = (id: string): HTMLElement | null => {
     const root = host.stage() ?? document;

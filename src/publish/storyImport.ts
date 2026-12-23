@@ -9,6 +9,7 @@ import type { ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   Layer, Project, Quiz, Slide, SlideBackground, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid, withSeededIds } from '../schema/factory';
+import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -509,6 +510,7 @@ function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number
 
 interface Ctx {
   splitWords: boolean; // see readStory
+  asBefore201: boolean; // see StorySource.since
   picks: Map<string, PickQuestion>;    // interaction g -> question
   pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
@@ -685,6 +687,9 @@ async function importResources(ctx: Ctx): Promise<ResourceItem[]> {
 // 21600 grid. Storyline's shapes of the same name are taken to be the same.
 const EXPLOSION_1: Array<[number, number]> = [[10800, 5800], [14522, 0], [14155, 5325], [18380, 4457], [16702, 7315], [21097, 8137], [17607, 10475], [21600, 13290], [16837, 12942], [18145, 18095], [14020, 14457], [13247, 19737], [10532, 14935], [8485, 21600], [7715, 15627], [4762, 17617], [5667, 13937], [135, 14587], [3722, 11775], [0, 8615], [4627, 7617], [370, 2295], [7312, 6320], [8352, 2295]];
 const EXPLOSION_2: Array<[number, number]> = [[11462, 4342], [14790, 0], [14525, 5777], [18007, 3172], [16380, 6532], [21600, 6645], [16985, 9402], [18270, 11290], [16380, 12310], [18877, 15632], [14640, 14350], [14942, 17370], [12180, 15935], [11612, 18842], [9872, 17370], [8700, 19712], [7527, 18125], [4917, 21600], [4805, 18240], [1285, 17825], [3330, 15370], [0, 12877], [3935, 11592], [1172, 8270], [5372, 7817], [4502, 3625], [8550, 6382], [9722, 1887]];
+
+// The id Storyline gives an object in a published course, from its GUID.
+const modelId = (g: string): string | undefined => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(g) ? partId(g).slice(1) : undefined);
 
 function specialGeometry(tag: string, prst: Element | null, size?: { w: number; h: number }): { kind?: ShapeKind; nodes?: PathNode[]; rings?: PathNode[][]; tail?: { x: number; y: number }; calloutBody?: boolean; note?: string; open?: boolean } | null {
   const geom = prst ? kid(prst, tag) ?? prst.firstElementChild : null;
@@ -1292,7 +1297,7 @@ async function importShapes(
     if (replaced.has(selfG) || replaced.has(shape.getAttribute('parentG') ?? '')) { ctx.blocksByG.set(selfG, []); continue; }
     const native = natives.get(selfG);
     if (native) {
-      if (native.block) blocks.push(native.block);
+      if (native.block) { native.block.storyId = modelId(selfG); blocks.push(native.block); }
       ctx.blocksByG.set(selfG, native.block ? [native.block.id] : []);
       continue;
     }
@@ -1530,7 +1535,7 @@ async function importShapes(
       // A picture imported as vectors arrives as pieces, each an outline in
       // <points> and <types> scaled to its own box.
       const vec = tag === 'importedVector' ? gdiOutline(kids(kid(shape, 'points'), 'point').map((p) => ({ x: num(p, 'x', 0), y: num(p, 'y', 0) })), kid(shape, 'types')?.textContent?.trim() ?? '') : null;
-      const geo = free ? { nodes: free.nodes } : vec ?? specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box);
+      const geo = free ? { nodes: free.nodes } : vec ?? (ctx.asBefore201 && tag.startsWith('explosion') ? null : specialGeometry(tag, kid(shape, 'prstGeom') ?? null, box));
       const kind = geo?.kind ?? PRSTGEOM_TO_KIND[SHAPE_TAGS[tag] ?? 'rect'] ?? 'rectangle';
       const open = !!free?.open || !!geo?.open;
       const visible = (!open && paint.fill && paint.fill !== 'transparent') || paint.borderWidth > 0 || paint.fillImageG;
@@ -1825,6 +1830,8 @@ async function importShapes(
       if (knob) made[at] = dialFromData(ctx, slideName, made[at], asDial, knob, rotation);
       else ctx.note(slideName, `"${name ?? tag}" is a shape turned into a dial in Storyline; it came in as a still shape, without turning`);
     }
+    // Its id in the published course: the main piece when it became several.
+    if (made[0]) made[0].storyId = modelId(g);
     ctx.blocksByG.set(g, made.map((b) => b.id));
     blocks.push(...made);
   }
@@ -1863,7 +1870,7 @@ async function importShapes(
     const { timing, endMs: end } = timingOf(el);
     endMs = Math.max(endMs, end);
     const group = {
-      id: uid('blk'), type: 'group', ...(name ? { name } : {}), x, y, w: r - x, h: bt - y,
+      id: uid('blk'), type: 'group', ...(name ? { name } : {}), storyId: modelId(g), x, y, w: r - x, h: bt - y,
       ...(grpId ? { buttonSet: grpId } : {}), ...(alt ? { accLabel: alt } : {}), ...(timing ? { timing } : {}),
       ...(el.getAttribute('acc') === 'false' ? { aria: 'exclude' } : {}),
       props: { blocks: members.map((b) => ({ ...b, x: b.x - x, y: b.y - y })), ...(panel ? { scroll: true } : {}) }
@@ -1991,8 +1998,9 @@ function convertTrigger(
   const enabled = data.getAttribute('enabled') !== 'false';
   const ownerBlocks = owner.kind === 'shape' ? ctx.blocksByG.get(owner.g) ?? [] : [];
   const field = ownerBlocks.map((id) => ctx.inputs.get(id)).find((b) => b?.type === 'textEntry');
-  const unsupported = (why: string): Action[] => {
-    ctx.note(slideName, `trigger kept as JavaScript: ${why}`);
+  const unsupported = (reason: string, before201?: string): Action[] => {
+    ctx.note(slideName, `trigger kept as JavaScript: ${reason}`);
+    const why = (ctx.asBefore201 && before201) || reason;
     return [{ type: 'executeJs', code: `// Imported from Storyline, not converted: ${describe(data)}\n// ${why}` }];
   };
 
@@ -2042,7 +2050,7 @@ function convertTrigger(
       // not imported (seen on a client course's quiz slides).
       const own = data.getAttribute('actSubType') === 'me' ? ownLayerId(owner, ownerBlocks, ctx) : undefined;
       const id = (lg ? ctx.layerByG.get(lg) : undefined) ?? own;
-      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported(missing(lg, 'layer'));
+      actions = id ? [{ type: action === 'showSubSlide' ? 'showLayer' : 'hideLayer', layerId: id }] : unsupported(missing(lg, 'layer'), 'the layer was not found');
       break;
     }
     case 'adjustVar': {
@@ -2118,7 +2126,7 @@ function convertTrigger(
       const path = ctx.motionPaths.get(other?.getAttribute('motionPathG') ?? '');
       const moveG = other?.getAttribute('moveG');
       const ids = targets(moveG);
-      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported(path ? missing(moveG, 'object') : missing(other?.getAttribute('motionPathG'), 'motion path')); break; }
+      if (!path || !ids.length || !ctx.currentSlide) { actions = unsupported(path ? missing(moveG, 'object') : missing(other?.getAttribute('motionPathG'), 'motion path'), 'the motion path or the object it moves was not found'); break; }
       // "When the animation completes, move along the same path" on the
       // moving object itself is how Storyline loops a path: it comes in as a
       // looping path, not as a trigger.
@@ -2184,12 +2192,12 @@ function convertTrigger(
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
       const js = other?.getAttribute('js') ?? '';
       // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
-      // and so on), so the script comes in as it is. Only object ids differ:
-      // Storyline's ids are not in the file, so object() needs names.
+      // and so on) and gives each object its Storyline id, so the script comes
+      // in as it is.
       // Midline's own set score (0.2.166) comes back as set score.
       const ms = js.startsWith('// From Midline: set score.') ? /api\.SetScore\((\d+(?:\.\d+)?), 100, 0\)/.exec(js) : null;
       if (ms) { actions = [{ type: 'setScore', score: Number(ms[1]) }]; break; }
-      actions = [{ type: 'executeJs', code: /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
+      actions = [{ type: 'executeJs', code: ctx.asBefore201 && /\bobject\s*\(/.test(js) ? `// Imported from Storyline. Change the ids in object('...') to the objects' names in Midline.\n${js}` : js }];
       break;
     }
     // Storyline writes these capitalized (PauseTimeline, ResumeTimeline,
@@ -2218,7 +2226,7 @@ function convertTrigger(
       else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
         actions = slideBlocksDeep(ctx.currentSlide).filter((b) => b.type === 'audio' || b.type === 'video').map((b) => ({ type: 'stopMedia', blockId: b.id }) as Action);
         if (!actions.length) return [];
-      } else actions = unsupported(missing(el?.getAttribute(`${verb}G`), 'audio or video'));
+      } else actions = unsupported(missing(el?.getAttribute(`${verb}G`), 'audio or video'), 'the audio or video it plays was not found');
       break;
     }
     case 'resumeTimeline': case 'ResumeTimeline': actions = [{ type: 'resumeTimeline' }]; break;
@@ -2652,19 +2660,19 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
   }
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords));
+  const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: 201 as const }), ...sourceOf };
   return result;
 }
 
 type SourceParts = Omit<StorySource, 'hash' | 'fileName' | 'seed'>;
 // splitWords: read a shape with words as a shape and a text block over it, as
 // Midline did before 0.2.200, to compare with a course opened back then.
-async function readStory(file: Uint8Array, fileName: string, splitWords: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
+async function readStory(file: Uint8Array, fileName: string, splitWords: boolean, asBefore201: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
   const zip = await JSZip.loadAsync(file);
   const storyText = await readText(zip, 'story/story.xml');
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
@@ -2672,7 +2680,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const warnings: string[] = [];
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    splitWords, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
+    splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
     picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
@@ -2917,7 +2925,10 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const resetMode = el.getAttribute('resetMode');
     if (resetMode === 'n') slide.revisit = 'resume';
     else if (resetMode === 'auto') slide.revisit = 'auto';
-    if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions) {
+    // A script that reads the seekbar needs the slide's length, even when
+    // nothing on the slide is timed.
+    const readsSeekbar = !ctx.asBefore201 && triggers.some((t) => kid(kid(t.el, 'data'), 'other')?.getAttribute('js')?.includes('progressBar'));
+    if (base.blocks.some((b) => b.timing) || el.getAttribute('advMode') === 'auto' || slideCaptions || readsSeekbar) {
       endMs = Math.max(endMs, num(kid(el, 'tmProps'), 'min', 0));
       slide.timeline = { duration: Math.max(1, endMs / 1000), autoAdvance: el.getAttribute('advMode') === 'auto' , ...(slideCaptions ? { captionsVtt: slideCaptions } : {}) };
     }

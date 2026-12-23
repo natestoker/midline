@@ -14,6 +14,7 @@ import { swipeDirection } from './swipe';
 import { Runtime, SLIDE_AREA_ID } from '../engine/runtime';
 import { createForge, runAuthorJs, runConsoleInput, setJsLogSink, type JsLogEntry } from '../engine/forge';
 import { createSlApi } from './slApi';
+import { readyForStoryScripts, screenRect } from './storyDom';
 import { JsConsole } from './JsConsole';
 import { WhyPanel } from './WhyPanel';
 import { useFocusTrap } from '../shared/useFocusTrap';
@@ -288,6 +289,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const duration = audioDuration ?? configuredDuration;
   const [t, setT] = useState(0);
+  const readsSeekbar = useMemo(() => slide.triggers.some((tr) => tr.actions.some((a) => a.type === 'executeJs' && a.code.includes('progressBar'))), [slide]);
   const timedMediaRef = useRef<TimedMedia>(new TimedMedia());
   const clockRef = useRef<TimelineClock | null>(null);
   const pulseRef = useRef<Map<string, () => void>>(new Map());
@@ -349,6 +351,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       } else if (action.type === 'seekTimeline') {
         clockRef.current?.seek(action.seconds);
       } else if (action.type === 'executeJs') {
+        readyForStoryScripts(stageAnimRef.current, [action.code, ...runtime.currentSlide().triggers.flatMap((tr) => tr.actions.flatMap((a) => (a.type === 'executeJs' ? [a.code] : [])))]);
         runAuthorJs(action.code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current, sourceBlockId: action.sourceBlockId }));
       } else if (action.type === 'exitCourse') {
         exitCourse();
@@ -475,7 +478,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
       const id = el.getAttribute('data-block-id');
       if (!id || id === self || el.closest(`[data-block-id="${self}"]`)) return false;
       if (el.closest('[inert]') || getComputedStyle(el).visibility === 'hidden') return false;
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     }).map((el) => el.getAttribute('data-block-id')!);
     if (!under.length) return null;
@@ -505,7 +508,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
         if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.01) return null;
         node = node.parentElement;
       }
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     };
     runtime.setRectSource(measure);
@@ -997,7 +1000,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   // pointer by position (inert layers are skipped by hit testing) and log it.
   const noteBlockedClick = (stage: HTMLElement, x: number, y: number) => {
     const under = [...stage.querySelectorAll<HTMLElement>('[data-block-id]')].filter((el) => {
-      const r = el.getBoundingClientRect();
+      const r = screenRect(el);
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     });
     const top = under[under.length - 1];
@@ -1211,6 +1214,14 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
             ...themeFonts
           }}
         >
+        {/* Storyline's seekbar as its scripts read it: the fill's width and
+            the length in ms. Only for slides with a script that looks for it. */}
+        {readsSeekbar && (
+          <div hidden>
+            <input type="range" data-ref="progressBar" readOnly tabIndex={-1} min={0} max={Math.round(duration * 1000)} step={1} value={Math.round(Math.min(t, duration) * 1000)} />
+            <div data-ref="progressBarFill" style={{ width: `${duration > 0 ? (Math.min(t, duration) / duration) * 100 : 0}%` }} />
+          </div>
+        )}
         {reviewOn && !reflow && <ReviewPins review={review} slideId={slide.id} />}
                 {hotspotMark && !reflow && (
           <div className="player-hotspot-mark" aria-hidden="true" style={{ left: hotspotMark.x, top: hotspotMark.y }} />
@@ -1263,7 +1274,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
           return layerVisible ? (
             <div
               key={layer.id}
-              className="player-layer"
+              className="player-layer slide-layer"
               style={baseHidden ? { visibility: 'hidden' } : undefined}
               {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >
@@ -1314,7 +1325,9 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                   <div
                     key={block.id}
                     data-block-id={block.id}
-                    className={`player-block ${clickable ? 'clickable' : ''}${(block.buttonSet || choice) && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${answerMark === true ? ' q-right' : answerMark === false && (on || !choice) ? ' q-wrong' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
+                    data-model-id={block.storyId}
+                    data-acc-text={block.storyId ? acc.label ?? block.accLabel : undefined}
+                    className={`player-block ${block.storyId ? 'slide-object ' : ''}${clickable ? 'clickable' : ''}${(block.buttonSet || choice) && on && !block.stateStyles?.selected && !control ? ' set-selected' : ''}${answerMark === true ? ' q-right' : answerMark === false && (on || !choice) ? ' q-wrong' : ''}${draggable ? ' draggable' : ''}${kbDrag?.id === block.id ? ' dragging' : ''}${entrance ? ` rf-enter${revealed ? ' in' : ''}` : ''}`}
                     ref={entrance && !seen.has(block.id) ? (el) => { if (el) revealObserver.current?.observe(el); } : undefined}
                     style={reflow ? {
                       // One column: natural height, full width. Timed blocks fade

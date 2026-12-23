@@ -38,6 +38,7 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
         key={child.id}
         id={`b-${child.id}`}
         data-child-id={child.id}
+        data-model-id={child.storyId}
         className={clickable ? 'clickable' : undefined}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
