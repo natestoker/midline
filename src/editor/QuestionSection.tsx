@@ -189,11 +189,17 @@ export function QuestionSection({ slide }: { slide: Slide }) {
   const haveBoth = Boolean(clean?.correctLayerId && layers.some((l) => l.id === clean.correctLayerId) && clean?.incorrectLayerId && layers.some((l) => l.id === clean.incorrectLayerId));
 
   return (
-    <Section id="slide.question" title="Question" keywords="freeform convert quiz pick one pick many drag drop snap tile stack one at a time return drop correct incorrect states capacity text entry shortcut key choices correct answer feedback attempts submit graded score" summary={summary}>
+    <Section id="slide.question" title="Question" keywords="freeform convert quiz pick one pick many drag drop snap tile stack one at a time return drop correct incorrect states capacity text entry shortcut key choices correct answer shuffle random order feedback attempts submit graded score" summary={summary}>
       <Field label="Question type">
         <SelectInput ariaLabel="Question type" value={q?.kind ?? ''} options={[{ value: '', label: 'Not a question' }, ...QUESTION_KINDS.map((k) => ({ value: k.value, label: k.label }))]} onChange={setKind} />
       </Field>
       {!q && <p className="hint">Turn this slide into a graded question that uses its own objects as the answers, like Storyline's Convert to Freeform.</p>}
+      {!q && slide.answerShuffle && (
+        <>
+          <CheckboxInput label="Shuffle the answers" checked={slide.answerShuffle.on} onChange={(v) => mutate((p) => { const s = p.slides.find((x) => x.id === slide.id); if (s?.answerShuffle) s.answerShuffle.on = v; })} />
+          <p className="hint">This slide's triggers grade its {slide.answerShuffle.answers.length} answers. Shuffled, they trade places for each learner.</p>
+        </>
+      )}
       {q && <p className="hint">{kindDef?.hint} {q.kind === 'shortcutKey' ? 'It is graded as soon as a key is pressed.' : 'It is graded when the learner presses Submit, which shows on this slide.'}</p>}
 
       {q && (pick || q.kind === 'dragDrop') && (
@@ -269,6 +275,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
               <p className="hint">A drag item with states named Drop Correct, Drop Incorrect or Drag Over (as Storyline names them) changes to them by itself. A second item on a full target sends the first one back.</p>
             </>
           )}
+          {!areas && <CheckboxInput label="Shuffle the answers" checked={Boolean(q.shuffle)} onChange={(v) => edit((x) => { if (v) x.shuffle = true; else delete x.shuffle; })} />}
           {pick && (
             <CheckboxInput
               label="Score by choice"

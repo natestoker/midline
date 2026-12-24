@@ -1,0 +1,224 @@
+// Question banks between Midline and Storyline.
+//
+// Storyline keeps a bank's questions outside the scenes, in a scene of its own
+// under quizMgr/bankLst, and puts a "draw" slide (root element bankSld) where
+// learners meet them. Midline keeps the questions in the course, at that
+// place, with a QuestionBank that says how many each learner gets.
+//
+// To save, each bank is folded back into one stand-in slide: the code that
+// writes scenes, the menu and the summary then handles it like any slide.
+import type { Project, QuestionBank, Slide, StorySource } from '../schema/types';
+import { bankWant } from '../engine/banks';
+import { pinScenes } from '../engine/scenes';
+import { fingerprint } from './storyPrint';
+import { Edits, attrOf, innerOf, kidOf, readSpans, type Span } from './xmlSpans';
+
+const ZERO = '00000000-0000-0000-0000-000000000000';
+
+// ---------- reading ----------
+export interface DrawSlide {
+  g: string;
+  name: string;
+  bankG: string;
+  count: number;       // -1 = the whole bank
+  random: boolean;
+  always: Set<string>; // question slides every learner gets
+  never: Set<string>;  // left out of the draw
+  linked: boolean;     // some questions stay below the one above them
+}
+
+export function readDraw(el: Element): DrawSlide {
+  const list = Array.from(el.children).find((k) => k.localName === 'questionLst');
+  const items = Array.from(list?.children ?? []);
+  const named = (attr: string) => new Set(items.filter((i) => i.getAttribute(attr) === 'true').map((i) => i.getAttribute('sldG') ?? ''));
+  return {
+    g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || 'Draw from question bank', bankG: el.getAttribute('bankG') ?? '',
+    count: Number(el.getAttribute('incCnt') ?? -1) || -1, random: el.getAttribute('rnd') !== 'false',
+    always: named('inc'), never: named('exc'), linked: items.some((i) => (i.getAttribute('link') ?? 'none') !== 'none')
+  };
+}
+
+// The question slides a draw can give (in the bank's order).
+export function drawPool(d: DrawSlide, slides: string[]): string[] {
+  const live = slides.filter((g) => !d.never.has(g));
+  if (d.random || d.count < 1 || d.count >= live.length) return live;
+  // Not random: the first ones, plus those that always show.
+  const first = live.filter((g) => !d.always.has(g)).slice(0, Math.max(0, d.count - live.filter((g) => d.always.has(g)).length));
+  return live.filter((g) => d.always.has(g) || first.includes(g));
+}
+
+export function bankOf(d: DrawSlide, name: string, members: { id: string; g: string }[], uid: (prefix: string) => string): QuestionBank {
+  const always = members.filter((m) => d.always.has(m.g)), free = members.filter((m) => !d.always.has(m.g));
+  const partial = d.random && d.count > 0 && d.count < members.length;
+  const bank: QuestionBank = { id: uid('bank'), name, slideIds: members.map((m) => m.id), draw: partial ? d.count : 0, shuffle: d.random };
+  // Questions that always show stand outside a group that holds the rest.
+  if (partial && always.length && free.length) bank.groups = [{ id: uid('grp'), name: 'Drawn at random', slideIds: free.map((m) => m.id), draw: Math.max(1, d.count - always.length) }];
+  return bank;
+}
+
+export const bankPrint = (b: QuestionBank) => fingerprint({ name: b.name, slideIds: b.slideIds, draw: b.draw, shuffle: b.shuffle, locked: b.locked ?? [], groups: (b.groups ?? []).map((g) => [g.slideIds, g.draw]) });
+
+// ---------- writing ----------
+export interface Draw {
+  stub: string;     // id of the stand-in slide
+  g: string;        // the draw slide
+  bankG: string;
+  bank: QuestionBank;
+  members: string[]; // Midline slide ids, in course order
+  isNew: boolean;
+  changed: boolean;
+}
+export interface FoldedBanks {
+  project: Project;      // each bank is one stand-in slide
+  src: StorySource | null;
+  ids: Map<string, string>; // slide id -> g, stand-ins included
+  draws: Draw[];
+  gone: NonNullable<StorySource['banks']>;
+  notes: string[];
+}
+const stubId = (bankId: string) => `bank:${bankId}`;
+export const isDrawStub = (s: { id: string }) => s.id.startsWith('bank:');
+
+export function foldBanks(p: Project, src: StorySource | null, ids: Map<string, string>, guid: () => string): FoldedBanks {
+  const mine = src?.banks ?? [];
+  if (!p.banks?.length && !mine.length) return { project: p, src, ids, draws: [], gone: [], notes: [] };
+  const notes: string[] = [];
+  const all = new Map(ids);
+  const claimed = new Set<string>();
+  const draws: Draw[] = [];
+  const course = p.slides.filter((s) => !s.master && !s.lightbox);
+  for (const bank of p.banks ?? []) {
+    const members = course.filter((s) => bank.slideIds.includes(s.id) && !claimed.has(s.id)).map((s) => s.id);
+    if (!members.length) continue;
+    members.forEach((id) => claimed.add(id));
+    const old = mine.find((b) => b.id === bank.id);
+    const d: Draw = { stub: stubId(bank.id), g: old?.g ?? guid(), bankG: old?.bankG ?? guid(), bank, members, isNew: !old, changed: !old || bankPrint({ ...bank, slideIds: members }) !== old.print };
+    all.set(d.stub, d.g);
+    draws.push(d);
+  }
+  const homes: Project = { ...p, slides: p.slides.map((s) => ({ ...s })) };
+  pinScenes(homes);
+  const stubOf = new Map(draws.map((d) => [d.members[0], d]));
+  const slides = homes.slides.flatMap((s): Slide[] => {
+    const d = stubOf.get(s.id);
+    if (d) return [{ id: d.stub, name: drawName(d), width: s.width, height: s.height, layers: [], triggers: [], ...(s.sceneId ? { sceneId: s.sceneId } : {}) }];
+    return claimed.has(s.id) ? [] : [s];
+  });
+  const inBanks = new Set(mine.flatMap((b) => b.slideIds));
+  for (const b of mine) all.set(stubId(b.id), b.g);
+  return {
+    project: { ...homes, slides }, ids: all, draws, notes,
+    src: src && { ...src, slides: [...src.slides.filter((s) => !inBanks.has(s.id)), ...mine.map((b) => ({ id: stubId(b.id), g: b.g, print: '' }))] },
+    gone: mine.filter((b) => !draws.some((d) => d.bank.id === b.id))
+  };
+}
+const drawName = (d: { bank: QuestionBank }) => `Draw from ${d.bank.name}`;
+
+// What a bank asks for, in Storyline's terms: a count, and the questions that
+// always show.
+function askOf(d: Draw): { want: number; always: Set<string>; random: boolean; notes: string[] } {
+  const { bank, members } = d;
+  const notes: string[] = [];
+  const want = bankWant(bank, members);
+  const always = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
+  if (always.size && bank.shuffle) notes.push(`the bank "${bank.name}" keeps some slides in place; in Storyline they always show, but at a random place`);
+  const groups = (bank.groups ?? []).filter((g) => g.slideIds.length);
+  if (groups.length) {
+    const partial = groups.filter((g) => g.draw > 0 && g.draw < g.slideIds.filter((id) => members.includes(id)).length);
+    const drawn = new Set(partial.flatMap((g) => g.slideIds));
+    for (const id of members) if (!drawn.has(id)) always.add(id);
+    if (partial.length > 1) notes.push(`the bank "${bank.name}" draws from ${partial.length} groups; it was saved as one draw of ${want}, so make a bank for each group in Storyline to keep their own counts`);
+  }
+  // Storyline draws at random only together with a random order.
+  const random = bank.shuffle || want < members.length;
+  if (random && !bank.shuffle) notes.push(`the questions drawn from the bank "${bank.name}" come in random order in Storyline`);
+  return { want, always: want < members.length ? always : new Set(), random, notes };
+}
+
+const question = (g: string, inc: boolean, guid: () => string) => `<bankSld g="${guid()}" verG="${guid()}" sldG="${g}" inc="${inc}" exc="false" link="none" />`;
+
+export interface DrawParts { layoutG: string; triggers: string; xa: (s: string) => string; width: number; height: number; guid: () => string }
+export function drawSlideXml(d: Draw, ids: Map<string, string>, o: DrawParts): { xml: string; notes: string[] } {
+  const ask = askOf(d);
+  const gv = () => `g="${o.guid()}" verG="${o.guid()}"`;
+  const rect = '<cropRect l="0" t="0" r="0" b="0" />';
+  const list = d.members.map((id) => question(ids.get(id)!, ask.always.has(id), o.guid)).join('');
+  return {
+    notes: ask.notes,
+    xml: `<?xml version="1.0" encoding="utf-8" standalone="yes"?><bankSld g="${d.g}" verG="${o.guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${o.xa(drawName(d))}" role="" resetMode="auto" layoutG="${o.layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="Content" hideToc="false" advMode="user" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true" bankG="${d.bankG}" incCnt="${ask.want < d.members.length ? ask.want : -1}" rnd="${ask.random}" sync="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg /><shapeLst /><trigLst>${o.triggers}</trigLst><localizedName /><trans /><note /><szCalc mode="scale" fillA="tl" v="2">${rect}<currSz w="${o.width}" h="${o.height}" /><lastSz w="${o.width}" h="${o.height}" /></szCalc><thumb g="${o.guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${o.guid()}"><rect l="0" t="0" r="0" b="0" /></panRect><questionLst>${list}</questionLst><excLst /></bankSld>`
+  };
+}
+
+export const drawEntryXml = (g: string, guid: () => string) => `<tocSlideDrawEntry g="${guid()}" verG="${guid()}" refG="${g}" corG="${guid()}" expanded="true" show="false"><entryLst /><localizedName /></tocSlideDrawEntry>`;
+
+// A draw slide the file has, with the changes made here. Questions Midline
+// left out (set to never show) keep their entries.
+export function patchDraw(xml: string, d: Draw, ids: Map<string, string>, known: Set<string>, guid: () => string): { xml: string; notes: string[] } {
+  const ask = askOf(d);
+  const root = readSpans(xml).kids.find((k) => k.name === 'bankSld');
+  const list = kidOf(root, 'questionLst');
+  if (!root || !list) throw new Error('a question draw in the file could not be read');
+  const e = new Edits(xml);
+  const by = new Map(list.kids.map((k) => [attrOf(xml, k, 'sldG') ?? '', k]));
+  const mine = new Set(d.members.map((id) => ids.get(id)!));
+  const others = list.kids.filter((k) => { const g = attrOf(xml, k, 'sldG') ?? ''; return !mine.has(g) && !known.has(g); });
+  e.attrs(root, { incCnt: ask.want < d.members.length || others.length ? String(ask.want) : '-1', rnd: String(ask.random) });
+  const set = (k: Span, inc: boolean) => { const one = xml.slice(k.start, k.end); return one.replace(/(\sinc=")[^"]*"/, `$1${inc}"`).replace(/(\sexc=")[^"]*"/, '$1false"'); };
+  e.inner(list, d.members.map((id) => { const g = ids.get(id)!, k = by.get(g); return k ? set(k, ask.always.has(id)) : question(g, ask.always.has(id), guid); }).join('') + others.map((k) => xml.slice(k.start, k.end)).join(''));
+  return { xml: e.apply(), notes: ask.notes };
+}
+
+// The banks in story.xml: which questions each holds, new ones added, and the
+// ones taken apart here emptied.
+export function writeBanks(story: string, f: FoldedBanks, known: Set<string>, partId: (g: string) => string, xa: (s: string) => string, guid: () => string): string {
+  if (!f.draws.length && !f.gone.length) return story;
+  const quizMgr = () => kidOf(readSpans(story).kids.find((k) => k.name === 'story'), 'quizMgr');
+  if (!kidOf(quizMgr(), 'bankLst')) {
+    const e = new Edits(story);
+    const at = quizMgr();
+    if (!at) throw new Error('The Storyline file has no place for question banks.');
+    e.insert((kidOf(at, 'defaults')?.end) ?? at.openEnd, '<bankLst></bankLst>');
+    story = e.apply();
+  }
+  const list = kidOf(quizMgr(), 'bankLst')!;
+  const knownIds = new Set([...known].map(partId));
+  const e = new Edits(story);
+  let added = '';
+  const fill = (g: string, want: string[], name?: string) => {
+    const scene = list.kids.find((k) => attrOf(story, k, 'g') === g);
+    const box = kidOf(scene, 'sldIdLst');
+    if (!scene || !box) return false;
+    const have = box.kids.map((k) => innerOf(story, k).trim());
+    const next = [...want, ...have.filter((x) => !want.includes(x) && !knownIds.has(x))];
+    if (next.join() !== have.join()) e.inner(box, next.map((x) => `<sldId>${x}</sldId>`).join(''));
+    if (name !== undefined) e.attrs(scene, { name: xa(name) });
+    return true;
+  };
+  for (const d of f.draws) {
+    if (!d.changed) continue;
+    const want = d.members.map((id) => partId(f.ids.get(id)!));
+    const was = f.src?.banks?.find((b) => b.id === d.bank.id);
+    if (fill(d.bankG, want, was && was.name !== d.bank.name ? d.bank.name : undefined)) continue;
+    added += `<scene g="${d.bankG}" verG="${guid()}" name="${xa(d.bank.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false" drawG="${ZERO}"><sldIdLst>${want.map((x) => `<sldId>${x}</sldId>`).join('')}</sldIdLst><localizedName /><bankProps g="${guid()}" verG="${guid()}" rand="false" include="-1" /></scene>`;
+  }
+  for (const b of f.gone) fill(b.bankG, []);
+  if (added) {
+    if (list.closeStart === list.openEnd && list.end === list.openEnd) e.inner(list, added);
+    else e.insert(list.closeStart, added);
+  }
+  story = e.apply();
+  // A quiz lists the draw, not each question it can give.
+  for (const d of f.draws.filter((x) => x.isNew)) story = swapItems(story, d.members.map((id) => f.ids.get(id)!), [d.g]);
+  for (const b of f.gone) story = swapItems(story, [b.g], b.slideIds.map((id) => f.ids.get(id)).filter((g): g is string => !!g));
+  return story;
+}
+// In every quiz that lists one of these, lists the others in its place.
+export function swapItems(xml: string, from: string[], to: string[]): string {
+  return xml.replace(/<questionIdLst>(.*?)<\/questionIdLst>/gs, (all, inner: string) => {
+    const items = [...inner.matchAll(/<item>([^<]*)<\/item>/g)].map((m) => m[1].trim());
+    const at = items.findIndex((g) => from.includes(g));
+    if (at < 0) return all;
+    const next = [...items.slice(0, at), ...to, ...items.slice(at)].filter((g, i, l) => !from.includes(g) && l.indexOf(g) === i);
+    return `<questionIdLst>${next.map((g) => `<item>${g}</item>`).join('')}</questionIdLst>`;
+  });
+}

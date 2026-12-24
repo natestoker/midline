@@ -10,8 +10,9 @@
 // object from the fresh copy. Objects Midline has no equivalent for are never
 // touched. A change that can't be placed safely throws CannotPatch, and
 // storyMerge.ts then rebuilds the slide.
-import type { Block, ImageProps, Layer, PictureLook, ShapeProps, Slide, Trigger } from '../schema/types';
+import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeProps, Slide, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
+import { easyQuestionChange, patchQuestion } from './storyDrag';
 import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
@@ -427,7 +428,8 @@ export interface PatchResult { xml: string; rewritten: string[] }
 export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): PatchResult {
   const rewritten: string[] = [];
   // Settings with no narrow form in the file.
-  for (const k of ['question', 'masterId', 'background', 'width', 'height'] as const) if (!same(before[k], after[k])) no(`the slide's ${k} changed`);
+  if (!easyQuestionChange(before, after)) no('the slide\'s question changed');
+  for (const k of ['masterId', 'background', 'width', 'height'] as const) if (!same(before[k], after[k])) no(`the slide's ${k} changed`);
   const tl = (s: Slide) => { const { duration: _d, cues: _c, autoAdvance: _a, ...rest } = s.timeline ?? { duration: 0 }; return rest; };
   if (!same(tl(before), tl(after))) no('the slide\'s narration or captions changed');
 
@@ -485,6 +487,11 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       if (!left.length) { take(g); continue; }
       const pairs = left.map((id) => ({ from: wasBy.get(id)!.block, to: nowBy.get(id)!.block }));
       if (left.length === ids.length && pairs.every((p) => !changedFields(p.from, p.to).size)) continue;
+      // A question's Shuffle is one switch on its object.
+      if (pairs.length === 1 && pairs[0].to.type === 'multipleChoice' && [...changedFields(pairs[0].from, pairs[0].to)].join() === 'props.shuffle' && it.xml.split(/<intrProps /).length === 2) {
+        it.xml = it.xml.replace(/<intrProps [^>]*>/, (tag) => withAttr(tag, 'shuffle', String(!!(pairs[0].to.props as MultipleChoiceProps).shuffle)));
+        continue;
+      }
       // The first block carries the object's id, so its fresh copy is the
       // object; the words of a shape come from the text block's copy.
       const wordy = pairs.find((p) => p.to.type === 'text' && [...changedFields(p.from, p.to)].some((k) => WORDS.has(k)));
@@ -656,7 +663,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const t = kidOf(sld, 'tmProps');
     if (t) e.attrs(t, { min: String(Math.round(after.timeline.duration * 1000)) });
   }
-  let out = e.apply();
+  let out = patchQuestion(e.apply(), before, after, fresh) ?? no('the slide\'s question changed');
 
   out = patchTriggers(out, before, after, freshTrigs, maps, gone);
   // Whatever still names an object that is gone names nothing, which is what

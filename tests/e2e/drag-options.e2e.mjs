@@ -138,6 +138,6 @@ const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.
 await download.path();
 await ed.waitForSelector('.story-report');
 const report = await ed.locator('.story-report').textContent();
-check('the Storyline report says the drag and drop options were not saved', report.includes('drag and drop options'), report.slice(0, 500));
+check('the Storyline report has nothing to say about the drag and drop options', !report.includes('drag and drop options'), report.slice(0, 500));
 
 await finish(browser);

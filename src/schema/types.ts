@@ -1231,6 +1231,10 @@ export interface Slide {
   // A freeform question: this slide's own objects are the answers (see
   // SlideQuestion). One per slide, graded on Submit.
   question?: SlideQuestion;
+  // The answers of a Storyline pick question that this slide's triggers grade:
+  // the objects of each answer, and whether learners get them in random places
+  // (Storyline's Shuffle answers).
+  answerShuffle?: { answers: string[][]; on: boolean };
 }
 
 // Storyline's "Convert to freeform": any slide becomes a graded question
@@ -1274,6 +1278,9 @@ export interface SlideDragOptions {
 export interface SlideQuestion {
   kind: SlideQuestionKind;
   drag?: SlideDragOptions;   // dragDrop
+  // pickOne, pickMany, dragDrop: the choices trade places at random, once for
+  // each learner (Storyline's Shuffle answers).
+  shuffle?: boolean;
   choices: SlideQuestionChoice[];
   entryBlockId?: string;     // textEntry: the text entry block
   answers?: string[];        // textEntry: accepted answers
@@ -1630,14 +1637,17 @@ export interface StorySource {
   // unconverted triggers come in the newer way. The file is read again at save
   // the way it was first read, or an edited slide could not be matched to it.
   // 202 adds crops, flips and color changes on pictures, 203 transitions and
-  // links in text.
-  since?: 201 | 202 | 203;
+  // links in text, 205 shuffled answers, every drag option and question banks.
+  since?: 201 | 202 | 203 | 205;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
   theme: string;
   resources: string;
   passingScore?: number;
+  // Question banks: the draw slide and the bank scene each one came from (from
+  // 0.2.205 on).
+  banks?: { id: string; g: string; bankG: string; name: string; slideIds: string[]; print: string }[];
   // The player settings and course title as they came in (from 0.2.204 on).
   // Absent: the course was opened before Midline read them, so what is in the
   // file is left alone.

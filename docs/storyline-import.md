@@ -161,9 +161,29 @@ blended quiz when its question list names those result slides or their
 quizzes. This is inferred, not yet checked on a file Storyline saved. Saving
 writes a blended quiz as one quiz over all its questions.
 
+## Question banks and shuffled answers
+
+A Storyline bank is a scene of its own under `quizMgr > bankLst`, and a draw
+slide (`<bankSld bankG incCnt rnd>`, with one `questionLst` entry per question)
+stands where learners meet it. Midline puts the bank's questions in the course
+at that place, with a question bank that says how many each learner gets.
+Questions set to always show (`inc`) stay outside a group that holds the rest.
+Questions set to never show, a second draw from the same bank, and banks no
+slide draws from do not come in; they stay in the file and the report names
+them. A jump to the draw starts the questions the learner was given.
+
+Saving writes the bank, the draw slide and the count back. Storyline has no
+groups inside a bank, so several groups are saved as one count, and the report
+says so. The quiz lists the draw slide instead of each question. The form of
+banks comes from public notes on the format and is **not yet checked in
+Storyline**.
+
+Shuffled answers are `shuffle` on the question's `intrProps`, read and written
+for multiple choice, pick one, pick many and drag and drop.
+
 ## Not converted yet
 
-- Question banks and numeric questions that use a range.
+- Numeric questions that use a range.
 - Scrolling panels and web objects: a labelled outline marks where each
   one was. Sliders and dials come in as Midline's slider block, bound to
   their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
@@ -227,8 +247,9 @@ Written:
 - Drag and drop options on a freeform question (snap style, one item per
   target, one at a time, return to start, when the drop states show) are
   read from the question's `<dragDrop>` element (`snapTarget`, `snapLoc`,
-  `onlyOne`, `revealDrag`, `returnStart`, `returnMode`, `delay`). They are not
-  written yet: a question you changed or made in Midline is reported. The
+  `onlyOne`, `revealDrag`, `returnStart`, `returnMode`, `delay`) and written
+  back there. Storyline's code for "Stack offset" has not been seen in a file, so
+  that one is saved as "Stack random" and the report says so. The
   Drop Correct, Drop Incorrect and Drag Over states themselves come and go
   as custom states with those names, and Midline switches to them by name.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in

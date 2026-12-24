@@ -3,6 +3,7 @@ import type { MultipleChoiceProps,
 } from '../schema/types';
 import { resolveMasters } from './masters';
 import { drawBank } from './banks';
+import { shuffleAnswers } from './shuffleAnswers';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
 import { builtInDef } from './builtins';
 import { mailtoHref } from './mailto';
@@ -488,7 +489,7 @@ export class Runtime {
 
   constructor(authored: Project) {
     // Masters are folded into their slides first (a no-op without masters).
-    const project = resolveMasters(authored);
+    const project = shuffleAnswers(resolveMasters(authored));
     this.project = project;
     const variables: Record<string, VariableValue> = {};
     for (const v of project.variables) variables[v.id] = v.defaultValue;
@@ -624,6 +625,18 @@ export class Runtime {
     this.bankDraw = draws;
     this.gradedIds = null;
     this.quizIdCache = {};
+  }
+
+  // Where a jump to a slide lands. A jump from outside a question bank to its
+  // first question, or to one this learner did not get, starts the questions
+  // the learner did get (Storyline jumps to the draw).
+  private jumpTarget(slideId: string): string {
+    const bi = (this.project.banks ?? []).findIndex((b) => b.slideIds.includes(slideId));
+    const drawn = this.bankDraw[bi];
+    if (!drawn?.length) return slideId;
+    const members = new Set(this.project.banks![bi].slideIds);
+    const first = this.project.slides.find((s) => members.has(s.id))?.id;
+    return !drawn.includes(slideId) || (slideId === first && !members.has(this.snapshot.slideId)) ? drawn[0] : slideId;
   }
 
   // Slides in the order a learner sees them.
@@ -2174,8 +2187,11 @@ export class Runtime {
         // A jump even when it lands on the slide it started from: the slide
         // is entered afresh, so the rest of the event is dropped. Restart
         // slide is the one re-entry that keeps going.
-        if (action.slideId === this.snapshot.slideId && this.project.slides.some((sl) => sl.id === action.slideId)) this.leaveEpoch++;
-        this.enterSlide(action.slideId, depth);
+        {
+          const to = this.jumpTarget(action.slideId);
+          if (to === this.snapshot.slideId && this.project.slides.some((sl) => sl.id === to)) this.leaveEpoch++;
+          this.enterSlide(to, depth);
+        }
         break;
       case 'goToScene': {
         // The scene's first slide the learner can reach (a bank's draw can
