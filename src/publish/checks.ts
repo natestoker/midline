@@ -351,6 +351,16 @@ export function runChecks(open: Project, target: string): Check[] {
     });
   }
 
+  // Sound that starts by itself needs a way to stop it (WCAG 1.4.2).
+  const music = project.backgroundAudio;
+  if (music?.tracks.length && !music.off && music.autoplay && !project.player?.volume && !project.player?.accessibilityMenu) {
+    out.push({
+      sev: 'warn',
+      title: 'Background audio has no visible off switch',
+      detail: 'It starts with the course, and the player shows neither a volume control nor the accessibility menu. Turn one on under Course settings, Player, so learners can stop it.'
+    });
+  }
+
   // 3. Big embedded files.
   // Media is counted where it is stored (a master's picture once), and the
   // path has to be one into the project the author is editing.

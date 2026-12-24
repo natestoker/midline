@@ -112,6 +112,12 @@ function putLinks(e: Edits, xml: string, owner: Span, links: { list: string; tri
   e.replace(trigs, rest ? `<trigLst>${rest}</trigLst>` : '<trigLst />');
 }
 
+// A video's settings and the attributes each one lives in.
+const PLAYBACK: Record<string, string[]> = {
+  'props.autoplay': ['play', 'mute'], 'props.startOn': ['play'], 'props.muted': ['mute'], 'props.volume': ['vol'],
+  'props.pauseOnClick': ['pauseOnClick'], 'props.controls': ['showCtrls'], 'props.loop': ['loop']
+};
+
 function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: string | null): string {
   const pairs = blocks.flatMap(apartWords);
   const doc = readSpans(xml);
@@ -373,7 +379,16 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     }
   }
 
+  // How a video starts, sounds and loops: values on the object itself. A video
+  // from a website has them in its embed code instead.
+  const playing = tag === 'video' && fields.length === 1 && attrOf(xml, el, 'vidSrcType') !== 'online' && [...all].some((k) => k in PLAYBACK);
+  if (playing) {
+    if (!fel || fel.name !== 'video') return no('its video has no Storyline form');
+    for (const k of all) for (const name of PLAYBACK[k] ?? []) root[name] = attrOf(fresh!, fel, name) ?? 'false';
+  }
+
   for (const { diff, to } of fields) for (const k of diff) {
+    if (playing && k in PLAYBACK) continue;
     if ((picture && PICTURE.has(k)) || (toned && k === 'props.look')) continue;
     if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'props.alt') continue;
     if (WORDS.has(k) && to.type === 'text') continue;

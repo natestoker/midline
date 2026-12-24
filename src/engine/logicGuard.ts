@@ -1,3 +1,4 @@
+import { randomRange } from '../shared/randomVariable';
 import type { Action, Block, Project, Slide, Trigger } from '../schema/types';
 import { bankKeepsAll } from './banks';
 import { SELF_TARGET } from '../schema/types';
@@ -183,7 +184,7 @@ export function logicFindings(project: Project): LogicFinding[] {
   const changes = (id: string) => allActions.some(({ a }) =>
     (a.type === 'setVariable' || a.type === 'adjustVariable' || a.type === 'resetVariable' || a.type === 'mathVariable') && a.variableId === id);
   for (const v of project.variables) {
-    if (written.has(v.id) || changes(v.id) || allCode.includes(v.name)) continue;
+    if (written.has(v.id) || changes(v.id) || randomRange(v) || allCode.includes(v.name)) continue;
     const reader = allTriggers.find(({ t }) => t.conditions.some((c) => !c.blockId && !c.score && c.variableId === v.id)
       || (t.event === 'onVariableChange' && t.watchVariableId === v.id));
     if (!reader) continue;

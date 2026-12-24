@@ -1,10 +1,11 @@
+import { readBackground } from './storyBackground';
 import { fromStoryKey } from './storyKeys';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps,
+import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
@@ -63,6 +64,7 @@ let asBefore202 = false;
 let asBefore203 = false;
 let asBefore205 = false;
 let asBefore206 = false;
+let asBefore208 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1711,7 +1713,7 @@ async function importShapes(
         const vcPath = ctx.mediaByAsset.get(shape.getAttribute('ccG') ?? '');
         const vc = vcPath ? await ctx.zip.file(vcPath)?.async('string') : null;
         const captionsVtt = vc && /-->/.test(vc) ? vc.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') : undefined;
-        made.push({ id: uid('blk'), type: 'video', ...box, ...common, props: { src, controls: shape.getAttribute('showCtrls') === 'true', autoplay: shape.getAttribute('play') !== 'click', loop: shape.getAttribute('loop') === 'true', ...(captionsVtt ? { captionsVtt } : {}) } } as Block);
+        made.push({ id: uid('blk'), type: 'video', ...box, ...common, props: { src, controls: shape.getAttribute('showCtrls') === 'true', ...videoPlay(shape), loop: shape.getAttribute('loop') === 'true', ...(captionsVtt ? { captionsVtt } : {}) } } as Block);
       }
       else if (tag === 'sound') {
         // Captions travel as a WebVTT file the sound points at.
@@ -2405,6 +2407,9 @@ function convertTrigger(
       // "set this variable to what was typed". It names the variable the
       // field writes, so the field is bound to it and no trigger is made.
       else if (field && data.parentElement?.localName === 'textEntryTrig') { (field.props as { variableId?: string }).variableId = v.id; actions = []; }
+      else if (!asBefore208 && v.type === 'number' && other?.getAttribute('useRandom') === 'true') {
+        actions = op === 'ass' ? [{ type: 'mathVariable', variableId: v.id, op: 'random', value: num(other, 'randomMin'), max: num(other, 'randomMax') }] : unsupported(`it changes ${v.name} by a random number`);
+      }
       else if (op === 'ass') actions = [{ type: 'setVariable', variableId: v.id, value: varValue(v, other, 'varVal1', 'dblVal') }];
       // Storyline writes Subtract as "minus" (seen in a client course); "sub" kept too.
       // Add, subtract, multiply or divide by another variable: useVar with
@@ -3018,17 +3023,34 @@ function readTransition(owner: Element, to: { transition?: string; transitionSec
   } else ctx.note(slideName, `the "${fx.localName}" transition was not recognized. It stays as it is in the Storyline file`);
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean } = {}): Promise<StoryImportResult> {
+// How a video starts and sounds. play is "auto" or "trig" in every course seen
+// so far; the word for "When clicked" is not known, so any other word is read as
+// that. vol is 50 in all of them, which is taken as full volume.
+function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'muted' | 'volume' | 'pauseOnClick'> {
+  const play = video.getAttribute('play') ?? 'auto';
+  if (asBefore208) return { autoplay: play !== 'click' };
+  const vol = num(video, 'vol', 50);
+  return {
+    autoplay: play === 'auto',
+    ...(play === 'auto' ? {} : { startOn: play === 'trig' ? 'trigger' as const : 'click' as const }),
+    muted: video.getAttribute('mute') === 'true' || vol <= 0,
+    ...(vol > 0 && vol < 50 ? { volume: Math.round(vol * 2) / 100 } : {}),
+    ...(video.getAttribute('pauseOnClick') === 'true' ? { pauseOnClick: true } : {})
+  };
+}
+
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
   asBefore203 = asBefore202 || !!opts.asBefore203;
   asBefore205 = asBefore203 || !!opts.asBefore205;
   asBefore206 = asBefore205 || !!opts.asBefore206;
+  asBefore208 = asBefore206 || !!opts.asBefore208;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : 206 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : 208 as const }), ...sourceOf };
   return result;
 }
 
@@ -3079,7 +3101,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const type: Variable['type'] = dt === 'bool' ? 'boolean' : dt === 'num' ? 'number' : 'string';
     const variable: Variable = {
       id: uid('var'), name: v.getAttribute('name') ?? 'variable', type,
-      defaultValue: type === 'boolean' ? raw.toLowerCase() === 'true' : type === 'number' ? Number(raw) || 0 : raw
+      defaultValue: type === 'boolean' ? raw.toLowerCase() === 'true' : type === 'number' ? Number(raw) || 0 : raw,
+      ...(!asBefore208 && type === 'number' && v.getAttribute('isRandom') === 'true' ? { random: { min: num(v, 'randomMin'), max: num(v, 'randomMax') } } : {})
     };
     variables.push(variable);
     ctx.varByG.set(v.getAttribute('g') ?? '', variable);
@@ -3128,6 +3151,9 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const same = bySize.get(num(m, 'bytes', -1));
     if (same?.length === 1) ctx.mediaByAsset.set(g, same[0]);
   }
+
+  const background = asBefore208 ? undefined : await readBackground(story, (g) => mediaDataUrl(ctx, g),
+    (g) => (mediaEls.find((m) => m.getAttribute('g') === g)?.getAttribute('displayName') ?? '').replace(/\.[^.]+$/, ''), (msg) => warnings.push(msg));
 
   // Slide order: scenes in story.xml hold relationship ids; the rels file maps them to parts.
   const relsText = await readText(zip, 'story/_rels/story.xml.rels');
@@ -3588,6 +3614,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     scenes: scenes.length > 1 ? sourceScenes : sourceScenes.slice(0, 1).map((x) => ({ ...x, id: null })),
     theme: fingerprint(courseTheme),
     resources: fingerprint(resources),
+    ...(asBefore208 ? {} : { background: fingerprint(background ?? null) }),
     ...(passingScore !== undefined ? { passingScore } : {}),
     ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })) } : {}),
     ...(player ? { player: structuredClone(player), title } : {})
@@ -3601,6 +3628,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       ...(player ? { player } : {}),
       ...(quizzes.length ? { quizzes } : {}),
       ...(resources.length ? { resources } : {}),
+      ...(background ? { backgroundAudio: background } : {}),
       ...(scenes.length > 1 ? { scenes } : {}),
       ...(banks.length ? { banks: banks.map((b) => b.bank) } : {}),
       slides,

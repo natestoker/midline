@@ -64,7 +64,9 @@ in any copy of Midline.
   the pen tool; **All shapes** for the full list.
 - **Media:** **Image** (a file, the free media library, or a character built
   from Open Peeps parts), **Video** (a file, a link, or a screen recording),
-  **Audio** (a file, a recording, or text to speech).
+  **Audio** (a file, a recording, or text to speech). A video starts
+  automatically, when clicked, or by a trigger, muted or not. Audio that plays
+  across slides is under Course settings > **Background audio**.
 - **Interactive:** button, hotspot, and the question types: quiz (pick one
   or pick many), true/false, matching, fill in the blank and its variants,
   drag and drop, flashcards, sequence, labeled graphic, scenario and survey.
@@ -123,7 +125,8 @@ and one undo takes it back. A setting that differs between them shows
   like the slide number) and one or more actions. Order matters: a trigger
   that leaves the slide stops the ones after it, as in Storyline.
 - **Variables.** True/false, number and text variables, with their start
-  values and where each one is used.
+  values and where each one is used. A number can start at random each time
+  the course opens.
 - **AI.** An assistant that edits the course from a plain request ("add a
   quiz slide about passwords", "tidy this layout"). It uses an AI service you
   choose and pay for yourself (Claude, Gemini, OpenRouter, or Ollama running

@@ -4980,10 +4980,18 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 # 0.2.208-alpha
 
-- **The Theme colors menu shows all of its colors.** In the ribbon it was cut off after the first row. It now opens over the rest of the window beside its button, and above the button when there is no room below.
+- **Background audio plays across slides.** Course settings > Background audio takes one or more tracks and sets the volume, looping and fades. It can get quieter under slide audio and pause for videos that have sound. Triggers can play, pause or stop it.
+- Learners can switch background audio off in the player's accessibility menu, or with Ctrl+Alt+A. The issues list warns when a course has background audio and shows learners no switch for it.
+- **Videos can start automatically, when clicked, or by a trigger,** and "Muted" is a setting of its own. A video that plays by itself can now be heard. If the browser holds the sound back, it comes on with the learner's first click.
+- A video that starts when clicked also works from the keyboard.
+- **A number variable can start at a random number** each time the course opens. A learner who comes back keeps their number.
+- **Storyline files bring these settings with them:** random numbers in variables and triggers, and each video's start, volume and mute. Changing them in Midline changes only those settings in the file. Videos started by a trigger used to play by themselves, and random triggers used to set a fixed number.
+- Background audio in a Storyline file opens and saves back. Midline can't add it to a file that had none, and the save report says so. A slide's custom focus order still stays in the Midline project.
+- A project opened with an earlier version still saves over its original the same way. To see its random numbers and video settings, open the .story file again.
 
 # 0.2.209-alpha
 
 - **The Format tab works with several objects selected.** Shift+click two text boxes, or drag a box around them, and change the color, font, size, bold, alignment or spacing of all of them together. Shapes, buttons and pictures work the same way. One undo puts everything back.
 - A setting that differs between the selected objects shows "Mixed".
 - Typing a number into a size box gives that number. Typing 48 over a font size used to give 68, because the first digit was raised to the smallest size allowed.
+- **The Theme colors menu shows all of its colors.** In the ribbon it was cut off after the first row. It now opens over the rest of the window beside its button, and above the button when there is no room below.
