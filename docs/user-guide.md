@@ -100,9 +100,13 @@ Published courses always look the way you designed them.
 
 ### Format
 
-Appears when one object is selected. Its label or text, size, fill, outline,
+Appears when something is selected. Its label or text, size, fill, outline,
 font and weight, corner radius, position (X, Y, W, H) and turn, alt text,
 and the format painter. Every setting here is also in the inspector.
+
+With several objects selected (Shift+click), a change applies to all of them,
+and one undo takes it back. A setting that differs between them shows
+**Mixed**. Position is left out: line objects up on the Arrange tab.
 
 ## Right panel
 

@@ -902,6 +902,8 @@ select.input { appearance: auto; }
   border-radius: var(--r-sm);
 }
 .ribbon-body .input-number { width: 58px; text-align: center; }
+/* "Mixed" (several objects that differ) has to fit the same small box. */
+.ribbon-body .input-number:placeholder-shown { appearance: textfield; padding-inline: 4px; font-size: var(--fs-sm); }
 .ribbon-body input[type='text'].input { width: 128px; }
 .ribbon-body select.input { width: auto; max-width: 150px; }
 .ribbon-body .checkbox { margin-bottom: 0; font-size: var(--fs-sm); }

@@ -61,7 +61,7 @@ function PropertiesTab() {
   if (selectedIds(selection).length >= 2) {
     return (
       <div className="panel-scroll">
-        <p className="hint">Multiple blocks selected — size, align, and arrange them from the Arrange tab. Select a single block to edit its options here.</p>
+        <p className="hint">Several objects are selected. Change their look together on the Format tab, and line them up on the Arrange tab. Select one object to see all of its options here.</p>
         <ButtonSetForMany ids={selectedIds(selection)} />
       </div>
     );

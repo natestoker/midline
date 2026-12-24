@@ -4977,3 +4977,9 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Word bank words and rating scale points are now part of the exported text.
 - A course saved as a Storyline file is in the original language only, and the save report says which languages stay in the Midline project.
 - Objects inside a pasted group get ids of their own, so a copy no longer shares triggers and translations with the group it came from.
+
+# 0.2.208-alpha
+
+- **The Format tab works with several objects selected.** Shift+click two text boxes, or drag a box around them, and change the color, font, size, bold, alignment or spacing of all of them together. Shapes, buttons and pictures work the same way. One undo puts everything back.
+- A setting that differs between the selected objects shows "Mixed".
+- Typing a number into a size box gives that number. Typing 48 over a font size used to give 68, because the first digit was raised to the smallest size allowed.

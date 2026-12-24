@@ -1,5 +1,5 @@
-// The Format tab: shows with one selected object, holds what fits that
-// object, and opens when an existing object is clicked.
+// The Format tab: shows with a selection, holds what fits it, changes every
+// selected object, and opens when an existing object is clicked.
 import { axeViolations, check, eq, finish, launch, editorPage } from './harness.mjs';
 
 const browser = await launch();
@@ -37,11 +37,64 @@ check('a shape has fill, outline and corners', (await rb.getByLabel('Fill color'
 await rb.getByLabel('Outline weight').fill('9');
 eq('outline weight changes', (await project()).slides[0].layers[0].blocks.find((b) => b.id === shapeBlock.id).props.borderWidth, 9);
 
-// Two objects: the tab goes away.
-await ed.evaluate(({ s, l, a, b }) => window.__forgeStore.getState().select({ slideId: s, layerId: l, blockId: a, blockIds: [a, b] }), { s: slideId, l: baseId, a: textBlock.id, b: shapeBlock.id });
+// Several objects: the tab stays and a change reaches all of them.
+await ed.evaluate(({ l, id }) => window.__forgeStore.getState().mutate((p) => {
+  const layer = p.slides[0].layers.find((x) => x.id === l);
+  const src = layer.blocks.find((b) => b.id === id);
+  const box = (n, y, props) => ({ ...structuredClone(src), id: `fmt-${n}`, name: `Box ${n}`, x: 700, y, w: 200, h: 50, start: 0, animIn: undefined, props: { ...structuredClone(src.props), ...props } });
+  layer.blocks.push(
+    box('a', 20, { html: '<div>Box A</div>', fontSize: 20, color: '#ff0000', align: 'left' }),
+    box('b', 80, { html: '<div>Box B</div>', fontSize: 30, color: '#0000ff', align: 'left' })
+  );
+}), { l: baseId, id: textBlock.id });
+const blockOf = async (id) => (await project()).slides[0].layers[0].blocks.find((b) => b.id === id);
+const both = async (fn) => [fn(await blockOf('fmt-a')), fn(await blockOf('fmt-b'))];
+const boxA = ed.locator('[data-block-id="fmt-a"]').first();
+const boxB = ed.locator('[data-block-id="fmt-b"]').first();
+await boxA.click();
+await boxB.click({ modifiers: ['Shift'] });
+check('Shift+click on a second text box keeps the Format tab open', (await formatTab.getAttribute('class')).includes('active'));
+check('it says how many text boxes it changes', (await rb.innerText()).toLowerCase().includes('2 text boxes'), await rb.innerText());
+eq('a size that differs shows as mixed', [await rb.getByLabel('Font size').inputValue(), await rb.getByLabel('Font size').getAttribute('placeholder')], ['', 'Mixed']);
+eq('a color that differs shows as mixed', await rb.getByLabel('Text color (hex)').getAttribute('placeholder'), 'Mixed');
+eq('an alignment they share shows as set', await rb.getByLabel('Align left').getAttribute('aria-pressed'), 'true');
+eq('opening the tab changed nothing', await both((b) => [b.props.fontSize, b.props.color]), [[20, '#ff0000'], [30, '#0000ff']]);
+await ed.waitForTimeout(450);
+await rb.getByLabel('Text color (hex)').fill('#00aa55');
+await rb.getByLabel('Text color (hex)').press('Enter');
+eq('one color change reaches both text boxes', await both((b) => b.props.color), ['#00aa55', '#00aa55']);
+eq('and both are drawn in it', await Promise.all([boxA, boxB].map((l) => l.getByText('Box').first().evaluate((e) => getComputedStyle(e).color))), ['rgb(0, 170, 85)', 'rgb(0, 170, 85)']);
+eq('the other settings are left alone', await both((b) => b.props.fontSize), [20, 30]);
+if (process.env.SHOT2) await ed.screenshot({ path: process.env.SHOT2 });
+eq('the tab passes axe with several objects', await axeViolations(ed, '.ribbon'), []);
+await ed.evaluate(() => window.__forgeStore.getState().undo());
+eq('one undo takes it back from both', await both((b) => b.props.color), ['#ff0000', '#0000ff']);
+await boxA.click();
+await boxB.click({ modifiers: ['Shift'] });
+await ed.waitForTimeout(450);
+await rb.getByLabel('Text color', { exact: true }).fill('#123456');
 await ed.waitForTimeout(200);
-eq('no Format tab with two objects selected', await formatTab.count(), 0);
-check('and the Arrange tab shows instead', (await ed.locator('.ribbon-tab.active').innerText()).trim() === 'Arrange');
+eq('the color picker reaches both too', await both((b) => b.props.color), ['#123456', '#123456']);
+await rb.getByLabel('Font size').click();
+await ed.keyboard.press('Control+A');
+await ed.keyboard.type('48');
+eq('a size typed digit by digit is the size they get', [await rb.getByLabel('Font size').inputValue(), ...await both((b) => b.props.fontSize)], ['48', 48, 48]);
+await ed.keyboard.press('Control+A');
+await ed.keyboard.type('4');
+await ed.keyboard.press('Tab');
+eq('a size below the smallest is not taken', [await rb.getByLabel('Font size').inputValue(), ...await both((b) => b.props.fontSize)], ['48', 48, 48]);
+await rb.getByLabel('Font size').fill('24');
+await rb.getByLabel('Bold').click();
+await rb.getByLabel('Align center').click();
+eq('size, bold and alignment reach both', await both((b) => [b.props.fontSize, b.props.fontWeight, b.props.align]), [[24, 700, 'center'], [24, 700, 'center']]);
+
+// A text box and a shape: each group changes the objects it fits.
+await ed.evaluate(({ s, l, b }) => window.__forgeStore.getState().select({ slideId: s, layerId: l, blockId: 'fmt-a', blockIds: ['fmt-a', b] }), { s: slideId, l: baseId, b: shapeBlock.id });
+await ed.waitForTimeout(200);
+eq('a text box and a shape show both sets of settings', [await rb.getByLabel('Text color', { exact: true }).count(), await rb.getByLabel('Fill color', { exact: true }).count()], [1, 1]);
+await rb.getByLabel('Outline weight').fill('4');
+eq('the outline goes to the shape only', [(await blockOf(shapeBlock.id)).props.borderWidth, 'borderWidth' in (await blockOf('fmt-a')).props], [4, false]);
+await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { const l = p.slides[0].layers[0]; l.blocks = l.blocks.filter((b) => !b.id.startsWith('fmt-')); }));
 
 // Adding an object from Insert stays on Insert.
 await ed.evaluate(() => window.__forgeStore.getState().select({ blockId: null, blockIds: [] }));

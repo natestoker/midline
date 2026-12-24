@@ -47,18 +47,31 @@ export function TextInput(props: {
 }
 
 export function NumberInput(props: {
-  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; ariaLabel?: string;
+  value: number | ''; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; ariaLabel?: string; placeholder?: string;
 }) {
+  // What is being typed. A number on its way to the one meant ("4" of "48",
+  // or an emptied box) can be below the minimum: it waits here, so the
+  // caller's clamp does not rewrite the box between two keystrokes.
+  const [draft, setDraft] = useState<string | null>(null);
+  const { value, min } = props;
+  // Undo, another object or a caller that rounds: the real value wins.
+  useEffect(() => { setDraft((d) => (d !== null && Number(d) !== value ? null : d)); }, [value]);
   return (
     <input
       className="input input-number"
       type="number"
       aria-label={props.ariaLabel}
-      value={props.value}
+      placeholder={props.placeholder}
+      value={draft ?? value}
       min={props.min}
       max={props.max}
       step={props.step}
-      onChange={(e) => props.onChange(Number(e.target.value))}
+      onChange={(e) => {
+        const v = Number(e.target.value);
+        setDraft(e.target.value);
+        if (min === undefined || v >= min) props.onChange(v);
+      }}
+      onBlur={() => setDraft(null)}
       disabled={props.disabled}
     />
   );
@@ -183,7 +196,7 @@ export function ImagePicker(props: { src: string; onChange: (src: string) => voi
 // theme slot ("theme:accent1/3") instead of copying its hex, so the object
 // follows the theme. Turn it off for colors read outside the slide (the
 // course accent, player colors) and for the theme's own slots.
-export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string; themeRefs?: boolean; themeMenu?: boolean }) {
+export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string; themeRefs?: boolean; themeMenu?: boolean; placeholder?: string }) {
   // Swatch picker (the browser's native popup, including its built-in
   // eyedropper) plus a hex text field.
   //
@@ -303,7 +316,7 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
               setLocal(null);
             }
           }}
-          placeholder="#3ddc97"
+          placeholder={props.placeholder ?? '#3ddc97'}
         />
       </div>
       {ref && allowRefs && (
