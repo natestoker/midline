@@ -4977,3 +4977,14 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Word bank words and rating scale points are now part of the exported text.
 - A course saved as a Storyline file is in the original language only, and the save report says which languages stay in the Midline project.
 - Objects inside a pasted group get ids of their own, so a copy no longer shares triggers and translations with the group it came from.
+
+# 0.2.208-alpha
+
+- **Background audio plays across slides.** Course settings > Background audio takes one or more tracks and sets the volume, looping and fades. It can get quieter under slide audio and pause for videos that have sound. Triggers can play, pause or stop it.
+- Learners can switch background audio off in the player's accessibility menu, or with Ctrl+Alt+A. The issues list warns when a course has background audio and shows learners no switch for it.
+- **Videos can start automatically, when clicked, or by a trigger,** and "Muted" is a setting of its own. A video that plays by itself can now be heard. If the browser holds the sound back, it comes on with the learner's first click.
+- A video that starts when clicked also works from the keyboard.
+- **A number variable can start at a random number** each time the course opens. A learner who comes back keeps their number.
+- **Storyline files bring these settings with them:** random numbers in variables and triggers, and each video's start, volume and mute. Changing them in Midline changes only those settings in the file. Videos started by a trigger used to play by themselves, and random triggers used to set a fixed number.
+- Background audio in a Storyline file opens and saves back. Midline can't add it to a file that had none, and the save report says so. A slide's custom focus order still stays in the Midline project.
+- A project opened with an earlier version still saves over its original the same way. To see its random numbers and video settings, open the .story file again.

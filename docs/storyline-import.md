@@ -225,6 +225,20 @@ Written:
 - Slides, slide size, notes, layers.
 - Not written: a slide's custom focus order. Storyline's Focus Order has no
   known XML form yet, so the report names each slide that had one.
+- Random numbers, both ways: a number variable that starts at random
+  (`var isRandom randomMin randomMax`) and a trigger that sets one
+  (`other useRandom`). Whole numbers, both ends included.
+- Video playback, both ways: `play` (`auto` or `trig`), `vol`, `mute`, `loop`,
+  `showCtrls` and `pauseOnClick`. A video that starts when clicked and has no
+  controls is saved as "by a trigger" with a click trigger, because
+  Storyline's own word for it is unknown (`play="click"` makes the file
+  corrupt).
+- Background audio (`story.xml > backgroundAudio > bgPlaylist`): read, and
+  written back into a file that has it. No real course we have uses it, so
+  the form comes from CourseCraft's catalog and has not been opened in
+  Storyline. A file without the element does not get one, since its place in
+  story.xml is unknown; the report says the audio was not saved. Triggers
+  that play, pause or stop it are not written.
 - Button sets, check boxes and radio buttons, in a form Storyline already
   opens: each member gets a Selected state, and each set member gets a click
   trigger that changes the other members back to Normal. They are not real

@@ -1,3 +1,4 @@
+import { RANDOM_MAX } from '../shared/randomVariable';
 import { canHoldText, htmlHasContent, newShapeText } from '../shared/shapeText';
 import type { ShapeProps } from '../schema/types';
 import type {
@@ -110,6 +111,7 @@ export const ACTION_HELP: Record<ActionType, string> = {
   playAudio: 'blockId (an audio or video block)',
   pauseAudio: 'blockId',
   stopMedia: 'blockId',
+  backgroundAudio: 'op (play, pause, stop): the course background audio',
   pauseTimeline: '',
   resumeTimeline: '',
   seekTimeline: 'seconds',
@@ -316,7 +318,9 @@ const CORE_TOOLS: ToolDef[] = [
       properties: {
         name: str('Letters, digits and underscores; no spaces.'),
         type: { type: 'string', enum: ['boolean', 'number', 'string'] },
-        default_value: { description: 'The starting value, of the same type.' }
+        default_value: { description: 'The starting value, of the same type.' },
+        random_min: num('Numbers only, with random_max: start at a random whole number from this...'),
+        random_max: num('...to this, drawn each time the course opens.')
       },
       required: ['name', 'type']
     }
@@ -911,6 +915,12 @@ const RUN: Record<string, Run> = {
     const fallback = type === 'boolean' ? false : type === 'number' ? 0 : '';
     const defaultValue = input.default_value === undefined || input.default_value === null ? fallback : checkValue(type, input.default_value, 'default_value');
     const variable: Variable = { id: uid('var'), name, type, defaultValue };
+    if (input.random_min !== undefined || input.random_max !== undefined) {
+      if (type !== 'number') fail('Only a number variable can start at a random number.');
+      const ends = [Number(input.random_min), Number(input.random_max)];
+      if (!ends.every((n) => Number.isInteger(n) && n >= 0 && n <= RANDOM_MAX)) fail('random_min and random_max are both needed, as whole numbers from 0.');
+      variable.random = { min: Math.min(...ends), max: Math.max(...ends) };
+    }
     project.variables.push(variable);
     return { result: JSON.stringify({ variable_id: variable.id }), note: `Added the variable ${name}` };
   },
@@ -924,7 +934,7 @@ const RUN: Record<string, Run> = {
       if (project.variables.some((x) => x !== v && x.name.toLowerCase() === name.toLowerCase())) fail(`There is already a variable named ${name}.`);
       v.name = name;
     }
-    if (input.default_value !== undefined && input.default_value !== null) v.defaultValue = checkValue(v.type, input.default_value, 'default_value');
+    if (input.default_value !== undefined && input.default_value !== null) { v.defaultValue = checkValue(v.type, input.default_value, 'default_value'); delete v.random; }
     return { result: 'Done.', note: `Changed the variable ${v.name}` };
   },
 

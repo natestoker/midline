@@ -200,7 +200,7 @@ const SLIDE_EVENTS = (Object.keys(EVENTS) as TriggerEvent[]).filter((e) => EVENT
 type Param =
   | 'block' | 'audio' | 'layer' | 'slide' | 'variable' | 'value' | 'delta' | 'score'
   | 'state' | 'button' | 'enabled' | 'emphasis' | 'seconds' | 'url' | 'code' | 'lightbox' | 'math' | 'email' | 'resource' | 'scene' | 'quiz'
-  | 'model' | 'modelOp' | 'modelView' | 'degrees';
+  | 'musicOp' | 'model' | 'modelOp' | 'modelView' | 'degrees';
 
 interface ActionDef { verb: string; icon: string; group: string; params: Param[] }
 
@@ -248,6 +248,7 @@ const ACTIONS: Record<ActionType, ActionDef> = {
   playAudio: { verb: 'play media', icon: 'volume-2', group: G_MEDIA, params: ['audio'] },
   pauseAudio: { verb: 'pause media', icon: 'volume-x', group: G_MEDIA, params: ['audio'] },
   stopMedia: { verb: 'stop media', icon: 'square', group: G_MEDIA, params: ['audio'] },
+  backgroundAudio: { verb: 'background audio', icon: 'music', group: G_MEDIA, params: ['musicOp'] },
   pauseTimeline: { verb: 'pause timeline', icon: 'pause', group: G_MEDIA, params: [] },
   resumeTimeline: { verb: 'resume timeline', icon: 'play', group: G_MEDIA, params: [] },
   seekTimeline: { verb: 'seek timeline to', icon: 'timer', group: G_MEDIA, params: ['seconds'] },
@@ -403,6 +404,7 @@ export function TriggersPanel() {
       case 'mathVariable': return { type, variableId: '', op: 'multiply', value: 2 };
       case 'pulseBlock': return { type, blockId: '', emphasis: 'pulse' };
       case 'model3d': return { type, blockId: modelBlocks.length === 1 ? modelBlocks[0].block.id : '', op: 'goToView' };
+      case 'backgroundAudio': return { type, op: 'play' };
       case 'seekTimeline': return { type, seconds: 0 };
       case 'openUrl': return { type, url: 'https://' };
       case 'openFile': return { type, resourceId: project.resources?.[0]?.id ?? '' };
@@ -577,6 +579,7 @@ export function TriggersPanel() {
         const b = blockById(id);
         return b ? { text: blockLabel(b) } : { text: 'deleted model', deleted: true };
       }
+      case 'musicOp': return { text: String(anyA.op ?? 'play') };
       case 'modelOp': return { text: MODEL_OPS.find((m) => m.op === anyA.op)?.label ?? 'choose…' };
       case 'modelView': {
         const id = anyA.viewId as string | undefined;
@@ -951,6 +954,9 @@ export function TriggersPanel() {
             label: `${blockLabel(block)} (${layerName})`, icon: 'box', selected: anyA.blockId === block.id,
             pick: () => setAction(t.id, ai, { blockId: block.id, viewId: undefined })
           })), { note: 'No 3D models on this slide yet. Insert one from the Media group.' });
+        case 'musicOp':
+          return list('Background audio', (['play', 'pause', 'stop'] as const).map((op) => ({ label: op, selected: anyA.op === op, pick: () => setAction(t.id, ai, { op }) })),
+            project.backgroundAudio?.tracks.length ? {} : { note: 'No tracks yet. Add them in Course settings, Background audio.' });
         case 'modelOp':
           return list('What it does', MODEL_OPS.map((m) => ({
             label: m.label, selected: anyA.op === m.op,

@@ -2,6 +2,7 @@
 // the author has changed since. Two 32-bit hashes over the value written out
 // with sorted keys; undefined fields count as absent, as they do in a saved
 // project file.
+import { randomRange } from '../shared/randomVariable';
 import type { Slide, Variable } from '../schema/types';
 
 export function fingerprint(value: unknown): string {
@@ -44,4 +45,4 @@ export function slidePrint(slide: Slide): string {
   const { sceneId: _scene, guides: _guides, templateId: _template, menu: _menu, ...rest } = slide;
   return fingerprint(withoutEditorState(rest));
 }
-export const variablePrint = (v: Variable): string => fingerprint({ name: v.name, type: v.type, defaultValue: v.defaultValue });
+export const variablePrint = (v: Variable): string => fingerprint({ name: v.name, type: v.type, defaultValue: v.defaultValue, ...(randomRange(v) ? { random: randomRange(v) } : {}) });

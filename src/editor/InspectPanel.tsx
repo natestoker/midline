@@ -178,6 +178,12 @@ function CourseCards({ query }: { query: string }) {
       open: settings('theme')
     },
     {
+      id: 'audio', title: 'Background audio', ok: true,
+      status: project.backgroundAudio?.tracks.length ? `${project.backgroundAudio.tracks.length} track${project.backgroundAudio.tracks.length === 1 ? '' : 's'}${project.backgroundAudio.off ? ' · off' : ''}` : 'None',
+      keywords: 'music soundtrack playlist sound volume',
+      open: settings('audio')
+    },
+    {
       id: 'banks', title: 'Question banks', ok: true,
       status: banks ? `${banks} bank${banks === 1 ? '' : 's'}` : 'None',
       keywords: 'quiz questions draw random',

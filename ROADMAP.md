@@ -200,6 +200,11 @@ with a language menu in the player. Still to do: captions (VTT), glossary
 entries and player labels in the exported file, and writing the other
 languages into a .story file, which needs a sample from Storyline.
 
+**Background audio and focus order in new .story files.** Background audio
+opens from a .story file and saves back into it (0.2.208), but can't be added
+to a file that had none, and its triggers aren't written. A slide's custom
+focus order isn't written at all. Both need a small sample from Storyline.
+
 **Sections in the Slides panel** (Storyline scenes, kept as a grouping on
 import), with slide counts and durations on the thumbnails.
 

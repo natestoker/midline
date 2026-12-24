@@ -3,7 +3,8 @@ import { useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { Lucide } from './lucide';
 import { uid } from '../schema/factory';
-import { SelectInput } from './fields';
+import { CheckboxInput, Field, NumberInput, SelectInput } from './fields';
+import { randomRange, wholeNumber } from '../shared/randomVariable';
 import { ValueInput } from './TriggersPanel';
 import { variableOwner } from '../shared/variableLabel';
 import { blockDisplayName } from '../shared/blockName';
@@ -87,15 +88,18 @@ export function VariablesPanel() {
               onChange={(t) =>
                 edit(v.id, (vr) => {
                   vr.type = t as Variable['type'];
+                  delete vr.random;
                   vr.defaultValue = t === 'boolean' ? false : t === 'number' ? 0 : '';
                 })
               }
             />
-            <ValueInput
-              variable={v}
-              value={v.defaultValue}
-              onChange={(val) => edit(v.id, (vr) => { vr.defaultValue = val; })}
-            />
+            {v.type === 'number' && v.random ? null : (
+              <ValueInput
+                variable={v}
+                value={v.defaultValue}
+                onChange={(val) => edit(v.id, (vr) => { vr.defaultValue = val; })}
+              />
+            )}
             <button
               className="btn btn-ghost btn-icon btn-danger"
               title="Delete variable (you can undo)"
@@ -108,6 +112,19 @@ export function VariablesPanel() {
               <Lucide name="trash-2" size={14} />
             </button>
           </div>
+          {v.type === 'number' && (
+            <CheckboxInput
+              label="Random number each time the course opens"
+              checked={!!v.random}
+              onChange={(on) => edit(v.id, (vr) => { if (on) vr.random = { min: 1, max: 10 }; else delete vr.random; })}
+            />
+          )}
+          {v.type === 'number' && v.random && (
+            <div className="field-row">
+              <Field label="From"><NumberInput value={v.random.min} onChange={(n) => edit(v.id, (vr) => { vr.random = { min: wholeNumber(n), max: vr.random?.max ?? 0 }; })} /></Field>
+              <Field label="To"><NumberInput value={v.random.max} onChange={(n) => edit(v.id, (vr) => { vr.random = { min: vr.random?.min ?? 0, max: wholeNumber(n) }; })} /></Field>
+            </div>
+          )}
         </div>
       ))}
 
@@ -126,7 +143,7 @@ export function VariablesPanel() {
         >
           <span className="var-owned-main"><b>{blockDisplayName(owner.block)} · {owner.what}</b><Lucide name="lock" size={12} /></span>
           <code>{v.name}</code>
-          <span className="var-owned-type">{v.type} · starts {String(v.defaultValue)}</span>
+          <span className="var-owned-type">{v.type} · starts {randomRange(v) ? 'at random' : String(v.defaultValue)}</span>
         </button>
       ))}
       {owned.length > 0 && <p className="hint">Block variables are read-only here and go when their block goes. Click one to select its block.</p>}

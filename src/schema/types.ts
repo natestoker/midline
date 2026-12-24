@@ -237,6 +237,12 @@ export interface VideoProps {
   src: string;
   controls: boolean;
   autoplay: boolean;
+  // What starts it when autoplay is off: a click on the picture, or only a
+  // trigger. Absent (older courses): the controls, a trigger or the timeline.
+  startOn?: 'click' | 'trigger';
+  // true: never heard. false: plays with its sound. Absent: muted when it
+  // autoplays, heard otherwise.
+  muted?: boolean;
   loop: boolean;
   // Still frame shown before playback (data URL or URL).
   poster?: string;
@@ -963,6 +969,9 @@ export interface Variable {
   name: string;
   type: 'boolean' | 'number' | 'string';
   defaultValue: VariableValue;
+  // Numbers only: start at a random whole number from min to max each time the
+  // course is opened, instead of at defaultValue (shared/randomVariable.ts).
+  random?: { min: number; max: number };
 }
 
 export type TriggerEvent =
@@ -1083,6 +1092,8 @@ export type Action =
   | { type: 'pauseAudio'; blockId: string }
   // playAudio / pauseAudio work on video blocks too; stop also rewinds.
   | { type: 'stopMedia'; blockId: string }
+  // The course's background audio. Stop goes back to the first track.
+  | { type: 'backgroundAudio'; op: BackgroundAudioOp }
   // Move keyboard focus (and the screen reader) to a block.
   | { type: 'setFocus'; blockId: string }
   // Storyline's other variable operations. multiply, divide and modulus use
@@ -1130,6 +1141,21 @@ export type Action =
 export type Model3dOp = 'goToView' | 'rotate' | 'playAnimation' | 'pauseAnimation' | 'autoRotateOn' | 'autoRotateOff' | 'reset';        // save progress, end the session, close the window if allowed
 
 export type ActionType = Action['type'];
+
+// Audio that plays behind the whole course, across slides (Storyline's
+// Background audio): the tracks in order.
+export interface BackgroundTrack { id: string; name: string; src: string }
+export interface BackgroundAudio {
+  tracks: BackgroundTrack[];
+  volume: number;          // 0..1
+  loop: boolean;           // start over after the last track
+  fade: boolean;           // fade in and out
+  duck: boolean;           // quieter while slide audio plays
+  pauseForVideo: boolean;  // wait while a video with sound plays
+  autoplay: boolean;       // start with the course; otherwise a trigger does
+  off?: boolean;           // keep the tracks, play nothing
+}
+export type BackgroundAudioOp = 'play' | 'pause' | 'stop';
 
 export type SwipeDir = 'left' | 'right' | 'up' | 'down';
 
@@ -1627,6 +1653,9 @@ export interface ReviewComment {
 // back everything that was not edited exactly as Storyline wrote it (see
 // publish/storyMerge.ts).
 export interface StorySource {
+  // Fingerprint of the background audio as it came in. Absent = the file was
+  // opened before Midline read it.
+  background?: string;
   hash: string;     // SHA-256 of the file
   fileName: string;
   seed: string;     // the id seed of the import (schema/factory.ts withSeededIds)
@@ -1638,8 +1667,9 @@ export interface StorySource {
   // the way it was first read, or an edited slide could not be matched to it.
   // 202 adds crops, flips and color changes on pictures, 203 transitions and
   // links in text, 205 shuffled answers, every drag option and question banks,
-  // 206 the attempts of a question made in Form view.
-  since?: 201 | 202 | 203 | 205 | 206;
+  // 206 the attempts of a question made in Form view, 208 random numbers and
+  // how a video starts and sounds.
+  since?: 201 | 202 | 203 | 205 | 206 | 208;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
@@ -1657,6 +1687,7 @@ export interface StorySource {
 }
 
 export interface Project {
+  backgroundAudio?: BackgroundAudio;
   id: string;
   storySource?: StorySource;
   title: string;
