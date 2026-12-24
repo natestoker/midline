@@ -1,4 +1,5 @@
 import { fromStoryKey } from './storyKeys';
+import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
@@ -60,6 +61,7 @@ let fontScale = 1;
 // Read the file as Midline did before 0.2.202 (see StorySource.since).
 let asBefore202 = false;
 let asBefore203 = false;
+let asBefore205 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -549,15 +551,15 @@ interface OwnQuestion {
   entryG?: string; answers?: string[]; caseSensitive?: boolean;
   drags?: { g: string; targetG: string }[]; options?: SlideDragOptions;
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string;
-  attempts?: number; points?: number; noFeedback?: boolean;
+  attempts?: number; points?: number; noFeedback?: boolean; shuffle?: boolean;
 }
-// Drag & Drop Options. "tile" and "any" are seen in a real file; the other
-// words are matched by what they most likely contain.
+// Drag & Drop Options. The words for "stack offset" have not been seen in a
+// file; every other one has (tile, cntr, rand, free, any, correct).
 function dragOptionsOf(intr: Element): SlideDragOptions | undefined {
   const o = kid(intr, 'dragDrop');
   if (!o) return undefined;
   const loc = (o.getAttribute('snapLoc') ?? '').toLowerCase();
-  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') ? 'center' : loc.includes('rand') ? 'stackRandom' : undefined;
+  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') || (loc === 'cntr' && !asBefore205) ? 'center' : loc.includes('rand') ? 'stackRandom' : loc === 'free' && !asBefore205 ? 'free' : undefined;
   const back = o.getAttribute('returnStart') === 'false' ? 'never' as const : /^cor/i.test(o.getAttribute('returnMode') ?? '') ? 'correct' as const : undefined;
   const d: SlideDragOptions = {
     ...(snap ? { snap } : {}), ...(back ? { returnTo: back } : {}),
@@ -580,6 +582,7 @@ interface PickQuestion {
   attempts?: number;   // intrProps attempts: "one" = 1, a number, "unl" = unlimited (0)
   noFeedback?: boolean; // intrProps feedbk="none"
   points?: number;      // intrProps corPts: points for a right answer (0 = not scored)
+  shuffle: boolean;     // intrProps shuffle
 }
 // A question's points (intrProps corPts), kept when it differs from the
 // course's points per question (quizMgr defaults points).
@@ -603,6 +606,7 @@ interface Ctx {
   mediaByAsset: Map<string, string>;   // asset g -> zip path
   dataUrls: Map<string, string>;       // zip path -> data url
   slideByG: Map<string, string>;       // sld g -> our slide id
+  drawn: Map<string, string[]>;        // draw slide g -> its bank's slides
   layerByG: Map<string, string>;       // sldLayer g -> our layer id
   blocksByG: Map<string, string[]>;    // shape g -> our block ids
   varByG: Map<string, Variable>;
@@ -1296,10 +1300,11 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
   const onSlide = (q: Pick<OwnQuestion, 'kind' | 'entryG' | 'answers' | 'caseSensitive' | 'drags' | 'options'>): NativeQuestion => {
     ctx.ownQuestions.set(intr.getAttribute('g') ?? '', {
       ...q, correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '', tryLayerG: props?.getAttribute('tryFbG') ?? '',
-      attempts: attemptsOf(props?.getAttribute('attempts')), ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}), ...questionPoints(ctx, props)
+      attempts: attemptsOf(props?.getAttribute('attempts')), ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}), ...(shuffle && q.kind === 'dragDrop' ? { shuffle } : {}), ...questionPoints(ctx, props)
     });
     return { block: null, consumed: new Set(), layers: [] };
   };
+  const shuffle = !asBefore205 && props?.getAttribute('shuffle') === 'true';
   const onlyQuestion = !ctx.asBefore201 && all.filter((e) => e.localName.endsWith('Intr')).length === 1;
 
   if (tag in PICK_FORMS) {
@@ -1317,7 +1322,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
       const word = choices.find((c) => c.id === right[0])!.text;
       return make('fillBlank', unionBox([intr, title]), { question, correctAnswers: [word], wordBank: choices.filter((c) => c.id !== right[0]).map((c) => c.text), fontSize: 18, ...fb() }, 'Word bank');
     }
-    return make('multipleChoice', unionBox([intr, title]), { question, choices, correctChoiceIds: right, allowMultiple: PICK_FORMS[tag], ...fb() }, 'Question');
+    return make('multipleChoice', unionBox([intr, title]), { question, choices, correctChoiceIds: right, allowMultiple: PICK_FORMS[tag], ...(shuffle ? { shuffle } : {}), ...fb() }, 'Question');
   }
 
   if (tag === 'matchDragDropIntr' || tag === 'matchDropDownIntr') {
@@ -1664,7 +1669,7 @@ async function importShapes(
         })),
         correctLayerG: props?.getAttribute('corFbG') ?? '', incorrectLayerG: props?.getAttribute('incFbG') ?? '',
         tryLayerG: props?.getAttribute('tryFbG') ?? '', thanksLayerG: props?.getAttribute('thankFbG') ?? '',
-        attempts: attemptsOf(props?.getAttribute('attempts')),
+        attempts: attemptsOf(props?.getAttribute('attempts')), shuffle: props?.getAttribute('shuffle') === 'true',
         ...(props?.getAttribute('feedbk') === 'none' ? { noFeedback: true } : {}),
         ...questionPoints(ctx, props)
       });
@@ -3010,15 +3015,16 @@ function readTransition(owner: Element, to: { transition?: string; transitionSec
   } else ctx.note(slideName, `the "${fx.localName}" transition was not recognized. It stays as it is in the Storyline file`);
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
   asBefore203 = asBefore202 || !!opts.asBefore203;
+  asBefore205 = asBefore203 || !!opts.asBefore205;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : 203 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : 205 as const }), ...sourceOf };
   return result;
 }
 
@@ -3034,7 +3040,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), drawn: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -3124,12 +3130,36 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       relTarget.set(r.getAttribute('Id') ?? '', (r.getAttribute('Target') ?? '').replace(/^\//, ''));
     }
   }
-  const ordered: { path: string; scene: string; sceneG: string }[] = [];
+  let ordered: { path: string; scene: string; sceneG: string; draw?: DrawSlide }[] = [];
   for (const scene of kids(kid(story, 'sceneLst'), 'scene')) {
     for (const id of kids(kid(scene, 'sldIdLst'), 'sldId')) {
       const path = relTarget.get(id.textContent ?? '');
       if (path && zip.file(path)) ordered.push({ path, scene: scene.getAttribute('name') ?? '', sceneG: scene.getAttribute('g') ?? scene.getAttribute('name') ?? '' });
     }
+  }
+  // Question banks: the questions of a bank stand where its draw slide is.
+  const bankEls = asBefore205 ? [] : kids(kid(kid(story, 'quizMgr'), 'bankLst'), 'scene').map((el) => ({ el, g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || el.getAttribute('desc') || 'Question bank', paths: kids(kid(el, 'sldIdLst'), 'sldId').map((x) => relTarget.get((x.textContent ?? '').trim()) ?? '').filter((p) => p && zip.file(p)) }));
+  if (!asBefore205) {
+    const used = new Set<string>();
+    const out: typeof ordered = [];
+    for (const o of ordered) {
+      const text = await readText(zip, o.path);
+      if (!text || !/<bankSld[\s>]/.test(text.slice(0, 1000))) { out.push(o); continue; }
+      const draw = readDraw(parseXml(text).documentElement);
+      const bank = bankEls.find((b) => b.g === draw.bankG);
+      if (!bank?.paths.length) { warnings.push(`"${draw.name}" draws from a question bank with no questions, so it was left out; it stays in the Storyline file.`); continue; }
+      if (used.has(bank.g)) { warnings.push(`The question bank "${bank.name}" is drawn from more than once. Midline shows the first draw; "${draw.name}" stays in the Storyline file.`); continue; }
+      used.add(bank.g);
+      const at = new Map<string, string>();
+      for (const p of bank.paths) at.set(/<sld [^>]*?\bg="([^"]+)"/.exec((await readText(zip, p)) ?? '')?.[1] ?? '', p);
+      const pool = drawPool(draw, [...at.keys()]);
+      const out1 = at.size - pool.length;
+      if (out1) warnings.push(`${out1} question${out1 === 1 ? '' : 's'} in the bank "${bank.name}" never show${out1 === 1 ? 's' : ''}, so ${out1 === 1 ? 'it was' : 'they were'} left out; ${out1 === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
+      if (draw.linked) warnings.push(`In the bank "${bank.name}" some questions are locked to the one above. Midline mixes them freely; the lock stays in the Storyline file.`);
+      for (const g of pool) out.push({ path: at.get(g)!, scene: o.scene, sceneG: o.sceneG, draw });
+    }
+    for (const b of bankEls) if (b.paths.length && !used.has(b.g)) warnings.push(`The question bank "${b.name}" is not used on any slide, so its ${b.paths.length} question${b.paths.length === 1 ? '' : 's'} did not come in; ${b.paths.length === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
+    ordered = out;
   }
   if (!ordered.length) throw new Error('No slides found in this Storyline file.');
 
@@ -3162,14 +3192,25 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
 
   // Pass 1: parse every slide and reserve ids, so triggers can point anywhere.
   const parsed: { el: Element; slide: Slide; scene: string; sceneG: string }[] = [];
-  for (const { path, scene, sceneG } of ordered) {
+  const drawSlides = new Map<DrawSlide, { id: string; g: string }[]>();
+  for (const { path, scene, sceneG, draw } of ordered) {
     const text = await readText(zip, path);
     if (!text) continue;
     const el = parseXml(text).documentElement;
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+    if (draw) {
+      drawSlides.set(draw, [...(drawSlides.get(draw) ?? []), { id: slide.id, g: el.getAttribute('g') ?? '' }]);
+      // A jump to the draw lands on its first question (engine/runtime.ts
+      // turns that into the first one this learner gets).
+      if (!ctx.slideByG.has(draw.g)) ctx.slideByG.set(draw.g, slide.id);
+      ctx.drawn.set(draw.g, drawSlides.get(draw)!.map((x) => x.id));
+    }
   }
+
+  const bankName = (d: DrawSlide) => bankEls.find((b) => b.g === d.bankG)!.name;
+  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid) }));
 
   // The course theme: the one on the master most slides use. Masters that
   // share its colors (or fonts) keep theme references; others are written
@@ -3376,7 +3417,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
         kind: oq.kind,
         choices: (oq.drags ?? []).filter((d) => block(d.g)).map((d) => ({ blockId: block(d.g)!, ...(block(d.targetG) ? { targetId: block(d.targetG) } : {}) })),
         ...(oq.kind === 'textEntry' ? { entryBlockId: block(oq.entryG), answers: oq.answers, ...(oq.caseSensitive ? { caseSensitive: true } : {}) } : {}),
-        ...(oq.options ? { drag: oq.options } : {}),
+        ...(oq.options ? { drag: oq.options } : {}), ...(oq.shuffle ? { shuffle: true } : {}),
         ...(right ? { correctLayerId: right } : {}), ...(wrong ? { incorrectLayerId: wrong } : {}), ...(again ? { tryAgainLayerId: again } : {}),
         ...(oq.attempts !== undefined ? { maxAttempts: oq.attempts } : {}), ...(oq.points !== undefined ? { points: oq.points } : {}),
         ...(right || wrong ? {} : { noFeedback: true })
@@ -3384,6 +3425,11 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     }
     const fresh = new Map([...ctx.picks].filter(([g]) => !seenPicks.has(g)));
     slide.triggers.push(...pickSelectionTriggers({ ...ctx, picks: fresh }));
+    if (!asBefore205 && fresh.size === 1) {
+      const [pick] = fresh.values();
+      const answers = pick.choices.map((c) => ctx.blocksByG.get(c.g) ?? []).filter((a) => a.length);
+      if (answers.length > 1) slide.answerShuffle = { answers, on: pick.shuffle };
+    }
     fresh.forEach((_, g) => seenPicks.add(g));
     pending.push({ slide, name: slide.name, el, triggers });
   }
@@ -3471,7 +3517,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // Quizzes: each one's question slides, pass mark, time limit and result
   // slide; the one the LMS is sent is the quiz manager's result slide.
   const quizzes: Quiz[] = quizzesIn.map(({ el, id, name }) => {
-    const listed = new Set(kids(kid(el, 'questionIdLst'), 'item').map((x) => ctx.slideByG.get((x.textContent ?? '').trim())).filter((x): x is string => !!x));
+    const listed = new Set(kids(kid(el, 'questionIdLst'), 'item').map((x) => (x.textContent ?? '').trim()).flatMap((g) => ctx.drawn.get(g) ?? ctx.slideByG.get(g) ?? []));
     const limit = el.getAttribute('timed') === 'true' ? Math.round(isoSeconds(el.getAttribute('timeLimit'), 0)) : 0;
     const result = ctx.slideByG.get(el.getAttribute('resultSldG') ?? '');
     if (!listed.size && quizzesIn.length > 1) warnings.push(`The questions of the quiz "${name}" could not be told apart; pick its slides in Course settings, Quizzes.`);
@@ -3536,6 +3582,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     theme: fingerprint(courseTheme),
     resources: fingerprint(resources),
     ...(passingScore !== undefined ? { passingScore } : {}),
+    ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })) } : {}),
     ...(player ? { player: structuredClone(player), title } : {})
   };
   return {
@@ -3548,6 +3595,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       ...(quizzes.length ? { quizzes } : {}),
       ...(resources.length ? { resources } : {}),
       ...(scenes.length > 1 ? { scenes } : {}),
+      ...(banks.length ? { banks: banks.map((b) => b.bank) } : {}),
       slides,
       variables,
       // Graded questions or a result slide: score the course and keep the pass mark.

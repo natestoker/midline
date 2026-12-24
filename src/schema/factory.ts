@@ -87,6 +87,7 @@ export function cloneSlideFresh(slide: Slide, variables: Variable[]): { slide: S
   };
   s.triggers.forEach(remapTrigger);
   if (s.focusOrder) s.focusOrder = s.focusOrder.map((id) => blockMap.get(id) ?? id);
+  if (s.answerShuffle) s.answerShuffle.answers = s.answerShuffle.answers.map((a) => a.map((id) => blockMap.get(id) ?? id));
   // A freeform question follows its objects and layers to the copy.
   if (s.question) {
     const q = s.question;

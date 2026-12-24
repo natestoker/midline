@@ -1,6 +1,8 @@
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
 import { linkAddress } from '../shared/links';
+import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
+import { dragDropAttrs } from './storyDrag';
 import type { SlideTransition } from '../schema/types';
 import { joinWords, wordsIn } from './storyJoinWords';
 import { wordsShare } from '../shared/shapeText';
@@ -70,6 +72,7 @@ export interface StoryKeep {
   paths: Map<string, string>;     // block id -> its motion path's g
   builtIns: Map<string, string>;  // name -> g
   quizzes: Map<string, QuizIds>;  // result slide id -> its quiz
+  jumps: Map<string, string>;     // question in a bank -> its draw slide, which jumps go to
   mainQuiz?: QuizIds;             // the quiz other slides' score conditions read
   asWas: Set<string>;             // ids of triggers nobody changed, and of slides whose question is as it was: the file's own copy stays
   held: Map<string, string[]>;    // slide id -> warnings about those, for a slide that ends up written new
@@ -537,6 +540,7 @@ interface Ctx {
   hotspotAreas: Map<string, string>; // hotspot block id -> its shape, for the slide's hotspot question
   groupKids: Map<string, string[]>; // a group's id -> the blocks written in its place
   slideIntrG: Map<string, string>;  // slide id -> the id of its freeform question object (Slide.question)
+  jumps?: Map<string, string>;      // question in a bank -> its draw slide, which jumps go to
   currentSlideId: string;           // the slide whose triggers are being written
   // For the slide being written:
   cueNum: Map<string, { id: number; ms: number; name: string }>; // cue id -> its marker
@@ -1544,7 +1548,7 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
     case 'goToScene': {
       // Storyline jumps to a scene's first slide; write it as that jump.
       const first = sceneGroups(ctx.project).find((g) => g.scene?.id === a.sceneId)?.slides[0];
-      return first && ctx.slideG.has(first.id) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(first.id)}" ` } : 'a jump to a deleted scene';
+      return first && ctx.slideG.has(first.id) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${jumpG(ctx, first.id)}" ` } : 'a jump to a deleted scene';
     }
     case 'playAudio': case 'pauseAudio': case 'stopMedia': {
       // Storyline's Play / Pause / Stop media: the object is named on
@@ -1559,7 +1563,7 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return { action: `${verb}Media`, sub: el, media: el === 'video' ? `<video ${verb}G="${g}" /><audio />` : `<video /><audio ${verb}G="${g}" />` };
     }
     case 'exitCourse': return { action: 'exitProject', sub: 'next' };
-    case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${ctx.slideG.get(a.slideId)}" ` } : 'a jump to a deleted slide';
+    case 'goToSlide': return ctx.slideG.has(a.slideId) ? { action: 'jumpToSlide', sub: 'spec', slide: `jumpG="${jumpG(ctx, a.slideId)}" ` } : 'a jump to a deleted slide';
     case 'showLayer': return ctx.layerG.has(a.layerId) ? { action: 'showSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" ` } : 'show a deleted layer';
     case 'hideLayer': return ctx.layerG.has(a.layerId) ? { action: 'hideSubSlide', sub: 'spec', layer: `showG="${ctx.layerG.get(a.layerId)}" hideG="${ctx.layerG.get(a.layerId)}" ` } : 'hide a deleted layer';
     // Restart this slide: Storyline's jump to the same slide. Its slides
@@ -2189,6 +2193,14 @@ function hotspotAreasOk(slide: Slide, q: SlideQuestion): boolean {
   return q.choices.length > 0 && q.choices.every((c) => base.some((b) => b.id === c.blockId && b.type === 'hotspot'));
 }
 
+const setAttrs = (tag: string, attrs: Record<string, string>) => Object.entries(attrs).reduce((x, [k, v]) => x.replace(new RegExp(`( ${k}=")[^"]*"`), `$1${v}"`), tag);
+
+// Where a jump goes: a question in a bank has no place of its own in
+// Storyline's scenes, so the jump goes to the draw.
+const jumpG = (ctx: Ctx, slideId: string) => ctx.jumps?.get(slideId) ?? ctx.slideG.get(slideId);
+// A draw slide moves on with Next and Previous like any slide.
+export const drawTriggers = (g: string) => defaultNext(g) + defaultPrev(g);
+
 // The question object for Slide.question: the slide's own shapes are the
 // choices, and its own layers the feedback. Layers the author did not name
 // are made, as for a quiz block.
@@ -2239,6 +2251,8 @@ function slideQuestionXml(ctx: Ctx, slide: Slide, z: number, totalMs: number, fi
     .replace(/zOrder="\d+"/, `zOrder="${z}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
   if (tryG !== ZERO) shapes = shapes.replace('showTryFb="false"', 'showTryFb="true"');
+  if (q.kind === 'dragDrop') shapes = shapes.replace(/<dragDrop [^>]*>/, (tag) => setAttrs(tag, dragDropAttrs(q.drag)));
+  if (q.shuffle && (q.kind === 'pickOne' || q.kind === 'pickMany' || q.kind === 'dragDrop')) shapes = shapes.replace(' shuffle="false" attempts=', ' shuffle="true" attempts=');
   let layers = '';
   let added = 0;
   // Feedback: None. Storyline still keeps layer ids in the question (the
@@ -2295,14 +2309,15 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
     const count = Math.max(1, choices.length);
     const rowH = Math.max(px(60), Math.min(px(84), Math.floor((bodyH - gap * (count - 1)) / count)));
     const cPad = Math.round(px(24));
-    const rows = stackRows(choices.map((c, i) => `${String.fromCharCode(65 + (i % 26))}.   ${c.text}`), innerW, px(20), cPad, rowH, bodyH, gap);
+    const rows = stackRows(choices.map((c, i) => (p.shuffle ? c.text : `${String.fromCharCode(65 + (i % 26))}.   ${c.text}`)), innerW, px(20), cPad, rowH, bodyH, gap);
     let cy = top;
+    // Shuffled answers carry no letters: they would show out of order.
     choices.forEach((c, i) => {
       const cg = guid();
       const letter = String.fromCharCode(65 + (i % 26));
       const base = { tag: 'roundRect' as const, g: cg, name: `Choice ${letter}`, z: 0, x: b.x + pad, y: cy, w: innerW, h: rows.heights[i], totalMs, radius: 0.22, lineW: line };
       cy += rows.heights[i] + gap;
-      const label = { value: `${letter}.   ${c.text}`, size: rows.size, bold: false, align: 'left', pad: cPad };
+      const label = { value: p.shuffle ? c.text : `${letter}.   ${c.text}`, size: rows.size, bold: false, align: 'left', pad: cPad };
       const states =
         stateXml(ctx, 'Normal', { ...base, fill: 'FFFFFF', line: 'C3CCC5', text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...label, color: '1C211D' } }) +
@@ -2373,6 +2388,7 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
     .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', ZERO).replace('@@INTRG@@', guid())
     .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', 'one')
     .replace('corPts="10"', `corPts="${coursePoints(ctx)}"`)
+    .replace(' shuffle="false" attempts=', ` shuffle="${b.type === 'multipleChoice' && p.shuffle ? 'true' : 'false'}" attempts=`)
     .replace(/zOrder="\d+"/, `zOrder="${z++}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
   const layers =
@@ -3468,7 +3484,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
     if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
     if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as ordinary questions; make them survey questions again in Storyline');
-    if (s.question?.kind === 'dragDrop' && s.question.drag && Object.keys(s.question.drag).length && !keep?.asWas.has(s.id)) warn(ctx, 'drag and drop options (snapping, one item per target, one at a time, when the drop states show) were not saved; set them again in Storyline under Drag & Drop Options');
+    if (s.question?.kind === 'dragDrop' && savesAsQuestion(s) && (s.question.drag?.snap ?? 'stackOffset') === 'stackOffset' && !keep?.asWas.has(s.id)) warn(ctx, 'dropped items that stack "each a little lower" were saved as Stack random; for the neater stack, pick Stack offset in Storyline under Drag & Drop Options');
+    if (s.answerShuffle?.on && !keep) warn(ctx, `slide "${s.name}": its answers are checked by triggers, so Shuffle answers was not saved; turn it on again in Storyline`);
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
       ctx.layerG.set(l.id, keep?.layers.get(l.id) ?? guid());
@@ -3494,7 +3511,9 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
   if (project.slides.some((s) => s.width !== ctx.w || s.height !== ctx.h)) warn(ctx, 'slides of different sizes were all saved at the size of the first slide');
-  if (project.banks?.length) warn(ctx, 'question banks were left out');
+  // Each question bank becomes a bank of the file and one draw slide.
+  const folded = keep ? null : foldBanks(project, null, ctx.slideG, guid);
+  ctx.jumps = keep?.jumps ?? new Map(folded!.draws.flatMap((d) => d.members.map((id) => [id, d.g])));
   // Compare with what withResultSlide was given: the button passes before it
   // always copy the project, so comparing with `input` warned on every save.
   if (project !== sets.project) warn(ctx, 'a Results slide was added at the end so Storyline can report the quiz score');
@@ -3528,6 +3547,14 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const id = partId(ctx.slideG.get(slide.id)!);
     slideIds.push(id);
     slideRels.push({ type: 'slide', target: `/story/slides/${name}`, id });
+    overrides += `<Override PartName="/story/slides/${name}" ContentType="application/slide+xml" />`;
+  }
+  for (const [i, d] of (folded?.draws ?? []).entries()) {
+    const name = `slide${(project.slides.length + i + 1).toString(16)}.xml`;
+    const made = drawSlideXml(d, folded!.ids, { layoutG, triggers: drawTriggers(d.g), xa, width: ctx.w, height: ctx.h, guid });
+    made.notes.forEach((m) => warn(ctx, m));
+    slideXmls.push([name, made.xml]);
+    slideRels.push({ type: 'slide', target: `/story/slides/${name}`, id: partId(d.g) });
     overrides += `<Override PartName="/story/slides/${name}" ContentType="application/slide+xml" />`;
   }
   if (keep) ctx.quiz = ownQuiz;
@@ -3705,15 +3732,18 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // each further Midline scene gets its own scene, toc entry and summary row.
   const shellScene = /<scene g="([^"]+)"[^>]* name="([^"]*)"/.exec(story);
   const shellSceneG = shellScene?.[1] ?? guid();
-  const groups = exportSceneGroups(project).map((g, i) => ({ ...g, g: i === 0 ? shellSceneG : guid(), name: g.name ?? shellScene?.[2] ?? 'Scene 1' }));
-  const sceneXml = groups.map((g) => `<scene g="${g.g}" verG="${guid()}" name="${xa(g.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false"><sldIdLst>${g.slides.map((sl) => `<sldId>${partId(ctx.slideG.get(sl.id)!)}</sldId>`).join('')}</sldIdLst><localizedName /></scene>`).join('');
+  const course = folded?.project ?? project;
+  const gOf = (s: Slide) => folded?.ids.get(s.id) ?? ctx.slideG.get(s.id)!;
+  const groups = exportSceneGroups(course).map((g, i) => ({ ...g, g: i === 0 ? shellSceneG : guid(), name: g.name ?? shellScene?.[2] ?? 'Scene 1' }));
+  const sceneXml = groups.map((g) => `<scene g="${g.g}" verG="${guid()}" name="${xa(g.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false"><sldIdLst>${g.slides.map((sl) => `<sldId>${partId(gOf(sl))}</sldId>`).join('')}</sldIdLst><localizedName /></scene>`).join('');
   story = story.replace(/<sceneLst>.*?<\/sceneLst>/, `<sceneLst>${sceneXml}</sceneLst>`);
   void slideIds;
   const tocScenes = groups.map((g, at) => {
-    const slides = g.slides.filter((s) => !s.menu?.hidden).map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}"${s.menu?.title?.trim() ? ` name="${xa(menuEntryName(at + 1, g.slides.indexOf(s) + 1, s.menu.title.trim()))}"` : ''} refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
+    const slides = g.slides.filter((s) => !s.menu?.hidden).map((s) => isDrawStub(s) ? drawEntryXml(gOf(s), guid) : `<tocSlideEntry g="${guid()}" verG="${guid()}"${s.menu?.title?.trim() ? ` name="${xa(menuEntryName(at + 1, g.slides.indexOf(s) + 1, s.menu.title.trim()))}"` : ''} refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
     return `<tocSceneEntry g="${guid()}" verG="${guid()}" refG="${g.g}" corG="${guid()}" expanded="true"><entryLst>${slides}</entryLst><localizedName /></tocSceneEntry>`;
   }).join('');
   story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);
+  if (folded) story = writeBanks(story, folded, new Set(), partId, xa, guid);
   story = story.replace(/<prop id="15"><sz w="\d+" h="\d+" \/><\/prop>/, `<prop id="15"><sz w="${ctx.w}" h="${ctx.h}" /></prop>`);
   put('story/story.xml', BOM + story);
 
@@ -3738,10 +3768,11 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // The summary lists scenes and slides for Storyline's Open dialog.
   let summary = await read('docProps/summary.xml');
   const thumb = /thumbnail="([^"]*)"/.exec(summary)?.[1] ?? '';
-  const sumScenes = groups.map((g) => `<scene name="${xa(g.name)}" g="${g.g}"><slides>${g.slides.map((s) => `<slide name="${xa(s.name)}" g="${ctx.slideG.get(s.id)}" verG="${guid()}" note="" thumbnail="${thumb}" />`).join('')}</slides></scene>`).join('');
-  summary = summary.replace(/<scene name="[^"]*" g="[^"]*"><slides>.*?<\/slides><\/scene>/, sumScenes).replace(/slidecount="\d+"/, `slidecount="${project.slides.length}"`);
+  // The Open dialog lists the slides in scenes; the questions of a bank are not.
+  const sumScenes = groups.map((g) => `<scene name="${xa(g.name)}" g="${g.g}"><slides>${g.slides.map((s) => `<slide name="${xa(s.name)}" g="${gOf(s)}" verG="${guid()}" note="" thumbnail="${thumb}" />`).join('')}</slides></scene>`).join('');
+  summary = summary.replace(/<scene name="[^"]*" g="[^"]*"><slides>.*?<\/slides><\/scene>/, sumScenes).replace(/slidecount="\d+"/, `slidecount="${course.slides.length}"`);
   // The start path names the first slide by its part id.
-  if (project.slides[0] && shellSlideRel) summary = summary.replace(`.${shellSlideRel.slice(1)}"`, `.${partId(ctx.slideG.get(project.slides[0].id)!).slice(1)}"`);
+  if (project.slides[0] && shellSlideRel) summary = summary.replace(`.${shellSlideRel.slice(1)}"`, `.${partId(gOf(course.slides[0])).slice(1)}"`);
   void oldG;
   put('docProps/summary.xml', BOM + summary);
 

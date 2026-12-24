@@ -4945,3 +4945,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - The player's logo and glossary do not come in yet. They stay in the file.
 - Settings Midline cannot write to Storyline, and settings only Midline has, are named in the save report.
 - A project opened with an earlier version still saves over its original the same way, and leaves the file's player settings and menu alone. To change them, open the .story file again.
+
+# 0.2.205-alpha
+
+- **Question banks come in from a .story file and go back.** The questions of a bank stand in the course where Storyline draws them, and each learner gets the number the draw asks for. Questions set to always show do. Change the count, the name or the questions, take the bank apart or add a new one, and saving writes it to the Storyline file.
+- **Shuffled answers work on slides that use their own objects as answers.** Turn on "Shuffle the answers" in a pick one, pick many or drag and drop question. The answers trade places once for each learner. The setting comes in from Storyline and is saved there, for multiple choice too.
+- **Drag and drop options are saved to Storyline:** where a dropped item lands, one item per target, one at a time, when it goes back and when the correct and incorrect looks show. Storyline's "Stack offset" is saved as "Stack random", and the report says so.
+- Changing only a question's shuffle, points, attempts or drag options changes just those settings in the Storyline file.
+- A jump to a question bank starts with the first question that learner was given.
+- What Midline leaves in the file (questions set to never show, banks no slide uses, a second draw from the same bank) is named in the report.
+- A project opened with an earlier version still saves over its original the same way. To see its banks and shuffled answers, open the .story file again.

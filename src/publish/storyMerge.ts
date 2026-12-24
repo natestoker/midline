@@ -12,10 +12,11 @@
 // Everything else in the file (masters, player, question banks, menu,
 // translations, publish settings) stays as Storyline wrote it, whether or not
 // Midline has a name for it.
+import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
 import { sceneGroups } from '../engine/scenes';
-import { buildStory, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
+import { buildStory, drawTriggers, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
@@ -94,7 +95,11 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   const varIds = new Map(src.variables.map((v) => [v.id, v.g]));
   for (const v of authored.variables) if (!varIds.has(v.id)) varIds.set(v.id, guid());
   let kept: string[] = [];
-  let slideIds = new Map(src.slides.map((s) => [s.id, s.g])); // with the new slides, once they have one
+  // With the new slides, whose ids are the same wherever they are named.
+  const slideIds = new Map(src.slides.map((s) => [s.id, s.g]));
+  for (const s of authored.slides) if (!slideIds.has(s.id)) slideIds.set(s.id, guid());
+  // Each question bank as one stand-in slide, as the file's scenes have it.
+  const folded = foldBanks(authored, src, slideIds, guid);
 
   // Where each slide of the file lives.
   const slidePart = new Map<string, string>();
@@ -105,9 +110,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203 }) : null;
-    const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds);
-    slideIds = keep.slides;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205 }) : null;
+    const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.flatMap((d) => d.members.map((id) => [id, d.g]))));
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
     kept = built.result.kept;
@@ -237,18 +241,45 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
     await parts.write('[Content_Types].xml', types);
     await parts.write('story/_rels/story.xml.rels', addRels(await parts.read('story/_rels/story.xml.rels'), pending.filter((p) => added.includes(p.slide)).map((p) => relTag({ type: 'slide', target: `/${p.path}`, id: partId(keep.slides.get(p.slide.id)!) }))));
 
-    const placed = placeSlides(story, authored, src, keep.slides);
+    const placed = placeSlides(story, folded);
     const renamed = !again || changed.some((s) => again.project.slides.find((x) => x.id === s.id)?.name !== s.name);
-    if (placed !== story || renamed) await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), authored, src, keep.slides, placed));
+    if (placed !== story || renamed) await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), folded, placed));
     story = placed;
   } else {
-    const next = placeSlides(story, authored, src, slideIds);
-    if (next !== story) { story = next; await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), authored, src, slideIds, story)); }
+    const next = placeSlides(story, folded);
+    if (next !== story) { story = next; await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), folded, story)); }
+  }
+
+  // Question banks: their questions in story.xml, and the draw slides.
+  const knownG = new Set(src.slides.map((s) => s.g));
+  story = writeBanks(story, folded, knownG, partId, xa, guid);
+  if (folded.draws.some((d) => d.isNew)) {
+    const names = new Set(Object.keys(zip.files).filter((p) => p.startsWith('story/slides/')).map((p) => fileName(p).toLowerCase()));
+    for (const path of newText.keys()) names.add(fileName(path).toLowerCase());
+    const layouts = await layoutsOf(parts, storyRels);
+    let k = 1;
+    for (const d of folded.draws.filter((x) => x.isNew)) {
+      while (names.has(`slide${k.toString(16)}.xml`)) k++;
+      const path = `story/slides/slide${(k++).toString(16)}.xml`;
+      const made = drawSlideXml(d, folded.ids, { layoutG: layouts.blank, triggers: drawTriggers(d.g), xa, width: authored.slides[0].width, height: authored.slides[0].height, guid });
+      warnings.push(...made.notes);
+      assertXml(made.xml, `The bank "${d.bank.name}"`);
+      newText.set(path, made.xml);
+      await parts.write('[Content_Types].xml', (await parts.read('[Content_Types].xml')).replace('</Types>', `<Override PartName="/${path}" ContentType="application/slide+xml" /></Types>`));
+      await parts.write('story/_rels/story.xml.rels', addRels(await parts.read('story/_rels/story.xml.rels'), [relTag({ type: 'slide', target: `/${path}`, id: partId(d.g) })]));
+    }
+  }
+  for (const d of folded.draws) {
+    if (d.isNew || !d.changed) continue;
+    const made = patchDraw(await parts.read(pathOf(d.g)), d, folded.ids, knownG, guid);
+    warnings.push(...made.notes);
+    assertXml(made.xml, `The bank "${d.bank.name}"`);
+    newText.set(pathOf(d.g), made.xml);
   }
 
   // Slides that are gone: the part, its relationship and its type go too.
   // Media only they used stays listed, as an unused asset does in Storyline.
-  for (const s of removed) {
+  for (const s of [...removed, ...folded.gone]) {
     const path = pathOf(s.g);
     if (!path) continue;
     parts.remove(path);
@@ -292,7 +323,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (src.passingScore !== undefined && pass !== undefined && pass !== src.passingScore) story = story.replace(/(<quiz [^>]*?passScore=")[^"]*"/, (_m, a: string) => `${a}${Math.round(pass)}"`);
   if (fingerprint(authored.resources ?? []) !== src.resources) warnings.push('the list under Resources was changed here but not in the Storyline file; change it in Storyline under Player');
   warnings.push(...await playerOf(parts, authored, src));
-  if (src.player) story = menuEntries(story, authored, slideIds);
+  if (src.player) story = menuEntries(story, folded.project, folded.ids);
 
   assertXml(story, 'The course');
   await parts.write('story/story.xml', story);
@@ -307,9 +338,7 @@ function withoutInherited(slide: Slide, inherited: Set<string>): Slide {
 
 // The ids the file already has, and the project as it should be written:
 // artwork a slide takes from its layout is not written on the slide again.
-function keepFor(authored: Project, src: StorySource, story: string, again: StoryImportResult | null, only: Set<string>, variables: Map<string, string>): { keep: StoryKeep; project: Project } {
-  const slides = new Map(src.slides.map((s) => [s.id, s.g]));
-  for (const s of authored.slides) if (!slides.has(s.id)) slides.set(s.id, guid());
+function keepFor(authored: Project, src: StorySource, story: string, again: StoryImportResult | null, only: Set<string>, variables: Map<string, string>, slides: Map<string, string>, jumps: Map<string, string>): { keep: StoryKeep; project: Project } {
   const quizzes = new Map<string, QuizIds>();
   let mainQuiz: QuizIds | undefined;
   const slideOf = new Map(src.slides.map((s) => [s.g, s.id]));
@@ -343,7 +372,7 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
     return rest as Slide;
   }) };
   const keep: StoryKeep = {
-    only, slides, layers, blocks, paths,
+    only, slides, layers, blocks, paths, jumps,
     variables,
     builtIns: new Map([...story.matchAll(/<var [^>]*>/g)].filter(([t]) => / type="builtIn"/.test(t)).map(([t]) => [/ name="([^"]+)"/.exec(t)?.[1] ?? '', / g="([^"]+)"/.exec(t)?.[1] ?? ''])),
     quizzes, ...(mainQuiz ? { mainQuiz } : {}),
@@ -467,7 +496,8 @@ function intoList(xml: string, path: string[], add: string): string {
 // ---------- order, scenes and menu ----------
 const groupsOf = (p: Project) => sceneGroups({ ...p, slides: p.slides.filter((s) => !s.master) });
 
-function placeSlides(story: string, p: Project, src: StorySource, gs: Map<string, string>): string {
+function placeSlides(story: string, f: FoldedBanks): string {
+  const p = f.project, src = f.src!, gs = f.ids;
   const groups = groupsOf(p);
   const sceneOf = new Map(src.scenes.filter((s) => s.id).map((s) => [s.id!, s]));
   const single = src.scenes.find((s) => s.id === null);
@@ -510,19 +540,19 @@ function placeSlides(story: string, p: Project, src: StorySource, gs: Map<string
   for (const s of scenes) if (!used.has(s.g) && !s.ids.some((x) => known.has(x))) out += textOf(story, s.el);
   const e = new Edits(story);
   e.inner(list, out);
-  return menuOf(e.apply(), want, new Set(src.slides.map((s) => s.g)), new Set(src.scenes.map((s) => s.g)));
+  return menuOf(e.apply(), want, new Set(src.slides.map((s) => s.g)), new Set(src.scenes.map((s) => s.g)), new Set(f.draws.map((d) => d.g)));
 }
 
 // The menu keeps its entries, with their own titles and nesting. Deleted
 // slides leave it, new ones go in after the slide they follow, and it is laid
 // out again in story order only when slides moved.
-function menuOf(story: string, want: { g: string; isNew: boolean; name: string | null; ids: string[] }[], oldSlides: Set<string>, oldScenes: Set<string>): string {
+function menuOf(story: string, want: { g: string; isNew: boolean; name: string | null; ids: string[] }[], oldSlides: Set<string>, oldScenes: Set<string>, draws: Set<string>): string {
   const doc = readSpans(story);
   const toc = kidOf(doc.kids.find((s) => s.name === 'story'), 'toc');
   const top = kidOf(toc, 'entryLst');
   if (!toc || !top) return story;
   interface Entry { el: Span | null; ref: string; kids: Entry[]; slide: boolean }
-  const read = (list: Span | undefined): Entry[] => (list?.kids ?? []).map((el) => ({ el, ref: attrOf(story, el, 'refG') ?? '', kids: read(kidOf(el, 'entryLst')), slide: el.name === 'tocSlideEntry' }));
+  const read = (list: Span | undefined): Entry[] => (list?.kids ?? []).map((el) => ({ el, ref: attrOf(story, el, 'refG') ?? '', kids: read(kidOf(el, 'entryLst')), slide: el.name === 'tocSlideEntry' || el.name === 'tocSlideDrawEntry' }));
   let tree = read(top);
   const nowSlides = new Set(want.flatMap((w) => w.ids)), nowScenes = new Set(want.map((w) => w.g));
   const prune = (list: Entry[]): Entry[] => list.flatMap((x) => {
@@ -568,6 +598,7 @@ function menuOf(story: string, want: { g: string; isNew: boolean; name: string |
   }
   const write = (x: Entry): string => {
     const kids = x.kids.map(write).join('');
+    if (!x.el && draws.has(x.ref)) return drawEntryXml(x.ref, guid);
     if (!x.el) { const n = x.slide ? 'tocSlideEntry' : 'tocSceneEntry'; return `<${n} g="${guid()}" verG="${guid()}" refG="${x.ref}" corG="${guid()}" expanded="true">${kids ? `<entryLst>${kids}</entryLst>` : '<entryLst />'}<localizedName /></${n}>`; }
     const list = kidOf(x.el, 'entryLst');
     if (!list) return textOf(story, x.el);
@@ -584,7 +615,7 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
   const tocOf = () => kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'toc');
   const entriesOf = (list: Span | undefined): Map<string, Span> => {
     const out = new Map<string, Span>();
-    if (list) walkSpans(list, (s) => { if (s.name === 'tocSlideEntry' || s.name === 'tocSceneEntry') out.set(attrOf(story, s, 'refG') ?? '', s); });
+    if (list) walkSpans(list, (s) => { if (s.name === 'tocSlideEntry' || s.name === 'tocSlideDrawEntry' || s.name === 'tocSceneEntry') out.set(attrOf(story, s, 'refG') ?? '', s); });
     return out;
   };
   let entries = entriesOf(kidOf(tocOf(), 'entryLst'));
@@ -603,6 +634,7 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
     const g = gs.get(s.id);
     if (!g) continue;
     const home = homes.get(partId(g));
+    if (isDrawStub(s)) { before = { g, scene: home?.scene ?? '' }; continue; }
     const scene = home?.scene ?? '', named = home?.name ?? ((title: string) => xa(menuEntryName(1, 1, title)));
     const el = entries.get(g);
     if (s.menu?.hidden) {
@@ -645,7 +677,8 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
 }
 
 // What Storyline's Open dialog shows.
-function summaryOf(xml: string, p: Project, src: StorySource, gs: Map<string, string>, story: string): string {
+function summaryOf(xml: string, f: FoldedBanks, story: string): string {
+  const p = f.project, src = f.src!, gs = f.ids;
   if (!xml) return xml;
   const doc = readSpans(xml);
   const root = doc.kids.find((s) => s.name === 'summary');
@@ -663,7 +696,8 @@ function summaryOf(xml: string, p: Project, src: StorySource, gs: Map<string, st
     const inner = g.slides.map((s) => {
       const id = gs.get(s.id)!;
       const old = slides.get(id);
-      return old ? withAttr(old.slice(0, old.indexOf('>') + 1), 'name', xa(s.name)) + old.slice(old.indexOf('>') + 1) : `<slide name="${xa(s.name)}" g="${id}" verG="${guid()}" note="" thumbnail="${thumb}" />`;
+      if (!old && isDrawStub(s) && !f.draws.some((d) => d.isNew && d.stub === s.id)) return '';
+      return old && isDrawStub(s) ? old : old ? withAttr(old.slice(0, old.indexOf('>') + 1), 'name', xa(s.name)) + old.slice(old.indexOf('>') + 1) : `<slide name="${xa(s.name)}" g="${id}" verG="${guid()}" note="" thumbnail="${thumb}" />`;
     }).join('');
     return `<scene name="${names.get(sg) ?? ''}" g="${sg}"><slides>${inner}</slides></scene>`;
   }).join(''));
