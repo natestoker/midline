@@ -1,3 +1,6 @@
+import { NO_BACKGROUND } from './storyBackground';
+import { RANDOM_MAX, randomRange } from '../shared/randomVariable';
+import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
 import { linkAddress } from '../shared/links';
@@ -36,7 +39,7 @@ import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, mod
 import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
 import { videoEmbed } from '../blocks/video/embed';
-import { cleanCrop, hasVideoEdits } from '../blocks/video/edit';
+import { cleanCrop, hasVideoEdits, videoEdits } from '../blocks/video/edit';
 import { ARC_DEPTH } from '../engine/motionPath';
 import { splitAnimations, animationScript, motionScript, storylineObjectId } from './storyAnimJs';
 
@@ -730,7 +733,7 @@ function mp3Rate(b: Uint8Array): number {
 // Storyline keeps audio as MP3 and records what it decodes to (it works from a
 // mono 16-bit WAV: sample count, byte size, a 78-byte header). Anything that
 // is not MP3 already is re-encoded.
-async function audioFor(ctx: Ctx, src: string, name: string, captions: string | null): Promise<AudioAsset | null> {
+async function audioFor(ctx: Pick<Ctx, 'audio' | 'slideMedia'>, src: string, name: string, captions: string | null): Promise<AudioAsset | null> {
   try {
     const res = await fetch(src);
     const raw = new Uint8Array(await res.arrayBuffer());
@@ -769,6 +772,25 @@ async function audioFor(ctx: Ctx, src: string, name: string, captions: string | 
   } catch {
     return null;
   }
+}
+
+// A clip's entry in the asset lists of story.xml and theme.xml.
+function audioAssetXml(c: AudioAsset, now: string): string {
+  const file = `C:\\Midline\\${xa(c.name)}`;
+  const cc = c.vtt ? ` ClosedCaptionsAssetGuid="${c.vtt.g}" hasClosedCaptions="true"` : ' hasClosedCaptions="false"';
+  return `<audio g="${c.g}" verG="${guid()}" type="Mp3" displayName="${xa(c.name)}" origFile="${file}" source="${file}" useCnt="0" bytes="${c.bytes.length}" modDT="${now}" addDT="${now}"${cc} origBytes="${c.bytes.length}" origModDT="${now}"><langAltText /><md5Checksum><stream>${c.hash}</stream><source>${c.hash}</source></md5Checksum><props valid="true" file="${file.replace(/\.mp3$/, '.wav')}" bytes="${c.sampleCnt * 2 + 78}" channels="1" samples="${c.rate}" bits="${c.sampleCnt * 2}" sampleCnt="${c.sampleCnt}" startPt="78" mp3="false" origFile="${file}" /></audio>`;
+}
+
+// Clips for a file that is being saved over: their entries and their bytes.
+export async function audioAssets(list: { src: string; name: string }[]): Promise<({ g: string; path: string; bytes: Uint8Array; xml: string } | null)[]> {
+  const ctx = { audio: new Map<string, AudioAsset>(), slideMedia: new Set<string>() };
+  const now = new Date().toISOString().replace('Z', '0000+00:00');
+  const out = [];
+  for (const x of list) {
+    const a = await audioFor(ctx, x.src, x.name, null);
+    out.push(a && { g: a.g, path: `story/media/${a.file}`, bytes: a.bytes, xml: audioAssetXml(a, now) });
+  }
+  return out;
 }
 
 // ---------- web objects ----------
@@ -972,10 +994,47 @@ async function videoFor(ctx: Ctx, src: string, name: string, captions: string | 
   }
 }
 
+// How a video starts, its volume and whether it is heard, as the file has them
+// (see videoPlay in storyImport.ts). There is no known word for a video that
+// starts when clicked, and a wrong one makes Storyline call the file corrupt, so
+// that is saved as "by a trigger" with a click trigger (withClickToPlay).
+// `quiet`: an autoplaying video with no Muted setting counts as muted, which it
+// does unless it came from a Storyline file before Midline read that setting.
+export function videoPlayAttrs(b: Block, quiet = true): { play: string; vol: string; mute: string; pauseOnClick: string } {
+  const p = b.props as VideoProps;
+  return {
+    play: videoStart(b) === 'auto' ? 'auto' : 'trig',
+    vol: String(Math.round(videoEdits(p).gain * 50)),
+    mute: (quiet || p.muted !== undefined) && videoMuted(p) ? 'true' : 'false',
+    pauseOnClick: p.pauseOnClick ? 'true' : 'false'
+  };
+}
+
+// Adds the trigger that plays a click-to-start video with no controls, on the
+// slides asked for, unless the author has one already.
+export function withClickToPlay(project: Project, only?: Set<string>): Project {
+  let touched = false;
+  const slides = project.slides.map((s) => {
+    if (only && !only.has(s.id)) return s;
+    const more: Trigger[] = [];
+    for (const b of s.layers.flatMap((l) => flatBlocks(l.blocks))) {
+      const p = b.props as VideoProps;
+      if (b.type !== 'video' || !p.src || p.controls || videoEmbed(p.src) || videoStart(b) !== 'click' || !(p.startOn || p.pauseOnClick)) continue;
+      if (s.triggers.some((t) => t.event === 'onClick' && t.sourceBlockId === b.id && t.actions.some((a) => a.type === 'playAudio' && (a.blockId === b.id || a.blockId === 'self')))) continue;
+      more.push({ id: `${b.id}_play`, event: 'onClick', sourceBlockId: b.id, conditions: [], actions: [{ type: 'playAudio', blockId: b.id }] });
+    }
+    if (!more.length) return s;
+    touched = true;
+    return { ...s, triggers: [...s.triggers, ...more] };
+  });
+  return touched ? { ...project, slides } : project;
+}
+
 function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number, trigs = ''): string {
-  const p = b.props as unknown as { controls?: boolean; loop?: boolean };
+  const p = b.props as VideoProps;
   const start = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
   return VIDEO_OBJECT
+    .replace('play="auto" vol="50" mute="false"', Object.entries(videoPlayAttrs(b, !ctx.project.storySource || (ctx.project.storySource.since ?? 0) >= 208)).filter(([k, x]) => k !== 'pauseOnClick' || x === 'true').map(([k, x]) => `${k}="${x}"`).join(' '))
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', ctx.blockG.get(b.id)!).replace(/@@NAME@@/g, xa(b.name || 'Video')).replace('@@Z@@', String(z))
     .replace('@@ASSET@@', v.g).replace('@@ANS@@', guid()).replace('@@SRC@@', v.g).replace('@@THUMB@@', v.thumbG ?? ZERO)
@@ -1046,7 +1105,7 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     const v = await videoFor(ctx, vp.src, b.name || 'Video', vp.captionsVtt ?? null);
     if (!v) { warn(ctx, 'a video is not MP4 (or could not be read) and was left as an outlined box; insert it again in Storyline'); continue; }
     ctx.blockVideo.set(b.id, v);
-    if (hasVideoEdits(b.props as unknown as VideoProps)) warn(ctx, 'video edits (trim, crop, volume, brightness, contrast) are not saved to Storyline; the whole video was written, so set them again with Edit Video in Storyline');
+    if (hasVideoEdits({ ...(b.props as VideoProps), volume: undefined })) warn(ctx, 'video edits (trim, crop, brightness, contrast) are not saved to Storyline; the whole video was written, so set them again with Edit Video in Storyline');
     end = Math.max(end, Math.round((b.timing?.start ?? 0) * 1000) + v.ms);
   }
   return end;
@@ -1513,7 +1572,7 @@ function statesXml(b: Block, copy: (st: StateStyle) => string, extra?: (st: Stat
 }
 
 // ---------- triggers ----------
-interface TrigParts { click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
+interface TrigParts { random?: { min: number; max: number }; click?: string[]; email?: string; seek?: string; custom?: string; drop?: string[]; intersect?: string[]; time?: number; move?: string; emph?: string; watch?: { gs: string[]; state: string; include?: string }; frameState?: string; g?: string; submitG?: string; keys?: string; js?: string; open?: string; varChange?: string; event: string; action: string; sub?: string; intent?: string; navState?: string; slide?: string; shape?: string; layer?: string; other?: string; cond?: string; name?: string; group?: string; frameAction?: string; enabled?: boolean; edit?: string; cue?: string; moveBlock?: string; media?: string }
 // The Midline trigger being written, when the pieces are marked (StoryKeep).
 let trigMark = '';
 function trigXml(owner: string, t: TrigParts): string {
@@ -1526,7 +1585,7 @@ function trigXml(owner: string, t: TrigParts): string {
   const other = t.other ?? 'op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"';
   // "When a variable changes" names the watched variable next to the target one.
   const otherAttrs = t.varChange ? (other.includes('varG=') ? other.replace(/(varG="[^"]+")/, `$1 varChangeG="${t.varChange}"`) : `varChangeG="${t.varChange}" ${other}`) : other;
-  return `<trig${trigMark} g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="false" randomMin="0" randomMax="0"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
+  return `<trig${trigMark} g="${t.g ?? guid()}" verG="${guid()}" name="${xa(t.name ?? '')}" type="user" edit="${t.edit ?? 'all'}" group="${t.group ?? 'none'}" copiedG="${owner}"><data enabled="${t.enabled === false ? 'false' : 'true'}" event="${t.event}" action="${t.action}" actSubType="${t.sub ?? 'next'}" NavigationIntent="${t.intent ?? 'Unspecified'}" NavigationState="${t.navState ?? 'None'}"><keyPress keys="${t.keys ?? 'None'}" case="false" /><slide ${t.slide ?? ''}showNav="false" /><scene /><shape ${shape}>${t.watch ? `<stateLst>${t.watch.gs.map((x) => `<g>${x}</g>`).join('')}</stateLst>` : '<stateLst />'}${t.drop?.length ? `<dropLst>${t.drop.map((x) => `<g>${x}</g>`).join('')}</dropLst>` : '<dropLst />'}${t.intersect?.length ? `<intersectLst>${t.intersect.map((x) => `<g>${x}</g>`).join('')}</intersectLst>` : '<intersectLst />'}<stopIntersectLst /><hoverLst /></shape>${t.click?.length ? `<clickLst>${t.click.map((x) => `<g>${x}</g>`).join('')}</clickLst>` : '<clickLst />'}<sldLayer ${t.layer ?? ''}/>${t.media ?? '<video /><audio />'}<other open="${t.open ? xa(t.open) : ''}" email="${t.email ? xa(t.email) : ''}" js="${t.js ? xa(t.js).replace(/\r?\n/g, '&#xA;') : ''}" ${otherAttrs} positiveCompletion="true" ${t.move ?? ''}time="PT${t.time ? n(t.time) : '0'}S" cuePoint="${t.cue ?? '-2147483648'}" useRandom="${t.random ? 'true' : 'false'}" randomMin="${t.random?.min ?? 0}" randomMax="${t.random?.max ?? 0}"${t.open ? '><browserOptions action="new" ctrls="def" wndSz="def"><custWndSz w="800" h="600" /></browserOptions></other>' : ' />'}${t.submitG ? `<interaction submitG="${t.submitG}" />` : '<interaction />'}${t.custom ?? ''}${t.seek ?? `<SeekTimeline target="${ZERO}" timeSeconds="0" cuePoint="-1" variableReference="false" useRelativeTime="false" relativeTime="NaN" modifyPlaybackState="false" playbackState="Play" />`}${t.emph ? `<emphasisAnimationData ${t.emph} />` : ''}<frame ${t.frameState ? `frameStateG="${t.frameState}" ` : ''}${t.frameAction ? `actionG="${t.frameAction}" ` : ''}restore="true" /></data>${t.cond ? `<condLst>${t.cond}</condLst>` : '<condLst />'}</trig>`;
 }
 const NAV_EDIT = 'variablename, subslides, keypresskeys, actions, operators, variablevalue, variableoperators';
 const defaultNext = (owner: string) => trigXml(owner, { name: 'Navigation', edit: NAV_EDIT, group: 'next', event: 'OnNextButtonClick', action: 'jumpToSlide', sub: 'next', intent: 'Next', navState: 'Button, Gesture', cue: '0', frameAction: '0ec0db78-2e1d-4919-bde6-6824587f77c4' });
@@ -1638,6 +1697,7 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return { action: 'executeJavaScript', js: 'window.print();' };
     // Storyline's own Print slide (action="PrintSlide", from a course made in Storyline).
     case 'printSlide': return { action: 'PrintSlide', sub: 'me' };
+    case 'backgroundAudio': return `${a.op} the background audio`;
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
@@ -1714,6 +1774,11 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       if (a.op === 'copy' && from && ctx.varG.get(from.id) && from.type === v.type) {
         return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" var1G="${ctx.varG.get(from.id)}" op="ass" varVal1="" useVar="true" dblVal="0" boolVal="True"` };
       }
+      // "Set to a random number": Storyline's own, for the whole numbers it takes.
+      if (a.op === 'random' && v.type === 'number') {
+        const ends = [Number(a.value ?? 0), Number(a.max ?? a.value ?? 0)], min = Math.ceil(Math.min(...ends)), max = Math.floor(Math.max(...ends));
+        if (min >= 0 && max <= RANDOM_MAX && min <= max) return { action: 'adjustVar', sub: 'next', other: `varG="${ctx.varG.get(v.id)}" op="ass" varVal1="" useVar="false" dblVal="0" boolVal="True"`, random: { min, max } };
+      }
       const by = from && a.op !== 'copy' ? `Number(p.GetVar(${nm(from)}))` : String(Number(a.value ?? 0));
       const expr = a.op === 'add' ? `${cur} + ${by}`
         : a.op === 'subtract' ? `${cur} - ${by}`
@@ -1769,6 +1834,10 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
 }
 
 // Same inward rounding as the runtime: 1.5 to 3.5 draws 2 or 3.
+export function randomAttrs(v: Variable): string {
+  const r = randomRange(v);
+  return `isRandom="${r ? 'true' : 'false'}" randomMin="${r?.min ?? 0}" randomMax="${r?.max ?? 0}"`;
+}
 export function randomExpr(a: number, b: number): string {
   const lo = Math.ceil(Math.min(a, b));
   const hi = Math.floor(Math.max(a, b));
@@ -3458,7 +3527,7 @@ export function withButtonStates(project: Project): Project {
 }
 
 export async function exportStory(authored: Project): Promise<StoryExportResult> {
-  const { zip, result } = await buildStory(authored);
+  const { zip, result } = await buildStory(withClickToPlay(authored));
   return { blob: await storyBlob(zip), ...result };
 }
 export const storyBlob = (zip: JSZip): Promise<Blob> => zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
@@ -3599,6 +3668,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // The Resources tab lives in playerProps.xml. A file packed into the course
   // is a media asset (stored as .bin) that story.xml's own rels point at; a
   // web link is only a url.
+  if (project.backgroundAudio && !project.backgroundAudio.off && !project.storySource) warn(ctx, NO_BACKGROUND);
   const resFiles: { g: string; file: string; bytes: Uint8Array; hash: string; name: string }[] = [];
   let resItems = '';
   for (const r of project.resources ?? []) {
@@ -3644,7 +3714,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const dt = v.type === 'boolean' ? 'bool' : v.type === 'number' ? 'num' : 'text';
     const blank = ctx.numericVarIds.has(v.id) && !Number(v.defaultValue);
     const val = v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : blank ? '' : String(v.defaultValue ?? '');
-    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="${blank ? 'true' : 'false'}" />`;
+    return `<var g="${ctx.varG.get(v.id)}" verG="${guid()}" name="${xa(v.name.replace(/[^A-Za-z0-9_]/g, '_'))}" dataType="${dt}" val="${xa(val)}" type="user" propPath="" ${randomAttrs(v)} defaultEmptyIfZero="${blank ? 'true' : 'false'}" />`;
   }).join('');
   // Score: a number that each question's Correct layer adds to, so a
   // "%Score%" readout shows a real percentage in Storyline.
@@ -3705,11 +3775,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   const clips = [...ctx.audio.values()];
   const vttXml = clips.filter((c) => c.vtt).map((c) =>
     `<media g="${c.vtt!.g}" verG="${guid()}" type="Vtt" displayName="${xa(c.vtt!.name)}" origFile="C:\\Midline\\${xa(c.vtt!.name)}" source="C:\\Midline\\${xa(c.vtt!.name)}" useCnt="0" bytes="${c.vtt!.bytes.length}" modDT="${now}" addDT="${now}"><md5Checksum><stream>${c.vtt!.hash}</stream><source>${c.vtt!.hash}</source></md5Checksum></media>`).join('');
-  const audioXml = clips.map((c) => {
-    const file = `C:\\Midline\\${xa(c.name)}`;
-    const cc = c.vtt ? ` ClosedCaptionsAssetGuid="${c.vtt.g}" hasClosedCaptions="true"` : ' hasClosedCaptions="false"';
-    return `<audio g="${c.g}" verG="${guid()}" type="Mp3" displayName="${xa(c.name)}" origFile="${file}" source="${file}" useCnt="0" bytes="${c.bytes.length}" modDT="${now}" addDT="${now}"${cc} origBytes="${c.bytes.length}" origModDT="${now}"><langAltText /><md5Checksum><stream>${c.hash}</stream><source>${c.hash}</source></md5Checksum><props valid="true" file="${file.replace(/\.mp3$/, '.wav')}" bytes="${c.sampleCnt * 2 + 78}" channels="1" samples="${c.rate}" bits="${c.sampleCnt * 2}" sampleCnt="${c.sampleCnt}" startPt="78" mp3="false" origFile="${file}" /></audio>`;
-  }).join('');
+  const audioXml = clips.map((c) => audioAssetXml(c, now)).join('');
   const vids = [...ctx.videos.values()];
   const vidVttXml = vids.filter((c) => c.vtt).map((c) =>
     `<media g="${c.vtt!.g}" verG="${guid()}" type="Vtt" displayName="${xa(c.vtt!.name)}" origFile="C:\\Midline\\${xa(c.vtt!.name)}" source="C:\\Midline\\${xa(c.vtt!.name)}" useCnt="0" bytes="${c.vtt!.bytes.length}" modDT="${now}" addDT="${now}"><md5Checksum><stream>${c.vtt!.hash}</stream><source>${c.vtt!.hash}</source></md5Checksum></media>`).join('');

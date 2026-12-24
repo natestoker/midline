@@ -1,6 +1,7 @@
+import { videoMuted, videoStart, type VideoStart } from './playback';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { VideoProps } from '../../schema/types';
-import { CheckboxInput, Field, ImagePicker, TextArea, TextInput } from '../../editor/fields';
+import { CheckboxInput, Field, ImagePicker, SelectInput, TextArea, TextInput } from '../../editor/fields';
 import { videoEmbed } from './embed';
 import { cuesToVtt, srtToVtt } from '../../editor/transcribe';
 import { CaptionMaker } from '../../editor/CaptionMaker';
@@ -44,7 +45,30 @@ export function VideoProperties({ block, onUpdateProps }: PropertiesRendererProp
         <ImagePicker accept="image/*" src={props.poster ?? ''} onChange={(v) => onUpdateProps((p: VideoProps) => { p.poster = v || undefined; })} />
       </Field>
       <CheckboxInput label="Show controls" checked={props.controls} onChange={(v) => onUpdateProps((p: VideoProps) => { p.controls = v; })} />
-      <CheckboxInput label="Autoplay (muted)" checked={props.autoplay} onChange={(v) => onUpdateProps((p: VideoProps) => { p.autoplay = v; })} />
+      {embed
+        ? <CheckboxInput label="Autoplay (muted)" checked={props.autoplay} onChange={(v) => onUpdateProps((p: VideoProps) => { p.autoplay = v; })} />
+        : (
+          <>
+            <Field label="Start">
+              <SelectInput
+                ariaLabel="Start"
+                value={videoStart(block)}
+                options={[
+                  { value: 'auto', label: 'Automatically' },
+                  { value: 'click', label: 'When clicked' },
+                  { value: 'trigger', label: 'By a trigger' }
+                ]}
+                onChange={(v) => onUpdateProps((p: VideoProps) => {
+                  p.autoplay = (v as VideoStart) === 'auto';
+                  p.startOn = v === 'auto' ? undefined : (v as 'click' | 'trigger');
+                })}
+              />
+            </Field>
+            {videoStart(block) === 'trigger' && <p className="hint">Add a trigger with the Play media action to start it.</p>}
+            <CheckboxInput label="Muted" checked={videoMuted(props)} onChange={(v) => onUpdateProps((p: VideoProps) => { p.muted = v; })} />
+            {videoStart(block) === 'auto' && !videoMuted(props) && <p className="hint">Browsers hold the sound back until the learner's first click in the course. Until then the video plays muted.</p>}
+          </>
+        )}
       <CheckboxInput label="Loop" checked={props.loop} onChange={(v) => onUpdateProps((p: VideoProps) => { p.loop = v; })} />
       {!embed && !props.controls && (
         <CheckboxInput label="Click the video to play or pause" checked={props.pauseOnClick ?? false} onChange={(v) => onUpdateProps((p: VideoProps) => { p.pauseOnClick = v || undefined; })} />

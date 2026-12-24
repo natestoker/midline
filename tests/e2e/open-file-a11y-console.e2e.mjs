@@ -61,7 +61,7 @@ const project = await demoProject((p) => {
   eq('Reduce motion stops a looping emphasis', await page.locator('[data-block-id="deco"] .block-fx').evaluate((el) => getComputedStyle(el).transform), 'none');
   const cls = await page.locator('.player').first().getAttribute('class');
   check('reduce motion and larger captions reach the player', /reduce-motion/.test(cls) && /big-captions/.test(cls), cls);
-  eq('the choices are remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('midline.a11y'))), { keyShortcuts: false, reduceMotion: true, bigCaptions: true, textSize: 1, textSpacing: false });
+  eq('the choices are remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('midline.a11y'))), { backgroundAudio: true, keyShortcuts: false, reduceMotion: true, bigCaptions: true, textSize: 1, textSpacing: false });
   const ring = await page.evaluate(() => {
     const b = document.querySelector('.player-block[tabindex]') ?? document.querySelector('.player-block');
     b.setAttribute('tabindex', '0'); b.focus({ focusVisible: true });

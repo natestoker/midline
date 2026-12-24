@@ -1,3 +1,4 @@
+import { randomRange, startValue } from '../shared/randomVariable';
 import type { MultipleChoiceProps,
   Action, Block, BlockState, Condition, Project, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
@@ -487,6 +488,9 @@ export class Runtime {
     return html.replace(/%([A-Za-z_][\w.]*)%/g, (m, name: string) => this.resolveReference(name) ?? m);
   }
 
+  // What each variable started this launch with (a random one draws its own).
+  private starts: Record<string, VariableValue> = {};
+
   // `random` shuffles answers; the same one shuffles them the same way when
   // the learner changes language.
   constructor(authored: Project, random?: Random) {
@@ -494,7 +498,7 @@ export class Runtime {
     const project = shuffleAnswers(resolveMasters(authored), random);
     this.project = project;
     const variables: Record<string, VariableValue> = {};
-    for (const v of project.variables) variables[v.id] = v.defaultValue;
+    for (const v of project.variables) variables[v.id] = this.starts[v.id] = startValue(v, random);
     this.rebuildOrder();
     const first = this.order[0] ?? project.slides[0].id;
     this.snapshot = {
@@ -893,7 +897,8 @@ export class Runtime {
     const byName: Record<string, VariableValue> = {};
     for (const v of this.project.variables) {
       const val = this.snapshot.variables[v.id];
-      if (val !== undefined && val !== v.defaultValue) byName[v.name] = val;
+      // A random one is always kept: the next launch would draw another number.
+      if (val !== undefined && (val !== v.defaultValue || randomRange(v))) byName[v.name] = val;
     }
     return {
       slideId: this.snapshot.slideId,
@@ -2283,7 +2288,7 @@ export class Runtime {
       }
       case 'resetVariable': {
         const v = this.project.variables.find((vr) => vr.id === action.variableId);
-        if (v) this.setVariable(v.id, v.defaultValue, depth);
+        if (v) this.setVariable(v.id, this.starts[v.id] ?? v.defaultValue, depth);
         break;
       }
       case 'mathVariable': {
@@ -2332,8 +2337,9 @@ export class Runtime {
         this.startReview(depth, action.quizId);
         break;
       case 'printResults':
+      case 'backgroundAudio':
       case 'printSlide':
-        // Printing needs the page, which the Player owns.
+        // The music and the page to print belong to the Player.
         this.emitEffect(action);
         break;
       case 'executeJs':

@@ -12,11 +12,13 @@
 // Everything else in the file (masters, player, question banks, menu,
 // translations, publish settings) stays as Storyline wrote it, whether or not
 // Midline has a name for it.
+import { NO_BACKGROUND, hasBackground, writeBackground } from './storyBackground';
+import { randomRange } from '../shared/randomVariable';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
 import { sceneGroups } from '../engine/scenes';
-import { buildStory, drawTriggers, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
+import { audioAssets, buildStory, drawTriggers, randomAttrs, withClickToPlay, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
@@ -75,8 +77,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   // Reading a file never sets a course transition, so one that is set was
   // picked here: it goes on every slide without its own.
   const everywhere = course.slideTransition && course.slideTransition !== 'none' ? course.slideTransition : undefined;
-  const authored: Project = everywhere ? { ...course, slides: course.slides.map((s) => (s.transition || s.master ? s : { ...s, transition: everywhere })) } : course;
-  const src = authored.storySource;
+  const given: Project = everywhere ? { ...course, slides: course.slides.map((s) => (s.transition || s.master ? s : { ...s, transition: everywhere })) } : course;
+  const src = given.storySource;
   if (!src) throw new Error('This course was not opened from a Storyline file.');
   const zip = await JSZip.loadAsync(await original.arrayBuffer());
   const parts = new Parts(zip);
@@ -84,8 +86,10 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   const storyRels = await parts.read('story/_rels/story.xml.rels');
   if (!story || !storyRels) throw new Error('The original is not a Storyline file.');
 
-  const slides = authored.slides.filter((s) => !s.master);
   const known = new Map(src.slides.map((s) => [s.id, s]));
+  // Only slides that are written anyway get the trigger that starts a video.
+  const authored = withClickToPlay(given, new Set(given.slides.filter((s) => !s.master && known.get(s.id)?.print !== slidePrint(s)).map((s) => s.id)));
+  const slides = authored.slides.filter((s) => !s.master);
   const changed = slides.filter((s) => known.has(s.id) && known.get(s.id)!.print !== slidePrint(s));
   const added = slides.filter((s) => !known.has(s.id));
   const nowIds = new Set(slides.map((s) => s.id));
@@ -110,7 +114,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206 }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.flatMap((d) => d.members.map((id) => [id, d.g]))));
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
@@ -314,6 +318,41 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   // Variables: values and names in place, new ones added, deleted ones out
   // unless something in the file still reads them.
   story = await variablesOf(parts, story, authored, src, varIds);
+
+  // Background audio, when it was changed here.
+  const music = authored.backgroundAudio;
+  if (src.background === undefined ? music : fingerprint(music ?? null) !== src.background) {
+    if (!hasBackground(story)) warnings.push(NO_BACKGROUND);
+    else {
+      const fresh = (music?.tracks ?? []).filter((t) => src.background === undefined || !/^bgt_\d+$/.test(t.id));
+      const made = await audioAssets(fresh);
+      const clips = new JSZip();
+      const listed = new Map<string, { xml: string; path: string }>();
+      const assets = new Map<string, string>();
+      fresh.forEach((t, i) => {
+        const a = made[i];
+        if (!a) { warnings.push(`background audio: "${t.name}" could not be read, so it was left out`); return; }
+        clips.file(a.path, a.bytes, { createFolders: false });
+        listed.set(a.g, a);
+        assets.set(t.id, a.g);
+      });
+      const same = await sameMedia(parts, story, clips, listed);
+      for (const [id, g] of assets) if (same.has(g)) assets.set(id, same.get(g)!.g);
+      const bring = [...listed].filter(([g]) => !same.has(g));
+      if (bring.length) {
+        const xml = bring.map(([, a]) => a.xml).join('');
+        story = intoList(story, ['story', 'mediaLst', 'mediaLst'], xml);
+        const theme = await parts.read('story/theme/theme.xml');
+        if (theme) await parts.write('story/theme/theme.xml', intoList(theme, [readSpans(theme).kids.find((s) => !s.name.startsWith('?'))!.name, 'assetLst', 'mediaLst'], xml));
+        for (const [, a] of bring) parts.bytes(a.path, await clips.file(a.path)!.async('uint8array'));
+        await parts.write('story/_rels/story.xml.rels', addRels(await parts.read('story/_rels/story.xml.rels'), bring.map(([, a]) => relTag({ type: 'media', target: `/${a.path}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }))));
+        const types = await parts.read('[Content_Types].xml');
+        if (!/<Default Extension="mp3"/i.test(types)) await parts.write('[Content_Types].xml', types.replace(/(<Default [^>]*\/>)(?!<Default)/, '$1<Default Extension="mp3" ContentType="audio/mp3" />'));
+      }
+      // Ids from an older Midline say nothing about the file's own tracks.
+      story = writeBackground(story, music, (t) => assets.get(t.id), guid);
+    }
+  }
 
   // The theme and pass mark, when they were changed here.
   if (authored.theme && fingerprint(themeCore(authored.theme)) !== src.theme) {
@@ -720,13 +759,14 @@ async function variablesOf(parts: Parts, story: string, p: Project, src: StorySo
   const e = new Edits(story);
   const typeOf = (t: string) => (t === 'boolean' ? 'bool' : t === 'number' ? 'num' : 'text');
   const valueOf = (v: Project['variables'][number]) => (v.type === 'boolean' ? (v.defaultValue ? 'True' : 'False') : String(v.defaultValue ?? ''));
+  const randomOf = (v: Project['variables'][number]) => { const r = randomRange(v); return { isRandom: r ? 'true' : 'false', randomMin: String(r?.min ?? 0), randomMax: String(r?.max ?? 0) }; };
   const nameOf = (n: string) => xa(n.replace(/[^A-Za-z0-9_]/g, '_'));
   let extra = '';
   for (const v of p.variables) {
     const old = was.get(v.id);
     const el = old && byG.get(old.g);
-    if (el) { if (old.print !== variablePrint(v)) e.attrs(el, { name: nameOf(v.name), dataType: typeOf(v.type), val: xa(valueOf(v)) }); continue; }
-    extra += `<var g="${ids.get(v.id) ?? guid()}" verG="${guid()}" name="${nameOf(v.name)}" dataType="${typeOf(v.type)}" val="${xa(valueOf(v))}" type="user" propPath="" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
+    if (el) { if (old.print !== variablePrint(v)) e.attrs(el, { name: nameOf(v.name), dataType: typeOf(v.type), val: xa(valueOf(v)), ...randomOf(v) }); continue; }
+    extra += `<var g="${ids.get(v.id) ?? guid()}" verG="${guid()}" name="${nameOf(v.name)}" dataType="${typeOf(v.type)}" val="${xa(valueOf(v))}" type="user" propPath="" ${randomAttrs(v)} defaultEmptyIfZero="false" />`;
   }
   const have = new Set(p.variables.map((v) => v.id));
   const lost = src.variables.filter((v) => !have.has(v.id));
