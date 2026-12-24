@@ -6,9 +6,14 @@
 import type { Project } from '../schema/types';
 import type { StoryExportResult } from '../publish/storyExport';
 import { findOriginal, isOriginal, rememberOriginal } from '../state/storyOriginals';
+import { inLanguage } from '../engine/languages';
 import { useUiStore } from '../state/uiStore';
 
-export async function saveAsStory(project: Project, picked?: File): Promise<void> {
+export async function saveAsStory(shown: Project, picked?: File): Promise<void> {
+  // Storyline's own form for a second language is not known, so the file gets
+  // the original language and the report says what stayed behind.
+  const others = (shown.languages ?? []).map((l) => l.name);
+  const project = inLanguage(shown, null);
   const ui = useUiStore.getState();
   try {
     const src = project.storySource;
@@ -35,6 +40,7 @@ export async function saveAsStory(project: Project, picked?: File): Promise<void
       result = await exportStory(project);
       if (couldNot) result.warnings.unshift(`the original file could not be written into (${couldNot}), so this one starts from a blank Storyline project: player settings, masters and anything Midline has no equivalent for are missing`);
     }
+    if (others.length) result.warnings.unshift(`only the original language is in this file: ${others.join(', ')} ${others.length === 1 ? 'stays' : 'stay'} in your Midline project`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(result.blob);
     // A course that kept its title is saved under the name of the file it came from.

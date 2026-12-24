@@ -71,7 +71,7 @@ eq('one undo puts every replacement back', (await state()).project.title, titleB
 
 // ---- translation round trip
 await page.getByRole('button', { name: /File/ }).first().click();
-await page.locator('.menu-item', { hasText: 'Translate' }).click();
+await page.locator('.menu-item', { hasText: 'Languages and translation' }).click();
 await page.waitForSelector('.tr');
 eq('axe: translate dialog (light)', await axeViolations(page, '.modal-content'), []);
 const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);

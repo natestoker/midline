@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { shownLanguage } from '../engine/languages';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { buildPublishedHtml, publishAvailable } from '../publish/packager';
@@ -23,7 +24,9 @@ export function PublishVideoDialog() {
 }
 
 function Inner() {
-  const project = useProjectStore((s) => s.project);
+  // A video is in one language: the one on screen.
+  const shown = useProjectStore((s) => s.project);
+  const project = useMemo(() => shownLanguage(shown), [shown]);
   const [each, setEach] = useState(DEFAULT_SLIDE_SECONDS);
   const [phase, setPhase] = useState<'ready' | 'asking' | 'recording' | 'finishing' | 'review'>('ready');
   const [error, setError] = useState('');

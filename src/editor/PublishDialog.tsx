@@ -9,6 +9,7 @@ import { formatBytes, learnerSlideCount, runChecks, sizeEstimate, SIZE_LIMIT_BYT
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
+import { enterLanguage, leaveLanguage, sourceView } from '../engine/languages';
 import { compressForPublish, compressMedia, getAtPath, setAtPath, QUALITY } from '../publish/compress';
 import { gradedBlockIds, passingScoreOf } from '../engine/scoring';
 import type { CompletionMode, Scorm12StatusPair } from '../schema/types';
@@ -47,7 +48,8 @@ const SEV = {
 } as const;
 
 export function PublishDialog({ onClose }: { onClose: () => void }) {
-  const project = useProjectStore((s) => s.project);
+  const shown = useProjectStore((s) => s.project);
+  const project = useMemo(() => sourceView(shown), [shown]);
   const mutate = useProjectStore((s) => s.mutate);
   const select = useProjectStore((s) => s.select);
   const setRightTab = useUiStore((s) => s.setRightTab);
@@ -136,7 +138,12 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
       const res = await compressMedia(original, (f) => setSqueeze({ key, pct: Math.round(f * 100) }), abort.signal, project.mediaQuality ?? 'standard');
       if (res.after < res.before) {
         // One undo step: replace just that file inside the project.
-        mutate((p) => { setAtPath(p, c.compress!.path, res.dataUrl); });
+        mutate((p) => {
+          const code = p.viewing?.code;
+          leaveLanguage(p);
+          setAtPath(p, c.compress!.path, res.dataUrl);
+          if (code) enterLanguage(p, code);
+        });
         setSqueezed((s) => [`${c.compress!.mime}: ${formatBytes(res.before)} to ${formatBytes(res.after)}`, ...s]);
       } else {
         setMessage(res.note ?? 'Nothing to save: it is already compact.');

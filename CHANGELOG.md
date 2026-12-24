@@ -4965,3 +4965,15 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Questions made in Storyline's Form view bring their attempts with them.
 - Attempts on a slide's own question go up to 10 in the inspector.
 - A project opened with an earlier version still saves over its original the same way. To see the attempts of its Form view questions, open the .story file again.
+
+# 0.2.207-alpha
+
+- **One course can hold several languages.** File > Languages and translation adds a language beside the original. Text can be exported, translated and imported into it, or translated with your own AI service, and the original stays as it is.
+- **Each language can have its own timing, media and resources.** Pick a language in the status bar and work on the canvas as usual. Text, pictures, video, sound, captions, timing, cue points, size, position, font size and the Resources and Glossary lists you change there belong to that language. Everything else is shared.
+- Buttons above the canvas set a slide's timing, media or layout back to the original.
+- **Learners choose their language in the player.** Changing it restarts the slide and keeps their place, answers and score, and an LMS brings them back in the same language. The course can also open in the browser's language, or in the one its address asks for (`?lang=es`).
+- The language list shows how much is translated and what changed afterwards. Exports can leave out what is already done, and the issues list warns about unfinished languages.
+- Arabic and Hebrew text is set right to left when it is translated into its own language.
+- Word bank words and rating scale points are now part of the exported text.
+- A course saved as a Storyline file is in the original language only, and the save report says which languages stay in the Midline project.
+- Objects inside a pasted group get ids of their own, so a copy no longer shares triggers and translations with the group it came from.

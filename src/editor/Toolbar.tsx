@@ -290,8 +290,8 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Change attempts, points, shuffle or feedback on many questions at once" onClick={() => { close(); useUiStore.getState().setTool('questions'); }}>
                 <Lucide name="sliders-horizontal" size={15} /> Question settings
               </button>
-              <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
-                <Lucide name="globe" size={15} /> Translate
+              <button className="menu-item" title="Add languages to the course, and export, import or translate the text" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
+                <Lucide name="globe" size={15} /> Languages and translation
               </button>
               <button className="menu-item" title="A Word document of every slide's text, answers, notes and triggers, for review" onClick={() => { close(); void saveStoryboard(); }}>
                 <Lucide name="file-text" size={15} /> Word storyboard
