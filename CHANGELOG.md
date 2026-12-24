@@ -4980,6 +4980,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 # 0.2.208-alpha
 
+- **The Theme colors menu shows all of its colors.** In the ribbon it was cut off after the first row. It now opens over the rest of the window beside its button, and above the button when there is no room below.
+
+# 0.2.209-alpha
+
 - **The Format tab works with several objects selected.** Shift+click two text boxes, or drag a box around them, and change the color, font, size, bold, alignment or spacing of all of them together. Shapes, buttons and pictures work the same way. One undo puts everything back.
 - A setting that differs between the selected objects shows "Mixed".
 - Typing a number into a size box gives that number. Typing 48 over a font size used to give 68, because the first digit was raised to the smallest size allowed.

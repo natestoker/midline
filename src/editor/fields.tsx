@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { THEME_SLOTS, THEME_SLOT_LABELS, describeThemeRef, describeVariant, parseThemeRef, refHex, themeColorsOf, themeRef } from '../shared/theme';
@@ -370,6 +370,32 @@ function ThemeColorMenu(props: { current: string | null; currentHex: string; all
   const theme = useProjectStore((s) => s.project.theme);
   const colors = themeColorsOf(theme);
   const box = useRef<HTMLDivElement>(null);
+  // The ribbon shelf and the side panels clip what overflows them, so the
+  // menu opens in the browser's top layer, next to its button and always
+  // inside the window. Browsers without popovers get position: fixed alone.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const btn = el?.parentElement?.querySelector('.theme-menu-btn');
+    const win = el?.ownerDocument.defaultView;
+    if (!el || !btn || !win) return;
+    if (typeof el.showPopover === 'function') {
+      el.setAttribute('popover', 'manual');
+      el.showPopover();
+    }
+    const place = () => {
+      const b = btn.getBoundingClientRect();
+      const gap = 4, edge = 8;
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const below = b.bottom + gap;
+      const top = below + h <= win.innerHeight - edge ? below : b.top - gap - h;
+      el.style.left = `${Math.max(edge, Math.min(b.left, win.innerWidth - w - edge))}px`;
+      el.style.top = `${Math.max(edge, Math.min(top, win.innerHeight - h - edge))}px`;
+    };
+    place();
+    win.addEventListener('resize', place);
+    win.addEventListener('scroll', place, true);
+    return () => { win.removeEventListener('resize', place); win.removeEventListener('scroll', place, true); };
+  }, []);
   useEffect(() => {
     const down = (e: PointerEvent) => { if (box.current && !box.current.parentElement?.contains(e.target as Node)) props.onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); props.onClose(); } };

@@ -5810,9 +5810,11 @@ input.char-saved-name { text-align: left; }
   padding: 1px 6px;
 }
 .theme-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
+  /* Placed by ThemeColorMenu, which also moves it to the top layer. */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
   z-index: var(--z-popover);
   background: var(--panel);
   border: 1px solid var(--border);

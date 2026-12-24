@@ -44,6 +44,21 @@ const menu = rb.locator('.theme-menu');
 await menu.waitFor();
 eq('the menu has the 12 theme colors, each with 5 tints and shades', await menu.locator('.theme-menu-swatch').count(), 72);
 check('the menu names Storyline\'s slots', (await menu.getByRole('button', { name: 'Text/Background - Dark 1', exact: true }).count()) === 1 && (await menu.getByRole('button', { name: 'Followed hyperlink', exact: true }).count()) === 1);
+// Every swatch must be the thing under the pointer at its own center: the
+// ribbon shelf used to cut the menu off after the first row.
+const hiddenSwatches = (page) => page.locator('.theme-menu').evaluate((m) => [...m.querySelectorAll('.theme-menu-swatch')].filter((b) => {
+  const r = b.getBoundingClientRect();
+  return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== b;
+}).length);
+eq('every theme color can be seen and clicked', await hiddenSwatches(ed), 0);
+const fullView = ed.viewportSize();
+for (const size of [{ width: 1024, height: 700 }, { width: 760, height: 600 }, { width: 1280, height: 260 }]) {
+  await ed.setViewportSize(size);
+  await ed.waitForTimeout(150);
+  eq(`every theme color shows at ${size.width} by ${size.height}`, await hiddenSwatches(ed), 0);
+}
+await ed.setViewportSize(fullView);
+await ed.waitForTimeout(150);
 eq('axe: the theme color menu', await axeViolations(ed, '.theme-menu'), []);
 await menu.getByRole('button', { name: 'Accent 1, Lighter 40%' }).click();
 let shape = (await project()).slides[0].layers[0].blocks.find((b) => b.id === 'tc_shape');
