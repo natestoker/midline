@@ -283,7 +283,8 @@ export const sourceCode = (project: Project): string => {
   return (project.viewing ? (typeof was === 'string' ? was : undefined) : project.player?.language) || 'en';
 };
 
-// "Español" for the learner's menu, "Español (Spanish)" for the author's.
+// The learner's menu shows the part before the brackets, such as "(Spanish)";
+// the author's lists show both.
 export const languageName = (code: string): string => [...PLAYER_LANGUAGES, ...MORE_LANGUAGES].find((l) => l.code === code)?.name ?? code;
 export const ownName = (name: string): string => name.replace(/\s*\([^)]*\)\s*$/, '') || name;
 
