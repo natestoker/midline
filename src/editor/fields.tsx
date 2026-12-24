@@ -134,11 +134,14 @@ export function SelectInput(props: {
 
 export function CheckboxInput(props: {
   checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean;
+  // Several objects that differ: neither on nor off. A click turns it on.
+  mixed?: boolean;
 }) {
   return (
     <label className={`checkbox ${props.disabled ? 'disabled' : ''}`}>
       <input
         type="checkbox"
+        ref={(el) => { if (el) el.indeterminate = !!props.mixed; }}
         checked={props.checked}
         onChange={(e) => props.onChange(e.target.checked)}
         disabled={props.disabled}

@@ -99,6 +99,23 @@ await rb.getByLabel('Outline weight').fill('4');
 eq('the outline goes to the shape only', [(await blockOf(shapeBlock.id)).props.borderWidth, 'borderWidth' in (await blockOf('fmt-a')).props], [4, false]);
 await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { const l = p.slides[0].layers[0]; l.blocks = l.blocks.filter((b) => !b.id.startsWith('fmt-')); }));
 
+// Two shapes, one without a fill: No fill is neither on nor off.
+const shapeIds = (await project()).slides[0].layers[0].blocks.filter((b) => b.type === 'shape').slice(0, 2).map((b) => b.id);
+await ed.evaluate(({ l, ids }) => {
+  const st = window.__forgeStore.getState();
+  st.updateBlock(ids[0], (b) => { b.props.noFill = true; });
+  st.select({ layerId: l, blockId: ids[0], blockIds: ids });
+}, { l: baseId, ids: shapeIds });
+const noFill = rb.getByLabel('No fill');
+await noFill.waitFor();
+const boxState = () => noFill.evaluate((e) => [e.checked, e.indeterminate]);
+const noFills = async () => Promise.all(shapeIds.map(async (id) => !!(await blockOf(id)).props.noFill));
+eq('No fill shows as mixed when the shapes differ', await boxState(), [false, true]);
+await noFill.click();
+eq('a click takes the fill off both', [await noFills(), await boxState()], [[true, true], [true, false]]);
+await noFill.click();
+eq('and another puts it back on both', [await noFills(), await boxState()], [[false, false], [false, false]]);
+
 // Adding an object from Insert stays on Insert.
 await ed.evaluate(() => window.__forgeStore.getState().select({ blockId: null, blockIds: [] }));
 await ed.locator('.ribbon-tab', { hasText: 'Insert' }).click();

@@ -175,7 +175,7 @@ function ShapeGroup({ shapes, setProps }: { shapes: ShapeProps[]; setProps: SetP
       <div className="ribbon-items" style={{ gap: 10, alignItems: 'flex-end' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Field label="Fill"><SharedColor ariaLabel="Fill color" value={shared(shapes, (p) => p.fill)} disabled={noFill} onChange={(v) => setProps((x) => { x.fill = v; })} /></Field>
-          <CheckboxInput label="No fill" checked={noFill} onChange={(v) => setProps((x) => { x.noFill = v || undefined; })} />
+          <CheckboxInput label="No fill" checked={noFill} mixed={shared(shapes, (p) => !!p.noFill) === undefined} onChange={(v) => setProps((x) => { x.noFill = v || undefined; })} />
         </div>
         <Field label="Outline"><SharedColor ariaLabel="Outline color" value={shared(shapes, (p) => p.borderColor)} onChange={(v) => setProps((x) => { x.borderColor = v; })} /></Field>
         <Field label="Weight"><SharedNumber ariaLabel="Outline weight" value={shared(shapes, (p) => p.borderWidth)} min={0} max={80} onChange={(v) => setProps((x) => { x.borderWidth = Math.max(0, v); })} /></Field>
