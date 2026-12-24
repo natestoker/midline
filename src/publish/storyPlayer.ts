@@ -20,6 +20,11 @@ import { Edits, attrOf, innerOf, kidOf, readSpans, walkSpans, type Span } from '
 const xa = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const unxa = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_m, n: string) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&');
 
+// A renamed menu entry is stored with its number in front ("1.5 My title"),
+// and Storyline shows what follows the first space, whatever that word is.
+export const menuTitle = (stored: string): string => stored.trim().replace(/^\S+\s+/, '');
+export const menuEntryName = (scene: number, slide: number, title: string): string => `${scene}.${slide} ${title}`;
+
 type Kind = 'dark' | 'light';
 const PAGE: Record<Kind, string> = { dark: '#282828', light: '#fbfbfb' };
 // Where Storyline's stock light player differs from its dark one:
@@ -145,7 +150,9 @@ export function readPlayer(xml: string): PlayerSettings {
   if (p.option('closed_captions') === 'false') out.captionsButton = false;
   if (p.on('transcript')) out.notes = true;
   if (p.option('pauseplay') === 'false') out.playPause = false;
-  if (p.on('replay')) out.replay = true;
+  // Storyline shows Replay whenever it shows the seekbar, whatever its own
+  // option says (every real file keeps the two the same).
+  if (p.on('replay') || p.option('seekbar') !== 'false') out.replay = true;
   if (p.option('seekbar') === 'false') out.seekbar = 'hidden';
   else if (p.on('readonly')) out.seekbar = 'readonly';
   else if (p.on('readonlyOnce')) out.seekbar = 'afterComplete';
@@ -234,24 +241,25 @@ export function writePlayer(xml: string, was: PlayerSettings, now: PlayerSetting
   flag('the captions button', was.captionsButton !== false, now.captionsButton !== false, 'closed_captions', ['showclosedcaptionscontrol', 'ShowClosedCaptionsControl']);
   flag('the Notes tab', was.notes, now.notes, 'transcript');
   flag('the play and pause button', was.playPause !== false, now.playPause !== false, 'pauseplay');
-  flag('the replay button', was.replay, now.replay, 'replay');
   put('the seekbar', was.seekbar ?? 'drag', now.seekbar ?? 'drag', () => {
     const mode = now.seekbar ?? 'drag';
     const ok = p.set('seekbar', bool(mode !== 'hidden'), ['showseekbar', 'ShowSeekBar']);
+    p.set('replay', bool(mode !== 'hidden'));
     if (mode === 'hidden') return ok;
     const ro = p.set('readonly', bool(mode === 'readonly')), once = p.set('readonlyOnce', bool(mode === 'afterComplete'));
     return ok && ro && once;
   });
+  if (!!was.replay !== !!now.replay && !!now.replay !== (now.seekbar !== 'hidden')) notes.push('Storyline shows its replay button whenever the seekbar shows, so your replay button setting is not in the Storyline file');
   put('right to left', !!was.rtl, !!now.rtl, () => p.setText('righttoleft', bool(now.rtl)));
   if (!same(was.timerFormat, now.timerFormat)) {
     if (now.timerFormat === 'none') { if (!p.setText('TimerFormat', 'none')) missing.push('the quiz clock'); }
     else if (!now.timerFormat || now.timerFormat === 'remaining') { if (!p.setText('TimerFormat', '')) missing.push('the quiz clock'); }
     else notes.push('the quiz clock format was changed here but not in the Storyline file; change it in Storyline under Player');
   }
-  for (const [key, id] of BUTTONS) {
+  for (const [key, id, stock] of BUTTONS) {
     // An older project can lack a button's settings: that is no change.
     const label = now[key]?.label;
-    if (label !== undefined) put(`the ${key} button's label`, was[key]?.label, label, () => p.setLabel(id, label));
+    if (label !== undefined) put(`the ${key} button's label`, was[key]?.label, label, () => p.setLabel(id, label.toUpperCase() === stock ? stock : label));
   }
 
   const a = was.captionStyle ?? {}, b = now.captionStyle ?? {};

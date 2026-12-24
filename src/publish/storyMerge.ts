@@ -19,7 +19,7 @@ import { buildStory, partId, storyBlob, themeMasterXml, type QuizIds, type Story
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
-import { unxa, writePlayer } from './storyPlayer';
+import { menuEntryName, menuTitle, unxa, writePlayer } from './storyPlayer';
 import { defaultPlayerSettings } from '../schema/factory';
 import { md5 } from './md5';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
@@ -595,13 +595,15 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
     story = e.apply();
     entries = entriesOf(kidOf(tocOf(), 'entryLst'));
   };
-  const homes = new Map((kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'sceneLst')?.kids ?? []).flatMap((s) => (kidOf(s, 'sldIdLst')?.kids ?? []).map((k) => [innerOf(story, k), attrOf(story, s, 'g') ?? ''] as const)));
+  const homes = new Map((kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'sceneLst')?.kids ?? []).flatMap((s, scene) =>
+    (kidOf(s, 'sldIdLst')?.kids ?? []).map((k, at) => [innerOf(story, k), { scene: attrOf(story, s, 'g') ?? '', name: (title: string) => xa(menuEntryName(scene + 1, at + 1, title)) }] as const)));
   let before: { g: string; scene: string } | null = null;
   for (const group of groupsOf(p)) for (const s of group.slides) {
     if (s.lightbox) continue;
     const g = gs.get(s.id);
     if (!g) continue;
-    const scene = homes.get(partId(g)) ?? '';
+    const home = homes.get(partId(g));
+    const scene = home?.scene ?? '', named = home?.name ?? ((title: string) => xa(menuEntryName(1, 1, title)));
     const el = entries.get(g);
     if (s.menu?.hidden) {
       if (el) apply((e, toc) => {
@@ -617,9 +619,9 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
     const title = s.menu?.title?.trim() ?? '';
     if (!el) {
       const at: Span | undefined = before && before.scene === scene ? entries.get(before.g) : undefined;
-      const home = entries.get(scene);
-      const row = `<tocSlideEntry g="${guid()}" verG="${guid()}"${title ? ` name="${xa(title)}"` : ''} refG="${g}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`;
-      const list = kidOf(home, 'entryLst');
+      const parent = entries.get(scene);
+      const row = `<tocSlideEntry g="${guid()}" verG="${guid()}"${title ? ` name="${named(title)}"` : ''} refG="${g}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`;
+      const list = kidOf(parent, 'entryLst');
       if (at || list) apply((e, toc) => {
         if (at) e.insert(at.end, row);
         else e.inner(list!, row + innerOf(story, list!));
@@ -629,11 +631,11 @@ function menuEntries(story: string, p: Project, gs: Map<string, string>): string
       });
     } else {
       // Compared as read, since Storyline writes some characters as codes.
-      const was = unxa(attrOf(story, el, 'name') ?? '').trim();
+      const was = menuTitle(unxa(attrOf(story, el, 'name') ?? ''));
       const shown = was !== s.name ? was : '';
       if (shown !== title) apply((e) => {
         const tag = story.slice(el.start, el.openEnd).replace(/\sname="[^"]*"/, '');
-        const next = title ? tag.replace(/(\sverG="[^"]*")/, (m) => `${m} name="${xa(title)}"`) : tag;
+        const next = title ? tag.replace(/(\sverG="[^"]*")/, (m) => `${m} name="${named(title)}"`) : tag;
         e.replace({ ...el, end: el.openEnd }, next);
       });
     }

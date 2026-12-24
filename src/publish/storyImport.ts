@@ -12,7 +12,7 @@ import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, Slide
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
-import { playerTitle, readPlayer } from './storyPlayer';
+import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
 import { linkAddress } from '../shared/links';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -813,7 +813,7 @@ const mediaIsEmf = (ctx: Ctx, assetG: string | null | undefined) => Boolean(asse
 function readMenu(story: Element, slideByG: Map<string, string>, slides: Slide[]): void {
   const top = kid(kid(story, 'toc'), 'entryLst');
   if (!top) return;
-  const names = new Map(Array.from(top.getElementsByTagName('tocSlideEntry')).map((e) => [slideByG.get(e.getAttribute('refG') ?? ''), e.getAttribute('name')?.trim() ?? '']));
+  const names = new Map(Array.from(top.getElementsByTagName('tocSlideEntry')).map((e) => [slideByG.get(e.getAttribute('refG') ?? ''), menuTitle(e.getAttribute('name') ?? '')]));
   if (!names.size) return;
   for (const s of slides) {
     if (s.lightbox || s.master) continue;

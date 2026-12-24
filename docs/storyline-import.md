@@ -64,7 +64,7 @@ ones filled with a picture.
 | Variables you made | Variables. Built-in ones (Player., Project., Slide.) are not copied as variables; conditions that test Project., Scene., Slide., Menu., Question.Correct or Player.DisplayCaptions keep testing them |
 | Notes | Speaker notes |
 | Hidden Next / Previous | Per-slide navigation override |
-| Player controls | The course's player settings: menu (shown, open at the start, locked, search, numbers), title, volume, speed, full screen, accessibility menu, captions, play and pause, replay, seekbar and how it may be dragged, right to left |
+| Player controls | The course's player settings: menu (shown, open at the start, locked, search, numbers), title, volume, speed, full screen, accessibility menu, captions, play and pause, replay (Storyline shows it whenever the seekbar shows), seekbar and how it may be dragged, right to left |
 | Player colors, captions and button labels | Light or dark player, accent, focus outline, the color behind the slide; the caption position and colors; the words on Next, Previous and Submit |
 | Course menu | A title an entry was given, and slides left out of the menu. Entries under other entries show as one flat list in Midline and keep their nesting in the file |
 

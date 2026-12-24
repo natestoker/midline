@@ -64,7 +64,8 @@ eq('axe: a dark accent stays readable on the dark player', await axeViolations(d
 await ed.evaluate((x) => window.__forgeStore.getState().setProject(x), course);
 const made = await save();
 const before = await partsOf(made);
-eq('the menu is written', listed(before), ['', 'The &lt;second&gt; one', '']);
+eq('the menu is written, a renamed entry with its number in front', listed(before), ['', '1.2 The &lt;second&gt; one', '']);
+check('Replay is saved with the seekbar', /name="seekbar" value="true"/.test(before['story/playerProps.xml']) && /name="replay" value="true"/.test(before['story/playerProps.xml']));
 const opened = await open(made);
 eq('the settings come back', [opened.player.next.label, opened.player.menu, opened.player.volume, opened.player.replay, opened.player.chrome, opened.player.accent, opened.player.pageColor],
   ['Onward', { show: true, open: true, numbers: false }, true, true, 'light', '#a02040', '#e8e8ff']);
@@ -76,7 +77,7 @@ eq('under the name of the file that was opened', fileName, 'My course v2.story')
 await mutate("p.player.menu.locked = true; p.player.accent = '#205080'; p.player.volume = undefined; p.slides[1].menu = { hidden: true }; p.slides[2].menu = undefined; p.slides[3].menu = { title: 'Last' };");
 const changed = await partsOf(await save());
 eq('only the player and the menu change', differ(before, changed), ['story/playerProps.xml', 'story/story.xml']);
-eq('the new menu', listed(changed), ['', '', 'Last']);
+eq('the new menu', listed(changed), ['', '', '1.4 Last']);
 const parsed = await ed.evaluate((xs) => xs.map((x) => !new DOMParser().parseFromString(x.replace(/^\uFEFF/, ''), 'application/xml').querySelector('parsererror')), [changed['story/playerProps.xml'], changed['story/story.xml']]);
 eq('both still parse', parsed, [true, true]);
 const again = await open(await save());
@@ -89,7 +90,7 @@ check('a setting only Midline has is named in the report', /swiping[\s\S]*only M
 // A project opened before Midline read these keeps the file's own.
 await mutate("delete p.storySource.player; p.player = { next: { show: true, label: 'Next' }, back: { show: true, label: 'Back' }, submit: { show: false, label: 'Submit' }, menu: { show: false } }; p.slides.forEach((s) => { delete s.menu; });");
 const older = await partsOf(await save());
-eq('an older project leaves the player and the menu alone', [listed(older), older['story/playerProps.xml'] === changed['story/playerProps.xml']], [['', '', 'Last'], true]);
+eq('an older project leaves the player and the menu alone', [listed(older), older['story/playerProps.xml'] === changed['story/playerProps.xml']], [['', '', '1.4 Last'], true]);
 
 // ---- the controls ----
 await ed.evaluate((x) => window.__forgeStore.getState().setProject(x), course);

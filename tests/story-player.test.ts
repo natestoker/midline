@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { STORY_SHELL_BASE64 } from '../src/publish/storyShell';
-import { playerTitle, readPlayer, writePlayer } from '../src/publish/storyPlayer';
+import { menuEntryName, menuTitle, playerTitle, readPlayer, writePlayer } from '../src/publish/storyPlayer';
 import type { PlayerSettings } from '../src/schema/types';
 
 // Storyline's player settings (story/playerProps.xml): read, changed and read again.
@@ -43,6 +43,18 @@ eq('changed back, it reads as it did', flat(readPlayer(home.xml)), flat(was));
 
 const said = writePlayer(xml, was, { ...was, resume: was.resume === 'never' ? 'prompt' : 'never', swipe: true, timerFormat: 'elapsed' as PlayerSettings['timerFormat'] });
 eq('a setting it cannot write is named, not written', [said.xml === xml, said.notes.length, said.notes.some((n) => /comes back/.test(n)), said.notes.some((n) => /swiping/.test(n))], [true, 3, true, true]);
+
+eq('a renamed menu entry has a number Storyline drops', [menuTitle('1.5 My own title'), menuTitle(menuEntryName(3, 12, 'My own title'))], ['My own title', 'My own title']);
+// Seen in Storyline: with the seekbar on, Replay shows even when its option is off.
+const seek = xml.replace(/name="seekbar" value="[^"]*"/, 'name="seekbar" value="true"').replace(/name="replay" value="[^"]*"/, 'name="replay" value="false"');
+const shown = readPlayer(seek);
+eq('Replay comes with the seekbar', shown.replay, true);
+const hid = writePlayer(seek, shown, { ...shown, seekbar: 'hidden', replay: undefined });
+eq('and goes with it', [readPlayer(hid.xml).replay ?? false, hid.notes], [false, []]);
+const lone = writePlayer(seek, shown, { ...shown, replay: undefined });
+eq('turned off alone, the report says why it stays', [lone.xml === seek, lone.notes.some((n) => /replay button/.test(n))], [true, true]);
+const named = writePlayer(xml, was, { ...was, next: { show: true, label: 'Onward' } });
+eq('a label set back to Next is Storyline\'s own again', /id="next"[^>]*>NEXT</.test(writePlayer(named.xml, readPlayer(named.xml), was).xml), true);
 
 const bare = { ...structuredClone(was), submit: undefined } as unknown as PlayerSettings;
 eq('a project with no Submit setting still saves', writePlayer(xml, was, bare).xml === xml, true);

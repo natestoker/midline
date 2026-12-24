@@ -4936,6 +4936,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Storyline's player settings come in from a .story file and go back.** The menu, title, volume, speed, full screen, accessibility menu, captions, play and pause, replay, seekbar, light or dark player, accent, focus outline, caption look and the Next, Previous and Submit labels. Saving writes only what you changed.
 - **The course menu keeps its own titles.** An entry renamed in Storyline shows that name, and a slide left out of the menu stays out. Select a slide and open Course menu in the inspector to change either one.
+- Replay comes and goes with the seekbar in a course from Storyline, as it does in Storyline's own player. The save report says so when you set it differently.
 - New in Midline's player: a Replay button, the menu open at the start, a menu without numbers, a color behind the slide, and hiding the seekbar or the play button for the whole course.
 - A course from Storyline takes the title set in its player, and saves under the name of the file it came from.
 - A dark accent color stays readable as the course title on the dark player.

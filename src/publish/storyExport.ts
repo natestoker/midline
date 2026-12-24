@@ -14,7 +14,7 @@ import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
 import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
-import { readPlayer, writePlayer } from './storyPlayer';
+import { menuEntryName, readPlayer, writePlayer } from './storyPlayer';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
@@ -3590,6 +3590,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   let props = await read('story/playerProps.xml');
   props = props
     .replace('<option name="seekbar" value="false">', '<option name="seekbar" value="true">')
+    .replace('<option name="replay" value="false">', '<option name="replay" value="true">')
     .replace(/<showseekbar>false<\/showseekbar>/g, '<showseekbar>true</showseekbar>')
     .replace(/<ShowSeekBar>false<\/ShowSeekBar>/g, '<ShowSeekBar>true</ShowSeekBar>');
   if (project.player) {
@@ -3708,8 +3709,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   const sceneXml = groups.map((g) => `<scene g="${g.g}" verG="${guid()}" name="${xa(g.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false"><sldIdLst>${g.slides.map((sl) => `<sldId>${partId(ctx.slideG.get(sl.id)!)}</sldId>`).join('')}</sldIdLst><localizedName /></scene>`).join('');
   story = story.replace(/<sceneLst>.*?<\/sceneLst>/, `<sceneLst>${sceneXml}</sceneLst>`);
   void slideIds;
-  const tocScenes = groups.map((g) => {
-    const slides = g.slides.filter((s) => !s.menu?.hidden).map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}"${s.menu?.title?.trim() ? ` name="${xa(s.menu.title.trim())}"` : ''} refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
+  const tocScenes = groups.map((g, at) => {
+    const slides = g.slides.filter((s) => !s.menu?.hidden).map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}"${s.menu?.title?.trim() ? ` name="${xa(menuEntryName(at + 1, g.slides.indexOf(s) + 1, s.menu.title.trim()))}"` : ''} refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
     return `<tocSceneEntry g="${guid()}" verG="${guid()}" refG="${g.g}" corG="${guid()}" expanded="true"><entryLst>${slides}</entryLst><localizedName /></tocSceneEntry>`;
   }).join('');
   story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);
