@@ -82,7 +82,7 @@ proves the writer is safe.
 **What we know is risky.**
 - It's an undocumented format and can shift between Storyline builds. We've only seen a small number of files.
 - Hand-written audio objects are not safe. They're full slide objects with GUIDs and timeline context, so we must clone existing structure rather than invent it.
-- A hand edit of `playerProps.xml` can ship a subtly broken course. Since 0.2.204 we write only the settings the author changed, only with values seen in real files, and leave the rest of the file as it was.
+- A hand edit of `playerProps.xml` can ship a subtly broken course. Since 0.2.204 we write only the settings the author changed, only with values seen in real files or checked in Storyline, and leave the rest of the file as it was.
 - Midline's model and Storyline's don't match one to one. Some things will be lossy in each direction.
 - We can't verify that Storyline accepts a written file from inside this environment. Someone has to open it in Storyline 360.
 
