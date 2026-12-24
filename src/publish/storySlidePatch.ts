@@ -25,6 +25,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 // Blocks that Storyline holds as several objects, layers or a question.
 const COMPOUND = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank', 'results', 'tabs', 'labeledGraphic', 'scenario', 'marker', 'flashcards', 'checklist', 'zoomRegion', 'cursor', 'statement', 'progress', 'table', 'symbol']);
+const QUIZ = new Set(['multipleChoice', 'matching', 'dragDrop', 'sequence', 'fillBlank']);
 const isGroup = (b: Block) => b.type === 'group';
 const membersOf = (b: Block): Block[] => (b.props as { blocks?: Block[] }).blocks ?? [];
 
@@ -450,6 +451,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     }
   });
   const freshSld = freshDoc.kids[0];
+  const tryLayers: string[] = [];
   const freshLayers = new Map((kidOf(freshSld, 'sldLayerLst')?.kids ?? []).map((l) => [attrOf(fresh, l, 'g') ?? '', l]));
   const layerG = new Map([...maps.layers].map(([id, g]) => [id, g]));
 
@@ -487,9 +489,25 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       if (!left.length) { take(g); continue; }
       const pairs = left.map((id) => ({ from: wasBy.get(id)!.block, to: nowBy.get(id)!.block }));
       if (left.length === ids.length && pairs.every((p) => !changedFields(p.from, p.to).size)) continue;
-      // A question's Shuffle is one switch on its object.
-      if (pairs.length === 1 && pairs[0].to.type === 'multipleChoice' && [...changedFields(pairs[0].from, pairs[0].to)].join() === 'props.shuffle' && it.xml.split(/<intrProps /).length === 2) {
-        it.xml = it.xml.replace(/<intrProps [^>]*>/, (tag) => withAttr(tag, 'shuffle', String(!!(pairs[0].to.props as MultipleChoiceProps).shuffle)));
+      // A question's Shuffle and attempts are values on its object.
+      const diff = pairs.length === 1 ? [...changedFields(pairs[0].from, pairs[0].to)] : [];
+      if (QUIZ.has(pairs[0].to.type) && diff.length && diff.every((k) => k === 'props.shuffle' || k === 'props.maxAttempts') && it.xml.split(/<intrProps /).length === 2) {
+        const made = /<intrProps [^>]*>/.exec(freshBlocks.get(pairs[0].to.id) ?? fresh)?.[0] ?? no('the question was not written');
+        const valueOf = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
+        it.xml = it.xml.replace(/<intrProps [^>]*>/, (was) => {
+          let tag = was;
+          if (diff.includes('props.shuffle')) tag = withAttr(tag, 'shuffle', String(!!(pairs[0].to.props as MultipleChoiceProps).shuffle));
+          if (diff.includes('props.maxAttempts')) {
+            tag = withAttr(tag, 'attempts', valueOf(made, 'attempts'));
+            // More than one attempt needs a Try Again layer.
+            const tryG = valueOf(made, 'tryFbG'), layer = freshLayers.get(tryG);
+            if (tryG !== ZERO && layer && valueOf(tag, 'tryFbG') === ZERO) {
+              tag = withAttr(withAttr(tag, 'tryFbG', tryG), 'showTryFb', 'true');
+              tryLayers.push(stripMarks(textOf(fresh, layer)));
+            }
+          }
+          return tag;
+        });
         continue;
       }
       // The first block carries the object's id, so its fresh copy is the
@@ -621,14 +639,16 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   }
   const order0 = [...wasLayers.keys()].filter((id) => nowLayers.has(id)), order1 = [...nowLayers.keys()].filter((id) => wasLayers.has(id));
   if (!same(order0, order1)) no('layers were reordered');
-  let addedLayers = '';
+  let lastId = Math.max(0, ...[...elByG.values()].map((l) => Number(attrOf(xml, l, 'id')) || 0));
+  const numbered = (x: string) => { const { openEnd } = readSpans(x).kids[0]; return withAttr(x.slice(0, openEnd), 'id', String(++lastId)) + x.slice(openEnd); };
+  let addedLayers = tryLayers.map(numbered).join('');
   for (const [id, l] of nowLayers) {
     if (wasLayers.has(id)) continue;
     if (l.masterId || placed(l.blocks).some((p) => COMPOUND.has(p.block.type) || p.block.motion)) no(`the new layer "${l.name}" holds something that needs rebuilding`);
     const g = [...freshLayers.keys()].find((x) => attrOf(fresh, freshLayers.get(x)!, 'name') === esc(l.name) && !elByG.has(x) && !addedLayers.includes(x));
     if (!g) return no(`the new layer "${l.name}" was not written`);
     const x = stripMarks(textOf(fresh, freshLayers.get(g)!));
-    addedLayers += withAttr(x.slice(0, readSpans(x).kids[0].openEnd), 'id', String(elByG.size + nowLayers.size)) + x.slice(readSpans(x).kids[0].openEnd);
+    addedLayers += numbered(x);
   }
   if (addedLayers) {
     if (layersEl && layersEl.end !== layersEl.openEnd) e.insert(layersEl.closeStart, addedLayers);

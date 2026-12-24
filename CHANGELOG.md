@@ -4955,3 +4955,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - A jump to a question bank starts with the first question that learner was given.
 - What Midline leaves in the file (questions set to never show, banks no slide uses, a second draw from the same bank) is named in the report.
 - A project opened with an earlier version still saves over its original the same way. To see its banks and shuffled answers, open the .story file again.
+
+# 0.2.206-alpha
+
+- **Change the settings of many questions at once.** File > Question settings lists every question in the course. Pick them one by one, or by scene, question bank or quiz, and set attempts, points, shuffled answers and feedback together. One undo puts everything back.
+- A question that gets more than one attempt can get a Try again layer at the same time.
+- Saving to Storyline writes only the settings you changed, and leaves the rest of each question slide as it was in the file.
+- **Attempts on quiz blocks reach Storyline.** They were always saved as one attempt. More than one adds a Try Again layer, as Storyline does.
+- Questions made in Storyline's Form view bring their attempts with them.
+- Attempts on a slide's own question go up to 10 in the inspector.
+- A project opened with an earlier version still saves over its original the same way. To see the attempts of its Form view questions, open the .story file again.

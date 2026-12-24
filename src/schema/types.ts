@@ -1637,8 +1637,9 @@ export interface StorySource {
   // unconverted triggers come in the newer way. The file is read again at save
   // the way it was first read, or an edited slide could not be matched to it.
   // 202 adds crops, flips and color changes on pictures, 203 transitions and
-  // links in text, 205 shuffled answers, every drag option and question banks.
-  since?: 201 | 202 | 203 | 205;
+  // links in text, 205 shuffled answers, every drag option and question banks,
+  // 206 the attempts of a question made in Form view.
+  since?: 201 | 202 | 203 | 205 | 206;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

@@ -59,6 +59,7 @@ function buildCommands(): Command[] {
   add('Edit', 'Find and replace', () => ui.setTool('find'), { keys: 'Ctrl+H' });
   add('Edit', 'Spelling', () => ui.setTool('spelling'), { keys: 'F7', hint: 'Check spelling and repeated words across the course' });
   add('Edit', 'Replace fonts', () => ui.setTool('fonts'), { words: 'font typeface swap' });
+  add('Edit', 'Question settings', () => ui.setTool('questions'), { hint: 'Attempts, points, shuffle and feedback on many questions at once', words: 'quiz bulk all questions attempts tries points shuffle feedback' });
   add('Edit', 'Copy selected blocks', () => ps.copyBlocks());
   add('Edit', 'Paste blocks', () => ps.pasteBlocks());
   add('Edit', 'Duplicate selected blocks', () => ps.duplicateBlocks());

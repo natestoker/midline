@@ -25,6 +25,7 @@ import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
+import { QuestionSettingsDialog } from './QuestionSettingsDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { TranslateDialog } from './TranslateDialog';
 import { AiAltDialog, AiQuizDialog } from './AiDialogs';
@@ -272,6 +273,7 @@ export function App() {
       <CourseSettingsDialog />
       <FindReplaceDialog />
       <ReplaceFontsDialog />
+      <QuestionSettingsDialog />
       <ShortcutsDialog />
       <TranslateDialog />
       <AiAltDialog />
