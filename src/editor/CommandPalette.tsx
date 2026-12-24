@@ -87,7 +87,7 @@ function buildCommands(): Command[] {
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Publish to video', () => ui.setTool('publishVideo'), { hint: 'The course playing start to finish, as a video file', words: 'video mp4 webm movie export record course youtube share' });
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
-  add('Course', 'Translate this course', () => ui.setTool('translate'), { hint: 'Export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
+  add('Course', 'Languages and translation', () => ui.setTool('translate'), { hint: 'Add a language, export and import text as Word, CSV or XLIFF, or translate it with AI', words: 'language ai machine translation localize' });
   add('Slides', 'Edit this slide\'s narration audio', () => ui.setTool('audioEditNarration'), { hint: 'Volume, rumble, background noise, fades', words: 'audio editor volume louder quieter normalize noise silence trim cleanup narration' });
   add('Insert', 'Record the screen', () => ui.setTool('screenRecord'), { hint: 'A screen, window or tab, added as a video', words: 'screen recording screencast capture record software demo simulation video window tab microphone' });
   add('Edit', 'Edit the selected video', () => ui.setTool('videoEdit'), { hint: 'Trim, crop, volume, brightness, contrast', words: 'video editor trim cut crop volume quieter brightness contrast clip shorten' });

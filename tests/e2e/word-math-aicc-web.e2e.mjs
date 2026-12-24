@@ -91,7 +91,7 @@ await ed.waitForTimeout(300);
 
 // Word translation round trip.
 await ed.getByRole('button', { name: /File/ }).first().click();
-await ed.locator('.menu-item', { hasText: 'Translate' }).click();
+await ed.locator('.menu-item', { hasText: 'Languages and translation' }).click();
 await ed.waitForTimeout(300);
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.getByRole('button', { name: 'Export Word' }).click()]);
 check('Export Word saves a .docx', /\.docx$/.test(dl.suggestedFilename()), dl.suggestedFilename());

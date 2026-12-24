@@ -433,6 +433,9 @@ Left out, and listed in the report:
 - Triggers on events with no confirmed Storyline form (double-click, cue
   point, mouse leave, Submit, right-click, mouse leaves the slide, swipe,
   timeline reaches a time).
+- A course's other languages. The file is in the original language, and the
+  save report names the ones that stay in the Midline project. A .story file
+  with several languages opens in its original one, with a note.
 - A layer's "resume" and "allow seeking" settings.
 - State styles, shadows, gradients, custom (pen) shapes, groups (saved
   ungrouped).

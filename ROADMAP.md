@@ -195,9 +195,10 @@ LMS.LaunchData, cmi5 statement rules and `cmi5.xml`, tested against a mocked
 LMS. It still has to run in a real cmi5 LMS (SCORM Cloud or the ADL cmi5
 test suite), the same bar SCORM and xAPI were held to. AICC is in too.
 
-**Translation, second pass.** Player button labels, captions (VTT) and
-glossary entries in the export; right-to-left text; and one package with a
-language picker. Today's import replaces the text in the open project.
+**Translation, third pass.** One course holds several languages since 0.2.207,
+with a language menu in the player. Still to do: captions (VTT), glossary
+entries and player labels in the exported file, and writing the other
+languages into a .story file, which needs a sample from Storyline.
 
 **Sections in the Slides panel** (Storyline scenes, kept as a grouping on
 import), with slide counts and durations on the thumbnails.

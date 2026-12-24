@@ -28,6 +28,7 @@ export const LABELS_EN = {
   resources: 'Resources',
   glossary: 'Glossary',
   close: 'Close',
+  language: 'Language',
   noNotes: 'This slide has no notes.',
   noCaptions: 'This slide has no captions.',
   play: 'Play',
@@ -100,7 +101,7 @@ const ES: Labels = {
   noMatches: 'Ninguna diapositiva coincide', oneMatch: '1 diapositiva coincide', manyMatches: '{n} diapositivas coinciden',
   showNav: 'Mostrar navegación', hideNav: 'Ocultar navegación',
   slideOf: '{name}, diapositiva {n} de {total}', progressOf: 'Diapositiva {n} de {total}', shortOf: '{n} de {total}',
-  transcript: 'Transcripción', notes: 'Notas', resources: 'Recursos', glossary: 'Glosario', close: 'Cerrar',
+  language: 'Idioma', transcript: 'Transcripción', notes: 'Notas', resources: 'Recursos', glossary: 'Glosario', close: 'Cerrar',
   noNotes: 'Esta diapositiva no tiene notas.', noCaptions: 'Esta diapositiva no tiene subtítulos.',
   play: 'Reproducir', pause: 'Pausa', replay: 'Repetir', seek: 'Mover la línea de tiempo', seekValue: '{t} de {d} segundos',
   showCaptions: 'Mostrar subtítulos', hideCaptions: 'Ocultar subtítulos',
@@ -127,7 +128,7 @@ const FR: Labels = {
   noMatches: 'Aucune diapositive ne correspond', oneMatch: '1 diapositive correspond', manyMatches: '{n} diapositives correspondent',
   showNav: 'Afficher la navigation', hideNav: 'Masquer la navigation',
   slideOf: '{name}, diapositive {n} sur {total}', progressOf: 'Diapositive {n} sur {total}', shortOf: '{n} sur {total}',
-  transcript: 'Transcription', notes: 'Notes', resources: 'Ressources', glossary: 'Glossaire', close: 'Fermer',
+  language: 'Langue', transcript: 'Transcription', notes: 'Notes', resources: 'Ressources', glossary: 'Glossaire', close: 'Fermer',
   noNotes: 'Cette diapositive n’a pas de notes.', noCaptions: 'Cette diapositive n’a pas de sous-titres.',
   play: 'Lecture', pause: 'Pause', replay: 'Relire', seek: 'Se déplacer dans la diapositive', seekValue: '{t} sur {d} secondes',
   showCaptions: 'Afficher les sous-titres', hideCaptions: 'Masquer les sous-titres',
@@ -154,7 +155,7 @@ const DE: Labels = {
   noMatches: 'Keine Folie gefunden', oneMatch: '1 Folie gefunden', manyMatches: '{n} Folien gefunden',
   showNav: 'Navigation einblenden', hideNav: 'Navigation ausblenden',
   slideOf: '{name}, Folie {n} von {total}', progressOf: 'Folie {n} von {total}', shortOf: '{n} von {total}',
-  transcript: 'Transkript', notes: 'Notizen', resources: 'Ressourcen', glossary: 'Glossar', close: 'Schließen',
+  language: 'Sprache', transcript: 'Transkript', notes: 'Notizen', resources: 'Ressourcen', glossary: 'Glossar', close: 'Schließen',
   noNotes: 'Diese Folie hat keine Notizen.', noCaptions: 'Diese Folie hat keine Untertitel.',
   play: 'Abspielen', pause: 'Pause', replay: 'Erneut abspielen', seek: 'In der Folie springen', seekValue: '{t} von {d} Sekunden',
   showCaptions: 'Untertitel einblenden', hideCaptions: 'Untertitel ausblenden',
@@ -181,7 +182,7 @@ const PT: Labels = {
   noMatches: 'Nenhum slide encontrado', oneMatch: '1 slide encontrado', manyMatches: '{n} slides encontrados',
   showNav: 'Mostrar navegação', hideNav: 'Ocultar navegação',
   slideOf: '{name}, slide {n} de {total}', progressOf: 'Slide {n} de {total}', shortOf: '{n} de {total}',
-  transcript: 'Transcrição', notes: 'Notas', resources: 'Recursos', glossary: 'Glossário', close: 'Fechar',
+  language: 'Idioma', transcript: 'Transcrição', notes: 'Notas', resources: 'Recursos', glossary: 'Glossário', close: 'Fechar',
   noNotes: 'Este slide não tem notas.', noCaptions: 'Este slide não tem legendas.',
   play: 'Reproduzir', pause: 'Pausar', replay: 'Repetir', seek: 'Avançar ou voltar no slide', seekValue: '{t} de {d} segundos',
   showCaptions: 'Mostrar legendas', hideCaptions: 'Ocultar legendas',
@@ -208,7 +209,7 @@ const IT: Labels = {
   noMatches: 'Nessuna diapositiva trovata', oneMatch: '1 diapositiva trovata', manyMatches: '{n} diapositive trovate',
   showNav: 'Mostra navigazione', hideNav: 'Nascondi navigazione',
   slideOf: '{name}, diapositiva {n} di {total}', progressOf: 'Diapositiva {n} di {total}', shortOf: '{n} di {total}',
-  transcript: 'Trascrizione', notes: 'Note', resources: 'Risorse', glossary: 'Glossario', close: 'Chiudi',
+  language: 'Lingua', transcript: 'Trascrizione', notes: 'Note', resources: 'Risorse', glossary: 'Glossario', close: 'Chiudi',
   noNotes: 'Questa diapositiva non ha note.', noCaptions: 'Questa diapositiva non ha sottotitoli.',
   play: 'Riproduci', pause: 'Pausa', replay: 'Riproduci di nuovo', seek: 'Scorri la diapositiva', seekValue: '{t} di {d} secondi',
   showCaptions: 'Mostra sottotitoli', hideCaptions: 'Nascondi sottotitoli',
@@ -235,7 +236,7 @@ const NL: Labels = {
   noMatches: 'Geen dia’s gevonden', oneMatch: '1 dia gevonden', manyMatches: '{n} dia’s gevonden',
   showNav: 'Navigatie tonen', hideNav: 'Navigatie verbergen',
   slideOf: '{name}, dia {n} van {total}', progressOf: 'Dia {n} van {total}', shortOf: '{n} van {total}',
-  transcript: 'Transcriptie', notes: 'Notities', resources: 'Bronnen', glossary: 'Woordenlijst', close: 'Sluiten',
+  language: 'Taal', transcript: 'Transcriptie', notes: 'Notities', resources: 'Bronnen', glossary: 'Woordenlijst', close: 'Sluiten',
   noNotes: 'Deze dia heeft geen notities.', noCaptions: 'Deze dia heeft geen ondertiteling.',
   play: 'Afspelen', pause: 'Pauzeren', replay: 'Opnieuw afspelen', seek: 'Door de dia spoelen', seekValue: '{t} van {d} seconden',
   showCaptions: 'Ondertiteling tonen', hideCaptions: 'Ondertiteling verbergen',
@@ -275,15 +276,40 @@ export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels; rtl
   { code: 'zh', name: '中文 (Chinese, Simplified)', labels: ZH }
 ];
 
+// Languages a course can also be in. The player has no words of its own for
+// these, so it uses the closest one's, or English.
+export const MORE_LANGUAGES: { code: string; name: string }[] = [
+  { code: 'es-419', name: 'Español latinoamericano (Spanish, Latin America)' },
+  { code: 'fr-CA', name: 'Français canadien (French, Canada)' },
+  { code: 'pt-BR', name: 'Português do Brasil (Portuguese, Brazil)' },
+  { code: 'zh-TW', name: '繁體中文 (Chinese, Traditional)' },
+  { code: 'vi', name: 'Tiếng Việt (Vietnamese)' },
+  { code: 'hi', name: 'हिन्दी (Hindi)' },
+  { code: 'id', name: 'Bahasa Indonesia (Indonesian)' },
+  { code: 'th', name: 'ไทย (Thai)' },
+  { code: 'uk', name: 'Українська (Ukrainian)' },
+  { code: 'cs', name: 'Čeština (Czech)' },
+  { code: 'da', name: 'Dansk (Danish)' },
+  { code: 'fi', name: 'Suomi (Finnish)' },
+  { code: 'nb', name: 'Norsk (Norwegian)' },
+  { code: 'el', name: 'Ελληνικά (Greek)' },
+  { code: 'hu', name: 'Magyar (Hungarian)' },
+  { code: 'ro', name: 'Română (Romanian)' }
+];
+
+// "fr-CA" speaks French; Traditional Chinese has no words of its own yet.
+export const playerLanguage = (code: string | undefined) =>
+  PLAYER_LANGUAGES.find((l) => l.code === code) ?? (code === 'zh-TW' ? undefined : PLAYER_LANGUAGES.find((l) => l.code === code?.split('-')[0]));
+
 // Right-to-left player: the language's own setting, or the author's
 // PlayerSettings.rtl on top ('auto' or absent = follow the language).
 export function isRtlPlayer(settings: Pick<PlayerSettings, 'language' | 'rtl'> | undefined): boolean {
   if (settings?.rtl === true || settings?.rtl === false) return settings.rtl;
-  return Boolean(PLAYER_LANGUAGES.find((l) => l.code === settings?.language)?.rtl);
+  return Boolean(playerLanguage(settings?.language)?.rtl);
 }
 
 export function languageLabels(code: string | undefined): Labels {
-  return PLAYER_LANGUAGES.find((l) => l.code === code)?.labels ?? LABELS_EN;
+  return playerLanguage(code)?.labels ?? LABELS_EN;
 }
 
 // The course's labels: its language, then the author's own wording on top.
@@ -321,7 +347,7 @@ export const LABEL_GROUPS: { title: string; keys: LabelKey[] }[] = [
   { title: 'Buttons', keys: ['next', 'back', 'submit', 'finish', 'nextLocked'] },
   { title: 'Menu', keys: ['courseMenu', 'contents', 'search', 'searchCourse', 'noMatches', 'oneMatch', 'manyMatches', 'showNav', 'hideNav'] },
   { title: 'Slide position', keys: ['slideOf', 'progressOf', 'shortOf'] },
-  { title: 'Side panels', keys: ['transcript', 'notes', 'resources', 'glossary', 'close', 'noNotes', 'noCaptions'] },
+  { title: 'Side panels', keys: ['transcript', 'notes', 'resources', 'glossary', 'language', 'close', 'noNotes', 'noCaptions'] },
   { title: 'Playback', keys: ['play', 'pause', 'replay', 'seek', 'seekValue', 'showCaptions', 'hideCaptions', 'mute', 'unmute', 'volume', 'speed', 'fullScreen', 'exitFullScreen', 'courseControls'] },
   { title: 'Accessibility menu', keys: ['a11ySettings', 'keyShortcuts', 'reduceMotion', 'largerCaptions', 'textSize', 'textSpacing'] },
   { title: 'Start and end', keys: ['welcomeBack', 'resumeQuestion', 'resume', 'startOver', 'courseEnded', 'finishedCourse', 'exitedCourse', 'yourScore', 'progressSaved'] },

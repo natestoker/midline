@@ -1,3 +1,4 @@
+import { languageStatus, sourceView } from '../engine/languages';
 import { accessibilityFor } from '../runtime/accessibility';
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { resolveMasters } from '../engine/masters';
@@ -79,7 +80,8 @@ export function collectMedia(project: Project): { media: Media[]; dataBytes: num
   return { media, dataBytes };
 }
 
-export function sizeEstimate(project: Project, runtimeBytes: number, engineBytes = 0): { parts: SizePart[]; total: number } {
+export function sizeEstimate(shown: Project, runtimeBytes: number, engineBytes = 0): { parts: SizePart[]; total: number } {
+  const project = sourceView(shown);
   const { media, dataBytes } = collectMedia(project);
   const sum = (k: Media['kind']) => media.filter((m) => m.kind === k).reduce((a, m) => a + m.bytes, 0);
   const json = JSON.stringify(project).length;
@@ -164,7 +166,8 @@ export function learnerSlideCount(authored: Project): number {
   return Math.max(1, project.slides.length - lightbox.size - left);
 }
 
-export function runChecks(authored: Project, target: string): Check[] {
+export function runChecks(open: Project, target: string): Check[] {
+  const authored = sourceView(open);
   // Checks read the course the way it plays: masters folded into slides.
   // Theme color references are read as the colors they show.
   const project = resolveThemeRefs(resolveMasters(authored), authored.theme);
@@ -531,6 +534,20 @@ export function runChecks(authored: Project, target: string): Check[] {
           .filter((it) => { const k = `${it.slideId}/${it.blockId}`; if (seen.has(k)) return false; seen.add(k); return true; });
       }
     }
+  }
+
+  // Languages with text still to translate.
+  for (const l of authored.languages ?? []) {
+    const { units, missing, changed } = languageStatus(authored, l.code);
+    const name = l.name;
+    const texts = (k: number) => `${k} ${k === 1 ? 'text' : 'texts'}`;
+    if (!missing.length && !changed.length) { out.push({ sev: 'pass', title: `${name} is fully translated` }); continue; }
+    const parts = [
+      missing.length ? `${missing.length} of ${texts(units.length)} ${missing.length === 1 ? 'has' : 'have'} no translation and will show in the original language` : '',
+      changed.length ? `${texts(changed.length)} changed after ${changed.length === 1 ? 'it was' : 'they were'} translated` : ''
+    ].filter(Boolean);
+    const at = (missing[0] ?? changed[0]).slideId;
+    out.push({ sev: 'warn', title: `${name} is not finished`, detail: `${parts.join('. ')}. Translate the rest from File > Languages and translation.`, ...(at ? { fix: { label: 'Go to slide', slideId: at } } : {}) });
   }
 
   const order: Record<Severity, number> = { error: 0, warn: 1, pass: 2 };

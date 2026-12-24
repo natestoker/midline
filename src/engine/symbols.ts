@@ -1,3 +1,4 @@
+import { carryBlock } from './languages';
 import { textPropsOf } from '../shared/shapeText';
 import type { Action, Block, GroupProps, Project, Slide, SymbolOverride, SymbolProps, Trigger } from '../schema/types';
 
@@ -323,6 +324,7 @@ export function makeSymbol(project: Project, slideId: string, layerId: string, i
   layer.blocks.splice(Math.min(at, layer.blocks.length), 0, inst);
   slide.triggers = remap(slide.triggers.filter((t) => !belongs(t)), moved, () => instanceId);
   project.slides.push(symbol);
+  for (const b of symbol.layers[0].blocks) carryBlock(project, slideId, b, symbol.id, b);
   return instanceId;
 }
 

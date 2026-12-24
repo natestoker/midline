@@ -15,7 +15,7 @@ import { QuizzesEditor } from './QuizzesEditor';
 import { Lucide } from './lucide';
 import { TRANSITION_OPTIONS } from '../shared/transitions';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont, fontStack } from '../shared/fonts';
-import { LABEL_GROUPS, LABELS_EN, PLAYER_LANGUAGES, isRtlPlayer, languageLabels, type LabelKey } from '../runtime/playerLabels';
+import { LABEL_GROUPS, LABELS_EN, MORE_LANGUAGES, PLAYER_LANGUAGES, isRtlPlayer, languageLabels, type LabelKey } from '../runtime/playerLabels';
 
 // One dialog for everything that belongs to the course as a whole: theme,
 // player, resources, glossary and question banks. Settings apply as they
@@ -518,7 +518,7 @@ function TextLabelsSection({ player, set }: { player: PlayerSettings; set: (fn: 
   return (
     <Section label="Text labels">
       <Line label="Player language" hint="The words the player shows and reads out: menu, controls, prompts and the printed results.">
-        <SelectInput value={lang} options={PLAYER_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))} onChange={setLanguage} />
+        <SelectInput value={lang} options={[...PLAYER_LANGUAGES, ...MORE_LANGUAGES.filter((l) => l.code === lang)].map((l) => ({ value: l.code, label: l.name }))} onChange={setLanguage} />
       </Line>
       <Line label="Player direction" hint="Right to left mirrors the player for Arabic and Hebrew. Slides keep their own layout.">
         <SelectInput

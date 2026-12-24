@@ -9,6 +9,10 @@ import { deriveAccent } from '../shared/accent';
 import { liveModels } from '../blocks/model3d/shared';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { inLanguage, languageName, ownName, sourceCode } from '../engine/languages';
+import type { Random } from '../engine/shuffleAnswers';
+import { isCompact } from '../tracking/adapter';
+import { askedLanguage, firstLanguage, rememberLanguage, seededRandom } from './startLanguage';
 import { textPropsOf } from '../shared/shapeText';
 import type { Project, Slide } from '../schema/types';
 import { swipeDirection } from './swipe';
@@ -76,7 +80,7 @@ function tellVideo(msg: { done?: boolean; slide?: number; of?: number; name?: st
   try { window.parent?.postMessage({ source: 'midline-video', ...msg }, '*'); } catch { /* no page around it */ }
 }
 
-export function Player({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, video: videoMode, onOpenTrigger }: {
+interface PlayerProps {
   project: Project;
   adapter?: TrackingAdapter;
   startSlideId?: string;
@@ -84,7 +88,53 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   review?: boolean; // the review copy: a comments panel beside the slide
   video?: boolean; // Publish to video: no player frame; tells the page around it where it is
   onOpenTrigger?: (slideId: string, triggerId: string) => void; // Why? panel: jump to a trigger in the editor
-}) {
+  language?: string | null; // Preview only: the language to open in; null = the original
+}
+
+type Resume = Parameters<Runtime['restoreState']>[0];
+
+// What the player needs to offer the course's other languages.
+interface LanguageMenu {
+  options: { code: string | null; name: string }[]; // null = the original
+  code: string | null;
+  // Tracking knows the course by one title, whatever the language.
+  title: string;
+  // The place to pick up from after a change of language. `offer`: it is
+  // saved progress the learner has not answered the resume question about.
+  carry?: { resume: Resume; offer: boolean; focus: boolean };
+  // An address with ?lang= in it wins over the language saved with progress.
+  pinned: boolean;
+  random: () => Random;
+  onChange: (code: string | null, carry: NonNullable<LanguageMenu['carry']>) => void;
+}
+
+// A course in several languages plays as one course at a time: changing
+// language starts the player again with the other one, in the same place.
+export function Player({ language, ...props }: PlayerProps) {
+  const { project, debug, video } = props;
+  const languages = video ? undefined : project.languages;
+  const [state, setState] = useState<{ code: string | null; carry?: LanguageMenu['carry'] }>(() => ({
+    code: debug ? language ?? null : firstLanguage(project)
+  }));
+  // The same shuffle in every language, so answers keep their places.
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
+  const [pinned] = useState(() => !debug && askedLanguage(project) !== undefined);
+  const code = languages?.some((l) => l.code === state.code) ? state.code : null;
+  const course = useMemo(() => inLanguage(project, code), [project, code]);
+  if (!languages?.length) return <CoursePlayer {...props} project={course} />;
+  const menu: LanguageMenu = {
+    options: [{ code: null, name: ownName(languageName(sourceCode(project))) }, ...languages.map((l) => ({ code: l.code, name: ownName(l.name) }))],
+    code, title: project.title, carry: state.carry, pinned,
+    random: () => seededRandom(seed),
+    onChange: (next, carry) => {
+      if (!debug) rememberLanguage(project, next);
+      setState({ code: next, carry });
+    }
+  };
+  return <CoursePlayer key={code ?? ''} {...props} project={course} menu={menu} />;
+}
+
+function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, video: videoMode, onOpenTrigger, menu }: Omit<PlayerProps, 'language'> & { menu?: LanguageMenu }) {
   // Slide masters are folded into the slides that use them before anything
   // plays, so a published file carries each master's artwork once.
   // Theme color references become hex here too, so everything the player
@@ -112,12 +162,20 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   // stored progress back unchanged, so leaving early never wipes it.
   const heldResumeRef = useRef<Parameters<Runtime['restoreState']>[0] | null>(null);
   heldResumeRef.current = pendingResume;
-  const resumeToSave = () => heldResumeRef.current ?? runtime.exportResume();
+  const resumeToSave = (): Resume => {
+    const r = heldResumeRef.current ?? runtime.exportResume();
+    return menu && isCompact(r) ? { ...r, lg: menu.code ?? '' } : r;
+  };
+  const changeLanguage = (code: string | null) => {
+    const r = resumeToSave();
+    menu?.onChange(code, { resume: isCompact(r) ? { ...r, lg: code ?? '' } : r, offer: !!heldResumeRef.current, focus: true });
+  };
   const showInspector = debugPanel === 'values';
   const runtime = useMemo(() => {
-    const rt = new Runtime(project);
+    const rt = new Runtime(project, menu?.random());
     if (debug) rt.enableWhy();
-    if (startSlideId && project.slides.some((s) => s.id === startSlideId)) {
+    if (menu?.carry && !menu.carry.offer) rt.restoreState(menu.carry.resume);
+    else if (startSlideId && project.slides.some((s) => s.id === startSlideId)) {
       rt.enterSlide(startSlideId);
     }
     return rt;
@@ -138,12 +196,20 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     // Order matters: initialize first (it writes baseline status like
     // 'incomplete'), then subscribe (flushes buffered construction events,
     // which may include 'completed'), then restore position.
-    const resume = adapter.initialize(project.title);
+    // After a change of language the session is already open.
+    const carry = menu?.carry;
+    const resume = carry ? (carry.offer ? carry.resume : null) : adapter.initialize(menu?.title ?? project.title);
     const off = runtime.onTrack((e) => adapter.handle(e));
     // Course settings > Player > Resume: pick up (default), ask, or start over.
     const resumeMode = project.player?.resume ?? 'always';
     const offer = (r: NonNullable<typeof resume>) => {
       if (resumeMode === 'never') return;
+      // Left off in another language: open that one.
+      const was = isCompact(r) ? r.lg : undefined;
+      if (menu && !carry && !menu.pinned && was !== undefined && was !== (menu.code ?? '') && menu.options.some((o) => (o.code ?? '') === was)) {
+        menu.onChange(was || null, { resume: r, offer: resumeMode === 'prompt', focus: false });
+        return;
+      }
       if (resumeMode === 'prompt') { heldResumeRef.current = r; setPendingResume(r); }
       else runtime.restoreState(r);
     };
@@ -1132,8 +1198,13 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
               Console{jsErrors > 0 && <span className="player-console-badge" aria-label={`${jsErrors} error${jsErrors === 1 ? '' : 's'}`}>{jsErrors}</span>}
             </button>
           )}
-          {(resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0) && (
+          {(resources.length > 0 || glossary.length > 0 || notesShown || transcriptShown || customTabs.length > 0 || menu) && (
             <div className="player-info-tabs">
+              {menu && (
+                <select className="player-info-btn player-language" aria-label={L.language} value={menu.code ?? ''} autoFocus={menu.carry?.focus} onChange={(e) => changeLanguage(e.target.value || null)}>
+                  {menu.options.map((o) => <option key={o.code ?? ''} value={o.code ?? ''} lang={o.code ?? undefined}>{o.name}</option>)}
+                </select>
+              )}
               {transcriptShown && (
                 <button className="player-info-btn" onClick={() => setInfoPanel((v) => (v === 'transcript' ? null : 'transcript'))} aria-pressed={infoPanel === 'transcript'}>
                   {L.transcript}

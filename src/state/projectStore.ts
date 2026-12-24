@@ -9,6 +9,7 @@ import {
 } from '../schema/factory';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { FEEDBACK_SLOT_NAME, feedbackMasters, keepMastersLast, realSlides, slideMasters } from '../engine/masters';
+import { carryBlock, carrySlide, enterLanguage, leaveLanguage, shiftBlock, sourceView } from '../engine/languages';
 import { detachInstance, isSymbolSlide, makeSymbol, newInstance, symbolInstances, symbolSlides, syncSymbolSizes } from '../engine/symbols';
 
 const storyIdsIn = (blocks: Block[]): string[] => blocks.flatMap((b) => [...(b.storyId ? [b.storyId] : []), ...(b.type === 'group' ? storyIdsIn((b.props as GroupProps).blocks) : [])]);
@@ -88,6 +89,8 @@ interface ProjectStore {
   beginGesture: () => void;
   endGesture: () => void;
   mutate: (fn: (draft: Project) => void, history?: boolean) => void;
+  // Work in one of the course's languages; null = the original.
+  viewLanguage: (code: string | null) => void;
   undo: () => void;
   redo: () => void;
 
@@ -139,6 +142,16 @@ interface ProjectStore {
 // Cross-slide clipboard for copy/cut/paste of blocks. Module-level so it
 // persists across selection and slide changes within the session.
 let clipboard: Block[] = [];
+// Undo and redo change the course, not which of its languages is on screen.
+function keepView(p: Project, now: Project): Project {
+  const code = now.viewing?.code;
+  if (p.viewing?.code === code) return p;
+  const out = p.viewing ? sourceView(p) : structuredClone(p);
+  if (code) enterLanguage(out, code);
+  return out;
+}
+
+let clipboardSlide = ''; // the slide the clipboard's blocks came from
 let pasteOffset = false;
 let gestureActive = false;
 let lastRecordAt = 0;
@@ -209,12 +222,17 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     });
   },
 
+  viewLanguage: (code) => {
+    if ((get().project.viewing?.code ?? null) === code) return;
+    get().mutate((p) => { if (code) enterLanguage(p, code); else leaveLanguage(p); }, false);
+  },
+
   undo: () =>
     set((s) => {
       if (s.past.length === 0) return s;
       // A record right after undo must never coalesce into a pre-undo one.
       lastRecordAt = 0;
-      const prev = s.past[s.past.length - 1];
+      const prev = keepView(s.past[s.past.length - 1], s.project);
       return {
         project: prev,
         past: s.past.slice(0, -1),
@@ -228,7 +246,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     set((s) => {
       if (s.future.length === 0) return s;
       lastRecordAt = 0;
-      const next = s.future[0];
+      const next = keepView(s.future[0], s.project);
       return {
         project: next,
         past: [...s.past, structuredClone(s.project)],
@@ -346,6 +364,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     get().mutate((p) => {
       const i = p.slides.findIndex((s) => s.id === slideId);
       p.slides.splice(i + 1, 0, slide);
+      carrySlide(p, p.slides[i], slide);
       if (newVariables.length) p.variables.push(...newVariables);
     });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
@@ -636,7 +655,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     const ids = selectedIds(selection);
     const all = project.slides.flatMap((s) => s.layers.flatMap((l) => walkBlocks(l.blocks)));
     const picked = all.filter((b) => ids.includes(b.id));
-    if (picked.length) clipboard = structuredClone(picked);
+    if (!picked.length) return;
+    clipboard = structuredClone(picked);
+    clipboardSlide = project.slides.find((s) => s.layers.some((l) => walkBlocks(l.blocks).some((b) => b.id === picked[0].id)))?.id ?? '';
   },
 
   cutBlocks: () => {
@@ -674,7 +695,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         const used = new Set(slide.layers.flatMap((l) => storyIdsIn(l.blocks)));
         const free = (x: Block) => { if (x.storyId && used.has(x.storyId)) delete x.storyId; if (x.type === 'group') (x.props as GroupProps).blocks.forEach(free); };
         free(clone);
+        // Objects inside a copied group get ids of their own.
+        const freshIds = (x: Block) => { if (x.type === 'group') (x.props as GroupProps).blocks.forEach((k) => { k.id = uid('blk'); freshIds(k); }); };
+        freshIds(clone);
         layer.blocks.push(clone);
+        carryBlock(p, clipboardSlide, b, slide.id, clone, clone.x - b.x, clone.y - b.y);
         newIds.push(clone.id);
       }
     });
@@ -724,6 +749,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
       layer.blocks = removeBlocksRecursive(layer.blocks, idSet);
       layer.blocks.push(groupBlock);
+      for (const c of children) shiftBlock(p, slide.id, c.id, -minX, -minY);
     });
     get().select({ blockId: gid, blockIds: [] });
   },
@@ -749,6 +775,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
           child.x += g.x;
           child.y += g.y;
           layer.blocks.push(child);
+          shiftBlock(p, slide.id, child.id, g.x, g.y, g.id);
           newSel.push(child.id);
         }
       }

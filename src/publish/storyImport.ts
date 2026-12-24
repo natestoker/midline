@@ -3041,6 +3041,9 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
   const story = parseXml(storyText).documentElement;
   const warnings: string[] = [];
+  // No course seen so far has a second language in it, so its form is unknown.
+  const tongues = [...story.getElementsByTagName('lang')].filter((l) => l.parentElement?.tagName === 'languages').length;
+  if (tongues > 1) warnings.push(`This course has ${tongues} languages in Storyline. Midline shows the original one; the others stay in the Storyline file.`);
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,

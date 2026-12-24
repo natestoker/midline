@@ -1,4 +1,5 @@
 import type { Project } from '../schema/types';
+import { sourceView } from '../engine/languages';
 
 // Persistence design note (open question #3 from the brief):
 // IndexedDB autosave for "it just remembers", plus JSON export/import as the
@@ -28,7 +29,7 @@ export async function saveProject(project: Project): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(project, CURRENT_KEY);
+    tx.objectStore(STORE).put(sourceView(project), CURRENT_KEY);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -212,7 +213,7 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
       }
 
       const writable = await currentFileHandle.createWritable();
-      await writable.write(JSON.stringify(project, null, 2));
+      await writable.write(JSON.stringify(sourceView(project), null, 2));
       await writable.close();
       return;
     } catch (e: any) {
@@ -231,7 +232,7 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
     );
   }
 
-  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(sourceView(project), null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

@@ -1531,6 +1531,7 @@ select.input { appearance: auto; }
   font-size: 12px;
   cursor: pointer;
 }
+.player-language { max-width: 170px; }
 .player-info-btn:hover, .player-info-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .player-info-panel {
   position: absolute;
@@ -5131,6 +5132,19 @@ label.cs-line { cursor: default; }
 .qs-pool { width: 260px; }
 .qs-bar .rf-count { margin-left: auto; }
 .qs .fr-item > input { flex: none; margin-left: var(--sp-1); }
+.lang-strip { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--accent); background: var(--panel); font-size: var(--fs-sm); color: var(--text-soft); }
+.lang-strip p { flex: 1 1 320px; margin: 0; }
+.lang-strip strong { color: var(--text); }
+.lang-strip-match { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.status-language { max-width: 220px; height: 20px; padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--panel-2); color: var(--text); font: inherit; }
+.tr-langs { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-deep); }
+.tr-langs li { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border-soft); }
+.tr-langs li:last-child { border-bottom: 0; }
+.tr-lang-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-md); color: var(--text); }
+.tr-lang-name small { font-size: var(--fs-sm); color: var(--muted); }
+.tr-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text); }
+.tr-row .input { width: auto; flex: 1; min-width: 160px; }
+.tr h3 { margin: 0; font-size: var(--fs-md); color: var(--text); }
 .tr-steps { margin: 0; padding-left: var(--sp-5); list-style: decimal; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-md); line-height: 1.5; color: var(--text-soft); }
 .tr-steps strong { color: var(--text); }
 .tr-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }

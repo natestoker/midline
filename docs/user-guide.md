@@ -186,8 +186,22 @@ Other ways out: **Publish to video** (an MP4 or WebM of the course playing),
   not convert. See [storyline-import.md](storyline-import.md).
 - **File > Import questions:** Excel or CSV. See
   [question-import.md](question-import.md).
-- **File > Translate:** export every learner-facing string as CSV or XLIFF
-  1.2, translate it, and import it back.
+- **File > Languages and translation:** add languages to the course, then
+  export the text as Word, CSV or XLIFF 1.2, translate it, and import it into
+  a language (or in place of the course's own text). It lists what is not
+  translated yet and what changed after it was translated.
+- **Working in a language:** pick it in the status bar. Text, pictures,
+  video, sound, captions, timing, cue points, size and position, font size
+  and resources you change there belong to that language. New objects,
+  triggers, colors and everything else are shared by all of them. The bar
+  above the canvas can match a slide's timing, media or layout to the original
+  again.
+- **For learners:** the player gets a language menu. A change of language
+  restarts the current slide and keeps progress, answers and score. The course
+  opens in the original language, or in the browser's if you choose that;
+  `?lang=es` on the address opens Spanish.
+- A .story file and a video hold one language: Storyline gets the original,
+  a video the one on the canvas.
 
 ## Keyboard shortcuts
 

@@ -1704,12 +1704,32 @@ export interface Project {
   // Reusable text styles (like paragraph/heading styles): capture a text
   // block's look once and apply it to others. Travels in the project file.
   textStyles?: TextStyle[];
+  // The course's other languages; the project itself is the original one.
+  // Read and written through engine/languages.ts.
+  languages?: CourseLanguage[];
+  // Editor only: the language the project is switched to right now, with the
+  // original's values. Never in a saved or published file.
+  viewing?: { code: string; source: Record<string, unknown> };
+  // Which language a learner starts in. Absent = the original; 'browser' =
+  // the one their browser asks for, when the course has it.
+  startLanguage?: 'browser';
   // Compress quality in the Publish dialog. Absent = 'standard'.
   mediaQuality?: MediaQuality;
   // Compress every picture and audio file in the published copy at this
   // level. Absent = publish media as authored. The project keeps its
   // originals either way.
   publishQuality?: MediaQuality;
+}
+
+// One more language of the course: what is different in it, by slot
+// (engine/languages.ts). null = this language has none.
+export interface CourseLanguage {
+  code: string; // "es", "pt-BR"
+  name: string;
+  values: Record<string, unknown>;
+  // The original text each translation was made from, to tell when it has
+  // changed since.
+  seen?: Record<string, string>;
 }
 
 export interface ThemeFonts { heading?: string; body?: string }

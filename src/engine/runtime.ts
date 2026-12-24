@@ -3,7 +3,7 @@ import type { MultipleChoiceProps,
 } from '../schema/types';
 import { resolveMasters } from './masters';
 import { drawBank } from './banks';
-import { shuffleAnswers } from './shuffleAnswers';
+import { shuffleAnswers, type Random } from './shuffleAnswers';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
 import { builtInDef } from './builtins';
 import { mailtoHref } from './mailto';
@@ -487,9 +487,11 @@ export class Runtime {
     return html.replace(/%([A-Za-z_][\w.]*)%/g, (m, name: string) => this.resolveReference(name) ?? m);
   }
 
-  constructor(authored: Project) {
+  // `random` shuffles answers; the same one shuffles them the same way when
+  // the learner changes language.
+  constructor(authored: Project, random?: Random) {
     // Masters are folded into their slides first (a no-op without masters).
-    const project = shuffleAnswers(resolveMasters(authored));
+    const project = shuffleAnswers(resolveMasters(authored), random);
     this.project = project;
     const variables: Record<string, VariableValue> = {};
     for (const v of project.variables) variables[v.id] = v.defaultValue;

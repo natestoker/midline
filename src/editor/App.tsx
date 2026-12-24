@@ -27,6 +27,8 @@ import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
 import { QuestionSettingsDialog } from './QuestionSettingsDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
+import { LanguagePicker, LanguageStrip } from './LanguageBar';
+import { sourceView } from '../engine/languages';
 import { TranslateDialog } from './TranslateDialog';
 import { AiAltDialog, AiQuizDialog } from './AiDialogs';
 import { AltWithAi } from './AltWithAi';
@@ -218,6 +220,7 @@ export function App() {
           </>
         )}
         <main className="center flex-1 bg-surface flex flex-col relative overflow-hidden technical-grid">
+          <LanguageStrip />
           <EditorCanvas />
           {!collapsed.timeline && !timelinePopped && <Splitter target="timeline" />}
           {timelinePopped ? (
@@ -310,6 +313,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
       <div className="statusbar-side">
         <span>{slide?.master ? `Master · ${slide.name}` : `Slide ${slideIdx + 1} of ${realSlides(project).length}`}</span>
         <span>Project · {project.title}</span>
+        <LanguagePicker />
         <span className="status-version" title={`Midline ${APP_VERSION}`}>Midline {versionLabel()}</span>
       </div>
       <div className="statusbar-side">
@@ -368,7 +372,9 @@ function DeviceFrame({ kind, turned, children }: { kind: 'phone' | 'tablet'; tur
 function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSlideId: string | null }) {
   // Snapshot the project once on open so authoring edits mid-preview cannot
   // desync a live runtime.
-  const [snapshot] = useState(() => structuredClone(useProjectStore.getState().project));
+  const [snapshot] = useState(() => structuredClone(sourceView(useProjectStore.getState().project)));
+  // Opens in the language being worked in.
+  const [language] = useState(() => useProjectStore.getState().project.viewing?.code ?? null);
   const phone = useUiStore((s) => s.previewPhone);
   const setPhone = useUiStore((s) => s.setPreviewPhone);
   // Tablet is a local choice: a tablet frame around the same player.
@@ -386,7 +392,7 @@ function PreviewModal({ onClose, startSlideId }: { onClose: () => void; startSli
     useUiStore.getState().setFocusTriggerId(triggerId);
     onClose();
   };
-  const player = <Player project={snapshot} startSlideId={startSlideId ?? undefined} debug onOpenTrigger={openTrigger} />;
+  const player = <Player project={snapshot} language={language} startSlideId={startSlideId ?? undefined} debug onOpenTrigger={openTrigger} />;
   return (
     <div className="preview-overlay dark-scope" style={deriveAccent(snapshot.theme?.accent) as unknown as CSSProperties}>
       <div className="preview-chrome">

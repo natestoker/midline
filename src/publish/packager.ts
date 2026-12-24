@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { googleFontsHref } from '../shared/fonts';
 import type { Block, Project } from '../schema/types';
 import type { PublishTarget } from '../tracking';
+import { shownLanguage, sourceView } from '../engine/languages';
 import { completionNeedsPass, passingScoreOf } from '../engine/scoring';
 import { activityIdFor, aiccFiles, cmi5Xml, scorm12Manifest, scorm2004Manifest, tincanXml } from './manifests';
 import { storylineReadme, storylineSnippet } from './storylineSnippet';
@@ -27,7 +28,9 @@ export function publishAvailable(): boolean {
 // containing "</script>" can never break out of the tag.
 export function buildPublishedHtml(project: Project, target: PublishTarget | 'rise', opts: { review?: boolean; video?: boolean } = {}): string {
   // Where the course was opened from is the author's business, not the learner's.
-  const json = JSON.stringify({ ...project, storySource: undefined }).replace(/</g, '\\u003c');
+  // A video is one language, the one shown; a course carries them all.
+  const course = opts.video ? shownLanguage(project) : sourceView(project);
+  const json = JSON.stringify({ ...course, storySource: undefined }).replace(/</g, '\\u003c');
   // Preload any Google fonts the project uses so published text renders in
   // the chosen face without a flash (the app also lazy-loads them, but the
   // link here covers the very first paint).
