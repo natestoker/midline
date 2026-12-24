@@ -1,3 +1,5 @@
+import { BackgroundMusic } from './backgroundMusic';
+import { waitsForSound } from '../blocks/video/playback';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { focusSorted } from '../shared/focusOrder';
 import { gainOf, trimOf } from '../blocks/video/edit';
@@ -59,10 +61,10 @@ import type { TrackingAdapter } from '../tracking/adapter';
 // Learner accessibility choices, remembered per browser.
 // textSize scales the words in text and question blocks (1 = as authored);
 // textSpacing applies WCAG 1.4.12's spacing (Storyline's Accessible Text).
-interface A11yPrefs { keyShortcuts: boolean; reduceMotion: boolean; bigCaptions: boolean; textSize: number; textSpacing: boolean }
+interface A11yPrefs { backgroundAudio: boolean; keyShortcuts: boolean; reduceMotion: boolean; bigCaptions: boolean; textSize: number; textSpacing: boolean }
 export const TEXT_SIZES = [1, 1.25, 1.5, 2];
 const A11Y_KEY = 'midline.a11y';
-const A11Y_DEFAULTS: A11yPrefs = { keyShortcuts: true, reduceMotion: false, bigCaptions: false, textSize: 1, textSpacing: false };
+const A11Y_DEFAULTS: A11yPrefs = { backgroundAudio: true, keyShortcuts: true, reduceMotion: false, bigCaptions: false, textSize: 1, textSpacing: false };
 function systemReducedMotion(): boolean {
   try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
@@ -119,9 +121,13 @@ export function Player({ language, ...props }: PlayerProps) {
   // The same shuffle in every language, so answers keep their places.
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const [pinned] = useState(() => !debug && askedLanguage(project) !== undefined);
+  // Background audio plays on through a change of language.
+  const [music] = useState(() => new BackgroundMusic());
+  useEffect(() => { music.load(project.backgroundAudio); }, [music, project.backgroundAudio]);
+  useEffect(() => () => music.end(), [music]);
   const code = languages?.some((l) => l.code === state.code) ? state.code : null;
   const course = useMemo(() => inLanguage(project, code), [project, code]);
-  if (!languages?.length) return <CoursePlayer {...props} project={course} />;
+  if (!languages?.length) return <CoursePlayer {...props} project={course} music={music} />;
   const menu: LanguageMenu = {
     options: [{ code: null, name: ownName(languageName(sourceCode(project))) }, ...languages.map((l) => ({ code: l.code, name: ownName(l.name) }))],
     code, title: project.title, carry: state.carry, pinned,
@@ -131,10 +137,10 @@ export function Player({ language, ...props }: PlayerProps) {
       setState({ code: next, carry });
     }
   };
-  return <CoursePlayer key={code ?? ''} {...props} project={course} menu={menu} />;
+  return <CoursePlayer key={code ?? ''} {...props} project={course} menu={menu} music={music} />;
 }
 
-function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, video: videoMode, onOpenTrigger, menu }: Omit<PlayerProps, 'language'> & { menu?: LanguageMenu }) {
+function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug, review: reviewOn, video: videoMode, onOpenTrigger, menu, music }: Omit<PlayerProps, 'language'> & { menu?: LanguageMenu; music: BackgroundMusic }) {
   // Slide masters are folded into the slides that use them before anything
   // plays, so a published file carries each master's artwork once.
   // Theme color references become hex here too, so everything the player
@@ -415,6 +421,8 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
           // After React has applied this event's changes (a block just shown).
           window.setTimeout(() => target.focus(), 0);
         }
+      } else if (action.type === 'backgroundAudio') {
+        music.act(action.op);
       } else if (action.type === 'pauseTimeline') {
         clockRef.current?.pause();
       } else if (action.type === 'resumeTimeline') {
@@ -675,7 +683,9 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
       // A video's own volume (Edit video) scales the learner's setting.
       const vol = Math.max(0, Math.min(1, volume * gainOf(el)));
       if (el.volume !== vol) el.volume = vol;
-      if (el.muted !== muted && (!el.autoplay || muteChosenRef.current)) el.muted = muted;
+      // Muted by the author: it stays so until the learner uses its own controls.
+      if (el.dataset.muted) { if (muted) el.muted = true; }
+      else if (el.muted !== muted && (!el.autoplay || muteChosenRef.current) && !(waitsForSound(el) && !muted)) el.muted = muted;
     };
     const root = containerRef.current;
     root?.querySelectorAll<HTMLMediaElement>('audio, video').forEach(apply);
@@ -683,6 +693,39 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
     root?.addEventListener('play', onPlay, true);
     return () => root?.removeEventListener('play', onPlay, true);
   }, [rate, volume, muted, slide.id]);
+  // Background audio follows what the slide is doing and the learner's own
+  // volume, mute and on/off choices.
+  const hasMusic = Boolean(project.backgroundAudio && !project.backgroundAudio.off && project.backgroundAudio.tracks.length);
+  useEffect(() => {
+    if (!hasMusic) return;
+    if (exited) { music.end(); return; }
+    const tick = () => {
+      const media = [...(containerRef.current?.querySelectorAll<HTMLMediaElement>('audio, video') ?? [])].filter((el) => !el.paused && !el.ended && !el.muted && el.volume > 0);
+      music.tick({
+        slideAudio: Boolean(clockRef.current?.isSpeaking || layerClockRef.current?.isSpeaking) || media.some((el) => el.tagName === 'AUDIO'),
+        slideVideo: media.some((el) => el.tagName === 'VIDEO'),
+        volume: playbackPrefs.volume, muted: playbackPrefs.muted, allowed: a11yRef.current.backgroundAudio
+      });
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    // Storyline's own shortcut for it.
+    const onKey = (e: KeyboardEvent) => {
+      music.gesture();
+      if (e.repeat || !e.ctrlKey || !e.altKey || e.code !== 'KeyA') return;
+      if (a11yMenuRef.current && !a11yRef.current.keyShortcuts) return;
+      e.preventDefault();
+      setA11y({ backgroundAudio: !a11yRef.current.backgroundAudio });
+    };
+    document.addEventListener('pointerup', music.gesture, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('pointerup', music.gesture, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [music, hasMusic, exited]);
   // For buttonEmphasisTrigger === 'timelineEnd': a slide with no timeline has
   // nothing to wait for, so it counts as already "ended".
   const [timelineEnded, setTimelineEnded] = useState(!hasTimeline);
@@ -1668,6 +1711,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                           </select>
                         </label>
                         <label><input type="checkbox" checked={a11y.textSpacing} onChange={(e) => setA11y({ textSpacing: e.target.checked })} /> {L.textSpacing}</label>
+                        {hasMusic && <label><input type="checkbox" checked={a11y.backgroundAudio} onChange={(e) => setA11y({ backgroundAudio: e.target.checked })} /> {L.backgroundAudio}</label>}
                       </div>
                     )}
                   </div>

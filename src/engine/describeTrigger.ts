@@ -136,6 +136,7 @@ export function describeAction(a: Action, slide: Slide, project: Project): strin
       case 'reviewResults': return `review the results${quizWords(a.quizId)}`;
       case 'printResults': return `print the results${quizWords(a.quizId)}`;
       case 'printSlide': return 'print the slide';
+      case 'backgroundAudio': return `${a.op} the background audio`;
       case 'markCorrect': return "mark this slide's question correct";
       case 'markIncorrect': return "mark this slide's question incorrect";
       case 'submitQuestion': return "submit this slide's question";

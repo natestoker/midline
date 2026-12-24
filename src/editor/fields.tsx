@@ -365,7 +365,8 @@ function ThemeColorMenu(props: { current: string | null; currentHex: string; all
     const btn = el?.parentElement?.querySelector('.theme-menu-btn');
     const win = el?.ownerDocument.defaultView;
     if (!el || !btn || !win) return;
-    if (typeof el.showPopover === 'function') {
+    const layered = typeof el.showPopover === 'function';
+    if (layered) {
       el.setAttribute('popover', 'manual');
       el.showPopover();
     }
@@ -381,7 +382,12 @@ function ThemeColorMenu(props: { current: string | null; currentHex: string; all
     place();
     win.addEventListener('resize', place);
     win.addEventListener('scroll', place, true);
-    return () => { win.removeEventListener('resize', place); win.removeEventListener('scroll', place, true); };
+    return () => {
+      win.removeEventListener('resize', place);
+      win.removeEventListener('scroll', place, true);
+      // StrictMode runs this effect twice; showing an open popover can throw.
+      if (layered && el.isConnected) el.hidePopover();
+    };
   }, []);
   useEffect(() => {
     const down = (e: PointerEvent) => { if (box.current && !box.current.parentElement?.contains(e.target as Node)) props.onClose(); };

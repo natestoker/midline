@@ -110,6 +110,7 @@ function buildCommands(): Command[] {
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
   ([['theme', 'Course theme: colors, fonts and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['pronunciation', 'Pronunciation: how the voice says a word'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])
     .forEach(([sec, label]) => add('Course settings', label, () => ui.setCourseSettings(sec)));
+  add('Course settings', 'Background audio', () => ui.setCourseSettings('audio'), { words: 'music soundtrack playlist song loop sound' });
   add('Course settings', 'Pass marks and time limits', () => ui.setCourseSettings('quizzes'), { words: 'several quizzes quiz timer timed exam pretest score' });
 
   ([['insert', 'Insert tab'], ['arrange', 'Arrange tab'], ['animate', 'Animate tab'], ['view', 'View tab']] as [RibbonTab, string][])

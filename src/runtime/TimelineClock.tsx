@@ -67,6 +67,11 @@ export class TimelineClock {
     return this.t;
   }
 
+  // Narration can be heard right now.
+  get isSpeaking(): boolean {
+    return !!this.audio && !this.audio.paused;
+  }
+
   get isPlaying(): boolean {
     return this.playing;
   }

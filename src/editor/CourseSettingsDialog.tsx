@@ -3,7 +3,7 @@ import { realSlides } from '../engine/masters';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
-import type { PlayerSettings, PlayerTab, Presenter, Project, ThemeSlot } from '../schema/types';
+import type { BackgroundAudio, BackgroundTrack, PlayerSettings, PlayerTab, Presenter, Project, ThemeSlot } from '../schema/types';
 import { THEME_PRESETS, THEME_SLOTS, THEME_SLOT_LABELS, themeColorsOf } from '../shared/theme';
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
@@ -783,6 +783,90 @@ function BanksSection() {
   return <div className="cs-banks"><BanksEditor /></div>;
 }
 
+// ------------------------------------------------------------------ background audio
+const readAudio = (f: File) => new Promise<string>((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result));
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(f);
+});
+
+function BackgroundSection() {
+  const bg = useProjectStore((s) => s.project.backgroundAudio);
+  const mutate = useProjectStore((s) => s.mutate);
+  const pick = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState('');
+  const edit = (fn: (b: BackgroundAudio) => void) => mutate((p) => { if (p.backgroundAudio) fn(p.backgroundAudio); });
+  const add = async (files: File[]) => {
+    const tracks: BackgroundTrack[] = [];
+    const bad: string[] = [];
+    for (const f of files) {
+      try { tracks.push({ id: uid('trk'), name: f.name.replace(/\.[^.]+$/, ''), src: await readAudio(f) }); } catch { bad.push(f.name); }
+    }
+    setFailed(bad.length ? `Could not read ${bad.join(', ')}.` : '');
+    if (!tracks.length) return;
+    mutate((p) => {
+      if (p.backgroundAudio) p.backgroundAudio.tracks.push(...tracks);
+      else p.backgroundAudio = { tracks, volume: 0.5, loop: true, fade: true, duck: true, pauseForVideo: true, autoplay: true };
+    });
+  };
+  const move = (i: number, by: number) => edit((b) => { const [t] = b.tracks.splice(i, 1); b.tracks.splice(i + by, 0, t); });
+  const picker = (
+    <input ref={pick} type="file" accept="audio/*" multiple hidden aria-label="Add background tracks"
+      onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void add(files); }} />
+  );
+  const button = <button type="button" className="btn btn-accent" onClick={() => pick.current?.click()}><Lucide name="plus" size={14} /> Add tracks</button>;
+  if (!bg?.tracks.length) {
+    return (
+      <>
+        <Empty
+          icon="music" title="No background audio yet"
+          body="Tracks here play behind the whole course and carry on from slide to slide. They can get quieter when a slide has its own audio."
+          example={<><b>Example · a playlist</b><div className="cs-ghost"><i>Calm intro</i><span>2:10</span></div><div className="cs-ghost"><i>Soft piano</i><span>3:05</span></div></>}
+        >{button}</Empty>
+        {picker}
+        {failed && <p className="cs-note" role="alert">{failed}</p>}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="cs-toolbar">
+        <span className="cs-label">Tracks, in the order they play</span>
+        <span className="cs-toolbar-actions">{button}</span>
+      </div>
+      {picker}
+      {failed && <p className="cs-note" role="alert">{failed}</p>}
+      <div className="cs-list">
+        {bg.tracks.map((t, i) => (
+          <div key={t.id} className="cs-item">
+            <div className="cs-item-fields">
+              <label className="cs-field"><span>Name</span><TextInput value={t.name} onChange={(v) => edit((b) => { b.tracks[i].name = v; })} /></label>
+              <audio controls preload="metadata" src={t.src} aria-label={`Listen to ${t.name || 'this track'}`} />
+            </div>
+            <button type="button" className="cs-icon-btn" disabled={i === 0} aria-label={`Move ${t.name || 'this track'} up`} title="Move up" onClick={() => move(i, -1)}><Lucide name="arrow-up" size={15} /></button>
+            <button type="button" className="cs-icon-btn" disabled={i === bg.tracks.length - 1} aria-label={`Move ${t.name || 'this track'} down`} title="Move down" onClick={() => move(i, 1)}><Lucide name="arrow-down" size={15} /></button>
+            <button type="button" className="cs-icon-btn danger" aria-label={`Remove ${t.name || 'this track'}`} title="Remove"
+              onClick={() => mutate((p) => { if (!p.backgroundAudio) return; p.backgroundAudio.tracks.splice(i, 1); if (!p.backgroundAudio.tracks.length) delete p.backgroundAudio; })}><Lucide name="trash-2" size={15} /></button>
+          </div>
+        ))}
+      </div>
+      <Section label="Playback">
+        <Toggle label="Play background audio" hint="Turn off to keep the tracks without playing them" checked={!bg.off} onChange={(v) => edit((b) => { if (v) delete b.off; else b.off = true; })} />
+        <Line label="Volume" hint={`${Math.round(bg.volume * 100)}%`}>
+          <input type="range" min={0} max={100} step={5} value={Math.round(bg.volume * 100)} aria-label="Background audio volume" onChange={(e) => { const v = Number(e.target.value) / 100; edit((b) => { b.volume = v; }); }} />
+        </Line>
+        <Toggle label="Start with the course" hint="Turn off to start it with a trigger. Browsers may wait for the learner's first click." checked={bg.autoplay} onChange={(v) => edit((b) => { b.autoplay = v; })} />
+        <Toggle label="Loop" hint="Start over after the last track" checked={bg.loop} onChange={(v) => edit((b) => { b.loop = v; })} />
+        <Toggle label="Fade in and out" checked={bg.fade} onChange={(v) => edit((b) => { b.fade = v; })} />
+        <Toggle label="Lower the volume when slide audio plays" checked={bg.duck} onChange={(v) => edit((b) => { b.duck = v; })} />
+        <Toggle label="Pause while a video plays" hint="Only for videos with sound" checked={bg.pauseForVideo} onChange={(v) => edit((b) => { b.pauseForVideo = v; })} />
+      </Section>
+      <p className="cs-note">Learners can switch it off with Ctrl+Alt+A, or in the accessibility menu when the player shows one.</p>
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ shell
 const SECTIONS: { id: CourseSettingsSection; label: string; icon: string }[] = [
   { id: 'theme', label: 'Theme', icon: 'sliders-horizontal' },
@@ -790,6 +874,7 @@ const SECTIONS: { id: CourseSettingsSection; label: string; icon: string }[] = [
   { id: 'resources', label: 'Resources', icon: 'file-text' },
   { id: 'glossary', label: 'Glossary', icon: 'book-open' },
   { id: 'pronunciation', label: 'Pronunciation', icon: 'audio-lines' },
+  { id: 'audio', label: 'Background audio', icon: 'music' },
   { id: 'banks', label: 'Question banks', icon: 'shuffle' },
   { id: 'quizzes', label: 'Quizzes', icon: 'timer' }
 ];
@@ -809,7 +894,7 @@ export function CourseSettingsDialog() {
   }, [section, setSection]);
   if (!section) return null;
   const counts: Partial<Record<CourseSettingsSection, number>> = {
-    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, pronunciation: project.pronunciations?.length ?? 0, banks: project.banks?.length ?? 0, quizzes: project.quizzes?.length ?? 0
+    resources: project.resources?.length ?? 0, glossary: project.glossary?.length ?? 0, pronunciation: project.pronunciations?.length ?? 0, audio: project.backgroundAudio?.tracks.length ?? 0, banks: project.banks?.length ?? 0, quizzes: project.quizzes?.length ?? 0
   };
   return (
     <div className="cs-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setSection(null); }}>
@@ -836,6 +921,7 @@ export function CourseSettingsDialog() {
             {section === 'resources' && <ResourcesSection />}
             {section === 'glossary' && <GlossarySection />}
             {section === 'pronunciation' && <PronunciationSection />}
+            {section === 'audio' && <BackgroundSection />}
             {section === 'banks' && <BanksSection />}
             {section === 'quizzes' && <div className="cs-banks"><QuizzesEditor /></div>}
           </div>
