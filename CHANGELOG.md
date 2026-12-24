@@ -4977,3 +4977,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Word bank words and rating scale points are now part of the exported text.
 - A course saved as a Storyline file is in the original language only, and the save report says which languages stay in the Midline project.
 - Objects inside a pasted group get ids of their own, so a copy no longer shares triggers and translations with the group it came from.
+
+# 0.2.208-alpha
+
+- **The Theme colors menu shows all of its colors.** In the ribbon it was cut off after the first row. It now opens over the rest of the window beside its button, and above the button when there is no room below.
