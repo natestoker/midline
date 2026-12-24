@@ -154,7 +154,8 @@ Review Results and Reset Results (`SubmitQuizSL`, `ReviewQuizSL`,
 Converted quiz blocks are scaled to the slide (twice the size on a 1920-wide
 slide), because their text is a fixed size.
 
-Not carried yet: different points per question, attempt limits and shuffling.
+A question made in Form view brings its attempts and its shuffle. Its own points
+are not carried yet: it counts the course's points per question.
 
 A result slide that tracks other result slides (blended results) opens as a
 blended quiz when its question list names those result slides or their
@@ -334,15 +335,16 @@ Quiz blocks are saved as Storyline **freeform questions**:
 Each gets a question text box, a Submit button and Correct and Incorrect
 feedback layers. Pick choices carry Normal, Hover and Selected states.
 Storyline allows one question per slide, so a second quiz block on the same
-slide stays an outlined box. Each question is worth 10 points with one
-attempt; change that in Storyline's Question tab.
+slide stays an outlined box. Each question is worth the course's points per
+question. Its attempts are its own, or the course's; with neither set it gets
+one. More than one attempt adds a Try Again layer.
 
 A slide's own **freeform question** (Slide inspector, Question) is saved
 the same way, but on the shapes already on the slide: the question object
 names your objects as its choices or drag items, your Correct, Incorrect and
 Try again layers become its feedback layers (made for you when you set
-none), and the player's Submit button submits it. Attempts of one, two or
-three are carried; anything else is saved as unlimited. A shortcut key
+none), and the player's Submit button submits it. Attempts of one to ten are
+carried; anything else is saved as unlimited. A shortcut key
 question is not written. None of this has been opened in Storyline yet.
 
 **Fill in the blank** is saved as a freeform Text Entry question: a text-entry

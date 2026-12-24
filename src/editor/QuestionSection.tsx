@@ -1,57 +1,19 @@
 // Slide inspector: freeform question (Storyline's Convert to Freeform). The
 // slide's own objects become the answers; the player grades them on Submit.
 import { useEffect, useState } from 'react';
-import type { Block, DropSnap, Layer, Slide, SlideDragOptions, SlideQuestion, SlideQuestionKind } from '../schema/types';
+import type { Block, DropSnap, Slide, SlideDragOptions, SlideQuestion, SlideQuestionKind } from '../schema/types';
 import { useProjectStore, selectedIds } from '../state/projectStore';
 import { blockDisplayName } from '../shared/blockName';
-import { createBlock, createLayer, uid } from '../schema/factory';
 import { QUESTION_KINDS, keyLabel, isAnswerKey, questionOf, questionProblems } from '../engine/slideQuestion';
 import { CheckboxInput, Field, NumberInput, SelectInput, TextArea } from './fields';
 import { Section } from './Section';
-import { feedbackMasters, feedbackSlot } from '../engine/masters';
+import { addFeedbackLayers } from '../engine/feedbackLayers';
+import { useUiStore } from '../state/uiStore';
 
 const ATTEMPT_OPTIONS = [
   { value: '', label: 'Course setting' }, { value: '0', label: 'Unlimited' },
-  { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }, { value: '4', label: '4' }, { value: '5', label: '5' }
+  ...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))
 ];
-
-// A feedback layer: a panel, a line of text and a button. The Correct
-// layer's button moves on; the others close the layer so the learner can
-// look again.
-function feedbackLayer(slide: Slide, name: string, text: string, ok: boolean): { layer: Layer; trigger: Slide['triggers'][number] } {
-  const layer = createLayer(name);
-  layer.modal = true;
-  const w = Math.min(560, slide.width - 80), h = 240;
-  const x = Math.round((slide.width - w) / 2), y = Math.round((slide.height - h) / 2);
-  const panel = createBlock('shape', x, y);
-  Object.assign(panel, { w, h, name: `${name} panel`, aria: 'exclude' });
-  panel.props = { kind: 'rectangle', fill: ok ? '#e6f6ee' : '#fdecea', borderColor: ok ? '#0e9f66' : '#d6453d', borderWidth: 2, cornerRadius: 12 } as Block['props'];
-  const msg = createBlock('text', x + 28, y + 28);
-  Object.assign(msg, { w: w - 56, h: 110, name: `${name} text` });
-  msg.props = { html: `<p><strong>${name}</strong></p><p>${text}</p>`, fontSize: 22, align: 'left' } as Block['props'];
-  const btn = createBlock('button', x + 28, y + h - 76);
-  Object.assign(btn, { w: 180, h: 48, name: ok ? 'Continue' : 'Close' });
-  btn.props = { label: ok ? 'Continue' : 'Close', variant: 'solid', fontSize: 18 } as Block['props'];
-  layer.blocks.push(panel, msg, btn);
-  const trigger = { id: uid('trg'), event: 'onClick' as const, sourceBlockId: btn.id, conditions: [], actions: [ok ? { type: 'nextSlide' as const } : { type: 'hideLayer' as const, layerId: layer.id }] };
-  return { layer, trigger };
-}
-
-// With a feedback master the layer only carries its own words, placed where
-// the master's "Feedback text" marker sits. The panel and the button come
-// from the master.
-function masteredFeedbackLayer(master: Slide, name: string, text: string): Layer {
-  const layer = createLayer(name);
-  layer.modal = true;
-  layer.masterId = master.id;
-  const slot = feedbackSlot(master);
-  const msg = createBlock('text', slot?.x ?? 80, slot?.y ?? 80);
-  Object.assign(msg, { w: slot?.w ?? 400, h: slot?.h ?? 110, name: `${name} text` });
-  const like = (slot?.props ?? {}) as Record<string, unknown>;
-  msg.props = { ...like, html: `<p><strong>${name}</strong></p><p>${text}</p>` } as Block['props'];
-  layer.blocks.push(msg);
-  return layer;
-}
 
 const SNAP_OPTIONS = [
   { value: 'stackOffset', label: 'Stacks, each a little lower' },
@@ -145,22 +107,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
   });
   const addFeedback = () => mutate((p) => {
     const s = p.slides.find((x) => x.id === slide.id);
-    if (!s?.question) return;
-    const has = (id?: string) => Boolean(id && s.layers.some((l) => l.id === id));
-    const fm = feedbackMasters(p)[0];
-    if (fm) {
-      if (!has(s.question.correctLayerId)) { const l = masteredFeedbackLayer(fm, 'Correct', 'That is right.'); s.layers.push(l); s.question.correctLayerId = l.id; }
-      if (!has(s.question.incorrectLayerId)) { const l = masteredFeedbackLayer(fm, 'Incorrect', 'That is not right.'); s.layers.push(l); s.question.incorrectLayerId = l.id; }
-      return;
-    }
-    if (!has(s.question.correctLayerId)) {
-      const f = feedbackLayer(s, 'Correct', 'That is right.', true);
-      s.layers.push(f.layer); s.triggers.push(f.trigger); s.question.correctLayerId = f.layer.id;
-    }
-    if (!has(s.question.incorrectLayerId)) {
-      const f = feedbackLayer(s, 'Incorrect', 'That is not right.', false);
-      s.layers.push(f.layer); s.triggers.push(f.trigger); s.question.incorrectLayerId = f.layer.id;
-    }
+    if (s) addFeedbackLayers(p, s);
   });
   const setDrag = (fn: (d: SlideDragOptions) => void) => edit((x) => {
     const d = { ...(x.drag ?? {}) };
@@ -338,6 +285,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
             </>}
           </div>
           {!haveBoth && !q.noFeedback && <button type="button" className="btn" onClick={addFeedback}>Add feedback layers</button>}
+          <button type="button" className="btn btn-ghost" onClick={() => useUiStore.getState().setTool('questions')}>Change many questions at once</button>
           <p className="hint">The try again layer shows after a wrong answer while attempts are left. To use your own Submit button, give it the trigger action "submit this slide's question".</p>
           {problems.length > 0 && (
             <ul className="question-problems" aria-label="Question problems">

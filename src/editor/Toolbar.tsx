@@ -287,6 +287,9 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Swap one font for another across the course" onClick={() => { close(); useUiStore.getState().setTool('fonts'); }}>
                 <Lucide name="type" size={15} /> Replace fonts
               </button>
+              <button className="menu-item" title="Change attempts, points, shuffle or feedback on many questions at once" onClick={() => { close(); useUiStore.getState().setTool('questions'); }}>
+                <Lucide name="sliders-horizontal" size={15} /> Question settings
+              </button>
               <button className="menu-item" title="Export the course text for translation, then import it back" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
                 <Lucide name="globe" size={15} /> Translate
               </button>

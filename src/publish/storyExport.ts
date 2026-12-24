@@ -2139,8 +2139,8 @@ function stateXml(ctx: Ctx, name: string, inner: BoxOpts): string {
   return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${boxShape(ctx, { ...inner, g: innerG, x: 0, y: 0, z: 0, states: undefined, trigs: undefined, initState: '' })}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
 }
 
-function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 'Incorrect'; message: string; totalMs: number }): string {
-  const ok = o.label === 'Correct';
+function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 'Incorrect' | 'Try Again'; message: string; totalMs: number }): string {
+  const ok = o.label === 'Correct', again = o.label === 'Try Again';
   const k = scaleOf(ctx);
   const px = (v: number) => Math.round(v * k);
   const w = Math.min(ctx.w - px(80), px(640)), h = px(300);
@@ -2150,7 +2150,7 @@ function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 
     boxShape(ctx, { tag: 'roundRect', g: guid(), name: 'Feedback panel', z: 0, x, y, w, h, totalMs: o.totalMs, fill: ok ? 'E6F6EE' : 'FDECEA', line: ok ? '0E9F66' : 'D6453D', lineW: Math.max(2, px(2)), radius: 0.06 }) +
     boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Feedback title', z: 1, x: x + px(36), y: y + px(30), w: w - px(72), h: px(60), totalMs: o.totalMs, fill: null, line: null, lineW: 0, text: { value: ok ? 'Correct' : 'Not quite', size: px(30), color: ok ? '0B6B45' : 'A3231F', bold: true, align: 'left', pad: 0 } }) +
     boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Feedback text', z: 2, x: x + px(36), y: y + px(98), w: w - px(72), h: px(104), totalMs: o.totalMs, fill: null, line: null, lineW: 0, text: { value: o.message, size: px(20), color: '1C211D', bold: false, align: 'left', pad: 0 } }) +
-    boxShape(ctx, { tag: 'roundRect', g: btnG, name: 'Continue', z: 3, x: x + px(36), y: y + h - px(88), w: px(190), h: px(56), totalMs: o.totalMs, fill: ok ? '0B6B45' : 'A3231F', line: null, lineW: 0, radius: 0.5, text: { value: 'Continue', size: px(19), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(btnG, { event: 'OnClick', action: 'jumpToSlide', sub: 'next' }) });
+    boxShape(ctx, { tag: 'roundRect', g: btnG, name: again ? 'Try again' : 'Continue', z: 3, x: x + px(36), y: y + h - px(88), w: px(190), h: px(56), totalMs: o.totalMs, fill: ok ? '0B6B45' : 'A3231F', line: null, lineW: 0, radius: 0.5, text: { value: again ? 'Try again' : 'Continue', size: px(19), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(btnG, again ? { event: 'OnClick', action: 'hideSubSlide', sub: 'spec', layer: `showG="${o.g}" hideG="${o.g}" ` } : { event: 'OnClick', action: 'jumpToSlide', sub: 'next' }) });
   return `<feedBackLayer g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${o.id}" state="0" showMasterSp="false" name="" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="false" pause="false" stop="true" hideEnd="false" top="true" seek="n" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}" seekInheritable="n" choiceG="${ZERO}" defaultName="${o.label}"><tmProps ${gv()} cur="0" min="${o.totalMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg><shapeLst>${shapes}</shapeLst>${ok ? `<trigLst>${trigXml(o.g, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP@@" boolVal="True"` })}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></feedBackLayer>`;
 }
 
@@ -2277,7 +2277,7 @@ function stackRows(texts: string[], width: number, size: number, padX: number, m
   return out;
 }
 
-function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number): { shapes: string; count: number; layers: string } {
+function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number): { shapes: string; count: number; layers: string; added: number } {
   const p = b.props as unknown as Record<string, unknown>;
   const k = scaleOf(ctx);
   const px = (v: number) => Math.round(v * k);
@@ -2382,19 +2382,24 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
 
   const intrG = guid(), corG = guid(), incG = guid(), submitG = guid();
   shapes += boxShape(ctx, { tag: 'roundRect', g: submitG, name: 'Submit', z: z++, x: b.x + pad, y: b.y + b.h - pad - submitH, w: px(190), h: submitH, totalMs, fill: accent, line: null, lineW: 0, radius: 0.5, text: { value: 'Submit', size: px(20), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(submitG, { name: 'SubmitInteraction', group: 'next', event: 'OnClick', action: 'submitInteraction', submitG: intrG, cue: '0' }) });
+  // More than one attempt needs a Try Again layer, as in Storyline.
+  const max = p.survey ? undefined : typeof p.maxAttempts === 'number' ? p.maxAttempts : ctx.project.completion?.maxAttempts || undefined;
+  const tryG = max === undefined || max === 1 ? ZERO : guid();
+  if (tryG !== ZERO) template = template.replace('showTryFb="false"', 'showTryFb="true"');
   // Fresh ids for everything inside the copied question object, then the ones it is wired by.
   shapes += template
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
-    .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', ZERO).replace('@@INTRG@@', guid())
-    .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', 'one')
+    .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', tryG).replace('@@INTRG@@', guid())
+    .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', ATTEMPTS_OUT(max))
     .replace('corPts="10"', `corPts="${coursePoints(ctx)}"`)
     .replace(' shuffle="false" attempts=', ` shuffle="${b.type === 'multipleChoice' && p.shuffle ? 'true' : 'false'}" attempts=`)
     .replace(/zOrder="\d+"/, `zOrder="${z++}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
   const layers =
     feedbackLayer(ctx, { g: corG, id: firstLayerId, label: 'Correct', message: String(p.feedbackCorrect || 'That is right.'), totalMs }) +
-    feedbackLayer(ctx, { g: incG, id: firstLayerId + 1, label: 'Incorrect', message: String(p.feedbackIncorrect || 'That is not right.'), totalMs });
-  return { shapes, count: z - zStart, layers };
+    feedbackLayer(ctx, { g: incG, id: firstLayerId + 1, label: 'Incorrect', message: String(p.feedbackIncorrect || 'That is not right.'), totalMs }) +
+    (tryG === ZERO ? '' : feedbackLayer(ctx, { g: tryG, id: firstLayerId + 2, label: 'Try Again', message: 'That is not right. Have another go.', totalMs }));
+  return { shapes, count: z - zStart, layers, added: tryG === ZERO ? 2 : 3 };
 }
 
 // A text-entry field. Storyline gives it a built-in trigger that copies what
@@ -3046,7 +3051,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       ctx.question = { layers: q.layers };
       ctx.questionCount++;
       ctx.questionSlides.push(asQuestion.slideG);
-      ctx.addedLayers += 2;
+      ctx.addedLayers += q.added;
       return;
     }
     if (QUESTION_TYPES.has(b.type) && asQuestion) warn(ctx, 'Storyline allows one question per slide; a second quiz block on a slide was left as an outlined box');

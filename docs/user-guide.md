@@ -137,6 +137,19 @@ question banks and quizzes.
 Select a slide with nothing on it selected, then **Course menu** in the
 inspector, to give the slide another title in the menu or leave it out.
 
+## Question settings
+
+**File > Question settings** changes many questions at once. Pick the questions
+one by one, or by scene, question bank or quiz. Then choose the attempts, the
+points, whether the answers are shuffled and whether feedback shows. Anything
+left at "Leave as is" stays the way each question has it, and one Ctrl+Z puts
+everything back.
+
+Points and feedback belong to questions built from a slide's own objects. Quiz
+blocks from the Insert tab use the course's points per question and always show
+their feedback. A question that allows more than one attempt can get a Try again
+layer at the same time.
+
 ## Preview
 
 **Preview project** plays from the first slide, **Preview this slide** from

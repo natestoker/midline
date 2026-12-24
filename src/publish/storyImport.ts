@@ -62,6 +62,7 @@ let fontScale = 1;
 let asBefore202 = false;
 let asBefore203 = false;
 let asBefore205 = false;
+let asBefore206 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1289,6 +1290,8 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     return boxes[boxes.length - 1] || fallback;
   };
   const fb = () => ({ feedbackCorrect: feedback('corFbG', 'That is right.'), feedbackIncorrect: feedback('incFbG', 'That is not right.') });
+  const tries = asBefore206 ? undefined : attemptsOf(props?.getAttribute('attempts'));
+  const graded = () => ({ ...fb(), ...(tries !== undefined ? { maxAttempts: tries } : {}) });
   const layers = ['corFbG', 'incFbG', 'tryFbG'].map((a) => props?.getAttribute(a) ?? '').filter((x) => x && !x.startsWith('00000000'));
   const consumed = new Set<string>();
   const eat = (...els: (Element | undefined)[]) => els.forEach((e) => { if (e) consumed.add(e.getAttribute('g') ?? ''); });
@@ -1320,9 +1323,9 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     // word plus the other words, dragged into the blank.
     if (tag === 'whichWordIntr' && right.length) {
       const word = choices.find((c) => c.id === right[0])!.text;
-      return make('fillBlank', unionBox([intr, title]), { question, correctAnswers: [word], wordBank: choices.filter((c) => c.id !== right[0]).map((c) => c.text), fontSize: 18, ...fb() }, 'Word bank');
+      return make('fillBlank', unionBox([intr, title]), { question, correctAnswers: [word], wordBank: choices.filter((c) => c.id !== right[0]).map((c) => c.text), fontSize: 18, ...graded() }, 'Word bank');
     }
-    return make('multipleChoice', unionBox([intr, title]), { question, choices, correctChoiceIds: right, allowMultiple: PICK_FORMS[tag], ...(shuffle ? { shuffle } : {}), ...fb() }, 'Question');
+    return make('multipleChoice', unionBox([intr, title]), { question, choices, correctChoiceIds: right, allowMultiple: PICK_FORMS[tag], ...(shuffle ? { shuffle } : {}), ...graded() }, 'Question');
   }
 
   if (tag === 'matchDragDropIntr' || tag === 'matchDropDownIntr') {
@@ -1343,14 +1346,14 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     pairs = pairs.filter((x) => x.left || x.right);
     if (pairs.length < 2) return null;
     eat(title);
-    return make('matching', unionBox([intr, title]), { question, pairs, ...fb() }, 'Matching question');
+    return make('matching', unionBox([intr, title]), { question, pairs, ...graded() }, 'Matching question');
   }
 
   if (tag === 'seqDragDropIntr' || tag === 'seqDropDownIntr') {
     const shapes = children.filter((e) => e.localName === 'seqDragDropItem' || e.localName === 'comboSeq').sort(byTop);
     if (shapes.length < 2) return null;
     eat(...shapes, title);
-    return make('sequence', unionBox([intr, title]), { question, items: shapes.map((e) => ({ id: uid('s'), text: wordsOf(e) })), ...fb() }, 'Sequence question');
+    return make('sequence', unionBox([intr, title]), { question, items: shapes.map((e) => ({ id: uid('s'), text: wordsOf(e) })), ...graded() }, 'Sequence question');
   }
 
   // Survey fill-ins: short answer, how many (a number) and essay. Any answer
@@ -1385,7 +1388,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const formTitle = tag === 'freeTextEntryIntr' ? undefined : title;
     eat(entry, formTitle);
     const box = formTitle ? unionBox([intr, formTitle]) : { ...locOf(entry!), h: Math.max(locOf(entry!).h, 150) };
-    return make('fillBlank', box, { question: formTitle ? question : '', correctAnswers: answers, caseSensitive: intr.getAttribute('case') === 'true', fontSize: size, ...fb() }, 'Fill in the blank');
+    return make('fillBlank', box, { question: formTitle ? question : '', correctAnswers: answers, caseSensitive: intr.getAttribute('case') === 'true', fontSize: size, ...graded() }, 'Fill in the blank');
   }
 
   if (tag === 'dragDropIntr') {
@@ -1425,7 +1428,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
       const ordered = [...drags].sort((a, c) => slotNo[targetEls.indexOf(a.target!)] - slotNo[targetEls.indexOf(c.target!)]);
       tiles.forEach((l) => { if (l) used.add(l); });
       eat(...used);
-      return make('sequence', unionBox([...used]), { question: '', items: ordered.map((d) => ({ id: uid('s'), text: wordsOf(d.shape) })), ...fb() }, 'Sequence question');
+      return make('sequence', unionBox([...used]), { question: '', items: ordered.map((d) => ({ id: uid('s'), text: wordsOf(d.shape) })), ...graded() }, 'Sequence question');
     }
     const labels = distinct ? [] : targetEls.map(labelFor);
     const targets = targetEls.map((t, i) => ({ id: uid('t'), label: (labels[i] ? wordsOf(labels[i]) : own[i]) || `Target ${i + 1}` }));
@@ -1436,9 +1439,9 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     // One item for every slot is a matching question.
     const oneEach = items.length === targets.length && targets.every((t) => items.filter((it) => it.targetId === t.id).length === 1);
     if (oneEach) {
-      return make('matching', box, { question: '', pairs: targets.map((t) => ({ id: uid('p'), left: t.label, right: items.find((it) => it.targetId === t.id)!.text })), ...fb() }, 'Matching question');
+      return make('matching', box, { question: '', pairs: targets.map((t) => ({ id: uid('p'), left: t.label, right: items.find((it) => it.targetId === t.id)!.text })), ...graded() }, 'Matching question');
     }
-    return make('dragDrop', box, { question: '', items, targets, ...fb() }, 'Drag and drop');
+    return make('dragDrop', box, { question: '', items, targets, ...graded() }, 'Drag and drop');
   }
 
   if (tag === 'rsltsIntr') {
@@ -3015,16 +3018,17 @@ function readTransition(owner: Element, to: { transition?: string; transitionSec
   } else ctx.note(slideName, `the "${fx.localName}" transition was not recognized. It stays as it is in the Storyline file`);
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
   asBefore203 = asBefore202 || !!opts.asBefore203;
   asBefore205 = asBefore203 || !!opts.asBefore205;
+  asBefore206 = asBefore205 || !!opts.asBefore206;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : 205 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : 206 as const }), ...sourceOf };
   return result;
 }
 

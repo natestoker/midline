@@ -20,7 +20,9 @@ function questionsOf(xml: string): Span[] {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const EASY = ['drag', 'shuffle', 'points', 'maxAttempts'] as const;
+const EASY = ['drag', 'shuffle', 'points', 'maxAttempts', 'noFeedback', 'correctLayerId', 'incorrectLayerId', 'tryAgainLayerId'] as const;
+// Where the question names each feedback layer.
+const LAYER_REFS = [['correctLayerId', 'corFbG'], ['incorrectLayerId', 'incFbG'], ['tryAgainLayerId', 'tryFbG']] as const;
 
 // True when a question differs only in settings that patchQuestion can write.
 export function easyQuestionChange(before: Slide, after: Slide): boolean {
@@ -42,12 +44,22 @@ export function patchQuestion(xml: string, before: Slide, after: Slide, fresh: s
   const values: Record<string, string> = {};
   const shuffles = (s: Slide) => !!(s.question ? s.question.shuffle : s.answerShuffle?.on);
   if (shuffles(before) !== shuffles(after)) values.shuffle = String(shuffles(after));
-  if (a?.points !== b?.points || a?.maxAttempts !== b?.maxAttempts) {
+  const linked = LAYER_REFS.filter(([k]) => a?.[k] !== b?.[k]);
+  if (a?.points !== b?.points || a?.maxAttempts !== b?.maxAttempts || linked.length) {
     const made = questionsOf(fresh)[0];
     const from = kidOf(made, 'intrProps');
     if (!from) return null;
+    for (const [k, attr] of linked) {
+      if (!b?.[k]) return null; // a feedback layer was taken off the question
+      values[attr] = attrOf(fresh, from, attr)!;
+      if (attr === 'tryFbG') values.showTryFb = 'true';
+    }
     if (a?.points !== b?.points) values.corPts = attrOf(fresh, from, 'corPts')!;
     if (a?.maxAttempts !== b?.maxAttempts) values.attempts = attrOf(fresh, from, 'attempts')!;
+  }
+  if (!!a?.noFeedback !== !!b?.noFeedback) {
+    if (b?.noFeedback) values.feedbk = 'none';
+    else if (attrOf(xml, props, 'feedbk') === 'none') values.feedbk = 'intr';
   }
   const e = new Edits(xml);
   if (Object.keys(values).length) e.attrs(props, values);

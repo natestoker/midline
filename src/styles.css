@@ -5125,6 +5125,12 @@ label.cs-line { cursor: default; }
 .fr-where { font-size: var(--fs-sm); color: var(--muted); }
 .fr-snippet { font-size: var(--fs-md); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.qs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-3); }
+.qs-grid .hint { margin: var(--sp-1) 0 0; }
+.qs-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
+.qs-pool { width: 260px; }
+.qs-bar .rf-count { margin-left: auto; }
+.qs .fr-item > input { flex: none; margin-left: var(--sp-1); }
 .tr-steps { margin: 0; padding-left: var(--sp-5); list-style: decimal; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-md); line-height: 1.5; color: var(--text-soft); }
 .tr-steps strong { color: var(--text); }
 .tr-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
