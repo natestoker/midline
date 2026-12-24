@@ -64,6 +64,9 @@ ones filled with a picture.
 | Variables you made | Variables. Built-in ones (Player., Project., Slide.) are not copied as variables; conditions that test Project., Scene., Slide., Menu., Question.Correct or Player.DisplayCaptions keep testing them |
 | Notes | Speaker notes |
 | Hidden Next / Previous | Per-slide navigation override |
+| Player controls | The course's player settings: menu (shown, open at the start, locked, search, numbers), title, volume, speed, full screen, accessibility menu, captions, play and pause, replay (Storyline shows it whenever the seekbar shows), seekbar and how it may be dragged, right to left |
+| Player colors, captions and button labels | Light or dark player, accent, focus outline, the color behind the slide; the caption position and colors; the words on Next, Previous and Submit |
+| Course menu | A title an entry was given, and slides left out of the menu. Entries under other entries show as one flat list in Midline and keep their nesting in the file |
 
 ### Triggers
 
@@ -166,10 +169,17 @@ writes a blended quiz as one quiz over all its questions.
   their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
-- Player settings (menu, colours, glossary, resources).
+- The player's logo and glossary. They stay in the file.
 - Gradients beyond two stops, shadows and other effects.
 
 ## Saving back to .story
+
+**Player settings.** Only a setting that was changed in Midline is written, in
+every place the file keeps it (`src/publish/storyPlayer.ts`). A setting whose
+other values have never been seen in a Storyline file (what happens when a
+learner comes back, the logo, the player language, some quiz clock formats) is
+not written; the report names it. A course opened before 0.2.204 keeps the
+file's own player settings and menu: open the .story file again to change them.
 
 File > Save as Storyline (.story) writes the project as a Storyline 360 file.
 It starts from a blank project saved by Storyline (masters, theme and player

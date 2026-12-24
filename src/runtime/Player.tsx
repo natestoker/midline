@@ -561,10 +561,13 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
     }
     return false;
   };
-  const [navOpenRaw, setNavOpen] = useState(false);
+  // Course settings > Player can have the menu open from the start; on a
+  // phone it would cover the slide, so there it always starts closed.
+  const [navOpenRaw, setNavOpen] = useState(() => Boolean(project.player?.menu.open) && window.innerWidth >= 900);
   // A slide that turns the menu off hides an open menu too (there is no
   // button there to close it); it comes back open on the next slide.
-  const navOpen = navOpenRaw && slide.nav?.menu !== false;
+  const menuOn = (project.player?.menu.show ?? true) && slide.nav?.menu !== false;
+  const navOpen = navOpenRaw && menuOn;
   const [ccOn, setCcOn] = useState(true);
   // Player.DisplayCaptions reads this.
   useEffect(() => { runtime.setCaptionsOn(ccOn); }, [runtime, ccOn]);
@@ -1045,7 +1048,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
   };
 
   return (
-    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} dir={isRtlPlayer(settings) ? 'rtl' : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...(settings.font ? { ['--player-font' as string]: fontStack(settings.font) } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
+    <div className={chromeClass} ref={containerRef} lang={settings.language && settings.language !== 'en' ? settings.language : undefined} dir={isRtlPlayer(settings) ? 'rtl' : undefined} style={{ ['--player-accent' as string]: playerAccent, ['--learner-text' as string]: a11yOn.textSize, ...(settings.focusColor ? { ['--player-focus' as string]: settings.focusColor } : {}), ...(settings.pageColor ? { ['--player-page' as string]: settings.pageColor } : {}), ...(settings.font ? { ['--player-font' as string]: fontStack(settings.font) } : {}), ...deriveAccent(playerAccent) } as React.CSSProperties}>
       {pendingResume && !exited && (
         <ResumePrompt
           labels={L}
@@ -1091,7 +1094,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
               <span className="player-topbar-pos">{fmt(L.shortOf, { n: slideIndex + 1, total: slideTotal })} · {slide.name}</span>
             </div>
           )}
-          {slide.nav?.menu !== false && <button
+          {menuOn && <button
             className="player-hamburger"
             aria-label={navOpen ? L.hideNav : L.showNav}
             aria-expanded={navOpen}
@@ -1519,7 +1522,7 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
               const uiClock = () => (onLayer ? layerClockRef.current : clockRef.current);
               // Per slide the seekbar is shown or hidden; whether it can be
               // dragged is a course-wide setting, as in Storyline.
-              const seekMode = slide.nav?.seek ?? 'show';
+              const seekMode = settings.seekbar === 'hidden' ? 'hide' : slide.nav?.seek ?? 'show';
               const seekDrag = settings.seekbar ?? 'drag';
               const seekLocked = seekDrag === 'readonly' || (seekDrag === 'afterComplete' && !completedSlidesRef.current.has(slide.id))
                 || (onLayer && activeTlLayer?.allowSeek === false);
@@ -1530,13 +1533,16 @@ export function Player({ project: authored, adapter, startSlideId: startAt, debu
                     ⏱ {activeTlLayer!.name}
                   </span>
                 )}
-                <button
+                {settings.playPause !== false && <button
                   className="player-play"
                   onClick={() => (uiPlaying ? uiClock()?.pause() : uiClock()?.play())}
                   aria-label={uiPlaying ? L.pause : L.play}
                 >
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">{uiPlaying ? <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></> : <path d="M8 5v14l11-7z" />}</svg>
-                </button>
+                </button>}
+                {settings.replay && <button className="player-play player-replay" onClick={() => { uiClock()?.seek(0); uiClock()?.play(); }} aria-label={L.replay} title={L.replay}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v6h6" /><path d="M4.6 14a8 8 0 1 0 1.6-7.8L4 10" /></svg>
+                </button>}
                 {seekMode !== 'hide' && <input
                   className="player-seek"
                   disabled={seekLocked}

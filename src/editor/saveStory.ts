@@ -37,7 +37,8 @@ export async function saveAsStory(project: Project, picked?: File): Promise<void
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(result.blob);
-    a.download = `${(project.title || 'course').replace(/[\\/:*?"<>|]/g, '_')}.story`;
+    // A course that kept its title is saved under the name of the file it came from.
+    a.download = `${(src?.title && src.title === project.title ? src.fileName.replace(/\.story$/i, '') : project.title || 'course').replace(/[\\/:*?"<>|]/g, '_')}.story`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     useUiStore.getState().setStoryImportReport({

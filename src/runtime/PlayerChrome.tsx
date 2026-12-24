@@ -50,7 +50,7 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
   const [query, setQuery] = useState('');
   const L = playerLabels(settings);
   const index = useMemo(() => (settings.menu.search ? slideSearchIndex(project) : null), [project, settings.menu.search]);
-  const slides = runtime.effectiveSlides().map((s, i) => ({ s, i }));
+  const slides = runtime.effectiveSlides().map((s, i) => ({ s, i })).filter(({ s }) => !s.menu?.hidden);
   const shown = index && query.trim() ? slides.filter(({ s }) => slideMatches(index, s.id, query)) : slides;
   // Scene headings only when the course has more than one scene.
   const groups = (project.scenes?.length ?? 0) > 1
@@ -85,8 +85,8 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
               disabled={settings.menu.locked ? i > slideIndex && !runtime.slideVisited(s.id) : false}
               onClick={() => { runtime.enterSlide(s.id); onNavigate?.(); }}
             >
-              <span className="player-menu-num">{i + 1}</span>
-              <span className="player-menu-label">{s.name}</span>
+              {settings.menu.numbers !== false && <span className="player-menu-num">{i + 1}</span>}
+              <span className="player-menu-label">{s.menu?.title?.trim() || s.name}</span>
             </button>
           ));
           if (!g.scene) return <div key={`g${gi}`}>{items}</div>;

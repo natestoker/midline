@@ -8,6 +8,7 @@ import { THEME_PRESETS, THEME_SLOTS, THEME_SLOT_LABELS, themeColorsOf } from '..
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
+import { deriveAccent } from '../shared/accent';
 import { EmphasisTriggerSection } from './GlobalSettings';
 import { BanksEditor } from './BanksEditor';
 import { QuizzesEditor } from './QuizzesEditor';
@@ -186,8 +187,11 @@ function ThemeSection() {
 }
 
 // ----------------------------------------------------------------- player
-function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSettings; accent: string; slideName: string; total: number }) {
+function PlayerPreview({ player, accent: picked, slideName, total }: { player: PlayerSettings; accent: string; slideName: string; total: number }) {
   const light = player.chrome === 'light';
+  // As in the player: button fills use the accent made readable on dark.
+  const accent = deriveAccent(picked)['--accent'];
+  const text = light ? picked : accent;
   const radius = player.buttonShape === 'pill' ? 999 : player.buttonShape === 'square' ? 2 : 6;
   const outline = player.buttonStyle === 'outline';
   const btn = (label: string, primary: boolean) => (
@@ -196,7 +200,7 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
       style={{
         borderRadius: radius,
         background: primary && !outline ? accent : 'transparent',
-        color: primary ? (outline ? accent : '#06150d') : light ? '#333' : '#cfd6d1',
+        color: primary ? (outline ? text : '#06150d') : light ? '#333' : '#cfd6d1',
         borderColor: primary ? accent : light ? '#b9c2bc' : '#3b463f'
       }}
     >{label}</span>
@@ -218,8 +222,8 @@ function PlayerPreview({ player, accent, slideName, total }: { player: PlayerSet
       style={{ background: light ? '#eef1ee' : '#0d100e', ['--player-accent' as string]: accent, ...(player.font ? { fontFamily: fontStack(player.font) } : {}) } as React.CSSProperties}
       aria-hidden="true"
     >
-      {player.titlePosition === 'top' && <div className="cs-pv-title" style={{ color: accent }}>Course title</div>}
-      <div className="cs-pv-stage">
+      {player.titlePosition === 'top' && <div className="cs-pv-title" style={{ color: text }}>Course title</div>}
+      <div className="cs-pv-stage" style={player.pageColor ? { background: player.pageColor } : undefined}>
         {player.menu.show && <span className="cs-pv-menu" style={{ borderColor: light ? '#b9c2bc' : '#3b463f' }}><Lucide name="layout-list" size={12} /></span>}
         <span className="cs-pv-slide" />
       </div>
@@ -388,6 +392,14 @@ function PlayerSection() {
           {player.menu.show && (
             <Toggle label="Search in the menu" hint="Finds slides by title, text and notes" checked={player.menu.search ?? false} onChange={(v) => set((pl) => { pl.menu.search = v || undefined; })} />
           )}
+          {player.menu.show && (
+            <Toggle label="Menu open at the start" hint="Not on phones, where it would cover the slide" checked={player.menu.open ?? false} onChange={(v) => set((pl) => { pl.menu.open = v || undefined; })} />
+          )}
+          {player.menu.show && (
+            <Toggle label="Numbers in the menu" checked={player.menu.numbers ?? true} onChange={(v) => set((pl) => { pl.menu.numbers = v ? undefined : false; })} />
+          )}
+          <Toggle label="Play and pause button" hint="On slides with a timeline" checked={player.playPause ?? true} onChange={(v) => set((pl) => { pl.playPause = v ? undefined : false; })} />
+          <Toggle label="Replay button" hint="On slides with a timeline; plays the slide from the start again" checked={player.replay ?? false} onChange={(v) => set((pl) => { pl.replay = v || undefined; })} />
           <Toggle label="Course progress bar" checked={player.progressBar ?? false} onChange={(v) => set((pl) => { pl.progressBar = v || undefined; })} />
           <Toggle label="Closed captions button" hint="Only on slides that have captions" checked={player.captionsButton ?? true} onChange={(v) => set((pl) => { pl.captionsButton = v; })} />
           <Toggle label="Volume" hint="Mute and a volume slider" checked={player.volume ?? false} onChange={(v) => set((pl) => { pl.volume = v || undefined; })} />
@@ -401,6 +413,7 @@ function PlayerSection() {
               <option value="drag">Learners can drag it</option>
               <option value="readonly">Read-only</option>
               <option value="afterComplete">Can drag once the slide has played</option>
+              <option value="hidden">Hidden</option>
             </select>
           </label>
           <Toggle label="Swipe for Next and Back" hint="On touch screens" checked={player.swipe ?? false} onChange={(v) => set((pl) => { pl.swipe = v || undefined; })} />
@@ -432,6 +445,14 @@ function PlayerSection() {
         </Section>
         <Section label="Appearance">
           <Line label="Chrome">{select(player.chrome ?? 'dark', [['dark', 'Dark'], ['light', 'Light'], ['minimal', 'Minimal']], (v) => set((pl) => { pl.chrome = v as 'dark'; }))}</Line>
+          <div className="cs-line">
+            <div className="cs-line-text"><b>Color behind the slide</b><span>{player.pageColor ? 'A color of its own.' : 'Goes with the chrome.'}</span></div>
+            <div className="cs-line-control cs-accent-override">
+              {player.pageColor
+                ? <><ColorInput themeRefs={false} ariaLabel="Color behind the slide" value={player.pageColor} onChange={(v) => set((pl) => { pl.pageColor = v; })} /><button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.pageColor = undefined; })}>Default</button></>
+                : <button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.pageColor = pl.chrome === 'light' ? '#ffffff' : '#282828'; })}>Pick a color</button>}
+            </div>
+          </div>
           <Line label="Player font" hint="For the buttons, menu and panels. Slides keep their own fonts">
             <SelectInput ariaLabel="Player font" value={player.font ?? ''} options={THEME_FONT_OPTIONS} onChange={setPlayerFont} />
           </Line>
@@ -452,7 +473,7 @@ function PlayerSection() {
             <div className="cs-line-text"><b>Accent</b><span>{player.accent ? 'A color just for the player.' : 'Uses the course accent (Theme).'}</span></div>
             <div className="cs-line-control cs-accent-override">
               {player.accent
-                ? <><ColorInput themeRefs={false} value={player.accent} onChange={(v) => set((pl) => { pl.accent = v; })} /><button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = undefined; })}>Use course accent</button></>
+                ? <><ColorInput themeRefs={false} ariaLabel="Player accent color" value={player.accent} onChange={(v) => set((pl) => { pl.accent = v; })} /><button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = undefined; })}>Use course accent</button></>
                 : <button type="button" className="btn btn-ghost" onClick={() => set((pl) => { pl.accent = project.theme?.accent ?? '#3ddc97'; })}>Use a different color</button>}
             </div>
           </div>
