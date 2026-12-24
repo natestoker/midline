@@ -63,6 +63,13 @@ export function SlideProperties() {
       else nav[which] = v as NavOverride;
       s.nav = Object.keys(nav).length ? (nav as Slide['nav']) : undefined;
     });
+  const setMenu = (patch: NonNullable<Slide['menu']>) =>
+    mutate((p) => {
+      const s = p.slides.find((sl) => sl.id === slide.id);
+      if (!s) return;
+      const menu = { ...s.menu, ...patch };
+      s.menu = menu.title || menu.hidden ? { ...(menu.title ? { title: menu.title } : {}), ...(menu.hidden ? { hidden: true } : {}) } : undefined;
+    });
 
   return (
     <div className="panel-scroll slide-props">
@@ -299,6 +306,15 @@ export function SlideProperties() {
               <SelectInput value={slide.nav?.notes === false ? 'off' : ''} options={[{ value: '', label: 'Course setting' }, { value: 'off', label: 'Hidden on this slide' }]} onChange={(v) => setNav('notes', v)} />
             </Field>
           </div>
+        </div>
+      </Section>}
+
+      {!slide.master && !slide.lightbox && <Section id="slide.menu" title="Course menu" keywords="menu title name hide sidebar outline contents" defaultOpen={Boolean(slide.menu)}>
+        <div className="insp-items">
+          <Field label="Title in the menu">
+            <TextInput value={slide.menu?.title ?? ''} placeholder={slide.name} onChange={(v) => setMenu({ title: v || undefined })} />
+          </Field>
+          <CheckboxInput label="Show this slide in the menu" checked={!slide.menu?.hidden} onChange={(v) => setMenu({ hidden: v ? undefined : true })} />
         </div>
       </Section>}
 

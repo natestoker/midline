@@ -94,6 +94,7 @@ export function collectText(project: Project): TextUnit[] {
   project.slides.forEach((slide, si) => {
     const at = `Slide ${si + 1}`;
     if (slide.name?.trim()) out.push({ id: `${slide.id}||name`, slideIndex: si, slideId: slide.id, blockId: null, where: `${at}, slide name`, field: 'name', format: 'plain', text: slide.name });
+    if (slide.menu?.title?.trim()) out.push({ id: `${slide.id}||menu`, slideIndex: si, slideId: slide.id, blockId: null, where: `${at}, title in the menu`, field: 'menu', format: 'plain', text: slide.menu.title });
     if (slide.notes?.trim()) out.push({ id: `${slide.id}||notes`, slideIndex: si, slideId: slide.id, blockId: null, where: `${at}, notes`, field: 'notes', format: 'plain', text: slide.notes });
     for (const layer of slide.layers) {
       eachBlock(layer.blocks, (b) => {
@@ -143,6 +144,7 @@ export function setText(project: Project, id: string, text: string): boolean {
   if (!blockId) {
     if (path === 'name') { slide.name = text; return true; }
     if (path === 'notes') { slide.notes = text; return true; }
+    if (path === 'menu') { slide.menu = { ...slide.menu, title: text }; return true; }
     return false;
   }
   const block = findSlideBlock(slide, blockId);

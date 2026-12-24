@@ -14,6 +14,7 @@ import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
 import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
+import { readPlayer, writePlayer } from './storyPlayer';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
@@ -26,7 +27,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
-import { createBlock, createSlide, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
 import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
@@ -3584,15 +3585,19 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     } else warn(ctx, `the resource "${r.title}" is not a web link or a packed file and was left out`);
   }
   // The player's own settings: the seekbar is on, as in Midline's player
-  // (read-only or after-complete when the course asks for it).
+  // (or as the course asks for it), and what the author changed from
+  // Midline's defaults goes in. The rest stays as a new Storyline project has it.
   let props = await read('story/playerProps.xml');
-  const seekMode = project.player?.seekbar ?? 'drag';
   props = props
     .replace('<option name="seekbar" value="false">', '<option name="seekbar" value="true">')
     .replace(/<showseekbar>false<\/showseekbar>/g, '<showseekbar>true</showseekbar>')
     .replace(/<ShowSeekBar>false<\/ShowSeekBar>/g, '<ShowSeekBar>true</ShowSeekBar>');
-  if (seekMode === 'readonly') props = props.replace('<option name="readonly" value="false">', '<option name="readonly" value="true">');
-  if (seekMode === 'afterComplete') props = props.replace('<option name="readonlyOnce" value="false">', '<option name="readonlyOnce" value="true">');
+  if (project.player) {
+    // A course that came from Storyline has every setting spelled out.
+    const set = writePlayer(props, project.storySource?.player ? readPlayer(props) : defaultPlayerSettings(), project.player);
+    props = set.xml;
+    for (const n of set.notes) warn(ctx, n);
+  }
   if (resItems) {
     if (props.includes('<items /><BlockGuid>')) props = props.replace('<items /><BlockGuid>', `<items>${resItems}</items><BlockGuid>`);
     else { resFiles.length = 0; warn(ctx, 'resources were left out: the Storyline shell has no empty Resources list to fill'); }
@@ -3704,7 +3709,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   story = story.replace(/<sceneLst>.*?<\/sceneLst>/, `<sceneLst>${sceneXml}</sceneLst>`);
   void slideIds;
   const tocScenes = groups.map((g) => {
-    const slides = g.slides.map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}" refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
+    const slides = g.slides.filter((s) => !s.menu?.hidden).map((s) => `<tocSlideEntry g="${guid()}" verG="${guid()}"${s.menu?.title?.trim() ? ` name="${xa(s.menu.title.trim())}"` : ''} refG="${ctx.slideG.get(s.id)}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`).join('');
     return `<tocSceneEntry g="${guid()}" verG="${guid()}" refG="${g.g}" corG="${guid()}" expanded="true"><entryLst>${slides}</entryLst><localizedName /></tocSceneEntry>`;
   }).join('');
   story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);

@@ -19,6 +19,8 @@ import { buildStory, partId, storyBlob, themeMasterXml, type QuizIds, type Story
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
+import { unxa, writePlayer } from './storyPlayer';
+import { defaultPlayerSettings } from '../schema/factory';
 import { md5 } from './md5';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
 
@@ -92,6 +94,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   const varIds = new Map(src.variables.map((v) => [v.id, v.g]));
   for (const v of authored.variables) if (!varIds.has(v.id)) varIds.set(v.id, guid());
   let kept: string[] = [];
+  let slideIds = new Map(src.slides.map((s) => [s.id, s.g])); // with the new slides, once they have one
 
   // Where each slide of the file lives.
   const slidePart = new Map<string, string>();
@@ -104,6 +107,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
     // block was which object.
     const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds);
+    slideIds = keep.slides;
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
     kept = built.result.kept;
@@ -238,9 +242,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
     if (placed !== story || renamed) await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), authored, src, keep.slides, placed));
     story = placed;
   } else {
-    const ids = new Map(src.slides.map((s) => [s.id, s.g]));
-    const next = placeSlides(story, authored, src, ids);
-    if (next !== story) { story = next; await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), authored, src, ids, story)); }
+    const next = placeSlides(story, authored, src, slideIds);
+    if (next !== story) { story = next; await parts.write('docProps/summary.xml', summaryOf(await parts.read('docProps/summary.xml'), authored, src, slideIds, story)); }
   }
 
   // Slides that are gone: the part, its relationship and its type go too.
@@ -288,7 +291,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   const pass = authored.completion?.passingScore;
   if (src.passingScore !== undefined && pass !== undefined && pass !== src.passingScore) story = story.replace(/(<quiz [^>]*?passScore=")[^"]*"/, (_m, a: string) => `${a}${Math.round(pass)}"`);
   if (fingerprint(authored.resources ?? []) !== src.resources) warnings.push('the list under Resources was changed here but not in the Storyline file; change it in Storyline under Player');
-  await playerOf(parts, authored);
+  warnings.push(...await playerOf(parts, authored, src));
+  if (src.player) story = menuEntries(story, authored, slideIds);
 
   assertXml(story, 'The course');
   await parts.write('story/story.xml', story);
@@ -574,6 +578,70 @@ function menuOf(story: string, want: { g: string; isNew: boolean; name: string |
   return e.apply();
 }
 
+// Menu titles and slides left out of the menu, as set in Midline. Only
+// entries that differ are touched.
+function menuEntries(story: string, p: Project, gs: Map<string, string>): string {
+  const tocOf = () => kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'toc');
+  const entriesOf = (list: Span | undefined): Map<string, Span> => {
+    const out = new Map<string, Span>();
+    if (list) walkSpans(list, (s) => { if (s.name === 'tocSlideEntry' || s.name === 'tocSceneEntry') out.set(attrOf(story, s, 'refG') ?? '', s); });
+    return out;
+  };
+  let entries = entriesOf(kidOf(tocOf(), 'entryLst'));
+  if (![...entries.values()].some((s) => s.name === 'tocSlideEntry')) return story;
+  const apply = (fn: (e: Edits, toc: Span) => void) => {
+    const e = new Edits(story);
+    fn(e, tocOf()!);
+    story = e.apply();
+    entries = entriesOf(kidOf(tocOf(), 'entryLst'));
+  };
+  const homes = new Map((kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'sceneLst')?.kids ?? []).flatMap((s) => (kidOf(s, 'sldIdLst')?.kids ?? []).map((k) => [innerOf(story, k), attrOf(story, s, 'g') ?? ''] as const)));
+  let before: { g: string; scene: string } | null = null;
+  for (const group of groupsOf(p)) for (const s of group.slides) {
+    if (s.lightbox) continue;
+    const g = gs.get(s.id);
+    if (!g) continue;
+    const scene = homes.get(partId(g)) ?? '';
+    const el = entries.get(g);
+    if (s.menu?.hidden) {
+      if (el) apply((e, toc) => {
+        const list = kidOf(el, 'entryLst');
+        // What sat under it moves up into its place.
+        e.replace(el, list ? innerOf(story, list) : '');
+        const gone = kidOf(toc, 'deleted');
+        const copy = `${story.slice(el.start, el.openEnd).replace(/\s*\/>$/, '>')}<entryLst /></tocSlideEntry>`;
+        if (gone) e.inner(gone, innerOf(story, gone) + copy);
+      });
+      continue;
+    }
+    const title = s.menu?.title?.trim() ?? '';
+    if (!el) {
+      const at: Span | undefined = before && before.scene === scene ? entries.get(before.g) : undefined;
+      const home = entries.get(scene);
+      const row = `<tocSlideEntry g="${guid()}" verG="${guid()}"${title ? ` name="${xa(title)}"` : ''} refG="${g}" corG="${guid()}" expanded="true"><entryLst /><localizedName /></tocSlideEntry>`;
+      const list = kidOf(home, 'entryLst');
+      if (at || list) apply((e, toc) => {
+        if (at) e.insert(at.end, row);
+        else e.inner(list!, row + innerOf(story, list!));
+        const gone = kidOf(toc, 'deleted');
+        const old = gone?.kids.filter((k) => attrOf(story, k, 'refG') === g) ?? [];
+        for (const k of old) e.replace(k, '');
+      });
+    } else {
+      // Compared as read, since Storyline writes some characters as codes.
+      const was = unxa(attrOf(story, el, 'name') ?? '').trim();
+      const shown = was !== s.name ? was : '';
+      if (shown !== title) apply((e) => {
+        const tag = story.slice(el.start, el.openEnd).replace(/\sname="[^"]*"/, '');
+        const next = title ? tag.replace(/(\sverG="[^"]*")/, (m) => `${m} name="${xa(title)}"`) : tag;
+        e.replace({ ...el, end: el.openEnd }, next);
+      });
+    }
+    before = { g, scene };
+  }
+  return story;
+}
+
 // What Storyline's Open dialog shows.
 function summaryOf(xml: string, p: Project, src: StorySource, gs: Map<string, string>, story: string): string {
   if (!xml) return xml;
@@ -635,13 +703,23 @@ async function variablesOf(parts: Parts, story: string, p: Project, src: StorySo
   return intoList(out, ['story', 'varLst'], extra);
 }
 
-// Midline's player settings are its own; the two the file can take are the
-// read-only seekbars, when the author asked for one here.
-async function playerOf(parts: Parts, p: Project): Promise<void> {
-  const mode = p.player?.seekbar;
-  if (mode !== 'readonly' && mode !== 'afterComplete') return;
+// The player: only what was changed here goes into the file. A course opened
+// before Midline read the player settings has no record of them, so there only
+// a read-only seekbar asked for here is written.
+async function playerOf(parts: Parts, p: Project, src: StorySource): Promise<string[]> {
   const path = 'story/playerProps.xml';
   const xml = await parts.read(path);
-  if (!xml) return;
-  await parts.write(path, xml.replace(new RegExp(`(<option name="${mode === 'readonly' ? 'readonly' : 'readonlyOnce'}" value=")false"`), '$1true"'));
+  if (!xml) return [];
+  const mode = p.player?.seekbar;
+  if (!src.player) {
+    if (mode === 'readonly' || mode === 'afterComplete') await parts.write(path, xml.replace(new RegExp(`(<option name="${mode === 'readonly' ? 'readonly' : 'readonlyOnce'}" value=")false"`), '$1true"'));
+    return [];
+  }
+  const now = p.player ?? defaultPlayerSettings();
+  // "Use the course accent" is a color of its own in Storyline.
+  const accent = now.accent ?? p.theme?.accent;
+  const title = p.title.trim() && p.title !== src.title ? p.title.trim() : undefined;
+  const out = writePlayer(xml, src.player, { ...now, ...(accent ? { accent } : {}) }, title);
+  if (out.xml !== xml) { assertXml(out.xml, 'The player'); await parts.write(path, out.xml); }
+  return out.notes;
 }

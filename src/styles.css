@@ -1495,6 +1495,7 @@ select.input { appearance: auto; }
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background: var(--player-page, transparent);
 }
 /* Room above the slide for the menu button and the Resources / Glossary
    tabs, so they never cover slide content. The scale math subtracts it. */
@@ -2818,7 +2819,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   padding: 2px 8px;
   flex: none;
 }
-.player-menu-item.active .player-menu-label { color: var(--accent); }
+.player-menu-item.active .player-menu-label { color: var(--accent-bright); }
 .player-block.draggable { cursor: grab; }
 .player-block.draggable:active, .player-block.dragging { cursor: grabbing; z-index: 20; }
 .player-block.dragging { outline: 2px dashed var(--accent); outline-offset: 2px; }
@@ -3126,7 +3127,8 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .btn-icon-label svg { flex: none; opacity: 0.9; }
 
 /* ---- player chrome variants + options ---- */
-.player { --player-accent: var(--accent); container-type: inline-size; container-name: player; }
+/* --accent is the player's accent made readable on dark; on light the color itself is used. */
+.player { --player-accent: var(--accent); --player-accent-text: var(--accent); container-type: inline-size; container-name: player; }
 /* The author's player font: it replaces the interface font for the player's
    own words, and the slide gets the standard one back so content with no
    font of its own does not change. */
@@ -3167,7 +3169,8 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   background: rgba(11, 14, 19, 0.96);
   border-bottom: 1px solid #232a25;
 }
-.player-titlebar-title { font-weight: 600; color: var(--player-accent); }
+.player.chrome-light { --player-accent-text: var(--player-accent); }
+.player-titlebar-title { font-weight: 600; color: var(--player-accent-text); }
 .player-titlebar-slide { font-size: 12px; color: #93a598; font-family: var(--mono); }
 .chrome-light .player-titlebar { background: #f4f6f9; border-bottom-color: #dae0da; }
 
@@ -3214,10 +3217,10 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .btn-shape-pill .player-chrome-btn { border-radius: 999px; }
 .btn-shape-square .player-chrome-btn { border-radius: 3px; }
 .btn-fill-outline .player-chrome-btn {
-  background: transparent; border: 1.5px solid var(--player-accent); color: var(--player-accent);
+  background: transparent; border: 1.5px solid var(--player-accent-text); color: var(--player-accent-text);
 }
 .player-chrome-btn.primary { background: var(--player-accent); border-color: var(--player-accent); }
-.btn-fill-outline .player-chrome-btn.primary { background: transparent; color: var(--player-accent); }
+.btn-fill-outline .player-chrome-btn.primary { background: transparent; color: var(--player-accent-text); }
 
 /* ---- matching block ---- */
 .match-block { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px; box-sizing: border-box; overflow: auto; }
@@ -4749,7 +4752,7 @@ label.cs-line { cursor: default; }
 .cs-pv-progress { height: 3px; margin: 0 10px; background: rgba(128, 128, 128, 0.3); border-radius: 2px; }
 .cs-pv-progress span { display: block; width: 17%; height: 100%; border-radius: 2px; }
 .cs-pv-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px 10px; }
-.cs-pv-caption { font-size: 10px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-pv-caption { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-pv-nav { display: flex; gap: 4px; flex: none; }
 .cs-pv-btn { padding: 3px 9px; border: 1px solid; font-size: 10px; font-weight: 600; white-space: nowrap; }
 /* lists (resources, glossary) */
@@ -4943,7 +4946,7 @@ label.cs-line { cursor: default; }
 .player.phone .player-main { padding-top: 52px; }
 .player-topbar { position: absolute; top: 0; left: 0; right: 0; height: 52px; display: flex; flex-direction: column; justify-content: center; padding: 0 8px 0 60px; background: rgba(11, 14, 19, 0.96); border-bottom: 1px solid #232a25; color: #e7ece8; z-index: 11; min-width: 0; }
 .chrome-light .player-topbar { background: #f4f6f9; border-bottom-color: #dae0da; color: #1c211d; }
-.player-topbar-title { font-size: 12px; color: var(--player-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-topbar-title { font-size: 12px; color: var(--player-accent-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chrome-light .player-topbar-title { color: #1c211d; font-weight: 600; }
 .player-topbar-pos { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player.phone .player-hamburger { top: 6px; left: 8px; }

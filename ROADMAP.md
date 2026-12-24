@@ -82,7 +82,7 @@ proves the writer is safe.
 **What we know is risky.**
 - It's an undocumented format and can shift between Storyline builds. We've only seen a small number of files.
 - Hand-written audio objects are not safe. They're full slide objects with GUIDs and timeline context, so we must clone existing structure rather than invent it.
-- `playerProps.xml` and other player settings must never be edited by us. Storyline can ship a subtly broken course from a hand edit.
+- A hand edit of `playerProps.xml` can ship a subtly broken course. Since 0.2.204 we write only the settings the author changed, only with values seen in real files, and leave the rest of the file as it was.
 - Midline's model and Storyline's don't match one to one. Some things will be lossy in each direction.
 - We can't verify that Storyline accepts a written file from inside this environment. Someone has to open it in Storyline 360.
 
@@ -106,7 +106,7 @@ Same approach as the PPTX importer, and it reuses JSZip, which we already ship.
 Save as Storyline writes into the file the course was opened from; see `docs/storyline-import.md`. Slides that weren't edited keep their bytes, edited ones are changed object by object, and a slide that can't be edited in place is written new inside the file's own slide. Still to do:
 - Open saved files in real Storyline (each kind of edit once).
 - Words in buttons that carry more than a label, and links in a marker's words.
-- Show and edit what is now only carried through: player settings, question banks, menu titles.
+- Show and edit what is now only carried through: the player's logo and glossary, question banks.
 - Save to the same file with the File System Access API, with a backup copy.
 
 ### Phase 3: wider write-back

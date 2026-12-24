@@ -130,9 +130,12 @@ and the format painter. Every setting here is also in the inspector.
 
 **Course** in the top bar: theme (accent color, brand swatches, heading and
 body fonts, default transition), player (navigation buttons and their
-labels, menu, seekbar, captions, volume, speed, text size, presenter card,
+labels, menu, seekbar, replay, captions, colors, volume, speed, text size, presenter card,
 player language), resources, glossary, pronunciation for text to speech,
 question banks and quizzes.
+
+Select a slide with nothing on it selected, then **Course menu** in the
+inspector, to give the slide another title in the menu or leave it out.
 
 ## Preview
 

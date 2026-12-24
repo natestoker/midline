@@ -6,7 +6,7 @@ import { collectText } from '../publish/courseText';
 export function slideSearchIndex(project: Project): Map<string, string> {
   const out = new Map<string, string>();
   const add = (id: string, text: string) => out.set(id, `${out.get(id) ?? ''} ${text}`);
-  for (const s of project.slides) add(s.id, `${s.name} ${s.notes ?? ''}`);
+  for (const s of project.slides) add(s.id, `${s.name} ${s.menu?.title ?? ''} ${s.notes ?? ''}`);
   for (const u of collectText(project)) if (u.slideId) add(u.slideId, u.format === 'html' ? htmlText(u.text) : u.text);
   for (const [id, text] of out) out.set(id, text.replace(/\s+/g, ' ').toLowerCase());
   return out;

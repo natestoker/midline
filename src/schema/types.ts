@@ -1193,6 +1193,9 @@ export interface Slide {
   triggers: Trigger[];
   timeline?: SlideTimeline; // absent = static slide, no clock or controls
   notes?: string;           // speaker notes (PPTX import lands here)
+  // The course menu: a title of its own there (absent = the slide's name),
+  // or left out of the list. A slide left out still plays in Next and Back.
+  menu?: { title?: string; hidden?: boolean };
   // Storyline's "When revisiting". Absent or 'reset': the slide starts from
   // its authored state on every visit. 'resume': it comes back the way the
   // learner left it (object states, shown and hidden objects and layers,
@@ -1382,7 +1385,9 @@ export interface PlayerSettings {
   submit: PlayerButton;
   // locked = view-only (no jumping); search = a box above the slide list
   // that finds slides by title, text and notes.
-  menu: { show: boolean; locked?: boolean; search?: boolean };
+  // open = the list is open when the course starts (not on a phone).
+  // numbers: false leaves out the number in front of each slide.
+  menu: { show: boolean; locked?: boolean; search?: boolean; open?: boolean; numbers?: boolean };
   // Where Back/Next/Submit sit in the bottom bar. Default right.
   navPosition?: 'left' | 'right';
   // Course title placement. 'bottom' (default) in the chrome bar HUD;
@@ -1425,8 +1430,14 @@ export interface PlayerSettings {
   // Whether learners can drag the seekbar, for the whole course (Storyline
   // has no per-slide setting for this). 'drag' (default) always;
   // 'readonly' never; 'afterComplete' once the slide's timeline has played
-  // to the end, on that visit or a later one.
-  seekbar?: 'drag' | 'readonly' | 'afterComplete';
+  // to the end, on that visit or a later one. 'hidden' leaves it out.
+  seekbar?: 'drag' | 'readonly' | 'afterComplete' | 'hidden';
+  // The play and pause button (absent = shown), and a button that plays the
+  // slide from the start again (absent = not shown).
+  playPause?: boolean;
+  replay?: boolean;
+  // The color behind the slide. Absent = the chrome's own.
+  pageColor?: string;
   // Storyline's player accessibility options. focusColor tints the outline
   // round whatever has keyboard focus (absent = the default green).
   // accessibilityMenu adds a learner Accessibility button: keyboard
@@ -1627,6 +1638,11 @@ export interface StorySource {
   theme: string;
   resources: string;
   passingScore?: number;
+  // The player settings and course title as they came in (from 0.2.204 on).
+  // Absent: the course was opened before Midline read them, so what is in the
+  // file is left alone.
+  player?: PlayerSettings;
+  title?: string;
 }
 
 export interface Project {

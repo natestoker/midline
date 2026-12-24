@@ -38,9 +38,10 @@ export function withoutEditorState<T>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([k]) => !EDITOR_ONLY.has(k)).map(([k, v]) => [k, withoutEditorState(v)])) as T;
 }
 
-// The scene is compared with the course's order, not with the slide.
+// The scene is compared with the course's order and the menu entry with the
+// file's menu, not with the slide.
 export function slidePrint(slide: Slide): string {
-  const { sceneId: _scene, guides: _guides, templateId: _template, ...rest } = slide;
+  const { sceneId: _scene, guides: _guides, templateId: _template, menu: _menu, ...rest } = slide;
   return fingerprint(withoutEditorState(rest));
 }
 export const variablePrint = (v: Variable): string => fingerprint({ name: v.name, type: v.type, defaultValue: v.defaultValue });

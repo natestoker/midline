@@ -12,6 +12,7 @@ import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, Slide
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
+import { playerTitle, readPlayer } from './storyPlayer';
 import { linkAddress } from '../shared/links';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -805,6 +806,22 @@ function iframeSrc(code: string): string | null {
   return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
 }
 const mediaIsEmf = (ctx: Ctx, assetG: string | null | undefined) => Boolean(assetG && /\.emf$/i.test(ctx.mediaByAsset.get(assetG) ?? ''));
+
+// The course menu (story.xml <toc>): an entry with a name of its own, and
+// slides that have no entry. Entries can sit under one another; Midline's menu
+// is a flat list, and the file keeps its nesting.
+function readMenu(story: Element, slideByG: Map<string, string>, slides: Slide[]): void {
+  const top = kid(kid(story, 'toc'), 'entryLst');
+  if (!top) return;
+  const names = new Map(Array.from(top.getElementsByTagName('tocSlideEntry')).map((e) => [slideByG.get(e.getAttribute('refG') ?? ''), e.getAttribute('name')?.trim() ?? '']));
+  if (!names.size) return;
+  for (const s of slides) {
+    if (s.lightbox || s.master) continue;
+    const name = names.get(s.id);
+    if (name === undefined) s.menu = { hidden: true };
+    else if (name && name !== s.name) s.menu = { title: name };
+  }
+}
 
 // The player's Resources tab: playerProps.xml lists each one as an <item>
 // with a title and a url. A file packed into the .story carries <AssetGuid>
@@ -2967,9 +2984,15 @@ function collapseMidlineTextTests(slides: Slide[], variables: Variable[]): void 
     if (drop.size) slide.triggers = slide.triggers.filter((t) => !drop.has(t));
   }
   // Drop a helper variable only when nothing is left pointing at it.
-  const json = JSON.stringify(slides);
+  // Slide by slide: a big course with its media is longer than one string can be.
+  if (!used.size) return;
+  const left = new Set<string>();
+  for (const slide of slides) {
+    const json = JSON.stringify(slide);
+    for (const id of used) if (json.includes(`"${id}"`)) left.add(id);
+  }
   for (const id of used) {
-    if (json.includes(`"${id}"`)) continue;
+    if (left.has(id)) continue;
     const at = variables.findIndex((v) => v.id === id);
     if (at >= 0) variables.splice(at, 1);
   }
@@ -3497,6 +3520,10 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
   for (const [g, id] of ctx.layerByG) maps.layers.set(id, g);
   const passingScore = ctx.passScore ?? undefined;
+  readMenu(story, ctx.slideByG, slides);
+  const playerXml = (await zip.file('story/playerProps.xml')?.async('string'))?.replace(/^\uFEFF+/, '');
+  const player = playerXml ? readPlayer(playerXml) : undefined;
+  const title = (playerXml && playerTitle(playerXml)) || fileName.replace(/\.story$/i, '');
   const courseTheme = {
     accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
     colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
@@ -3508,14 +3535,16 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     scenes: scenes.length > 1 ? sourceScenes : sourceScenes.slice(0, 1).map((x) => ({ ...x, id: null })),
     theme: fingerprint(courseTheme),
     resources: fingerprint(resources),
-    ...(passingScore !== undefined ? { passingScore } : {})
+    ...(passingScore !== undefined ? { passingScore } : {}),
+    ...(player ? { player: structuredClone(player), title } : {})
   };
   return {
     sourceOf,
     maps,
     project: {
       id: uid('prj'),
-      title: fileName.replace(/\.story$/i, ''),
+      title,
+      ...(player ? { player } : {}),
       ...(quizzes.length ? { quizzes } : {}),
       ...(resources.length ? { resources } : {}),
       ...(scenes.length > 1 ? { scenes } : {}),

@@ -4931,3 +4931,16 @@ A second sample course, made to show what Midline does and how much of it carrie
 - The Link button shows the address a link already has, adds the missing https:// or mailto:, and removes the link when left empty. Clicking a link on the canvas no longer leaves the editor.
 - Links inside questions, tables and panels are saved to Storyline as underlined words, and the report says so. A link in a marker's words shows as plain text.
 - A project opened with an earlier version still saves over its original the same way. To see its transitions and links, open the .story file again.
+
+# 0.2.204-alpha
+
+- **Storyline's player settings come in from a .story file and go back.** The menu, title, volume, speed, full screen, accessibility menu, captions, play and pause, replay, seekbar, light or dark player, accent, focus outline, caption look and the Next, Previous and Submit labels. Saving writes only what you changed.
+- **The course menu keeps its own titles.** An entry renamed in Storyline shows that name, and a slide left out of the menu stays out. Select a slide and open Course menu in the inspector to change either one.
+- New in Midline's player: a Replay button, the menu open at the start, a menu without numbers, a color behind the slide, and hiding the seekbar or the play button for the whole course.
+- A course from Storyline takes the title set in its player, and saves under the name of the file it came from.
+- A dark accent color stays readable as the course title on the dark player.
+- Turning the menu off in Course settings now removes the menu button too. It used to stay.
+- **Very large Storyline courses open.** A 344 MB course used to stop with an error.
+- The player's logo and glossary do not come in yet. They stay in the file.
+- Settings Midline cannot write to Storyline, and settings only Midline has, are named in the save report.
+- A project opened with an earlier version still saves over its original the same way, and leaves the file's player settings and menu alone. To change them, open the .story file again.
