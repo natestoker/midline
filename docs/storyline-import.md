@@ -244,11 +244,15 @@ Written:
   controls is saved as "by a trigger" with a click trigger, because
   Storyline's own word for it is unknown (`play="click"` makes the file
   corrupt).
+- Alt+C: Storyline opens its own AI Assistant on it, also while previewing, so
+  a trigger on it doesn't run there. The Triggers tab points this out. Whether
+  it runs in a published course has not been tried.
 - Background audio (`story.xml > backgroundAudio > bgPlaylist`): read, and
-  written back into a file that has it. No real course we have uses it, so
-  the form comes from CourseCraft's catalog and has not been opened in
-  Storyline. A file without the element does not get one, since its place in
-  story.xml is unknown; the report says the audio was not saved. Triggers
+  written back. A file without the element gets one as the last child of
+  `story`, after `curCtx`. No real course we have uses it, so the form comes
+  from CourseCraft's catalog; test files with it opened and played in
+  Storyline. Audio that is switched off is not added to a file that has
+  none, and the report says so. Triggers
   that play, pause or stop it are not written.
 - Button sets, check boxes and radio buttons, in a form Storyline already
   opens: each member gets a Selected state, and each set member gets a click

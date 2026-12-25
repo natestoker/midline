@@ -1,4 +1,4 @@
-import { NO_BACKGROUND } from './storyBackground';
+import { BACKGROUND_OFF, writeBackground } from './storyBackground';
 import { RANDOM_MAX, randomRange } from '../shared/randomVariable';
 import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
@@ -3711,6 +3711,16 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   for (const path of Object.keys(zip.files).filter((f) => /^story\/slideMasters\/[^/]+\.xml$/.test(f))) {
     put(path, BOM + themeMasterXml(await read(path), authored.theme));
   }
+  // Background audio belongs to the course, so story.xml's own rels name its
+  // files. A save over the original adds it there instead (storyMerge.ts).
+  const music = keep ? undefined : project.backgroundAudio;
+  const musicAssets = new Map<string, AudioAsset>();
+  if (music?.off) warn(ctx, BACKGROUND_OFF);
+  else for (const t of music?.tracks ?? []) {
+    const a = await audioFor(ctx, t.src, t.name, null);
+    if (a) musicAssets.set(t.id, a);
+    else warn(ctx, `background audio: "${t.name}" could not be read, so it was left out`);
+  }
   for (const m of ctx.media.values()) put(`story/media/${m.file}`, m.bytes);
   for (const a of ctx.audio.values()) { put(`story/media/${a.file}`, a.bytes); if (a.vtt) put(`story/media/${a.vtt.file}`, a.vtt.bytes); }
   for (const w of ctx.webObjects) put(`story/media/${w.file}`, w.bytes);
@@ -3720,7 +3730,6 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // The Resources tab lives in playerProps.xml. A file packed into the course
   // is a media asset (stored as .bin) that story.xml's own rels point at; a
   // web link is only a url.
-  if (project.backgroundAudio && !project.backgroundAudio.off && !project.storySource) warn(ctx, NO_BACKGROUND);
   const resFiles: { g: string; file: string; bytes: Uint8Array; hash: string; name: string }[] = [];
   let resItems = '';
   for (const r of project.resources ?? []) {
@@ -3868,6 +3877,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);
   if (folded) story = writeBanks(story, folded, new Set(), partId, xa, guid);
   story = story.replace(/<prop id="15"><sz w="\d+" h="\d+" \/><\/prop>/, `<prop id="15"><sz w="${ctx.w}" h="${ctx.h}" /></prop>`);
+  if (musicAssets.size) story = writeBackground(story, music, (t) => musicAssets.get(t.id)?.g, guid);
   put('story/story.xml', BOM + story);
 
   // Relationships and content types.
@@ -3875,7 +3885,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   const kept = Array.from(storyRels.matchAll(/<Relationship Type="([^"]+)" Target="([^"]+)" Id="([^"]+)" \/>/g))
     .filter((m) => m[1] !== 'slide').map((m) => ({ type: m[1], target: m[2], id: m[3] }));
   const resRels = resFiles.map((f) => ({ type: 'media', target: `/story/media/${f.file}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }));
-  put('story/_rels/story.xml.rels', relsXml([...slideRels, ...kept, ...resRels]));
+  const musicRels = [...new Set([...musicAssets.values()].map((a) => a.file))].map((f) => ({ type: 'media', target: `/story/media/${f}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }));
+  put('story/_rels/story.xml.rels', relsXml([...slideRels, ...kept, ...resRels, ...musicRels]));
   let types = await read('[Content_Types].xml');
   types = types.replace('<Override PartName="/story/slides/slide.xml" ContentType="application/slide+xml" />', overrides);
   const addType = (ext: string, type: string) => { if (!types.includes(`Extension="${ext}"`)) types = types.replace('<Default Extension="jpg" ContentType="image/jpeg" />', `<Default Extension="jpg" ContentType="image/jpeg" /><Default Extension="${ext}" ContentType="${type}" />`); };

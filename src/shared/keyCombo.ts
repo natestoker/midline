@@ -62,3 +62,7 @@ export function comboOf(e: KeyLike): string {
 // Combinations a browser keeps for itself, so a course never sees them.
 const TAKEN = new Set(['Ctrl+n', 'Ctrl+t', 'Ctrl+w', 'Ctrl+Shift+n', 'Ctrl+Shift+t', 'Ctrl+Shift+w', 'Ctrl+Tab', 'Ctrl+Shift+Tab', 'Alt+Tab', 'Alt+F4', 'Ctrl+Alt+Delete']);
 export const browserKeeps = (value: string): boolean => TAKEN.has(normalKey(value));
+
+// Storyline itself opens its AI Assistant on Alt+C, also while it previews a
+// course, so the course never sees the key there (seen in Storyline, Dec 2026).
+export const storylineKeeps = (value: string): boolean => normalKey(value) === 'Alt+c';
