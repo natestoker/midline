@@ -1,7 +1,10 @@
 import type { AnimDirection, AnimSpec, AnimType, Block, BlockTiming } from '../schema/types';
 import type { UpdateProps } from '../blocks/blockApi';
 import { normalizeAnimSpec, defaultDirection } from '../engine/timeline';
-import { Field, NumberInput, Row, SelectInput } from './fields';
+import { useMemo } from 'react';
+import { paragraphWords, startOfParagraph } from '../shared/paragraphs';
+import { textPropsOf } from '../shared/shapeText';
+import { CheckboxInput, Field, NumberInput, Row, SelectInput } from './fields';
 
 // Shared timing editor shown for any selected block when the slide has a
 // timeline. Writes block.timing through the same update path as props.
@@ -135,6 +138,39 @@ function AnimEditor(props: {
   );
 }
 
+// Words that come in one paragraph at a time, and when each one does.
+function Paragraphs({ block, write }: { block: Block; write: (fn: (b: Block) => void) => void }) {
+  const html = textPropsOf(block)?.html;
+  const words = useMemo(() => (html ? paragraphWords(html) : []), [html]);
+  const starts = block.timing?.paragraphs;
+  if (words.length < 2 && !starts) return null;
+  const from = block.timing!.start;
+  const at = (i: number) => (starts ? startOfParagraph(starts, i) : 0);
+  const gap = Math.max(0.5, block.timing!.animIn!.duration);
+  return (
+    <>
+      <CheckboxInput
+        label="One paragraph at a time"
+        checked={!!starts}
+        onChange={(on) => write((b) => { if (on) b.timing!.paragraphs = words.map((_, i) => i * gap); else delete b.timing!.paragraphs; })}
+      />
+      {starts && words.map((w, i) => (
+        <Field key={i} label={`${i + 1}. ${w.length > 28 ? `${w.slice(0, 27)}...` : w} (starts at, s)`}>
+          <NumberInput
+            value={Math.round((from + at(i)) * 1000) / 1000}
+            step={0.1}
+            onChange={(v) => write((b) => {
+              const next = words.map((_, k) => at(k));
+              next[i] = Math.max(0, Math.round((v - from) * 1000) / 1000);
+              b.timing!.paragraphs = next;
+            })}
+          />
+        </Field>
+      ))}
+    </>
+  );
+}
+
 export function TimingSection({ block, onUpdate }: { block: Block; onUpdate: UpdateProps }) {
   const timing = block.timing;
   const write = (fn: (b: Block) => void) => {
@@ -185,8 +221,9 @@ export function TimingSection({ block, onUpdate }: { block: Block; onUpdate: Upd
       <AnimEditor
         label="Animate in"
         spec={timing.animIn}
-        onChange={(spec) => write((b) => { b.timing!.animIn = spec; })}
+        onChange={(spec) => write((b) => { b.timing!.animIn = spec; if (!spec) delete b.timing!.paragraphs; })}
       />
+      {timing.animIn && <Paragraphs block={block} write={write} />}
       {(timing.animInStack ?? []).map((s, i) => (
         <div key={`in${i}`} className="stack-anim">
           <AnimEditor

@@ -188,6 +188,26 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const name = fields[0].to.name?.trim() ?? '';
     if (fields[0].diff.has('name')) { root.typeName = esc(name); root.id = '-1'; }
   }
+  // Words that come in by paragraph are listed with when each one starts. A
+  // course opened before Midline read that list leaves it alone.
+  const byParagraph = /lvl="txt/.test(kidOf(el, 'animEffect') ? textOf(xml, kidOf(el, 'animEffect')!) : '');
+  let listed = false;
+  const putParagraphs = () => {
+    if (listed) return;
+    listed = true;
+    const mine = kidOf(el, 'parLst'), theirs = fkid('parLst');
+    if (!mine || !theirs) return no('it has no list of paragraphs');
+    // When only the times changed, each paragraph keeps its own entry and
+    // formatting and just moves (both lists run from the last paragraph up).
+    const clocks = (list: Span) => list.kids.map((p) => kidOf(kidOf(p, 'tmCtxLst'), 'paraTmCtx'));
+    const was = clocks(mine), now = clocks(theirs);
+    const reworded = fields.some((f) => f.to.type === 'text' && [...f.diff].some((k) => WORDS.has(k)));
+    if (!reworded && was.length && was.length === now.length && [...was, ...now].every(Boolean)) {
+      was.forEach((c, i) => e.attrs(c!, { start: attrOf(fresh!, now[i]!, 'start') ?? '0', dur: attrOf(fresh!, now[i]!, 'dur') ?? '5000' }));
+      return;
+    }
+    e.replace(mine, textOf(fresh!, theirs));
+  };
   if (all.has('timing')) {
     if (fields.some(({ from, to }) => !same(from.timing, fields[0].from.timing) || !same(to.timing, fields[0].to.timing))) no('parts of one object were timed apart');
     if (/Midline animation: /.test(need())) no('an animation played by a script');
@@ -201,9 +221,10 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const fx = (t: Block['timing']) => (t ? { ...t, start: 0, end: 0 } : { start: 0, end: 0 });
     if (!same(fx(from), fx(to))) {
       const a = kidOf(el, 'animEffect'), b = fkid('animEffect');
-      if (!a || !b || /<emphAnims|animationGenerationData|lvl="txt/.test(textOf(xml, a))) return no('an animation by paragraph or with emphasis');
+      if (!a || !b || /<emphAnims/.test(textOf(xml, a)) || (!from?.paragraphs && byParagraph)) return no('an animation by paragraph or with emphasis');
       e.replace(a, textOf(fresh!, b));
     }
+    if (from?.paragraphs || to?.paragraphs) putParagraphs();
   }
   const altChanged = all.has('accLabel') || all.has('props.alt');
   if (altChanged) {
@@ -223,7 +244,8 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const mine = kidOf(el, 'text'), theirs = fkid('text');
     if (!theirs) return no('its words have no Storyline form');
     const par = kidOf(el, 'parLst');
-    if (par?.kids.length) no('text animated by paragraph');
+    if (byParagraph && !fields[0].from.timing?.paragraphs) no('text animated by paragraph');
+    if (par?.kids.length) putParagraphs();
     if (kidOf(el, 'langText')?.kids.length) no('text with translations');
     // The words may sit on the object, on its states, or on both.
     const inStates: Span[] = [];

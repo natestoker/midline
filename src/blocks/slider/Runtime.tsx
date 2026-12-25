@@ -1,16 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { SliderProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
 import { sliderVariableName } from '../../schema/factory';
-import { DialFace, snapValue, valueAtPoint } from './dial';
+import { ShapeRuntime } from '../shape/Runtime';
+import { DialFace, knobShapeBlock, snapValue, valueAtPoint } from './dial';
 import { barLook } from './bar';
 
 // Every change writes slider_{blockId}_value (or the course variable the
 // slider is bound to), so triggers can react with gt / lt / between
 // conditions ("show the caution layer when risk > 7").
-export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
+export function SliderRuntime(all: RuntimeRendererProps) {
+  const { block, runtime } = all;
   const props = block.props as SliderProps;
   const bound = props.variableId && runtime.project.variables.some((v) => v.id === props.variableId) ? props.variableId : undefined;
   // A bound slider starts where its variable is, as in Storyline.
@@ -31,12 +33,16 @@ export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
   };
 
   const look = { color: props.labelStyle?.color, fontFamily: labelStyleCss(props.labelStyle).fontFamily };
-  if (props.kind === 'dial') return <DialRuntime props={props} value={value} onChange={onChange} look={look} />;
+  if (props.kind === 'dial') {
+    const art = props.knobShape ? <ShapeRuntime {...all} block={knobShapeBlock(block, props.knobShape)} /> : undefined;
+    return <DialRuntime props={props} value={value} onChange={onChange} look={look} art={art} />;
+  }
 
   // Disabled (by a trigger, or as its starting state) it can't be moved, as
   // in Storyline, and takes its Disabled look.
-  const off = runtime.getBlockState(block.id) === 'disabled';
-  const bar = barLook(props, off);
+  const state = runtime.getBlockState(block.id);
+  const off = state === 'disabled';
+  const bar = barLook(props, state);
   return (
     <div className={`slider-block live${props.bare ? ' bare' : ''}`} onClick={(e) => e.stopPropagation()} style={look}>
       {!props.bare && (
@@ -67,7 +73,8 @@ export function SliderRuntime({ block, runtime }: RuntimeRendererProps) {
   );
 }
 
-function DialRuntime({ props, value, onChange, look }: {
+function DialRuntime({ props, value, onChange, look, art }: {
+  art?: ReactNode;
   props: SliderProps; value: number; onChange: (v: number) => void; look: { color?: string; fontFamily?: string };
 }) {
   const face = useRef<HTMLDivElement>(null);
@@ -113,7 +120,7 @@ function DialRuntime({ props, value, onChange, look }: {
           onChange(snapValue(keys[e.key], props.min, props.max, step));
         }}
       >
-        <DialFace p={props} value={value} />
+        <DialFace p={props} value={value} art={art} />
       </div>
       {props.showValue && <span className="slider-value dial-value">{value}</span>}
     </div>

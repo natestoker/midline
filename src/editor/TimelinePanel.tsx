@@ -3,6 +3,7 @@ import { Lucide } from './lucide';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { timelineDuration } from '../engine/timeline';
+import { paragraphStarts } from '../shared/paragraphs';
 import { blockDisplayName } from '../shared/blockName';
 import type { Block, Layer, Model3dProps } from '../schema/types';
 import { useWaveform } from '../shared/useWaveform';
@@ -623,6 +624,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
           >
             {!untimed && animIn > 0 && <div className="tl-ramp tl-ramp-in" style={{ width: `${(animIn / span) * 100}%` }} />}
             {!untimed && animOut > 0 && <div className="tl-ramp tl-ramp-out" style={{ width: `${(animOut / span) * 100}%` }} />}
+            {(paragraphStarts(b) ?? []).slice(1).map((s, i) => <div key={`p${i}`} className="tl-para" style={{ left: `${(s / span) * 100}%` }} />)}
             {b.type === 'audio' && <BarWaveform src={(b.props as { src?: string }).src} />}
 
             {/* Anim handles (hidden while locked - keyframes can't be dragged) */}

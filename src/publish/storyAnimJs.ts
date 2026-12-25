@@ -47,11 +47,15 @@ export function splitAnimations(timing: BlockTiming | undefined): AnimSplit {
     if (main && NATIVE_ANIM.has(main.type) && (!extra.length || normalizeAnimSpec(main).type === 'wipe')) return [main, extra];
     return [undefined, [...(main ? [main] : []), ...extra]];
   };
+  // Words that come in by paragraph can only do it with one of Storyline's own
+  // effects: a script moves whole objects.
+  const byParagraph = !!timing.paragraphs?.length;
   const inP = on(timing.animIn), outP = on(timing.animOut);
-  const [nativeIn, scriptIn] = part(inP, timing.animInStack);
+  const [nativeIn, scriptIn] = !byParagraph ? part(inP, timing.animInStack)
+    : [inP && (NATIVE_ANIM.has(inP.type) ? inP : { ...inP, type: 'fade' as const }), []];
   // An exit only plays when the object has an end time (as in the player).
   const [nativeOut, scriptOut] = timing.end === undefined ? [outP && NATIVE_ANIM.has(outP.type) ? outP : undefined, []] : part(outP, timing.animOutStack);
-  const native: BlockTiming = { start: timing.start, ...(timing.end !== undefined ? { end: timing.end } : {}), ...(nativeIn ? { animIn: nativeIn } : {}), ...(nativeOut ? { animOut: nativeOut } : {}) };
+  const native: BlockTiming = { start: timing.start, ...(timing.end !== undefined ? { end: timing.end } : {}), ...(nativeIn ? { animIn: nativeIn } : {}), ...(nativeOut ? { animOut: nativeOut } : {}), ...(byParagraph ? { paragraphs: timing.paragraphs } : {}) };
   return { native, scriptIn, scriptOut };
 }
 

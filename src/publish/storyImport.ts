@@ -65,6 +65,7 @@ let asBefore203 = false;
 let asBefore205 = false;
 let asBefore206 = false;
 let asBefore208 = false;
+let asBefore210 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1068,6 +1069,18 @@ const PLAYER_BUTTONS: Record<string, 'next' | 'back' | 'submit'> = {
 
 const STATE_NAMES: Record<string, BlockState> = { normal: 'normal', visited: 'visited', selected: 'selected', disabled: 'disabled', hidden: 'hidden', hover: 'hover', down: 'down' };
 
+// "By Paragraph": the entrance says lvl="txt1", and parLst has when each
+// paragraph with words starts, in slide time, the last paragraph first.
+function paragraphStartsOf(shape: Element): number[] {
+  const fx = kids(kid(kid(shape, 'animEffect'), 'entr'))[0];
+  if (!/^txt/.test(fx?.getAttribute('lvl') ?? '')) return [];
+  return kids(kid(shape, 'parLst'))
+    .map((p) => ({ at: num(p, 'start'), ctx: kids(kid(p, 'tmCtxLst'))[0] }))
+    .filter((p) => p.ctx)
+    .sort((a, b) => a.at - b.at)
+    .map((p) => num(p.ctx, 'start'));
+}
+
 function timingOf(shape: Element): { timing?: BlockTiming; endMs: number } {
   const ctxEl = kids(kid(shape, 'tmCtxLst'))[0];
   const fx = kid(shape, 'animEffect');
@@ -1084,6 +1097,10 @@ function timingOf(shape: Element): { timing?: BlockTiming; endMs: number } {
     ...(animIn ? { animIn } : {}),
     ...(animOut ? { animOut } : {})
   };
+  if (timing && animIn && !asBefore210) {
+    const starts = paragraphStartsOf(shape);
+    if (starts.length) timing.paragraphs = starts.map((ms) => Math.max(0, Math.round(ms - start)) / 1000);
+  }
   return { timing, endMs: start + dur };
 }
 
@@ -1628,8 +1645,7 @@ async function importShapes(
 
     let box = drawnBoxOf(shape);
     // Storyline can turn any picture or shape into a dial (Convert to Dial).
-    // A picture comes in as a dial that turns the picture; a shape comes in
-    // still, since Midline's dial has no shape artwork.
+    // It comes in as a dial that turns that picture or shape.
     const asDial = tag !== 'dial' ? kid(shape, 'dialData') : null;
     const isDial = !!asDial && !!asDial.getAttribute('dialType') && asDial.getAttribute('dialType') !== 'None';
 
@@ -1900,10 +1916,10 @@ async function importShapes(
         };
         // A shape holds its own words. They are a block of their own when
         // there is no shape to hold them (a plain text box, a picture fill),
-        // when the shape becomes a dial (its words stay still), and for a
-        // course that was opened before shapes could hold words.
+        // and for a course that was opened before shapes could hold words. A
+        // shape turned into a dial takes its words along when it turns.
         const holder = made[made.length - 1];
-        if (!ctx.splitWords && !(isDial && asDial) && holder?.type === 'shape' && !open) {
+        if (!ctx.splitWords && !(isDial && asDial && asBefore210) && holder?.type === 'shape' && !open) {
           (holder.props as ShapeProps).text = { ...words, ...(dir === 'rot90' || dir === 'vert' ? { direction: 'rot90' as const } : dir === 'rot270' || dir === 'vert270' ? { direction: 'rot270' as const } : {}) };
         } else made.push({
           // The shape block under the words carries the shadow.
@@ -2049,7 +2065,7 @@ async function importShapes(
         if (look || thumbImage || trackImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}), ...(trackImage ? { trackImage } : {}) };
         const lost = [thumbImageG && !thumbImage ? 'thumb' : '', trackImageG && !trackImage ? 'track' : ''].filter(Boolean);
         if (lost.length) ctx.note(slideName, `"${name ?? 'Slider'}": its ${lost.join(' and ')} picture was not found in the file; it came in with plain colors`);
-        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": its looks for its own states were not kept; it keeps its normal, hover and disabled looks`);
+        if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": ${asBefore210 ? 'its looks for its own states were not kept; it keeps its normal, hover and disabled looks' : 'a picture used in only one of its states was not kept'}`);
       }
     } else if (tag === 'marker') {
       // A marker: a round icon that opens a label. Comes in as Midline's own
@@ -2164,10 +2180,10 @@ async function importShapes(
       if (st && st !== 'normal' && st !== 'hidden' && st !== 'hover' && st !== 'down') made.forEach((b) => { b.initialState = st; });
     }
     // A shape turned into a dial (Convert to Dial): a picture dial drawing
-    // that shape, so it turns as in Storyline. Its words stay still beside it.
+    // that shape and its words, so it turns as in Storyline.
     if (isDial && asDial && tag !== 'pic') {
       const at = made.findIndex((b) => b.type === 'shape');
-      const knob = at >= 0 ? shapeKnobImage(made[at], theme) : null;
+      const knob = at < 0 ? null : asBefore210 ? shapeKnobImage(made[at], theme) : (made[at].props as ShapeProps).isLine ? null : made[at].props as ShapeProps;
       if (knob) made[at] = dialFromData(ctx, slideName, made[at], asDial, knob, rotation);
       else ctx.note(slideName, `"${name ?? tag}" is a shape turned into a dial in Storyline; it came in as a still shape, without turning`);
     }
@@ -2236,7 +2252,7 @@ async function importShapes(
 
 // A dial made from a picture or shape (Convert to Dial): the picture turns as
 // the knob, drawn as placed at its starting value and turning from there.
-function dialFromData(ctx: Ctx, slideName: string, from: Block, data: Element, knobImage: string, placedRot: number | undefined): Block {
+function dialFromData(ctx: Ctx, slideName: string, from: Block, data: Element, knob: string | ShapeProps, placedRot: number | undefined): Block {
   const range = kid(data, 'values');
   const v = ctx.varByG.get(data.getAttribute('varG') ?? '');
   const min = num(range ?? null, 'start', 0), max = num(range ?? null, 'end', 10);
@@ -2247,7 +2263,7 @@ function dialFromData(ctx: Ctx, slideName: string, from: Block, data: Element, k
   const knobTurn = Math.round(((((placedRot ?? 0) - at) % 360) + 360) % 360 * 1000) / 1000;
   const b = {
     ...from, type: 'slider', rotation: undefined, name: from.name ?? 'Dial',
-    props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, knobImage, ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
+    props: { label: '', min, max, step: step > 0 ? step : 1, defaultValue: start, showValue: false, kind: 'dial', sweep, ...(typeof knob === 'string' ? { knobImage: knob } : { knobShape: knob }), ...(knobTurn ? { knobTurn } : {}), ...(v && v.type === 'number' ? { variableId: v.id } : {}) }
   } as Block;
   ctx.inputs.set(b.id, b);
   if (!v) ctx.note(slideName, `"${b.name}": the variable it sets was not found, so it writes its own`);
@@ -2887,8 +2903,22 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
       if (Object.keys(diff).length) look[key] = diff;
     }
   }
-  // States other than these three have no slider form in Midline.
-  const perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
+  // Its other states the same way (Down, Selected, Visited and the author's
+  // own). A picture of its own in a state is not kept.
+  const others: Record<string, SliderLook> = {};
+  let perState = false;
+  if (src !== shape && !asBefore210) for (const s of states) {
+    const key = stateOf(s.getAttribute('name'));
+    const el = innerOf(s);
+    if (!key || !el || ['normal', 'hidden', 'hover', 'disabled'].includes(key)) continue;
+    const pics = [thumbImageG, trackImageG];
+    const l = lookOf(el), diff: SliderLook = {};
+    if (pics[0] !== thumbImageG || pics[1] !== trackImageG) { [thumbImageG, trackImageG] = pics; perState = true; }
+    for (const k of ['thumb', 'thumbLine', 'track', 'trackLine'] as const) if (l[k] && l[k] !== look[k]) diff[k] = l[k];
+    if (Object.keys(diff).length && !others[key]) others[key] = diff;
+  }
+  if (Object.keys(others).length) look.states = others;
+  if (asBefore210) perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
   return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackImageG, perState };
 }
 
@@ -3039,7 +3069,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3047,10 +3077,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore205 = asBefore203 || !!opts.asBefore205;
   asBefore206 = asBefore205 || !!opts.asBefore206;
   asBefore208 = asBefore206 || !!opts.asBefore208;
+  asBefore210 = asBefore208 || !!opts.asBefore210;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : 208 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : 210 as const }), ...sourceOf };
   return result;
 }
 

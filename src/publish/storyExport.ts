@@ -38,9 +38,11 @@ import { mailtoHref } from '../engine/mailto';
 import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
 import { getEngine } from '../three/engineApi';
 import { questionOf, questionWantsSubmit } from '../engine/slideQuestion';
+import { knobShapeBlock } from '../blocks/slider/dial';
 import { videoEmbed } from '../blocks/video/embed';
 import { cleanCrop, hasVideoEdits, videoEdits } from '../blocks/video/edit';
 import { ARC_DEPTH } from '../engine/motionPath';
+import { paragraphStarts, startOfParagraph } from '../shared/paragraphs';
 import { splitAnimations, animationScript, motionScript, storylineObjectId } from './storyAnimJs';
 
 // Save a project as an Articulate Storyline 360 file.
@@ -492,11 +494,11 @@ function effectXml(a: AnimSpec, exit = false): string {
 }
 
 // An object's entrance and exit effects (Storyline keeps one of each).
-function animXml(timing: BlockTiming | undefined): string {
+function animXml(timing: BlockTiming | undefined, byParagraph = false): string {
   const on = (a: AnimSpec | undefined) => (a && a.type !== 'none' ? a : undefined);
   const entr = on(timing?.animIn), exit = on(timing?.animOut);
   if (!entr && !exit) return '<animEffect />';
-  return `<animEffect>${entr ? `<entr>${effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit, true)}</exit>` : ''}</animEffect>`;
+  return `<animEffect>${entr ? `<entr>${byParagraph ? effectXml(entr).replace('lvl="none"', 'lvl="txt1"') : effectXml(entr)}</entr>` : ''}${exit ? `<exit>${effectXml(exit, true)}</exit>` : ''}</animEffect>`;
 }
 
 // ---------- export context ----------
@@ -1260,7 +1262,33 @@ function linkXml(paras: Para[], owner: string): { list: string; trigs: string } 
 const withLinks = (trigLst: string, links: string) => (!links ? trigLst : trigLst === '<trigLst />' ? `<trigLst>${links}</trigLst>` : trigLst.replace(/<\/trigLst>$/, `${links}</trigLst>`));
 
 // ownerG: the object the words are written on, which holds their links.
-function textTail(b: Block, t: TextOpts | null, ownerG?: string): { text: string; tail: string; fits: boolean; links: string } {
+// The parLst of words that come in by paragraph: one entry for each paragraph
+// with words, the last one first. start and end count characters in the plain
+// text, and each entry repeats its paragraph at the slide's real size.
+function paragraphList(b: Block, paras: Para[], lineHeight: number | undefined, starts: number[], totalMs: number): string {
+  const objStart = Math.max(0, Math.round((b.timing?.start ?? 0) * 1000));
+  const objEnd = Math.max(objStart + 250, b.timing?.end !== undefined ? Math.round(b.timing.end * 1000) : totalMs);
+  const items: string[] = [];
+  const scale = fontScale;
+  let at = 0, i = 0;
+  paras.forEach((p, pi) => {
+    const said = p.runs.map((r) => r.text).join('');
+    const words = said.replace(/\s+$/, '');
+    const from = at;
+    at += said.length + 1;
+    if (!words.trim()) return;
+    const start = objStart + Math.round(startOfParagraph(starts, i++) * 1000);
+    const runs = p.runs.map(({ link, ...r }) => (link ? { ...r, underline: true } : r));
+    const own = { ...p, runs };
+    fontScale = 1;
+    const doc = documentXml(pi < paras.length - 1 ? [own, { ...own, runs: [{ ...runs[runs.length - 1], text: '' }] }] : [own], lineHeight);
+    fontScale = scale;
+    const flag = ['9fe69e85-790b-45dc-a447-1e220ddc628b', '346b6c0e-9dcb-4a33-b140-97eca16b2d29', 'f79c69ae-0659-4e7e-8d68-32058c8c34fe', 'b9ca41ef-ab97-4873-a7be-073f8ae9f222'].map((id) => `<extTm id="${id}" val="true" />`).join('');
+    items.unshift(`<p ${gv()} timeManagerVisibilityLocked="false" typeName="" start="${from}" end="${from + words.length}" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><paraTmCtx ${gv()} start="${start}" dur="${Math.max(250, objEnd - start)}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="${b.timing?.end === undefined}" assetStart="0" name="" tmStartCustom="false" tmDurCustom="false" tmAlwaysCustom="false" tmUntilEndCustom="false" /></tmCtxLst><extTmLst>${flag}</extTmLst><text>${xa(words)}</text><fmtText>${xa(/<Content>.*<\/Content>/s.exec(doc)![0])}</fmtText></p>`);
+  });
+  return items.length ? `<parLst>${items.join('')}</parLst>` : '<parLst />';
+}
+function textTail(b: Block, t: TextOpts | null, ownerG?: string, starts: number[] | null = null, totalMs = 0): { text: string; tail: string; fits: boolean; links: string } {
   if (!t) {
     return { text: '', links: '', fits: true, tail: `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />` };
   }
@@ -1275,7 +1303,7 @@ function textTail(b: Block, t: TextOpts | null, ownerG?: string): { text: string
     fits,
     links: links.trigs,
     text: `<text>${xa(documentXml(paras, t.lineHeight))}</text>`,
-    tail: `${DIAL}<textMargin l="${n(i.l)}" t="${n(i.t)}" r="${n(i.r)}" b="${n(i.b)}" /><bounds l="${n(i.l)}" t="${n(i.t)}" r="${n(Math.max(i.l + 1, b.w - i.r))}" b="${n(Math.max(i.t + 1, b.h - i.b))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(plainOf(paras))}</plain>${links.list}`
+    tail: `${DIAL}<textMargin l="${n(i.l)}" t="${n(i.t)}" r="${n(i.r)}" b="${n(i.b)}" /><bounds l="${n(i.l)}" t="${n(i.t)}" r="${n(Math.max(i.l + 1, b.w - i.r))}" b="${n(Math.max(i.t + 1, b.h - i.b))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" />${starts ? paragraphList(b, paras, t.lineHeight, starts, totalMs) : '<parLst />'}<plain>${xa(plainOf(paras))}</plain>${links.list}`
   };
 }
 // Text options, in a text box or a shape: right-to-left and sideways text
@@ -1312,8 +1340,10 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   const emphXml = emph ? `<emphAnims><teeterEmphasisAnimation g="${emph}" verG="${guid()}" dur="PT0.75S" amt="medium" eas="out" /></emphAnims>` : '';
   // Storyline has one entrance and one exit from a fixed list. Stacked
   // effects and ones it lacks are played by a JavaScript trigger instead.
-  const split = splitAnimations(b.timing);
-  const entr = animXml(split.native);
+  const starts = paragraphStarts(b);
+  const split = splitAnimations(starts ? b.timing : b.timing && { ...b.timing, paragraphs: undefined });
+  const entr = animXml(split.native, !!starts);
+  if (starts && (split.native?.animIn?.type !== b.timing?.animIn?.type || b.timing?.animInStack?.some((a) => a.type !== 'none' && a.duration > 0))) warn(ctx, 'text that comes in by paragraph was saved with a plain fade or its first effect; Storyline plays one effect of its own there');
   const pose = { x: b.x, y: b.y, rotation: b.rotation ?? 0 };
   const script = animationScript(storylineObjectId(partId(g)), b.timing, split, pose);
   if (script) {
@@ -1336,7 +1366,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const spec = textSpec(ctx, p);
     const dir = textDirection(ctx, p);
     return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
-      const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec, o.g);
+      const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec, o.g, o.copy ? null : starts, totalMs);
       const fit = p.autofit === 'grow' ? 'resize' : p.autofit === 'shrink' || dir !== 'not' ? 'none' : t.fits ? 'none' : 'resize';
       return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(o.trigs, t.links)}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
     });
@@ -1500,7 +1530,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     line = 'C2410C'; lineW = 1;
     text = { html: `<p>${xa(`${b.name || b.type} (Midline ${b.type} block, not converted)`)}</p>`, size: 14, color: 'C2410C', font: DEFAULT_FONT, align: 'center', valign: 'center', bold: false, inset: { l: 7, t: 3, r: 7, b: 3 } };
   }
-  const t0 = textTail(b, text, g);
+  const t0 = textTail(b, text, g, starts, totalMs);
   const t = tag === 'downArrow' && !t0.text ? { ...t0, text: EMPTY_TEXT } : t0;
   // One copy of the shape per state, each with that state's colours. A
   // trigger can only switch to a state the object actually has.
@@ -1508,7 +1538,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   // a state's own shapes so a hover bar does not cover the label.
   const copy = (st: StateStyle, wordsOnly = false): string => {
     const cg = guid();
-    const tt = text && (st.textColor || t.links) ? textTail(b, st.textColor ? { ...text, color: hex6(st.textColor, text.color) } : text, cg) : t;
+    const tt = text && (st.textColor || t.links || starts) ? textTail(b, st.textColor ? { ...text, color: hex6(st.textColor, text.color) } : text, cg) : t;
     const f = wordsOnly ? null : st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
     // A border in the state's own fill colour only makes the shape a pixel
     // bigger on that state (a hover that seems to grow), so it is left out.
@@ -2880,7 +2910,14 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
   // A slider that starts disabled (about 130 in the sample files) needs a
   // Disabled state to start in, with or without colors of its own.
   const startsOff = b.initialState === 'disabled';
-  const head0 = head(b, g, z, '107271', 'Slider').replace(/ initState="[^"]*"/, startsOff ? ' initState="Disabled"' : ' initState=""');
+  const others = [...new Set([
+    ...Object.keys(look.states ?? {}),
+    ...Object.keys(b.stateStyles ?? {}).filter((k) => k !== 'hover' && k !== 'disabled'),
+    ...Object.keys(b.customStates ?? {}).map((k) => `custom:${k}`),
+    ...(b.initialState && !startsOff ? [b.initialState] : [])
+  ])].map((key) => ({ key, name: key.startsWith('custom:') ? key.slice(7) : STATE_OUT[key as keyof typeof STATE_OUT] ?? '' })).filter((s) => s.name && s.name !== 'Normal');
+  const startsIn = startsOff ? 'Disabled' : others.find((s) => s.key === b.initialState)?.name ?? '';
+  const head0 = head(b, g, z, '107271', 'Slider').replace(/ initState="[^"]*"/, () => ` initState="${xa(startsIn)}"`);
   // Hover and Disabled: only what changes, on that state's own slider (where
   // Storyline keeps it and where opening a file reads it back). The template
   // has a Hover state; a Disabled one is a copy of it under that name, as
@@ -2902,14 +2939,16 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
     const hover = x.slice(at, end);
     const hp = paints(look.hover), dp = paints(look.disabled);
     let states = paintState(hover, hp);
-    if (dp.thumb || dp.track || startsOff) {
+    // Any other state is written the same way.
+    const extra = (name: string, pt: { thumb: string; track: string }) => {
       const ids = new Map<string, string>();
-      const disabled = hover
+      states += paintState(hover
         .replace(/ (g|verG|defG)="([0-9a-f-]{36})"/g, (_m, k, old) => { if (old === ZERO || old === '7f817a98-1fec-49af-97a0-9a010cd18ba4') return ` ${k}="${old}"`; if (!ids.has(old)) ids.set(old, guid()); return ` ${k}="${ids.get(old)}"`; })
-        .replace(' name="Hover"', ' name="Disabled"')
-        .replace(/(<slider g="[^"]+"[^>]*?) state="32775"/, '$1 state="40967"');
-      states += paintState(disabled, dp);
-    }
+        .replace(' name="Hover"', () => ` name="${xa(name)}"`)
+        .replace(/(<slider g="[^"]+"[^>]*?) state="32775"/, '$1 state="40967"'), pt);
+    };
+    if (dp.thumb || dp.track || startsOff) extra('Disabled', dp);
+    for (const s of others) extra(s.name, paints(look.states?.[s.key]));
     return x.slice(0, at) + states + x.slice(end);
   };
   return withStates(SLIDER_TPL
@@ -2933,7 +2972,8 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
 // 12 o'clock).
 // A dial with a picture knob saves as Storyline's picture dial (Convert to
 // Dial on a picture): the picture, turned to its starting value, with the
-// dial's range and variable on its dialData (as in Safe-Guard HPP slide 6).
+// dial's range and variable on its dialData. A dial with a shape as its knob
+// saves the same way, on the shape.
 async function pictureDialXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string | null> {
   const p = b.props as SliderProps;
   const min = Number(p.min ?? 0), max = Number(p.max ?? 10), step = Number(p.step ?? 1) || 1;
@@ -2943,15 +2983,17 @@ async function pictureDialXml(ctx: Ctx, b: Block, z: number, totalMs: number, tr
   const varG = (bound ? ctx.varG.get(bound.id) : undefined) ?? ensureVar(ctx, sliderVariableName(b.id), 'num', String(start)) ?? ZERO;
   const at = (sweep >= 360 ? 0 : -sweep / 2) + (max === min ? 0 : ((start - min) / (max - min)) * sweep);
   const turn = Math.round((((at + Number(p.knobTurn ?? 0)) % 360) + 360) % 360 * 1000) / 1000;
-  const pic: Block = { ...b, type: 'image', rotation: turn || undefined, props: { src: p.knobImage, fit: 'fill', alt: b.name || 'Dial' } } as Block;
-  const raw = await shapeXml(ctx, pic, z, totalMs, trigs);
-  if (!raw.startsWith('<pic ')) return null;
+  const pic: Block = p.knobShape
+    ? { ...knobShapeBlock(b, p.knobShape), rotation: turn || undefined }
+    : { ...b, type: 'image', rotation: turn || undefined, props: { src: p.knobImage, fit: 'fill', alt: b.name || 'Dial' } } as Block;
+  const raw = p.knobShape ? await shapeXmlRaw(ctx, pic, z, totalMs, trigs) : await shapeXml(ctx, pic, z, totalMs, trigs);
+  if (!p.knobShape && !raw.startsWith('<pic ')) return null;
   // A dial knob keeps the picture flags its form was confirmed with in
   // Storyline (only the knob's own tag; its state copies keep theirs).
   const xml = raw.replace(/^(<pic [^>]*? state=")\d+"/, (_m, head: string) => `${head}110663"`);
   if (p.label?.trim() || p.showValue) warn(ctx, 'dial labels and value readouts were left out: a Storyline dial draws only its knob');
   const data = `<dialData dialType="Dial" varG="${varG}" defVarG="${varG}" updateAction="drag" increment="${n(step)}" rotation="${n(sweep)}" rotationIndicatorOffsetDegrees="0" indicatorPaintMode="Always"><values start="${n(min)}" end="${n(max)}" /><rotationPoint xOffset="0" yOffset="0" /></dialData>`;
-  // The picture's own dialData is the last one (its states come first).
+  // The knob's own dialData is the last one (its states come first).
   const at2 = xml.lastIndexOf(DIAL);
   return at2 < 0 ? null : xml.slice(0, at2) + data + xml.slice(at2 + DIAL.length);
 }
@@ -3143,7 +3185,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
       return;
     }
-    if (b.type === 'slider' && (b.props as SliderProps).kind === 'dial' && (b.props as SliderProps).knobImage) {
+    if (b.type === 'slider' && (b.props as SliderProps).kind === 'dial' && ((b.props as SliderProps).knobImage || (b.props as SliderProps).knobShape)) {
       const px = await pictureDialXml(ctx, b, z, totalMs, blockTrigs.get(b.id) ?? '');
       if (px) { out += px; z++; return; }
     }

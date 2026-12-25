@@ -558,6 +558,9 @@ export interface SliderProps {
   // knobTurn is the picture's turn when the pointer is at 12 o'clock.
   knobImage?: string;
   knobTurn?: number;
+  // Dial only: a shape that turns as the knob, with the words on it
+  // (Storyline's Convert to Dial on a shape). Turned like knobImage.
+  knobShape?: ShapeProps;
   // Writes this course variable instead of slider_{blockId}_value, and
   // starts from its value (Storyline binds sliders and dials this way).
   variableId?: string;
@@ -566,10 +569,12 @@ export interface SliderProps {
   // browser's slider in Midline's colors.
   // hover and disabled hold what changes in those states (Storyline's
   // Hover and Disabled states of a slider).
+  // states: the same for its other states, by state ('selected', 'visited',
+  // 'down', or 'custom:' and the author's own name).
   // thumbImage: a picture (data URL) drawn on the thumb, as Storyline does
   // with a picture fill on a slider. trackImage: the same on the track (a
   // picture fill on the slider's track).
-  look?: SliderLook & { thumbImage?: string; trackImage?: string; hover?: SliderLook; disabled?: SliderLook };
+  look?: SliderLook & { thumbImage?: string; trackImage?: string; hover?: SliderLook; disabled?: SliderLook; states?: Record<string, SliderLook> };
   // Bar only: just the track and thumb, with no label row or min and max
   // under it (how Storyline draws a slider).
   bare?: boolean;
@@ -793,6 +798,9 @@ export interface BlockTiming {
   // the block's start (entrances) or end (exits). Composited by the timeline.
   animInStack?: AnimSpec[];
   animOutStack?: AnimSpec[];
+  // The words come in one paragraph at a time, each with animIn: when each
+  // one starts, in seconds after `start` (see shared/paragraphs.ts).
+  paragraphs?: number[];
 }
 
 // A block travelling along a curve over the slide timeline. Stored as a
@@ -1669,7 +1677,7 @@ export interface StorySource {
   // links in text, 205 shuffled answers, every drag option and question banks,
   // 206 the attempts of a question made in Form view, 208 random numbers and
   // how a video starts and sounds.
-  since?: 201 | 202 | 203 | 205 | 206 | 208;
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

@@ -34,9 +34,8 @@ When the original isn't in the browser the report asks for it.
 (`ShapeProps.text`, helpers in `src/shared/shapeText.ts`) and
 `storySource.words` is `'inside'`. A project opened by an earlier version has
 a text block over the shape instead. Its file is read the old way at save
-(`splitWords`), so its edits still go to the right object. Three kinds of shape
-still open with a text block on top: ones turned into a dial, open paths and
-ones filled with a picture.
+(`splitWords`), so its edits still go to the right object. Two kinds of shape
+still open with a text block on top: open paths and ones filled with a picture.
 
 ## What comes across
 
@@ -58,6 +57,9 @@ ones filled with a picture.
 | Master and layout artwork, backgrounds | Locked blocks under the slide's own objects; slide background |
 | Object start time and duration | Timeline bars |
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
+| Text animated By Paragraph | Each paragraph comes in at its own time (`timing.paragraphs`, in seconds after the object starts) |
+| Slider states | The slider's colors in each state, its own named states too (`look.states`) |
+| A shape or picture converted to a dial | A dial that turns that shape, words and all, or that picture (`knobShape`, `knobImage`) |
 | States: Hover, Down, Visited, Selected, Disabled | State styles (fill, outline, text colour) |
 | Theme colors and theme fonts (the master's `clrLst` and `fonts major minor`) | The project theme. Scheme colors (`<schemeClr val="accent1" />`, `accent1,07` on text) stay theme references (`theme:accent1`, `theme:dk1/2`), with the picker variant (`grad` 6 to 10, or the `,06` to `,10` suffix) as the tint or shade row. `+major` / `+minor` become Heading font / Body font. A master whose theme differs from the course theme has its colors and fonts written out as fixed values |
 | Initial state Hidden | A "slide loads: hide block" trigger |
@@ -187,7 +189,7 @@ for multiple choice, pick one, pick many and drag and drop.
 - Numeric questions that use a range.
 - Scrolling panels and web objects: a labelled outline marks where each
   one was. Sliders and dials come in as Midline's slider block, bound to
-  their variable; custom dial artwork is not kept. (Saving goes the other way only in part: a Midline
+  their variable. (Saving goes the other way only in part: a Midline
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
 - The player's logo and glossary. They stay in the file.
@@ -384,7 +386,9 @@ Other blocks:
 | Zoom region | Left out, with a line in the report (Storyline's XML for zoom regions is not known) |
 | Text entry | A Storyline text-entry field writing to a text variable |
 | Video | A Storyline video with a poster frame and captions. MP4 only; other formats stay an outlined box |
-| Slider, timer, code | A web object: a small page in a frame. The slider writes its value, and a countdown its "done" flag, to Storyline variables. These run in the published course, not in Storyline's slide preview |
+| Text that comes in by paragraph | Storyline's By Paragraph animation, with each paragraph's start. An effect Storyline has no form for becomes a fade, and the report says so |
+| Slider and dial | Storyline's own slider or dial. A dial made from a shape or picture is that shape or picture, converted to a dial |
+| Timer, code | A web object: a small page in a frame. A countdown writes its "done" flag to a Storyline variable. These run in the published course, not in Storyline's slide preview |
 | Code block showing a folder or an address | A Storyline web object: the folder's files, or a small page that frames the address |
 | Equations in text | Plain text `\(LaTeX\)` or `\[LaTeX\]`, flagged in the report (Storyline's own equation editor is not written) |
 
@@ -436,7 +440,7 @@ question's Correct layer adds its share of 100 to it.
 
 Left out, and listed in the report:
 
-- Fill-in-the-blank, sliders, flashcards, scenarios and the other interactive
+- Fill-in-the-blank, flashcards, scenarios and the other interactive
   blocks not listed above: an outlined box marks where each one was.
 - Audio and video. Add narration in Storyline (Insert > Audio).
 - Actions with no Storyline equivalent are saved as Execute JavaScript
