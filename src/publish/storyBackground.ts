@@ -34,6 +34,7 @@ export async function readBackground(story: Element, media: (assetG: string) => 
 }
 
 export const BACKGROUND_OFF = 'the background audio is switched off in this course, so it was not added to the Storyline file';
+export const playlistG = (story: string): string | undefined => /<bgPlaylist [^>]*?\bg="([^"]+)"/.exec(story)?.[1];
 export const hasBackground = (story: string): boolean => /<bgPlaylist[\s>]/.test(story);
 
 const settingsOf = (now: BackgroundAudio): Record<string, string> => ({
@@ -42,19 +43,20 @@ const settingsOf = (now: BackgroundAudio): Record<string, string> => ({
 });
 const trackXml = (assetG: string, guid: () => string) => `<bgTrack g="${guid()}" verG="${guid()}" assetG="${assetG}" />`;
 
-function newBackground(now: BackgroundAudio, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string): string {
+function newBackground(now: BackgroundAudio, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string, listG?: string): string {
   const tracks = now.tracks.map(assetOf).filter((g): g is string => !!g).map((g) => trackXml(g, guid)).join('');
   if (!tracks) return '';
   const set = Object.entries(settingsOf(now)).map(([k, v]) => `${k}="${v}"`).join(' ');
-  return `<backgroundAudio g="${guid()}" verG="${guid()}" noBgAudio="false"><playlists><bgPlaylist g="${guid()}" verG="${guid()}" name="Playlist 1" ${set}><tracks>${tracks}</tracks></bgPlaylist></playlists></backgroundAudio>`;
+  return `<backgroundAudio g="${guid()}" verG="${guid()}" noBgAudio="false"><playlists><bgPlaylist g="${listG ?? guid()}" verG="${guid()}" name="Playlist 1" ${set}><tracks>${tracks}</tracks></bgPlaylist></playlists></backgroundAudio>`;
 }
 
-// `assetOf` gives the asset id of a track that was not in the file.
-export function writeBackground(story: string, now: BackgroundAudio | undefined, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string): string {
+// `assetOf` gives the asset id of a track that was not in the file. `listG` is
+// the playlist's id when it is new, which triggers name.
+export function writeBackground(story: string, now: BackgroundAudio | undefined, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string, listG?: string): string {
   const root = kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'backgroundAudio');
   const list = kidOf(kidOf(root, 'playlists'), 'bgPlaylist');
   if (!root || !list) {
-    const made = now && !now.off ? newBackground(now, assetOf, guid) : '';
+    const made = now && !now.off ? newBackground(now, assetOf, guid, listG) : '';
     if (!made) return story;
     if (!root) return story.replace(/<\/story>\s*$/, () => `${made}</story>`);
     // Storyline's own element with no playlist in it.

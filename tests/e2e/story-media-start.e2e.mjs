@@ -191,15 +191,15 @@ eq('and both tracks, listed in both places', packed(first), ['Bright.mp3', 'Calm
 eq('each packed once and named by the story part', [Object.keys(first).filter((k) => /\.mp3$/.test(k)).length, (first['story/_rels/story.xml.rels'].match(/\.mp3"/g) ?? []).length, /Extension="mp3"/.test(first['[Content_Types].xml'])], [2, 2, true]);
 eq('the random start is saved', at(tags(first['story/story.xml'], 'var').find((t) => /name="Roll"/.test(t)), 'isRandom', 'randomMin', 'randomMax'), ['true', '1', '20']);
 eq('and the trigger that rolls again', at(tags(slideXml(first), 'other').find((t) => /useRandom="true"/.test(t)) ?? '', 'op', 'randomMin', 'randomMax'), ['ass', '2', '9']);
-eq('both videos wait for a trigger', videos(first).map((t) => at(t, 'play', 'mute')), [['trig', 'false'], ['trig', 'false']]);
-eq('the click-to-start one gets its own', (slideXml(first).match(/action="playMedia"/g) ?? []).length, 1);
+eq('one video waits for a click, the other for a trigger', videos(first).map((t) => at(t, 'play', 'mute')), [['clk', 'false'], ['trig', 'false']]);
+eq('the click needs no trigger of its own', (slideXml(first).match(/action="playMedia"/g) ?? []).length, 0);
 check('the start Storyline refused is never written', !/play="click"/.test(slideXml(first)));
 
 const back = await open(made);
 eq('the background audio comes back', [back.backgroundAudio.tracks.map((t) => t.name), back.backgroundAudio.volume, back.backgroundAudio.loop], [['Bright', 'Calm'], 0.25, false]);
 eq('a random start comes back', back.variables.find((v) => v.name === 'Roll').random, { min: 1, max: 20 });
 eq('so does the trigger', back.slides[0].triggers.flatMap((t) => t.actions).filter((a) => a.type === 'mathVariable').map((a) => [a.op, a.value, a.max]), [['random', 2, 9]]);
-eq('and how each video starts', back.slides[0].layers[0].blocks.filter((b) => b.type === 'video').map((b) => [b.props.autoplay, b.props.startOn, b.props.muted]), [[false, 'trigger', false], [false, 'trigger', false]]);
+eq('and how each video starts', back.slides[0].layers[0].blocks.filter((b) => b.type === 'video').map((b) => [b.props.autoplay, b.props.startOn, b.props.muted]), [[false, 'click', false], [false, 'trigger', false]]);
 eq('saved again unchanged, every part is the same', differ(first, await partsOf(await save())), []);
 
 await mutate('const v = p.slides[0].layers[0].blocks.filter((b) => b.type === "video")[1].props; v.autoplay = true; delete v.startOn; v.muted = true; v.loop = true; p.variables.find((v) => v.name === "Roll").random.max = 6;');

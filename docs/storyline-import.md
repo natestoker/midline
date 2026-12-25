@@ -243,16 +243,19 @@ written.
 Written:
 
 - Slides, slide size, notes, layers.
-- Not written: a slide's custom focus order. Storyline's Focus Order has no
-  known XML form yet, so the report names each slide that had one.
+- A slide's custom focus order, both ways, in the form Storyline itself saves:
+  the slide's `propBag` (after `trans`) holds one `prop` for each object, with
+  the key `TabOrderShape_<slide id><object id>` (part ids without their `R`)
+  and its place, from 0, in `val int`. A slide copied from a template can carry
+  the template's entries; they name another slide and are left alone. Midline
+  has one order per slide, so an order set inside a layer isn't written, and
+  the report names the slide.
 - Random numbers, both ways: a number variable that starts at random
   (`var isRandom randomMin randomMax`) and a trigger that sets one
   (`other useRandom`). Whole numbers, both ends included.
-- Video playback, both ways: `play` (`auto` or `trig`), `vol`, `mute`, `loop`,
-  `showCtrls` and `pauseOnClick`. A video that starts when clicked and has no
-  controls is saved as "by a trigger" with a click trigger, because
-  Storyline's own word for it is unknown (`play="click"` makes the file
-  corrupt).
+- Video playback, both ways: `play` (`auto`, `trig` or `clk`), `vol`, `mute`, `loop`,
+  `showCtrls` and `pauseOnClick`. `clk` starts it when clicked
+  (`play="click"` makes the file corrupt).
 - Alt+C: Storyline opens its own AI Assistant on it, also while previewing, so
   a trigger on it doesn't run there. The Triggers tab points this out. Whether
   it runs in a published course has not been tried.
@@ -262,7 +265,11 @@ Written:
   from CourseCraft's catalog; test files with it opened and played in
   Storyline. Audio that is switched off is not added to a file that has
   none, and the report says so. Triggers
-  that play, pause or stop it are not written.
+  that play, pause or stop it are read and written as `playMedia`,
+  `pauseMedia` or `stopMedia` with `actSubType="audio"` and an `audio` element
+  whose `playG`, `pauseG` or `stopG` is the playlist's `g`. Only Pause has been
+  seen in a file made in Storyline; the other two follow the pattern of
+  ordinary audio.
 - Button sets, check boxes and radio buttons, in a form Storyline already
   opens: each member gets a Selected state, and each set member gets a click
   trigger that changes the other members back to Normal. They are not real
@@ -287,8 +294,7 @@ Written:
   target, one at a time, return to start, when the drop states show) are
   read from the question's `<dragDrop>` element (`snapTarget`, `snapLoc`,
   `onlyOne`, `revealDrag`, `returnStart`, `returnMode`, `delay`) and written
-  back there. Storyline's code for "Stack offset" has not been seen in a file, so
-  that one is saved as "Stack random" and the report says so. The
+  back there. "Stack offset" is `snapLoc="off"`. The
   Drop Correct, Drop Incorrect and Drag Over states themselves come and go
   as custom states with those names, and Midline switches to them by name.
 - Drop on triggers (`OnDrop`, on the dragged object, targets in
@@ -329,8 +335,13 @@ Written:
   and Storyline's own merged shapes are read the same way (not yet opened
   in Storyline). Buttons become rounded rectangles
   with a label, keeping their corner radius, font and letter spacing.
-- Drop shadows, glows, soft edges (Storyline's three sizes) and reflections (as
-  "Tight") on shapes, buttons and pictures.
+- Drop shadows, glows, soft edges (`soft1`, `soft3`, `soft7`, `soft13`,
+  `soft33` and `soft67`) and reflections on shapes, buttons and pictures.
+  Storyline's nine reflections are tight, half and full, each touching the
+  object, 5 below it or 10 below it: `tight`, `tigh5` (its own spelling),
+  `half`, `full5` and `full10` have been seen in a file. `tigh10`, `half5`,
+  `half10` and `full` follow the pattern, so they are read but not written, and
+  the nearest of the other five is saved instead.
 - See-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.
 - Cue points (timeline markers) and straight motion paths (a line path next

@@ -5047,3 +5047,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **The Glossary button can be hidden from learners** while the terms stay in the course, the same as Storyline's own switch. Look for "Show the Glossary button to learners" in Course settings > Glossary.
 - The selected entry in the Course settings menu is readable again in the dark theme when a course has a dark accent color.
 - A project opened with an earlier version still saves over its original the same way, with the file's own logo and glossary. To see and change them, open the .story file again.
+
+# 0.2.216-alpha
+
+- **A slide's focus order opens from Storyline and saves back.** Midline had its own focus order but couldn't put it in a Storyline file. Changing it in a course you opened changes only the order in the file. An order set inside a layer still isn't saved, and the save report names the slide.
+- **Triggers that play, pause or stop the background audio** open from Storyline and save back.
+- **A video that starts when clicked** is now saved with Storyline's own setting, not with an extra trigger.
+- **Stack offset** in the drag and drop options is saved as itself. It used to turn into Stack random.
+- **All six of Storyline's soft edge sizes** open and save. Midline knew three.
+- **Reflections keep their size and their gap.** Tight, half and full ones open as they are. Four of Storyline's nine kinds haven't turned up in a file yet, so those are saved as the nearest of the other five and listed in the save report.
+- A project opened with an earlier version still saves over its original the same way. To see its focus order, audio triggers and other reflections, open the .story file again.

@@ -2,10 +2,9 @@
 import type { Slide, SlideDragOptions } from '../schema/types';
 import { Edits, attrOf, kidOf, readSpans, walkSpans, type Span } from './xmlSpans';
 
-// Drag & Drop Options. Storyline's word for "stack offset" has not been seen
-// in a file, so that one is saved as a loose pile.
+// Drag & Drop Options, in Storyline's own words.
 export function dragDropAttrs(d: SlideDragOptions | undefined): Record<string, string> {
-  const words = { tile: 'tile', center: 'cntr', stackRandom: 'rand', stackOffset: 'rand', free: 'free' } as const;
+  const words = { tile: 'tile', center: 'cntr', stackRandom: 'rand', stackOffset: 'off', free: 'free' } as const;
   return {
     snapTarget: 'true', returnStart: String(d?.returnTo !== 'never'), revealDrag: String(!!d?.oneAtATime), snapLoc: words[d?.snap ?? 'stackOffset'],
     onlyOne: String(!!d?.onePerTarget), delay: String(d?.dropStates !== 'drop'), returnMode: d?.returnTo === 'correct' ? 'correct' : 'any'
