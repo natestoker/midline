@@ -5055,5 +5055,5 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **A video that starts when clicked** is now saved with Storyline's own setting, not with an extra trigger.
 - **Stack offset** in the drag and drop options is saved as itself. It used to turn into Stack random.
 - **All six of Storyline's soft edge sizes** open and save. Midline knew three.
-- **Reflections keep their size and their gap.** Tight, half and full ones open as they are. Four of Storyline's nine kinds haven't turned up in a file yet, so those are saved as the nearest of the other five and listed in the save report.
+- **Reflections keep their size and their gap.** Tight, half and full ones open as they are. Eight of Storyline's nine kinds save as themselves. The ninth, a tight one with the largest gap, is saved with a smaller gap and listed in the save report.
 - A project opened with an earlier version still saves over its original the same way. To see its focus order, audio triggers and other reflections, open the .story file again.

@@ -339,9 +339,9 @@ Written:
   `soft33` and `soft67`) and reflections on shapes, buttons and pictures.
   Storyline's nine reflections are tight, half and full, each touching the
   object, 5 below it or 10 below it: `tight`, `tigh5` (its own spelling),
-  `half`, `full5` and `full10` have been seen in a file. `tigh10`, `half5`,
-  `half10` and `full` follow the pattern, so they are read but not written, and
-  the nearest of the other five is saved instead.
+  `half`, `full5` and `full10` have been seen in a file, and Storyline opened
+  test files with `half5`, `half10` and `full`. Its word for tight, 10 below is
+  unknown (`tigh10` makes the file corrupt), so `tigh5` is saved instead.
 - See-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.
 - Cue points (timeline markers) and straight motion paths (a line path next

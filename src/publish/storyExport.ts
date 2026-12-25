@@ -242,13 +242,12 @@ const alphaOf = (c: unknown): number => {
 // Storyline's soft edges, by the name it gives each size.
 const SOFT_EDGES = [1, 3, 7, 13, 33, 67];
 // Its reflections: tight, half and full, each touching the object, 5 lower or
-// 10 lower. The four marked false have not been seen in a file yet, and a word
-// that is not Storyline's makes it call the file corrupt, so the next closest
-// is written instead. "tigh5" is how Storyline spells it.
+// 10 lower. Its word for tight, 10 lower is unknown: it called a file
+// with "tigh10" corrupt, so the next closest is written instead. "tigh5" is how Storyline spells it.
 const REFLECTIONS = [
   { word: 'tight', preset: 0, gap: 0, seen: true }, { word: 'tigh5', preset: 0, gap: 5, seen: true }, { word: 'tigh10', preset: 0, gap: 10, seen: false },
-  { word: 'half', preset: 1, gap: 0, seen: true }, { word: 'half5', preset: 1, gap: 5, seen: false }, { word: 'half10', preset: 1, gap: 10, seen: false },
-  { word: 'full', preset: 2, gap: 0, seen: false }, { word: 'full5', preset: 2, gap: 5, seen: true }, { word: 'full10', preset: 2, gap: 10, seen: true }
+  { word: 'half', preset: 1, gap: 0, seen: true }, { word: 'half5', preset: 1, gap: 5, seen: true }, { word: 'half10', preset: 1, gap: 10, seen: true },
+  { word: 'full', preset: 2, gap: 0, seen: true }, { word: 'full5', preset: 2, gap: 5, seen: true }, { word: 'full10', preset: 2, gap: 10, seen: true }
 ];
 // `off`: how far the word is from what the author set.
 function reflectionWord(r: ReflectionSpec): { word: string; exact: boolean } {
