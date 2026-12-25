@@ -64,7 +64,7 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
           opacity: isVisible ? 1 : 0,
           pointerEvents: isVisible ? 'auto' : 'none',
           cursor: clickable ? 'pointer' : undefined,
-          ...shadowStyle(child)
+          ...shadowStyle(child, child.stateStyles?.[shown(child) as StyledState])
         }}
       >
         <def.Runtime

@@ -1,4 +1,4 @@
-import type { Block, GlowSpec, ReflectionSpec, ShadowSpec } from '../schema/types';
+import type { Block, GlowSpec, ReflectionSpec, ShadowSpec, StateStyle } from '../schema/types';
 
 // PowerPoint-style reflection: a mirrored copy hugging one edge of the block,
 // fading out away from it. Implemented with -webkit-box-reflect
@@ -87,6 +87,10 @@ export function glowFilter(g: GlowSpec | undefined): string | undefined {
   return [0.4, 0.6].map((k) => `drop-shadow(0 0 ${(g.size * k).toFixed(1)}px ${color})`).join(' ');
 }
 
+// The glow a block has in a state.
+export const glowIn = (block: Pick<Block, 'glow'>, state?: StateStyle): GlowSpec | undefined =>
+  (state?.glow === undefined ? block.glow : state.glow ?? undefined);
+
 // Soft edges need an SVG filter: the outline is drawn in by half the size and
 // blurred, and what is left covers the block. The page keeps one filter for
 // each size in use.
@@ -106,12 +110,13 @@ export function softEdgeFilter(size: number | undefined): string | undefined {
 // player: the shadow, plus rotation (both live on the same wrapper so the
 // shadow rotates with the content). Shape blocks draw inner shadows inside
 // their own SVG; other blocks approximate inner with an inset box-shadow.
-export function shadowStyle(block: Block): React.CSSProperties {
+// `state` is the look of the state it is in, which can have its own glow.
+export function shadowStyle(block: Block, state?: StateStyle): React.CSSProperties {
   const out: React.CSSProperties = {};
   if (block.rotation) out.transform = `rotate(${block.rotation}deg)`;
   const s = effectiveShadow(block);
   if (s?.inner && block.type !== 'shape') out.boxShadow = innerShadowBoxCss(s);
-  const filters = [softEdgeFilter(block.softEdge), glowFilter(block.glow), outerShadowFilter(s)].filter(Boolean);
+  const filters = [softEdgeFilter(block.softEdge), glowFilter(glowIn(block, state)), outerShadowFilter(s)].filter(Boolean);
   if (filters.length) out.filter = filters.join(' ');
   const refl = reflectionCss(block.reflection);
   // WebkitBoxReflect isn't in the CSSProperties type; set it through an index.

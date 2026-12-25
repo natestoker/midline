@@ -46,7 +46,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
 | Pictures and SVGs | Image blocks, with alt text and rotation, and with their crop, crop to an oval or rounded corners, flip, recolor, brightness, contrast and overlaid color, also when a state has its own |
 | Links in text | Links on the same words, in text and in shapes, when they lead to a web page, an email address or a slide (a chosen one, the next or the previous). A link that does something else shows underlined and is reported |
-| Glow, soft edges, reflection | The same effects in Midline, as the Normal state shows them. An object with no fill and no line casts none. A glow that only one state has, and bevels, stay in the file and are not drawn |
+| Glow, soft edges, reflection | The same effects in Midline, as the Normal state shows them. A text box with no fill and no line glows around its letters, and has no soft edges or reflection. A state can have a glow of its own, or none (Storyline puts one on the Selected state it makes). Bevels stay in the file and are not drawn |
 | Slide and layer transitions | Fade and Morph, with their length. Any other kind is reported and stays in the file |
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
