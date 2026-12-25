@@ -3,7 +3,8 @@ import { RANDOM_MAX, randomRange } from '../shared/randomVariable';
 import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
-import { linkAddress } from '../shared/links';
+import { linkAddress, slideLink } from '../shared/links';
+import { REFLECTION_PRESETS } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
 import type { SlideTransition } from '../schema/types';
@@ -233,7 +234,30 @@ const alphaOf = (c: unknown): number => {
   const m = /rgba\(\s*\d+[,\s]+\d+[,\s]+\d+[,\s/]+([\d.]+)\s*\)/i.exec(String(c ?? ''));
   return m ? Math.max(0, Math.min(1, Number(m[1]))) : 1;
 };
-function paintBg(fill: string | null, line: string | null, lineW: number, shadow?: ShadowSpec, fillAlpha = 1): string {
+// Storyline's soft edges, by the name it gives each size. Only these three
+// have been seen in real files.
+const SOFT_EDGES = [3, 7, 13];
+type Effects = Pick<Block, 'shadow' | 'glow' | 'softEdge' | 'reflection'>;
+let otherEffects = { softEdge: 0, reflection: 0, flat: 0 }; // effects saved as the nearest one, or not at all
+function effectsXml(b: Effects | undefined): string {
+  const { shadow, glow, softEdge, reflection } = b ?? {};
+  const shdw = shadowXml(shadow);
+  if (!glow && !softEdge && !reflection) return shdw;
+  const soft = softEdge ? SOFT_EDGES.reduce((a, c) => (Math.abs(c - softEdge * fontScale) < Math.abs(a - softEdge * fontScale) ? c : a)) : 0;
+  return shdw
+    + (glow ? `<glow type="cstm" spread="${n(glow.size * fontScale)}"><clr><srgbClr val="${hex6(glow.color, '000000')}" />${glow.opacity < 1 ? `<alpha val="${Math.round(Math.max(0, glow.opacity) * 100000)}" />` : ''}</clr></glow>` : '<glow type="none" spread="0"><clr /></glow>')
+    + (soft ? `<softEdge type="soft${soft}" spread="${soft}" />` : '<softEdge type="none" spread="0" />')
+    + `<reflection type="${reflection ? 'tight' : 'none'}" />`;
+}
+// What the report says about them, counted once for each object.
+function countEffects(b: Block): void {
+  if (!b.glow && !b.softEdge && !b.reflection) return;
+  if (!['shape', 'button', 'image'].includes(b.type)) { otherEffects.flat++; return; }
+  if (b.softEdge && !SOFT_EDGES.some((s) => Math.abs(s - b.softEdge! * fontScale) < 0.1)) otherEffects.softEdge++;
+  const tight = REFLECTION_PRESETS[0].spec, r = b.reflection;
+  if (r && (['opacity', 'size', 'distance'].some((k) => r[k as 'size'] !== tight[k as 'size']) || (r.direction ?? 'below') !== 'below')) otherEffects.reflection++;
+}
+function paintBg(fill: string | null, line: string | null, lineW: number, effects?: Effects, fillAlpha = 1): string {
   const fillXml = fill ? `<solidFill><clr><srgbClr val="${fill}" />${fillAlpha < 1 ? `<alpha val="${Math.round(fillAlpha * 100000)}" />` : ''}</clr></solidFill>` : '<noFill />';
   const lineXml = line && lineW > 0 ? `<solidLine><clr><srgbClr val="${line}" /></clr></solidLine>` : '<noLine />';
   const style = line && lineW > 0
@@ -241,7 +265,7 @@ function paintBg(fill: string | null, line: string | null, lineW: number, shadow
     // published at 5 px), so the width goes in as pixels at scale 1.
     ? `<lineStyle w="${n(lineW)}" scale="1" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>`
     : LINE_STYLE_NONE;
-  return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${shadowXml(shadow)}</bG>`;
+  return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${effectsXml(effects)}</bG>`;
 }
 
 // ---------- text ----------
@@ -252,7 +276,9 @@ interface Para { runs: Run[]; align: string; list: '' | 'ul' | 'ol'; before?: nu
 // numbers) they are written as on the slide being saved.
 let scoreRefs: Record<string, string> = {};
 let usedStandInScore = false;
-let badLinks = 0; // links to something that is not a page or an email
+// The Storyline id of a slide that a link in text leads to.
+let linkedSlide: (slideId: string) => string | undefined = () => undefined;
+let badLinks = 0; // links to something that is not a page, an email or a slide
 let flatLinks = 0; // links in words Midline builds an object for itself
 let mathCount = 0; // equations written as LaTeX text in this save
 function mapScoreRefs(html: string): string {
@@ -308,7 +334,9 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
     if (tag === 'SUP') next.sup = true;
     const s = el.style;
     if (tag === 'A' && el.hasAttribute('href')) {
-      const to = linkAddress(el.getAttribute('href'));
+      const slide = slideLink(el.getAttribute('href'));
+      const jump = slide && typeof slide === 'object' ? linkedSlide(slide.slideId) : undefined;
+      const to = !slide ? linkAddress(el.getAttribute('href')) : typeof slide === 'string' ? `slide:${slide}` : jump ? `slide:${jump}` : null;
       next.underline = true;
       if (to) next.link = { to, id: guid() }; else badLinks++;
       if (!s.color) next.color = '0000EE'; // a browser's own link blue, which the course shows
@@ -1244,18 +1272,20 @@ function textSpec(ctx: Ctx, p: Record<string, unknown>): TextOpts {
 }
 // A link in an object's words is three things: the run's LinkId, an item of
 // the object's hLinkLst and a trigger of the object. Seen for web addresses
-// in real files; an email uses the same trigger with "Send email to".
+// in real files; an email uses the same trigger with "Send email to", and a
+// slide the one with "Jump to slide".
 function linkXml(paras: Para[], owner: string): { list: string; trigs: string } {
   const links = new Map(paras.flatMap((p) => p.runs).flatMap((r) => (r.link ? [[r.link.id, r.link.to] as const] : [])));
   let list = '', trigs = '';
   for (const [id, to] of links) {
     const g = guid();
     const mail = /^mailto:/i.test(to);
+    const slide = /^slide:(.*)$/.exec(to)?.[1];
     list += `<item id="${id}"><txtHlink enabled="true" trigG="${g}" g="${id}" /></item>`;
     // The trigger panel reads a hyperlink's address from customData, for an
     // email as well: without it the address shows as unassigned until opened.
     const at = !mail ? to : /\?/.test(to) ? to : to.slice(7);
-    trigs += trigXml(owner, { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
+    trigs += trigXml(owner, slide ? { g, event: 'OnClick', cue: '0', action: 'jumpToSlide', ...(slide === 'next' ? { sub: 'next' } : slide === 'previous' ? { sub: 'prev' } : { sub: 'spec', slide: `jumpG="${slide}" ` }) } : { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
       .replace(/^<trig mt="[^"]*"|^<trig/, '<hlinkTrig').replace(/<\/trig>$/, '</hlinkTrig>');
   }
   return { list: list ? `<hLinkLst>${list}</hLinkLst>` : '<hLinkLst />', trigs };
@@ -1400,7 +1430,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
       return withStates(ctx, box, g, z, trigLst, anim, (o, st) => {
         const asset = (st.src && stateAssets.get(st.src)) || assetG;
         const px = pictureXml(ctx, pp, st.look ?? pp.look, asset, box);
-        return `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${asset}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${BG_DEFAULT}${flipLoc(o.loc, px.flipH, px.flipV)}${o.anim}${hLink}${propBag()}${px.geom}${DIAL}<langAltText />${px.crop}${px.format}</pic>`;
+        return `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${asset}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}<bG>${LINE_STYLE_NONE}${GRAD_NONE}${effectsXml(b)}</bG>${flipLoc(o.loc, px.flipH, px.flipV)}${o.anim}${hLink}${propBag()}${px.geom}${DIAL}<langAltText />${px.crop}${px.format}</pic>`;
       }, '2');
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
@@ -1411,7 +1441,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const [a, c] = [pts[0] ?? [0, 50], pts[pts.length - 1] ?? [100, 50]];
     const line: Block = { ...b, x: b.x + (a[0] / 100) * b.w, y: b.y + (a[1] / 100) * b.h, w: ((c[0] - a[0]) / 100) * b.w, h: ((c[1] - a[1]) / 100) * b.h };
     const t = textTail(line, null);
-    return withStates(ctx, line, g, z, trigLst, anim, (o, st) => `<line ${o.head('Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${paintBg(null, hex6(st.borderColor ?? (p.borderColor as string), '000000'), Number(p.borderWidth) || 1, b.shadow)}${o.loc}${o.anim}${hLink}${propBag()}${t.tail}</line>`);
+    return withStates(ctx, line, g, z, trigLst, anim, (o, st) => `<line ${o.head('Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${paintBg(null, hex6(st.borderColor ?? (p.borderColor as string), '000000'), Number(p.borderWidth) || 1, b)}${o.loc}${o.anim}${hLink}${propBag()}${t.tail}</line>`);
   }
 
   if (b.type === 'hotspot') {
@@ -1551,7 +1581,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks('<trigLst />', tt.links)}<stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b.shadow, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks('<trigLst />', tt.links)}<stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -1566,7 +1596,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return `<rect ${head(box, guid(), i + 1, '110855', 'Rectangle').replace('acc="true"', 'acc="false"')} autoFit="none" shdw="none" wrap="true" scrollOverflow="none" rtl="false" defHorzAlign="c" horzAlign="not" vertAlign="not" textDir="not">${tmCtx('txtTmCtx', b, totalMs)}<childLst /><trigLst /><stateLst />${paintBg(hex6(d.fill, '000000'), null, 0, undefined, alphaOf(d.fill))}${locXml(ctx, box)}${fx ? `<animEffect>${fx}</animEffect>` : '<animEffect />'}${hLink}${propBag()}${textTail(box, null).tail}</rect>`;
   }).join('') + (st.decor?.length && text ? copy(st, true).replace(/zOrder="0"/, `zOrder="${(st.decor ?? []).length + 1}"`) : '') : undefined;
   const states = statesXml(b, copy, decorXml);
-  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !wordsFixed && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(trigLst, t.links)}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b.shadow, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
+  return `<${tag} ${head(b, g, z, '110855', tag).replace('initState=""', `initState="${states ? 'Normal' : ''}"`)} autoFit="${text && !wordsFixed && (wordsGrow || !t.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(trigLst, t.links)}${states ? `<stateLst>${states}</stateLst>` : '<stateLst />'}${paintBg(fill, line, lineW, b, fillA)}${locXml(ctx, b)}${anim}${hLink}${t.text}${propBag()}${geom}${t.tail}</${tag}>`;
 }
 
 // Builds a block's XML with its states. `mk` draws the object; for each state
@@ -3634,6 +3664,11 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
   fontScale = 960 / ctx.w;
+  linkedSlide = (id) => (ctx.slideG.has(id) ? jumpG(ctx, id) : undefined);
+  otherEffects = { softEdge: 0, reflection: 0, flat: 0 };
+  // A slide that nobody changed stays as it was in the file.
+  const tally = (b: Block) => { countEffects(b); if (b.type === 'group') ((b.props as { blocks?: Block[] }).blocks ?? []).forEach(tally); };
+  for (const s of project.slides) if (!keep?.asWas.has(s.id)) s.layers.forEach((l) => l.blocks.forEach(tally));
   ctx.hasResults = project.slides.some((s) => flatBlocks(s.layers[0]?.blocks ?? []).some((b) => b.type === 'results'));
   if (ctx.hasResults) ctx.quiz = { g: guid(), resultSlideG: ZERO, score: guid(), scorePct: guid(), pass: guid(), passPct: guid() };
   if (project.slides.some((s) => s.width !== ctx.w || s.height !== ctx.h)) warn(ctx, 'slides of different sizes were all saved at the size of the first slide');
@@ -3689,8 +3724,11 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   usedStandInScore = false; scoreRefs = {};
   if (mathCount) warn(ctx, `${mathCount} equation${mathCount === 1 ? ' was' : 's were'} saved as LaTeX text: Storyline's own equations can't be written yet, so rebuild ${mathCount === 1 ? 'it' : 'them'} with Insert > Equation in Storyline`);
   mathCount = 0;
-  if (badLinks) warn(ctx, `${badLinks} link${badLinks === 1 ? '' : 's'} in text ${badLinks === 1 ? 'does' : 'do'} not lead to a web page or an email address, so ${badLinks === 1 ? 'it was' : 'they were'} saved as underlined words`);
+  if (badLinks) warn(ctx, `${badLinks} link${badLinks === 1 ? '' : 's'} in text ${badLinks === 1 ? 'does' : 'do'} not lead to a web page, an email address or a slide, so ${badLinks === 1 ? 'it was' : 'they were'} saved as underlined words`);
   if (flatLinks) warn(ctx, `${flatLinks} link${flatLinks === 1 ? '' : 's'} inside a question, table or panel ${flatLinks === 1 ? 'was' : 'were'} saved as underlined words; add ${flatLinks === 1 ? 'it' : 'them'} again in Storyline with Insert > Hyperlink`);
+  if (otherEffects.softEdge) warn(ctx, `${otherEffects.softEdge} object${otherEffects.softEdge === 1 ? '' : 's'} had soft edges of a size that Storyline files don't use, so the nearest of Storyline's three sizes was saved`);
+  if (otherEffects.reflection) warn(ctx, `${otherEffects.reflection} reflection${otherEffects.reflection === 1 ? ' was' : 's were'} saved as Storyline's Tight reflection, the one form Midline knows`);
+  if (otherEffects.flat) warn(ctx, `a glow, soft edges or a reflection on ${otherEffects.flat} object${otherEffects.flat === 1 ? '' : 's'} was left out: only shapes, buttons and pictures keep ${otherEffects.flat === 1 ? 'it' : 'them'} in Storyline`);
   badLinks = flatLinks = 0;
   const keepScore = ctx.needsScore && !project.variables.some((v) => v.name === 'Score');
   // Whole numbers only, shared out so a full set of right answers is 100.

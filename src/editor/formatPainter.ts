@@ -2,7 +2,7 @@ import type { Block } from '../schema/types';
 import { textPropsOf } from '../shared/shapeText';
 
 // Format painter: copy one object's look and paint it onto others. Only the
-// look travels (colors, borders, type, shadow, reflection, state looks),
+// look travels (colors, borders, type, shadow, glow, soft edges, reflection, state looks),
 // never content, size, position, timing or triggers. A prop is painted only
 // onto blocks that use it, so a shape's fill reaches a button but its corner
 // radius doesn't reach a text box.
@@ -12,7 +12,7 @@ const PROP_KEYS = [
   'textColor', 'color', 'fontSize', 'fontWeight', 'fontFamily', 'align', 'valign',
   'lineHeight', 'letterSpacing', 'inset', 'labelStyle', 'lineStart', 'lineEnd'
 ] as const;
-const BLOCK_KEYS = ['shadow', 'reflection', 'stateStyles'] as const;
+const BLOCK_KEYS = ['shadow', 'glow', 'softEdge', 'reflection', 'stateStyles'] as const;
 
 // The look of words, which a text box keeps in its props and a shape in its
 // own `text`.

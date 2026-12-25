@@ -96,6 +96,9 @@ export function cloneSlideFresh(slide: Slide, variables: Variable[]): { slide: S
     for (const k of ['correctLayerId', 'incorrectLayerId', 'tryAgainLayerId'] as const) { const id = q[k]; if (id) q[k] = layerMap.get(id) ?? id; }
   }
 
+  // A link in its words that led to the slide itself now leads to the copy.
+  s.layers = JSON.parse(JSON.stringify(s.layers).split(`#slide:${slide.id}`).join(`#slide:${s.id}`)) as Slide['layers'];
+
   return { slide: s, newVariables };
 }
 

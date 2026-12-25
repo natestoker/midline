@@ -5019,3 +5019,14 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Background audio saves into any Storyline file.** Midline could only change background audio that a file already had. Now a new Storyline file gets the tracks with their volume, looping and fades, and so does a course you opened that never had any. Triggers that play, pause or stop the audio still stay in the Midline project, and the save report lists them.
 - The Triggers tab points out that Storyline opens its AI Assistant on Alt+C, even while it previews a course, so a trigger on that key does not run there.
+
+# 0.2.213-alpha
+
+- **Words can link to a slide.** Next to the Link button there is now a list with the next slide, the previous slide and every slide in the course. These links work in the player and from the keyboard, count when Midline checks that every slide can be reached, and are followed by Test course. They save as Storyline's own jump links and open from there too.
+- A link that leads to a slide you later delete is listed under the course checks.
+- **Glow and soft edges** are in the Effects tab for any object. Both open from Storyline and save back, and so do reflections, which Midline had but left out of Storyline files.
+- A Storyline file keeps one of three soft edge sizes and one kind of reflection ("Tight") as far as Midline knows. Anything else is saved as the nearest one and listed in the save report.
+- **A picture's shadow is saved to a new Storyline file.** It used to be dropped without a word.
+- Changing only a shadow, glow, soft edge or reflection in an opened course now changes that setting in the file, on the object and on the states that looked like it. It used to rebuild the whole slide.
+- Not covered: bevels stay in the file but aren't drawn, and neither is a glow that only one state has, such as the one Storyline puts on a Selected answer.
+- A project opened with an earlier version still saves over its original the same way. To see its glows, soft edges, reflections and slide links, open the .story file again.

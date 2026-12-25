@@ -16,6 +16,7 @@ import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
 import { resolveThemeRefs } from '../shared/theme';
+import { slideLinksIn } from '../shared/links';
 import { hasPosition } from '../blocks/model3d/shared';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
@@ -125,6 +126,11 @@ export function unreachableSlides(authored: Project): Slide[] {
       }
       if (a.type === 'nextSlide') next.push(i + 1);
       if (a.type === 'prevSlide') next.push(i - 1);
+    }
+    for (const to of slideLinksIn(s.layers)) {
+      if (to === 'next') next.push(i + 1);
+      else if (to === 'previous') next.push(i - 1);
+      else if (idx.has(to.slideId)) next.push(idx.get(to.slideId)!);
     }
     // Author scripts can go anywhere; assume they do rather than cry wolf.
     if (anyScript(s)) slides.forEach((_, k) => next.push(k));
@@ -462,6 +468,16 @@ export function runChecks(open: Project, target: string): Check[] {
   }
 
   // 6. Navigation and fonts.
+  const slideIds = new Set(project.slides.map((s) => s.id));
+  const deadLinks = project.slides.filter((s) => slideLinksIn(s.layers).some((to) => typeof to === 'object' && !slideIds.has(to.slideId)));
+  if (deadLinks.length) {
+    out.push({
+      sev: 'warn',
+      title: `${deadLinks.length} slide${deadLinks.length === 1 ? ' has' : 's have'} a link to a deleted slide`,
+      detail: deadLinks.slice(0, 3).map((s) => `${slideNo(s.id)}. ${s.name}`).join(', ') + '. Clicking those words does nothing.',
+      fix: { label: 'Go to slide', slideId: deadLinks[0].id }
+    });
+  }
   const lost = unreachableSlides(project);
   if (lost.length) {
     out.push({

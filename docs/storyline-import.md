@@ -45,7 +45,8 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Slide size | Slide size |
 | Text boxes | Text blocks: bold, italic, underline, size, colour, font, alignment, bullets, superscript |
 | Pictures and SVGs | Image blocks, with alt text and rotation, and with their crop, crop to an oval or rounded corners, flip, recolor, brightness, contrast and overlaid color, also when a state has its own |
-| Links in text | Links on the same words, in text and in shapes, when they lead to a web page or an email address. A link that does something else shows underlined and is reported |
+| Links in text | Links on the same words, in text and in shapes, when they lead to a web page, an email address or a slide (a chosen one, the next or the previous). A link that does something else shows underlined and is reported |
+| Glow, soft edges, reflection | The same effects in Midline, as the Normal state shows them. An object with no fill and no line casts none. A glow that only one state has, and bevels, stay in the file and are not drawn |
 | Slide and layer transitions | Fade and Morph, with their length. Any other kind is reported and stays in the file |
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
@@ -193,7 +194,7 @@ for multiple choice, pick one, pick many and drag and drop.
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
 - The player's logo and glossary. They stay in the file.
-- Gradients beyond two stops, shadows and other effects.
+- Gradients beyond two stops and bevels.
 
 ## Saving back to .story
 
@@ -302,7 +303,7 @@ Written:
   `seek` (`auto`, `y`, `n`), following CourseCraft's notes on real files;
   not yet opened in Storyline. Hide objects on base layer is not written.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
-- Links in text and shapes (web pages and email addresses), as Storyline
+- Links in text and shapes (web pages, email addresses and slides), as Storyline
   hyperlinks, on the object and on each of its states. Inside questions,
   tables and panels they become underlined words.
 - Fade and Morph transitions on slides and layers, with their length. The
@@ -318,7 +319,9 @@ Written:
   and Storyline's own merged shapes are read the same way (not yet opened
   in Storyline). Buttons become rounded rectangles
   with a label, keeping their corner radius, font and letter spacing.
-- Drop shadows, see-through fills, letter spacing, paragraph spacing, list
+- Drop shadows, glows, soft edges (Storyline's three sizes) and reflections (as
+  "Tight") on shapes, buttons and pictures.
+- See-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.
 - Cue points (timeline markers) and straight motion paths (a line path next
   to the object, played by a Move trigger).

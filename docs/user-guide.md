@@ -86,6 +86,11 @@ Ctrl+Shift+G); bring forward or send back; lock. The format painter copies
 one object's look to others (Ctrl+Shift+C, then Ctrl+Shift+V). Size and
 position are on the Format tab and in the inspector.
 
+The Effects tab has shadows, **Glow**, **Soft edges** and reflections.
+
+To link words to a slide, double-click the text, select the words and pick a
+slide from the **To slide** list beside the Link button.
+
 ### Animate
 
 With an object selected: an **Entrance** effect (Fade, Fly In, Zoom, Spin and

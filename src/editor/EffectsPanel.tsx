@@ -2,10 +2,11 @@ import type { Block } from '../schema/types';
 import { selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { blockDisplayName } from '../shared/blockName';
 import { ShadowSection } from './ShadowSection';
+import { GlowSection } from './GlowSection';
 import { ReflectionSection } from './ReflectionSection';
 import { StatesSection } from './StatesSection';
 
-// Graphic-effects tab: shadow, reflection, and interactive state styling for
+// Graphic-effects tab: shadow, glow, soft edges, reflection, and interactive state styling for
 // the selected block - pulled out of the (long) Properties panel so effects
 // live together and are easy to find.
 
@@ -20,14 +21,14 @@ export function EffectsPanel() {
   if (selectedIds(selection).length >= 2) {
     return (
       <div className="panel-scroll">
-        <p className="hint">Select a single block to edit its shadow, reflection, and states. (Shadow for the whole selection is on the Properties tab.)</p>
+        <p className="hint">Select a single block to edit its shadow, glow, reflection, and states. (Shadow for the whole selection is on the Properties tab.)</p>
       </div>
     );
   }
   if (!block) {
     return (
       <div className="panel-scroll">
-        <p className="hint">Select a block to add a shadow, a reflection, or interactive state styling.</p>
+        <p className="hint">Select a block to add a shadow, a glow, a reflection, or interactive state styling.</p>
       </div>
     );
   }
@@ -42,6 +43,9 @@ export function EffectsPanel() {
         <>
           <h4 className="panel-subtitle">Shadow</h4>
           <ShadowSection block={block} onUpdate={update} />
+          <div className="divider" />
+          <h4 className="panel-subtitle">Glow and soft edges</h4>
+          <GlowSection block={block} onUpdate={update} />
           <div className="divider" />
         </>
       )}

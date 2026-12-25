@@ -15,6 +15,7 @@ import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlende
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
 import { normalKey } from '../shared/keyCombo';
+import type { SlideLink } from '../shared/links';
 import { blockContains } from './hotspotShape';
 
 // Trigger engine v1: deliberately thin per the brief.
@@ -1940,6 +1941,19 @@ export class Runtime {
   stepSlide(delta: 1 | -1, depth = 0): void {
     const target = this.neighborSlideId(this.snapshot.slideId, delta);
     if (target) this.enterSlide(target, depth);
+  }
+
+  // A learner follows a link in text that leads to a slide. A link to the
+  // slide it is on starts that slide over, as Storyline's does.
+  followSlideLink(to: SlideLink): void {
+    if (to === 'next' || to === 'previous') this.stepSlide(to === 'next' ? 1 : -1);
+    else {
+      const id = this.jumpTarget(to.slideId);
+      const again = id === this.snapshot.slideId;
+      this.enterSlide(id);
+      if (again) this.emitEffect({ type: 'restartTimeline' });
+    }
+    this.emit();
   }
 
   // The player reports a keydown. Returns true when a trigger on this slide
