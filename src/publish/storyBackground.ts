@@ -5,8 +5,8 @@ import { Edits, attrOf, kidOf, readSpans, textOf } from './xmlSpans';
 //   <backgroundAudio noBgAudio="false"><playlists>
 //     <bgPlaylist name volPct loop fade dipVol pauseForVid autoPlay>
 //       <tracks><bgTrack assetG/></tracks></bgPlaylist></playlists></backgroundAudio>
-// Midline changes what a file already has. It does not add the element to a
-// file without one: where Storyline expects it has not been seen in a file.
+// A file without one gets it as the last child of story, after curCtx, which
+// closes every real file seen. Storyline opened and played it from there.
 const yes = (v: string | null | undefined) => v === 'true';
 
 export async function readBackground(story: Element, media: (assetG: string) => Promise<string | null>, nameOf: (assetG: string) => string, note: (msg: string) => void): Promise<BackgroundAudio | undefined> {
@@ -33,23 +33,40 @@ export async function readBackground(story: Element, media: (assetG: string) => 
   };
 }
 
-export const NO_BACKGROUND = 'the background audio was not saved: add it in Storyline under Player, Background audio (Midline has not seen how a file without any stores it)';
+export const BACKGROUND_OFF = 'the background audio is switched off in this course, so it was not added to the Storyline file';
 export const hasBackground = (story: string): boolean => /<bgPlaylist[\s>]/.test(story);
+
+const settingsOf = (now: BackgroundAudio): Record<string, string> => ({
+  volPct: String(Math.round(now.volume * 100)), loop: String(now.loop), fade: String(now.fade), dipVol: String(now.duck),
+  pauseForVid: String(now.pauseForVideo), autoPlay: String(now.autoplay)
+});
+const trackXml = (assetG: string, guid: () => string) => `<bgTrack g="${guid()}" verG="${guid()}" assetG="${assetG}" />`;
+
+function newBackground(now: BackgroundAudio, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string): string {
+  const tracks = now.tracks.map(assetOf).filter((g): g is string => !!g).map((g) => trackXml(g, guid)).join('');
+  if (!tracks) return '';
+  const set = Object.entries(settingsOf(now)).map(([k, v]) => `${k}="${v}"`).join(' ');
+  return `<backgroundAudio g="${guid()}" verG="${guid()}" noBgAudio="false"><playlists><bgPlaylist g="${guid()}" verG="${guid()}" name="Playlist 1" ${set}><tracks>${tracks}</tracks></bgPlaylist></playlists></backgroundAudio>`;
+}
 
 // `assetOf` gives the asset id of a track that was not in the file.
 export function writeBackground(story: string, now: BackgroundAudio | undefined, assetOf: (t: BackgroundTrack) => string | undefined, guid: () => string): string {
   const root = kidOf(readSpans(story).kids.find((s) => s.name === 'story'), 'backgroundAudio');
   const list = kidOf(kidOf(root, 'playlists'), 'bgPlaylist');
-  if (!root || !list) return story;
+  if (!root || !list) {
+    const made = now && !now.off ? newBackground(now, assetOf, guid) : '';
+    if (!made) return story;
+    if (!root) return story.replace(/<\/story>\s*$/, () => `${made}</story>`);
+    // Storyline's own element with no playlist in it.
+    const e = new Edits(story);
+    e.replace(root, made);
+    return e.apply();
+  }
   const e = new Edits(story);
   const off = String(!now || !!now.off);
   if ((attrOf(story, root, 'noBgAudio') ?? 'false') !== off) e.attrs(root, { noBgAudio: off });
   if (now) {
-    const want: Record<string, string> = {
-      volPct: String(Math.round(now.volume * 100)), loop: String(now.loop), fade: String(now.fade), dipVol: String(now.duck),
-      pauseForVid: String(now.pauseForVideo), autoPlay: String(now.autoplay)
-    };
-    const diff = Object.fromEntries(Object.entries(want).filter(([k, v]) => attrOf(story, list, k) !== v));
+    const diff = Object.fromEntries(Object.entries(settingsOf(now)).filter(([k, v]) => attrOf(story, list, k) !== v));
     if (Object.keys(diff).length) e.attrs(list, diff);
     const tracks = kidOf(list, 'tracks');
     const had = (tracks?.kids ?? []).map((k) => textOf(story, k));
@@ -57,7 +74,7 @@ export function writeBackground(story: string, now: BackgroundAudio | undefined,
       const i = /^bgt_(\d+)$/.exec(t.id)?.[1];
       if (i !== undefined && had[Number(i)]) return had[Number(i)];
       const g = assetOf(t);
-      return g ? `<bgTrack g="${guid()}" verG="${guid()}" assetG="${g}" />` : '';
+      return g ? trackXml(g, guid) : '';
     }).join('');
     if (tracks && next !== had.join('')) e.inner(tracks, next);
   }

@@ -12,7 +12,7 @@
 // Everything else in the file (masters, player, question banks, menu,
 // translations, publish settings) stays as Storyline wrote it, whether or not
 // Midline has a name for it.
-import { NO_BACKGROUND, hasBackground, writeBackground } from './storyBackground';
+import { BACKGROUND_OFF, hasBackground, writeBackground } from './storyBackground';
 import { randomRange } from '../shared/randomVariable';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
 import JSZip from 'jszip';
@@ -322,9 +322,9 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   // Background audio, when it was changed here.
   const music = authored.backgroundAudio;
   if (src.background === undefined ? music : fingerprint(music ?? null) !== src.background) {
-    if (!hasBackground(story)) warnings.push(NO_BACKGROUND);
+    if (!hasBackground(story) && (!music || music.off)) { if (music) warnings.push(BACKGROUND_OFF); }
     else {
-      const fresh = (music?.tracks ?? []).filter((t) => src.background === undefined || !/^bgt_\d+$/.test(t.id));
+      const fresh = (music?.tracks ?? []).filter((t) => src.background === undefined || !hasBackground(story) || !/^bgt_\d+$/.test(t.id));
       const made = await audioAssets(fresh);
       const clips = new JSZip();
       const listed = new Map<string, { xml: string; path: string }>();

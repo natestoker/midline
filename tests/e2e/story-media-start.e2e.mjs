@@ -175,8 +175,20 @@ const slideXml = (parts) => parts[Object.keys(parts).find((k) => /slides\/slide\
 const videos = (parts) => tags(slideXml(parts), 'video').filter((t) => /showCtrls=/.test(t));
 
 const made = await save();
-check('the report says background audio stays behind', /background audio was not saved/.test(report), report);
+check('the report has nothing to say about background audio', !/background audio/i.test(report), report);
 const first = await partsOf(made);
+const musicOf = (parts) => {
+  const at0 = parts['story/story.xml'].indexOf('<backgroundAudio');
+  return at0 < 0 ? '' : parts['story/story.xml'].slice(at0);
+};
+const packed = (parts) => tags(musicOf(parts), 'bgTrack').map((t) => at(t, 'assetG')[0]).map((id) => {
+  const clip = tags(parts['story/story.xml'], 'audio').find((t) => at(t, 'g')[0] === id);
+  return clip && parts['story/theme/theme.xml'].includes(clip) ? at(clip, 'displayName')[0] : null;
+});
+eq('a new file gets the background audio, last in story.xml', [/<\/curCtx><backgroundAudio /.test(first['story/story.xml']), /<\/backgroundAudio><\/story>\s*$/.test(first['story/story.xml'])], [true, true]);
+eq('with its settings', at(tags(musicOf(first), 'bgPlaylist')[0], 'volPct', 'loop', 'autoPlay'), ['25', 'false', 'true']);
+eq('and both tracks, listed in both places', packed(first), ['Bright.mp3', 'Calm.mp3']);
+eq('each packed once and named by the story part', [Object.keys(first).filter((k) => /\.mp3$/.test(k)).length, (first['story/_rels/story.xml.rels'].match(/\.mp3"/g) ?? []).length, /Extension="mp3"/.test(first['[Content_Types].xml'])], [2, 2, true]);
 eq('the random start is saved', at(tags(first['story/story.xml'], 'var').find((t) => /name="Roll"/.test(t)), 'isRandom', 'randomMin', 'randomMax'), ['true', '1', '20']);
 eq('and the trigger that rolls again', at(tags(slideXml(first), 'other').find((t) => /useRandom="true"/.test(t)) ?? '', 'op', 'randomMin', 'randomMax'), ['ass', '2', '9']);
 eq('both videos wait for a trigger', videos(first).map((t) => at(t, 'play', 'mute')), [['trig', 'false'], ['trig', 'false']]);
@@ -184,6 +196,7 @@ eq('the click-to-start one gets its own', (slideXml(first).match(/action="playMe
 check('the start Storyline refused is never written', !/play="click"/.test(slideXml(first)));
 
 const back = await open(made);
+eq('the background audio comes back', [back.backgroundAudio.tracks.map((t) => t.name), back.backgroundAudio.volume, back.backgroundAudio.loop], [['Bright', 'Calm'], 0.25, false]);
 eq('a random start comes back', back.variables.find((v) => v.name === 'Roll').random, { min: 1, max: 20 });
 eq('so does the trigger', back.slides[0].triggers.flatMap((t) => t.actions).filter((a) => a.type === 'mathVariable').map((a) => [a.op, a.value, a.max]), [['random', 2, 9]]);
 eq('and how each video starts', back.slides[0].layers[0].blocks.filter((b) => b.type === 'video').map((b) => [b.props.autoplay, b.props.startOn, b.props.muted]), [[false, 'trigger', false], [false, 'trigger', false]]);
@@ -196,6 +209,22 @@ eq('a changed video is written in place', at(videos(second)[1], 'play', 'mute', 
 eq('and nothing else on the slide moves', strip(second) === strip(first), true);
 eq('the new range is saved', at(tags(second['story/story.xml'], 'var').find((t) => /name="Roll"/.test(t)), 'randomMin', 'randomMax'), ['1', '6']);
 
+// A course opened from Storyline that never had any.
+const bare = await JSZip.loadAsync(made);
+bare.file('story/story.xml', first['story/story.xml'].replace(/<backgroundAudio .*<\/backgroundAudio>/s, ''), { createFolders: false });
+const silent = await bare.generateAsync({ type: 'nodebuffer' });
+const quiet = await partsOf(silent);
+eq('a course without background audio opens without it', (await open(silent)).backgroundAudio, undefined);
+const addMusic = (src, off) => ed.evaluate(([s, o]) => window.__forgeStore.getState().mutate((p) => { p.backgroundAudio = { tracks: [{ id: 'm', name: 'Added', src: s }], volume: 0.6, loop: true, fade: true, duck: true, pauseForVideo: true, autoplay: true, ...(o ? { off: true } : {}) }; }), [src, off]);
+await addMusic(tone(1, 550), true);
+const muted = await partsOf(await save());
+check('audio that is switched off is not added, and the report says so', !musicOf(muted) && /switched off/.test(report), report);
+await addMusic(tone(1, 550), false);
+const gained = await partsOf(await save());
+eq('audio added here goes into the original', [packed(gained), at(tags(musicOf(gained), 'bgPlaylist')[0], 'volPct', 'loop', 'fade', 'dipVol', 'pauseForVid')], [['Added.mp3'], ['60', 'true', 'true', 'true', 'true']]);
+eq('and touches no slide or other part', differ(quiet, gained).filter((k) => !/\.mp3$/.test(k)), ['story/_rels/story.xml.rels', 'story/story.xml', 'story/theme/theme.xml']);
+check('with nothing to report', !/background audio/i.test(report), report);
+
 // A file that has background audio, in the form Storyline's own files use.
 const zip = await JSZip.loadAsync(made);
 const g = (n) => `0000000${n}-1111-4222-8333-444444444444`;
@@ -203,7 +232,7 @@ const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(300, 7)]);
 const md5 = require('node:crypto').createHash('md5').update(mp3).digest('hex');
 zip.file('story/media/Rmusic.mp3', mp3, { createFolders: false });
 let xml = await zip.file('story/story.xml').async('string');
-xml = xml.replace('</mediaLst></mediaLst>', `<audio g="${g(1)}" verG="${g(2)}" type="Mp3" displayName="Theme tune.mp3" bytes="${mp3.length}"><md5Checksum><stream>${md5}</stream></md5Checksum></audio></mediaLst></mediaLst>`)
+xml = xml.replace(/<backgroundAudio .*<\/backgroundAudio>/s, '').replace('</mediaLst></mediaLst>', `<audio g="${g(1)}" verG="${g(2)}" type="Mp3" displayName="Theme tune.mp3" bytes="${mp3.length}"><md5Checksum><stream>${md5}</stream></md5Checksum></audio></mediaLst></mediaLst>`)
   .replace('</story>', `<backgroundAudio g="${g(3)}" verG="${g(4)}" noBgAudio="false"><playlists><bgPlaylist g="${g(5)}" verG="${g(6)}" name="Playlist 1" volPct="50" loop="true" fade="true" dipVol="false" pauseForVid="true" autoPlay="true"><tracks><bgTrack g="${g(7)}" verG="${g(8)}" assetG="${g(1)}" /></tracks></bgPlaylist></playlists></backgroundAudio></story>`);
 zip.file('story/story.xml', xml, { createFolders: false });
 const withMusic = await zip.generateAsync({ type: 'nodebuffer' });

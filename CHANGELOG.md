@@ -5014,3 +5014,8 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Objects hidden from screen readers in Storyline stay hidden.** Midline used to read that switch on groups only. Changing it from the timeline in an opened course now changes only that value in the file.
 - A control that a learner can reach with the keyboard is always read by screen readers, even when it, or its group, is hidden from them.
 - A project opened with an earlier version still saves over its original the same way. To see its merged cells, key combinations and hidden objects, open the .story file again.
+
+# 0.2.212-alpha
+
+- **Background audio saves into any Storyline file.** Midline could only change background audio that a file already had. Now a new Storyline file gets the tracks with their volume, looping and fades, and so does a course you opened that never had any. Triggers that play, pause or stop the audio still stay in the Midline project, and the save report lists them.
+- The Triggers tab points out that Storyline opens its AI Assistant on Alt+C, even while it previews a course, so a trigger on that key does not run there.

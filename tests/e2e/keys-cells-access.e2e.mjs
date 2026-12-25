@@ -55,10 +55,13 @@ eq('Ctrl and Shift are ticked in the tray', await store((s) => s.project.slides[
 check('the trigger reads as people say it', /Ctrl \+ Shift \+ J/.test(await ed.locator('.tp-card').nth(1).innerText()));
 eq('axe: the key tray', await axeViolations(ed, '.sidebar-right'), []);
 await hold.getByLabel('Shift').uncheck();
-await store((s) => s.updateTrigger?.('k2', (t) => { t.key = 'Ctrl+w'; }));
-if (await store((s) => s.project.slides[0].triggers[1].key) === 'Ctrl+w') check('a combination browsers keep is pointed out', (await ed.getByText('Browsers keep Ctrl + W').count()) === 1);
-await store((s) => s.updateTrigger?.('k2', (t) => { t.key = 'Ctrl+Shift+j'; }));
-if (await store((s) => s.project.slides[0].triggers[1].key) !== 'Ctrl+Shift+j') await hold.getByLabel('Shift').check();
+const setKey = (k) => ed.evaluate((v) => window.__forgeStore.getState().mutate((p) => { p.slides[0].triggers[1].key = v; }), k);
+await setKey('Ctrl+w');
+eq('a combination browsers keep is pointed out', await ed.getByText('Browsers keep Ctrl + W').count(), 1);
+await setKey('Alt+c');
+eq('and so is the one Storyline keeps', [await ed.getByText('Storyline opens its AI Assistant on Alt + C').count(), await ed.getByText('Browsers keep').count()], [1, 0]);
+await setKey('Ctrl+Shift+j');
+eq('others say nothing', await ed.locator('.tp-tray-note').count(), 0);
 
 // ---- hiding an object from screen readers ---------------------------------------------------
 await store((s) => s.updateBlock('t2', (b) => { b.aria = 'exclude'; }));

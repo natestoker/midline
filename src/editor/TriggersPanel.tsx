@@ -14,7 +14,7 @@ import { slideTriggerIssues } from '../engine/validate';
 import { describeTrigger } from '../engine/describeTrigger';
 import { SelectInput } from './fields';
 import { variableLabel } from '../shared/variableLabel';
-import { MODIFIERS, browserKeeps, joinKey, keyComboLabel, splitKey } from '../shared/keyCombo';
+import { MODIFIERS, browserKeeps, joinKey, keyComboLabel, splitKey, storylineKeeps } from '../shared/keyCombo';
 import { Lucide } from './lucide';
 import { BUILT_INS, builtInDef } from '../engine/builtins';
 
@@ -720,6 +720,7 @@ export function TriggersPanel() {
               ))}
             </div>
             {browserKeeps(t.key ?? '') && <p className="tp-tray-note">Browsers keep {keyComboLabel(t.key ?? '')} for themselves, so a course never sees it. Pick another combination.</p>}
+            {storylineKeeps(t.key ?? '') && <p className="tp-tray-note">Storyline opens its AI Assistant on {keyComboLabel(t.key ?? '')}, even while you preview a course there. If this course goes to Storyline, pick another combination.</p>}
             {list('Choose key', [...other, ...KEY_OPTIONS].map((k) => ({
               label: k.label, icon: 'keyboard', selected: key === k.value,
               pick: () => edit(t.id, (x) => { x.key = joinKey(k.value, mods); })
