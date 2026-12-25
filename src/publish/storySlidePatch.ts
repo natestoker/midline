@@ -183,6 +183,11 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const r = pairs[0].to.rotation;
     root.rot = r ? f(((r % 360) + 360) % 360) : '-1';
   }
+  if (all.has('aria')) {
+    const hidden = fields.map((x) => x.to.aria === 'exclude');
+    if (hidden.some((h) => h !== hidden[0])) no('parts of one object were hidden from screen readers apart');
+    root.acc = hidden[0] ? 'false' : 'true';
+  }
   if (all.has('name')) {
     // A shape with words is two blocks, the second named "... text".
     const name = fields[0].to.name?.trim() ?? '';
@@ -412,7 +417,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
   for (const { diff, to } of fields) for (const k of diff) {
     if (playing && k in PLAYBACK) continue;
     if ((picture && PICTURE.has(k)) || (toned && k === 'props.look')) continue;
-    if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'props.alt') continue;
+    if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'aria' || k === 'props.alt') continue;
     if (WORDS.has(k) && to.type === 'text') continue;
     if (PAINT.has(k) && to.type === 'shape') continue;
     if (k === 'props.text' && typed.length) continue;

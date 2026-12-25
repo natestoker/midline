@@ -34,7 +34,7 @@ p.player = { ...(p.player ?? {}), language: 'es' };
 const html = resultsPrintHtml(p, 40, [{ slideId: p.slides[0].id, blockId: 'nope', result: 'unanswered' } as any], new Date(0));
 eq('printed results are in the course language', [html.includes('<html lang="es">'), html.includes('Sin responder'), html.includes('No aprobado.'), html.includes('<th>Pregunta</th>')], [true, true, true, true]);
 
-eq('there are 16 player languages', PLAYER_LANGUAGES.length, 16);
+eq('there are 36 player languages', PLAYER_LANGUAGES.length, 36);
 eq('Arabic and Hebrew are right to left', [isRtlPlayer({ language: 'ar' }), isRtlPlayer({ language: 'he' }), isRtlPlayer({ language: 'ja' }), isRtlPlayer(undefined)], [true, true, false, false]);
 eq('the author can set the direction either way', [isRtlPlayer({ language: 'ar', rtl: false }), isRtlPlayer({ language: 'en', rtl: true })], [false, true]);
 p.player = { ...p.player, language: 'ar' };

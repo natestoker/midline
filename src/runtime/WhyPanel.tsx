@@ -2,6 +2,7 @@ import type { Project, Slide, Trigger } from '../schema/types';
 import type { Runtime, WhyEvent, WhyStep } from '../engine/runtime';
 import { describeCondition, describeTrigger } from '../engine/describeTrigger';
 import { blockDisplayName } from '../shared/blockName';
+import { keyComboLabel } from '../shared/keyCombo';
 
 // Preview only. After each click, key or Submit, says in plain words which
 // triggers ran and which didn't, and why not: switched off, a condition
@@ -38,15 +39,13 @@ function findBlockName(project: Project, id: string | undefined): string {
   return 'a deleted block';
 }
 
-const KEYS: Record<string, string> = { ' ': 'Space', Enter: 'Enter', Escape: 'Escape', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow' };
-
 function headline(project: Project, e: WhyEvent): string {
   switch (e.what) {
     case 'click': return `You clicked ${findBlockName(project, e.blockId)}`;
     case 'doubleClick': return `You double-clicked ${findBlockName(project, e.blockId)}`;
     case 'rightClick': return `You right-clicked ${findBlockName(project, e.blockId)}`;
     case 'swipe': return `You swiped ${e.swipeDir ?? 'left'}`;
-    case 'key': return `You pressed ${KEYS[e.key ?? ''] ?? (e.key ?? '').toUpperCase()}`;
+    case 'key': return `You pressed ${keyComboLabel(e.key ?? '')}`;
     case 'submit': return 'You pressed Submit';
     case 'next': return 'You pressed Next';
     case 'back': return 'You pressed Back';

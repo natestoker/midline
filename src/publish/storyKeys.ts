@@ -6,7 +6,9 @@
 // as plain Left (key code 37, no Shift, Ctrl or Alt), so the 0x80000 bit is
 // dropped. Checked against the published output of a client course.
 //
-// Midline keys are KeyboardEvent.key values ("a", "1", "ArrowLeft", " ").
+// Midline keys are KeyboardEvent.key values ("a", "1", "ArrowLeft", " "),
+// with modifiers in front ("Ctrl+Shift+a").
+import { joinKey, splitKey, type Modifier } from '../shared/keyCombo';
 
 const CODE_TO_KEY: Record<number, string> = {
   8: 'Backspace', 9: 'Tab', 13: 'Enter', 27: 'Escape', 32: ' ',
@@ -31,6 +33,10 @@ const NAME_TO_CODE: Record<string, number> = {
 };
 
 const MODS = /^(Shift|Control|Alt)$/;
+const MOD_IN: Record<string, Modifier> = { Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt' };
+// Windows lists the flags by value: Shift, then Control, then Alt.
+const MOD_OUT: [Modifier, string][] = [['Shift', 'Shift'], ['Ctrl', 'Control'], ['Alt', 'Alt']];
+const MOD_BITS: [number, Modifier][] = [[0x10000, 'Shift'], [0x20000, 'Ctrl'], [0x40000, 'Alt']];
 
 function codeToKey(code: number): string | null {
   if (code >= 65 && code <= 90) return String.fromCharCode(code).toLowerCase();
@@ -40,9 +46,37 @@ function codeToKey(code: number): string | null {
   return CODE_TO_KEY[code] ?? null;
 }
 
-// A .story key to a Midline key. combo: Shift, Ctrl or Alt is part of it,
-// which a Midline trigger cannot hold, so the original text is kept.
-export function fromStoryKey(keys: string): { key: string; combo: boolean } {
+// One Windows key name to a Midline key, or null when Midline has none.
+function nameToKey(name: string): string | null {
+  if (/^[A-Z]$/i.test(name)) return name.toLowerCase();
+  const d = /^(?:D|NumPad)(\d)$/.exec(name);
+  if (d) return d[1];
+  if (/^F([1-9]|1\d|2[0-4])$/.test(name)) return name;
+  const code = NAME_TO_CODE[name];
+  return code === undefined ? null : codeToKey(code);
+}
+
+// A .story key to a Midline key. unknown: Midline has no name for it, so the
+// original text is kept and written back as it was.
+export function fromStoryKey(keys: string): { key: string; unknown: boolean } {
+  const text = keys.trim();
+  const parts = text.split(',').map((x) => x.trim()).filter(Boolean);
+  let key: string | null = null;
+  let mods: Modifier[] = [];
+  if (/^\d+$/.test(text)) {
+    key = codeToKey(Number(text) & 0xffff);
+    mods = MOD_BITS.filter(([bit]) => Number(text) & bit).map(([, m]) => m);
+  } else {
+    const base = parts.filter((p) => !MODS.test(p));
+    if (base.length === 1) key = nameToKey(base[0]);
+    mods = parts.filter((p) => MODS.test(p)).map((p) => MOD_IN[p]);
+  }
+  return key === null ? { key: keys, unknown: true } : { key: joinKey(key, mods), unknown: false };
+}
+
+// The same as Midline read it before 0.2.211: a combination kept its
+// original text (combo) and never fired.
+export function plainStoryKey(keys: string): { key: string; combo: boolean } {
   const parts = keys.split(',').map((x) => x.trim()).filter(Boolean);
   if (/^\d+$/.test(keys.trim())) {
     const n = Number(keys.trim());
@@ -52,14 +86,7 @@ export function fromStoryKey(keys: string): { key: string; combo: boolean } {
   }
   const base = parts.filter((p) => !MODS.test(p));
   if (base.length !== 1 || parts.length > 1) return { key: keys, combo: parts.length > 1 };
-  const name = base[0];
-  if (/^[A-Z]$/i.test(name)) return { key: name.toLowerCase(), combo: false };
-  const d = /^(?:D|NumPad)(\d)$/.exec(name);
-  if (d) return { key: d[1], combo: false };
-  if (/^F([1-9]|1\d|2[0-4])$/.test(name)) return { key: name, combo: false };
-  const code = NAME_TO_CODE[name];
-  const k = code !== undefined ? codeToKey(code) : null;
-  return { key: k ?? keys, combo: false };
+  return { key: nameToKey(base[0]) ?? keys, combo: false };
 }
 
 const KEY_TO_NAME: Record<string, string> = {
@@ -73,7 +100,13 @@ const KEY_TO_NAME: Record<string, string> = {
 // A Midline key to the text a .story file holds, or '' when there is none.
 // A key that came from a .story file and has no Midline form is written back
 // as it was.
-export function toStoryKey(key: string): string {
+export function toStoryKey(value: string): string {
+  const { key, mods } = splitKey(value);
+  const base = plainName(key);
+  return base && mods.length ? [base, ...MOD_OUT.filter(([m]) => mods.includes(m)).map(([, name]) => name)].join(', ') : base;
+}
+
+function plainName(key: string): string {
   if (!key) return '';
   if (/^[a-z]$/i.test(key)) return key.toUpperCase();
   if (/^\d$/.test(key)) return `D${key}`;

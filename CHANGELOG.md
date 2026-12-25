@@ -5004,3 +5004,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **A shape or a picture can become a dial** with "Convert to dial" in its properties. The words on a shape turn with it. "Turn back into a shape" undoes it later.
 - A shape converted to a dial in Storyline opens as that shape, gradient included, with its words turning too. It saves back as the shape and not as a picture of it.
 - A project opened with an earlier version still saves over its original the same way. To see its paragraph times, slider looks and dials, open the .story file again.
+
+# 0.2.211-alpha
+
+- **A trigger can wait for a key with Ctrl, Alt or Shift held.** Tick them under the key in the Triggers tab. Midline warns about combinations that browsers keep for themselves, such as Ctrl+W. These triggers open from Storyline and save back; they used to come in but never run.
+- A trigger on a plain key no longer runs while Ctrl or Alt is held, unless it asks for them.
+- **Table cells can be merged.** "Merge right", "Merge down" and "Split cell" are in the cell editor, and merging keeps the words of both cells. Merged cells in a Storyline table open merged and save back merged.
+- **The player speaks 20 more languages, 36 in all.** New: Bulgarian, Catalan, Chinese (Traditional), Croatian, Czech, Danish, Filipino, Finnish, Greek, Hindi, Hungarian, Indonesian, Malay, Norwegian, Persian, Romanian, Slovak, Thai, Ukrainian and Vietnamese. AI wrote the wording and no native speaker has checked it, so have someone read it before a course goes out. Any label can be changed in Course settings > Player.
+- **Objects hidden from screen readers in Storyline stay hidden.** Midline used to read that switch on groups only. Changing it from the timeline in an opened course now changes only that value in the file.
+- A control that a learner can reach with the keyboard is always read by screen readers, even when it, or its group, is hidden from them.
+- A project opened with an earlier version still saves over its original the same way. To see its merged cells, key combinations and hidden objects, open the .story file again.

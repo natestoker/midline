@@ -7,7 +7,7 @@ import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
 import { ownTiming } from '../shared/paragraphs';
 import { motionReduced } from '../blocks/emphasis';
-import { accessibilityFor } from './accessibility';
+import { accessibilityFor, takesKeyboard } from './accessibility';
 import { blockDisplayName } from '../shared/blockName';
 import { slideBackgroundStyle } from '../shared/background';
 import { shadowStyle } from '../shared/shadow';
@@ -107,8 +107,8 @@ export function Lightbox({ runtime, slide, stageW, stageH, stageScale = 1 }: { r
                     }}
                     tabIndex={clickable ? 0 : undefined}
                     role={clickable ? 'button' : undefined}
-                    aria-hidden={acc.hidden || undefined}
-                    aria-label={acc.label ?? (clickable && !acc.hidden ? blockDisplayName(block) : undefined)}
+                    aria-hidden={(acc.hidden && !clickable && !takesKeyboard(block, (id) => runtime.blockHasInteractionTrigger(id))) || undefined}
+                    aria-label={acc.label ?? (clickable ? blockDisplayName(block) : undefined)}
                     onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runtime.clickBlock(block.id); } } : undefined}
                     onPointerEnter={() => runtime.hoverBlock(block.id)}
                     onPointerLeave={() => runtime.leaveBlock(block.id)}

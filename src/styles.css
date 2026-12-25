@@ -4443,6 +4443,7 @@ summary.player-presenter-head { cursor: pointer; }
 .tp-form { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
 .tp-form-row { display: flex; align-items: center; gap: 6px; }
 .tp-form-row > * { flex: 1; min-width: 0; }
+.tp-mods { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 0 0 8px; }
 .tp-form-and { flex: 0 0 auto !important; font-size: var(--fs-sm); color: var(--tp-text2); }
 .tp-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-sm); }
 

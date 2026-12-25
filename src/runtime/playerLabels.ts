@@ -1,9 +1,10 @@
-// Player text labels: every word the player itself shows or speaks, in a
-// few languages, with per-course overrides (Course settings > Player >
+// Player text labels: every word the player itself shows or speaks, in 36
+// languages, with per-course overrides (Course settings > Player >
 // Text labels). The author's own button labels (Next, Back, Submit) stay
 // in PlayerSettings; picking a language rewrites those too.
 import type { PlayerSettings } from '../schema/types';
 import { AR, HE, JA, KO, PL, RU, SV, TR, ZH } from './playerLabelsMore';
+import * as WORLD from './playerLabelsWorld';
 
 export const LABELS_EN = {
   next: 'Next',
@@ -257,6 +258,24 @@ const NL: Labels = {
   timeLeft: 'Resterende tijd: {time}', timeUsed: 'Gebruikte tijd: {time}', timeUp: 'De tijd is om.', oneMinuteLeft: 'Nog één minuut.'
 };
 
+// One of playerLabelsWorld's texts as labels, read when it is first needed.
+function world(text: string): { readonly labels: Labels } {
+  let made: Labels | undefined;
+  return {
+    get labels() {
+      if (!made) {
+        const words = text.split(/\|\n?/);
+        made = Object.fromEntries(Object.keys(LABELS_EN).map((k, i) => [k, words[i] ?? LABELS_EN[k as LabelKey]])) as Labels;
+      }
+      return made;
+    }
+  };
+}
+const inWorld = (code: string, name: string, text: string, rtl?: boolean) => {
+  const w = world(text);
+  return { code, name, ...(rtl ? { rtl } : {}), get labels() { return w.labels; } };
+};
+
 // rtl: the player is laid out right to left (Storyline's RTL player).
 export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels; rtl?: boolean }[] = [
   { code: 'en', name: 'English', labels: LABELS_EN },
@@ -274,33 +293,40 @@ export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels; rtl
   { code: 'he', name: 'עברית (Hebrew)', labels: HE, rtl: true },
   { code: 'ja', name: '日本語 (Japanese)', labels: JA },
   { code: 'ko', name: '한국어 (Korean)', labels: KO },
-  { code: 'zh', name: '中文 (Chinese, Simplified)', labels: ZH }
+  { code: 'zh', name: '中文 (Chinese, Simplified)', labels: ZH },
+  inWorld('zh-TW', '繁體中文 (Chinese, Traditional)', WORLD.ZH_TW),
+  inWorld('bg', 'Български (Bulgarian)', WORLD.BG),
+  inWorld('ca', 'Català (Catalan)', WORLD.CA),
+  inWorld('cs', 'Čeština (Czech)', WORLD.CS),
+  inWorld('da', 'Dansk (Danish)', WORLD.DA),
+  inWorld('el', 'Ελληνικά (Greek)', WORLD.EL),
+  inWorld('fa', 'فارسی (Persian)', WORLD.FA, true),
+  inWorld('fi', 'Suomi (Finnish)', WORLD.FI),
+  inWorld('fil', 'Filipino', WORLD.FIL),
+  inWorld('hi', 'हिन्दी (Hindi)', WORLD.HI),
+  inWorld('hr', 'Hrvatski (Croatian)', WORLD.HR),
+  inWorld('hu', 'Magyar (Hungarian)', WORLD.HU),
+  inWorld('id', 'Bahasa Indonesia (Indonesian)', WORLD.ID),
+  inWorld('ms', 'Bahasa Melayu (Malay)', WORLD.MS),
+  inWorld('nb', 'Norsk (Norwegian)', WORLD.NB),
+  inWorld('ro', 'Română (Romanian)', WORLD.RO),
+  inWorld('sk', 'Slovenčina (Slovak)', WORLD.SK),
+  inWorld('th', 'ไทย (Thai)', WORLD.TH),
+  inWorld('uk', 'Українська (Ukrainian)', WORLD.UK),
+  inWorld('vi', 'Tiếng Việt (Vietnamese)', WORLD.VI)
 ];
 
-// Languages a course can also be in. The player has no words of its own for
-// these, so it uses the closest one's, or English.
+// Regional languages a course can also be in. The player uses the parent
+// language's words for these.
 export const MORE_LANGUAGES: { code: string; name: string }[] = [
   { code: 'es-419', name: 'Español latinoamericano (Spanish, Latin America)' },
   { code: 'fr-CA', name: 'Français canadien (French, Canada)' },
-  { code: 'pt-BR', name: 'Português do Brasil (Portuguese, Brazil)' },
-  { code: 'zh-TW', name: '繁體中文 (Chinese, Traditional)' },
-  { code: 'vi', name: 'Tiếng Việt (Vietnamese)' },
-  { code: 'hi', name: 'हिन्दी (Hindi)' },
-  { code: 'id', name: 'Bahasa Indonesia (Indonesian)' },
-  { code: 'th', name: 'ไทย (Thai)' },
-  { code: 'uk', name: 'Українська (Ukrainian)' },
-  { code: 'cs', name: 'Čeština (Czech)' },
-  { code: 'da', name: 'Dansk (Danish)' },
-  { code: 'fi', name: 'Suomi (Finnish)' },
-  { code: 'nb', name: 'Norsk (Norwegian)' },
-  { code: 'el', name: 'Ελληνικά (Greek)' },
-  { code: 'hu', name: 'Magyar (Hungarian)' },
-  { code: 'ro', name: 'Română (Romanian)' }
+  { code: 'pt-BR', name: 'Português do Brasil (Portuguese, Brazil)' }
 ];
 
-// "fr-CA" speaks French; Traditional Chinese has no words of its own yet.
+// "fr-CA" speaks French.
 export const playerLanguage = (code: string | undefined) =>
-  PLAYER_LANGUAGES.find((l) => l.code === code) ?? (code === 'zh-TW' ? undefined : PLAYER_LANGUAGES.find((l) => l.code === code?.split('-')[0]));
+  PLAYER_LANGUAGES.find((l) => l.code === code) ?? PLAYER_LANGUAGES.find((l) => l.code === code?.split('-')[0]);
 
 // Right-to-left player: the language's own setting, or the author's
 // PlayerSettings.rtl on top ('auto' or absent = follow the language).

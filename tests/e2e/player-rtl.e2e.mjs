@@ -10,7 +10,7 @@ await ed.getByRole('button', { name: 'Course', exact: true }).click();
 await ed.locator('.cs-nav button', { hasText: 'Player' }).click().catch(() => {});
 await ed.waitForTimeout(300);
 const lang = ed.getByLabel('Player language');
-eq('16 languages to pick from', await lang.locator('option').count(), 16);
+eq('36 languages to pick from', await lang.locator('option').count(), 36);
 await lang.selectOption('ar');
 const dir = ed.getByLabel('Player direction');
 check('the direction follows the language', /right to left/.test(await dir.locator('option[value="auto"]').innerText()));

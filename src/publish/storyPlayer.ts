@@ -130,7 +130,9 @@ export function playerTitle(xml: string): string | undefined {
   return p.text('IsUserDefinedTitle') === 'true' && title?.trim() ? unxa(title) : undefined;
 }
 
-export function readPlayer(xml: string): PlayerSettings {
+// Before 0.2.211 the player spoke sixteen languages; the others were left out.
+const FIRST_LANGUAGES = new Set(PLAYER_LANGUAGES.slice(0, 16).map((l) => l.code));
+export function readPlayer(xml: string, before211 = false): PlayerSettings {
   const out = defaultPlayerSettings();
   const p = new PlayerXml(xml);
   if (!p.root) return out;
@@ -187,8 +189,10 @@ export function readPlayer(xml: string): PlayerSettings {
 
   // Words: the language, and the three buttons where the author renamed them.
   const labels = kidOf(p.root, 'textlabels');
-  const code = (labels && attrOf(xml, labels, 'code') ? attrOf(xml, labels, 'code')! : 'en').slice(0, 2).toLowerCase();
-  const lang = PLAYER_LANGUAGES.find((l) => l.code === code);
+  const said = (labels && attrOf(xml, labels, 'code')) || 'en';
+  const known = (c: string) => PLAYER_LANGUAGES.find((l) => l.code.toLowerCase() === c.toLowerCase() && (!before211 || FIRST_LANGUAGES.has(l.code)));
+  const lang = (before211 ? undefined : known(said)) ?? known(said.slice(0, 2));
+  const code = lang?.code ?? said.slice(0, 2).toLowerCase();
   if (lang && code !== 'en') {
     out.language = code;
     out.next.label = lang.labels.next; out.back.label = lang.labels.back; out.submit.label = lang.labels.submit;

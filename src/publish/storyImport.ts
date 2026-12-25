@@ -1,5 +1,5 @@
 import { readBackground } from './storyBackground';
-import { fromStoryKey } from './storyKeys';
+import { fromStoryKey, plainStoryKey } from './storyKeys';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
@@ -66,6 +66,7 @@ let asBefore205 = false;
 let asBefore206 = false;
 let asBefore208 = false;
 let asBefore210 = false;
+let asBefore211 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1673,7 +1674,9 @@ async function importShapes(
       ...(grpId ? { buttonSet: grpId } : {}),
       ...(shadow ? { shadow } : {}),
       ...(rotation ? { rotation } : {}),
-      ...(timing ? { timing } : {})
+      ...(timing ? { timing } : {}),
+      // Switched off in Storyline's accessibility column.
+      ...(!asBefore211 && shape.getAttribute('acc') === 'false' ? { aria: 'exclude' as const } : {})
     };
     const made: Block[] = [];
 
@@ -1830,6 +1833,8 @@ async function importShapes(
         const color = textColor(firstSt?.getAttribute('ForegroundColor') ?? null, theme);
         return {
           text,
+          ...(!asBefore211 && num(c, 'columnSpan', 1) > 1 ? { colSpan: num(c, 'columnSpan', 1) } : {}),
+          ...(!asBefore211 && num(c, 'rowSpan', 1) > 1 ? { rowSpan: num(c, 'rowSpan', 1) } : {}),
           ...(firstSt?.getAttribute('FontIsBold') === 'True' ? { bold: true } : {}),
           ...(just === 'Center' ? { align: 'center' as const } : just === 'Right' ? { align: 'right' as const } : {}),
           ...(fill ? { fill } : {}),
@@ -1849,7 +1854,7 @@ async function importShapes(
           borderColor: edge.v?.color ?? '#c3ccc5', borderWidth: edge.v ? Math.round(edge.v.width * fontScale * 10) / 10 : 1
         }
       } as Block);
-      if (merged) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
+      if (merged && asBefore211) ctx.note(slideName, `table "${name ?? 'Table'}" has merged cells; they came in as separate cells`);
     // A slider or dial also carries a prstGeom; it is not a drawn shape.
     } else if (tag !== 'slider' && tag !== 'dial' && !tag.startsWith('clkArea') && (tag === 'textBox' || SHAPE_TAGS[tag] || kid(shape, 'prstGeom') || freeformNodes(tag, shape) || tag === 'importedVector')) {
       const paint = ctx.asBefore201 ? paintOf(shape, theme) : drawnPaintOf(shape, theme);
@@ -2730,8 +2735,8 @@ function convertTrigger(
     case 'OnKeyPress': {
       const raw = kid(data, 'keyPress')?.getAttribute('keys') ?? '';
       if (!raw || raw === 'None') return [];
-      const { key, combo } = fromStoryKey(raw);
-      if (combo) ctx.note(slideName, `a key-press trigger on "${raw}" uses Shift, Ctrl or Alt, which Midline triggers cannot hold yet; it is kept for Save as Storyline but does not fire in Midline's player`);
+      const { key, unknown } = asBefore211 ? { ...plainStoryKey(raw), unknown: false } : fromStoryKey(raw);
+      if (unknown) ctx.note(slideName, `a key-press trigger on "${raw}" uses a key Midline has no name for; it is kept for Save as Storyline but does not fire in Midline's player`);
       return [one({ event: 'onKeyPress', key })];
     }
     case 'OnNextButtonClick': case 'OnPrevButtonClick':
@@ -3069,7 +3074,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3078,10 +3083,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore206 = asBefore205 || !!opts.asBefore206;
   asBefore208 = asBefore206 || !!opts.asBefore208;
   asBefore210 = asBefore208 || !!opts.asBefore210;
+  asBefore211 = asBefore210 || !!opts.asBefore211;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : 210 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : 211 as const }), ...sourceOf };
   return result;
 }
 
@@ -3632,7 +3638,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   const passingScore = ctx.passScore ?? undefined;
   readMenu(story, ctx.slideByG, slides);
   const playerXml = (await zip.file('story/playerProps.xml')?.async('string'))?.replace(/^\uFEFF+/, '');
-  const player = playerXml ? readPlayer(playerXml) : undefined;
+  const player = playerXml ? readPlayer(playerXml, asBefore211) : undefined;
   const title = (playerXml && playerTitle(playerXml)) || fileName.replace(/\.story$/i, '');
   const courseTheme = {
     accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),

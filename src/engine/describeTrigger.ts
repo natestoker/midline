@@ -1,6 +1,7 @@
 import type { Action, Block, Condition, Model3dProps, Project, Slide, Trigger } from '../schema/types';
 import { SELF_TARGET } from '../schema/types';
 import { blockDisplayName } from '../shared/blockName';
+import { keyComboLabel, splitKey } from '../shared/keyCombo';
 import { variableLabel } from '../shared/variableLabel';
 
 // One plain sentence for a trigger, for the Triggers panel and anywhere else
@@ -9,11 +10,6 @@ import { variableLabel } from '../shared/variableLabel';
 // Names only, never ids. A target that is missing reads as "(not chosen)" or
 // "(deleted ...)", so a broken trigger still reads as a sentence. Pure and
 // framework-free; no em dashes, since authors read this text.
-
-const KEY_NAMES: Record<string, string> = {
-  ' ': 'Space', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow',
-  ArrowDown: 'Down arrow', Enter: 'Enter', Escape: 'Escape'
-};
 
 function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => (b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]));
@@ -221,7 +217,7 @@ export function describeTrigger(trigger: Trigger, slide: Slide, project: Project
       case 'onSubmit': return 'when Submit is pressed';
       case 'onNext': return 'when Next is pressed';
       case 'onBack': return 'when Back is pressed';
-      case 'onKeyPress': return t.key ? `when the ${KEY_NAMES[t.key] ?? t.key.toUpperCase()} key is pressed` : 'when a key is pressed (no key chosen)';
+      case 'onKeyPress': return t.key ? (splitKey(t.key).mods.length ? `when ${keyComboLabel(t.key)} is pressed` : `when the ${keyComboLabel(t.key)} key is pressed`) : 'when a key is pressed (no key chosen)';
       case 'onLayerShown': return `when layer ${layerName(t.layerId)} is shown`;
       case 'onMediaEnd': return `when ${src} finishes playing`;
       case 'onLoseFocus': return `when ${src} loses focus`;

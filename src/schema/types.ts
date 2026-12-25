@@ -363,6 +363,10 @@ export interface ZoomRegionProps {
 // A table: rows of cells with an optional header row and header column.
 // It is a real <table> in the player, so a screen reader reads it as one.
 export interface TableCell {
+  // Merged cells: this one covers that many columns and rows, to the right
+  // and down. The cells it covers stay in the grid, unseen.
+  colSpan?: number;
+  rowSpan?: number;
   text: string;
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
@@ -1185,7 +1189,7 @@ export interface Trigger {
   watchMode?: 'any' | 'none';
   cueId?: string;           // onCuePoint
   layerId?: string;         // onLayerShown, or onTimelineEnd on a layer: which layer
-  key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a')
+  key?: string;             // onKeyPress: a KeyboardEvent.key value ('Enter', ' ', 'ArrowRight', 'a'), or one with modifiers ('Ctrl+Shift+a'; see shared/keyCombo.ts)
   swipeDir?: SwipeDir;      // onSwipe: which way the finger moved
   time?: number;            // onTimelineTime: seconds into the slide timeline
   targetBlockId?: string;   // onDragOver / onDropOn: the drop target; onIntersect / onIntersectEnd: the other object
@@ -1677,7 +1681,7 @@ export interface StorySource {
   // links in text, 205 shuffled answers, every drag option and question banks,
   // 206 the attempts of a question made in Form view, 208 random numbers and
   // how a video starts and sounds.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210;
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

@@ -38,6 +38,17 @@ const INTERACTIVE = new Set<string>([
   'group'
 ]);
 
+// Whether a block has something in it that takes the keyboard. Hiding one of
+// these with aria-hidden would leave a stop that a screen reader can reach
+// and says nothing about, so the player goes on reading it.
+const STILL = new Set<string>(['table', 'results', 'varDisplay', 'progress', 'timer', 'group']);
+export function takesKeyboard(block: Block, clickable: (id: string) => boolean): boolean {
+  if (block.type === 'group') return ((block.props as { blocks?: Block[] }).blocks ?? []).some((b) => clickable(b.id) || takesKeyboard(b, clickable));
+  if (block.type === 'video') return (block.props as { controls?: boolean }).controls !== false;
+  if (textPropsOf(block)) return /<a\s/i.test(textPropsOf(block)!.html);
+  return INTERACTIVE.has(block.type) && !STILL.has(block.type);
+}
+
 // Decide screen-reader exposure. Default: expose interactive blocks and any
 // block that carries text/alt; decorative shapes and text-less images are
 // hidden unless the author opts in.
