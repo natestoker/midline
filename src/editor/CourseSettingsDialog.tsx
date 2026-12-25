@@ -277,7 +277,7 @@ function CustomTabsSection({ player, set }: { player: PlayerSettings; set: (fn: 
   );
 }
 
-function LogoLine({ logo, onChange }: { logo?: string; onChange: (v: string | undefined) => void }) {
+function LogoLine({ logo, alt, onChange, onAlt }: { logo?: string; alt?: string; onChange: (v: string | undefined) => void; onAlt: (v: string | undefined) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const onFile = (file: File) => {
     const reader = new FileReader();
@@ -292,6 +292,7 @@ function LogoLine({ logo, onChange }: { logo?: string; onChange: (v: string | un
         {logo && <img src={logo} alt="" className="cs-logo-img" />}
         <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>{logo ? 'Replace' : 'Add a logo'}</button>
         {logo && <button type="button" className="btn btn-ghost" onClick={() => onChange(undefined)}>Remove logo</button>}
+        {logo && <label className="cs-field"><span>Description for screen readers</span><TextInput value={alt ?? ''} placeholder="Leave empty if it is decoration" onChange={(v) => onAlt(v || undefined)} /></label>}
       </div>
     </div>
   );
@@ -466,7 +467,7 @@ function PlayerSection() {
           <Line label="Timed quiz clock">{select(player.timerFormat ?? 'remaining', [['remaining', 'Time left'], ['elapsed', 'Time used'], ['totalElapsed', 'Time used out of the limit'], ['none', 'Hidden']], (v) => set((pl) => { if (v === 'remaining') delete pl.timerFormat; else pl.timerFormat = v as 'elapsed' | 'totalElapsed' | 'none'; }))}</Line>
           <Line label="Button position">{select(player.navPosition ?? 'right', [['right', 'Bottom bar, right'], ['left', 'Bottom bar, left']], (v) => set((pl) => { pl.navPosition = v === 'right' ? undefined : 'left'; }))}</Line>
           <Line label="Player size">{select(player.size ?? 'fill', [['fill', 'Fill the window'], ['optimal', 'Never larger than the slide']], (v) => set((pl) => { pl.size = v === 'fill' ? undefined : 'optimal'; }))}</Line>
-          <LogoLine logo={player.logo} onChange={(v) => set((pl) => { pl.logo = v; })} />
+          <LogoLine logo={player.logo} alt={player.logoAlt} onChange={(v) => set((pl) => { pl.logo = v; if (!v) delete pl.logoAlt; })} onAlt={(v) => set((pl) => { pl.logoAlt = v; })} />
           <PresenterLines presenter={player.presenter} onChange={(v) => set((pl) => { pl.presenter = v; })} />
           <Line label="Course title">{select(player.titlePosition ?? 'bottom', [['bottom', 'Bottom bar'], ['top', 'Title bar above the slide'], ['hidden', 'Hidden']], (v) => set((pl) => { pl.titlePosition = v === 'bottom' ? undefined : (v as 'top'); }))}</Line>
           <div className="cs-line">
@@ -629,6 +630,7 @@ function ResourcesSection() {
 // --------------------------------------------------------------- glossary
 function GlossarySection() {
   const glossary = useProjectStore((s) => s.project.glossary) ?? [];
+  const shown = useProjectStore((s) => s.project.player?.glossaryTab) !== false;
   const mutate = useProjectStore((s) => s.mutate);
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
@@ -673,7 +675,10 @@ function GlossarySection() {
   return (
     <>
       <div className="cs-toolbar">
-        <span className="cs-label">Shown in the player's Glossary panel</span>
+        <label className="cs-check">
+          <input type="checkbox" checked={shown} onChange={(e) => mutate((p) => { p.player ??= defaultPlayerSettings(); if (e.target.checked) delete p.player.glossaryTab; else p.player.glossaryTab = false; })} />
+          <span>Show the Glossary button to learners</span>
+        </label>
         <span className="cs-toolbar-actions">
           <button type="button" className="btn" onClick={add}><Lucide name="plus" size={14} /> Add term</button>
           <button type="button" className="btn" onClick={() => setPasting(true)}>Paste a list</button>

@@ -737,7 +737,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
   if (timelineEnded && hasTimeline) completedSlidesRef.current.add(slide.id);
   const resources = project.resources ?? [];
   // A term added but not yet named stays out of the learner's list.
-  const glossary = (project.glossary ?? []).filter((g) => g.term.trim());
+  const glossary = (project.player?.glossaryTab === false ? [] : project.glossary ?? []).filter((g) => g.term.trim());
 
   // Captions for the current slide (auto-baked from narration, or authored).
   const cues = useMemo(() => parseVtt(slide.timeline?.captionsVtt), [slide.timeline?.captionsVtt]);

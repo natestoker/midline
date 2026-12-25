@@ -218,7 +218,7 @@ const OWN: [keyof PlayerSettings, string][] = [
 ];
 // Settings the file has too, but whose other values Midline cannot write yet.
 const ASK: [keyof PlayerSettings, string][] = [
-  ['resume', 'what happens when a learner comes back'], ['logo', 'the logo'], ['language', 'the player language'], ['labels', 'the player text labels']
+  ['resume', 'what happens when a learner comes back'], ['language', 'the player language'], ['labels', 'the player text labels']
 ];
 
 export function writePlayer(xml: string, was: PlayerSettings, now: PlayerSettings, title?: string): { xml: string; notes: string[] } {

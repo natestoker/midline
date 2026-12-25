@@ -193,7 +193,6 @@ for multiple choice, pick one, pick many and drag and drop.
   their variable. (Saving goes the other way only in part: a Midline
   scrolling panel is written as its items at full length, with a warning.)
 - Custom states (anything other than the built-in six) and motion paths.
-- The player's logo and glossary. They stay in the file.
 - Gradients beyond two stops and bevels.
 
 ## Saving back to .story
@@ -210,9 +209,18 @@ held are written `J, Shift, Control`. An object's accessibility switch is
 **Player settings.** Only a setting that was changed in Midline is written, in
 every place the file keeps it (`src/publish/storyPlayer.ts`). A setting whose
 other values have never been seen in a Storyline file (what happens when a
-learner comes back, the logo, the player language, some quiz clock formats) is
+learner comes back, the player language, some quiz clock formats) is
 not written; the report names it. A course opened before 0.2.204 keeps the
 file's own player settings and menu: open the .story file again to change them.
+
+**Logo and glossary** (`src/publish/storyPlayerParts.ts`). The picture sits in
+`playerProps.xml` as base64 and in the media lists; its size is on `logo_url`
+and `html5_logo_url`, and its description on `logoAltTextOptions`. A term in
+the glossary is a `<term>` with a name, a definition and an id that Midline
+keeps when the words change. The Glossary tab has a switch of its own, so a
+course can hold terms and not show them. Both open and save, in new files and
+in opened ones. A course opened before 0.2.215 keeps the file's own logo and
+glossary: open the .story file again to change them.
 
 File > Save as Storyline (.story) writes the project as a Storyline 360 file.
 It starts from a blank project saved by Storyline (masters, theme and player
@@ -304,7 +312,9 @@ Written:
   not yet opened in Storyline. Hide objects on base layer is not written.
 - Text (bold, italic, underline, size, colour, font, alignment, bullets).
 - Links in text and shapes (web pages, email addresses and slides), as Storyline
-  hyperlinks, on the object and on each of its states. Inside questions,
+  hyperlinks, on the object and on each of its states. The linked words go in
+  `customData data`, which is where Storyline's trigger panel gets the name it
+  shows; left empty, the panel says "unassigned". Inside questions,
   tables and panels they become underlined words.
 - Fade and Morph transitions on slides and layers, with their length. The
   other kinds have no known form and are reported.
@@ -326,6 +336,7 @@ Written:
 - Cue points (timeline markers) and straight motion paths (a line path next
   to the object, played by a Move trigger).
 - Resources (the player's Resources tab): packed files and web links.
+- The player's logo with its description, and the glossary.
 - Start time and duration, and the entrance and exit effects (`<entr>` and
   `<exit>` in `animEffect`): fade, fly, float, wipe, grow, zoom, spin, bounce
   and swivel. Fly and wipe name the side the object comes from or goes to.
