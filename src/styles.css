@@ -4708,9 +4708,11 @@ summary.player-presenter-head { cursor: pointer; }
 .cs-nav-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 .cs-nav-item span:nth-child(2) { flex: 1; }
 .cs-nav-item:hover { background: var(--panel-2); color: var(--text); }
-.cs-nav-item.active { background: var(--accent-dim); color: var(--accent); }
+.cs-nav-item.active { background: var(--accent-dim); color: var(--accent-bright); }
 .cs-count { font-family: var(--mono); font-size: var(--fs-micro); padding: 1px 6px; border-radius: var(--r-pill); background: var(--panel-2); color: var(--muted); }
-.cs-nav-item.active .cs-count { background: transparent; color: var(--accent); }
+.cs-nav-item.active .cs-count { background: transparent; color: inherit; }
+.cs-check { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 32px; cursor: pointer; }
+.cs-check input { accent-color: var(--accent); }
 .cs-body { flex: 1; min-width: 0; overflow-y: auto; padding: var(--sp-5); scrollbar-gutter: stable; }
 .cs-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 64px; padding: 0 var(--sp-5); border-top: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: var(--fs-sm); flex: none; }
 .cs-done { min-width: 96px; height: 36px; }

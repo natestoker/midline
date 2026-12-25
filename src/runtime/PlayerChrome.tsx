@@ -58,7 +58,7 @@ export function PlayerSideNav({ runtime, project, slideIndex, settings, onNaviga
     : [{ scene: null, items: shown }];
   return (
     <div className="player-sidenav-inner">
-      {settings.logo && <img className="player-menu-logo" src={settings.logo} alt="" />}
+      {settings.logo && <img className="player-menu-logo" src={settings.logo} alt={settings.logoAlt ?? ''} />}
       {settings.presenter?.name.trim() && <PresenterCard presenter={settings.presenter} />}
       <div className="player-menu-head">
         <span>{L.contents}</span>

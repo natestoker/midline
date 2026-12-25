@@ -15,6 +15,7 @@ import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
+import { readGlossary, readLogo } from './storyPlayerParts';
 import { linkAddress, SLIDE_LINK } from '../shared/links';
 import { REFLECTION_PRESETS } from '../shared/shadow';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
@@ -885,6 +886,16 @@ function readMenu(story: Element, slideByG: Map<string, string>, slides: Slide[]
     if (name === undefined) s.menu = { hidden: true };
     else if (name && name !== s.name) s.menu = { title: name };
   }
+}
+
+// The player's logo: the packed picture, or the copy inside the player settings.
+async function logoData(ctx: Ctx, assetG: string, copy: string): Promise<string | null> {
+  const path = ctx.mediaByAsset.get(assetG);
+  const f = path ? ctx.zip.file(path) : null;
+  const b64 = f ? await f.async('base64') : copy;
+  // The type comes from the bytes: file names in the package can't be trusted.
+  const mime = b64.startsWith('iVBOR') ? 'image/png' : b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('R0lG') ? 'image/gif' : b64.startsWith('Qk') ? 'image/bmp' : MIME[path?.split('.').pop()?.toLowerCase() ?? ''];
+  return b64 && mime?.startsWith('image/') ? `data:${mime};base64,${b64}` : null;
 }
 
 // The player's Resources tab: playerProps.xml lists each one as an <item>
@@ -3710,6 +3721,15 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   readMenu(story, ctx.slideByG, slides);
   const playerXml = (await zip.file('story/playerProps.xml')?.async('string'))?.replace(/^\uFEFF+/, '');
   const player = playerXml ? readPlayer(playerXml, asBefore211) : undefined;
+  const found = playerXml ? readLogo(playerXml) : null;
+  const logo = found ? await logoData(ctx, found.assetG, found.data) : null;
+  if (found && !logo) warnings.push('The player logo is not in the package, so it was left out');
+  if (player && logo) { player.logo = logo; if (found?.alt) player.logoAlt = found.alt; }
+  const glossary = playerXml ? readGlossary(playerXml) : { terms: [], shown: false };
+  if (player && glossary.terms.length && !glossary.shown) {
+    player.glossaryTab = false;
+    warnings.push(`The glossary has ${glossary.terms.length} term${glossary.terms.length === 1 ? '' : 's'}, but its tab is turned off in the Storyline player, so learners won't see it here either; turn it on in Course settings, Glossary`);
+  }
   const title = (playerXml && playerTitle(playerXml)) || fileName.replace(/\.story$/i, '');
   const courseTheme = {
     accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
@@ -3725,7 +3745,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     ...(asBefore208 ? {} : { background: fingerprint(background ?? null) }),
     ...(passingScore !== undefined ? { passingScore } : {}),
     ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })) } : {}),
-    ...(player ? { player: structuredClone(player), title } : {})
+    ...(player ? { player: structuredClone({ ...player, logo: undefined }), title, logo: logo ? fingerprint(logo) : '', glossary: fingerprint(glossary.terms) } : {})
   };
   return {
     sourceOf,
@@ -3736,6 +3756,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       ...(player ? { player } : {}),
       ...(quizzes.length ? { quizzes } : {}),
       ...(resources.length ? { resources } : {}),
+      ...(glossary.terms.length ? { glossary: glossary.terms } : {}),
       ...(background ? { backgroundAudio: background } : {}),
       ...(scenes.length > 1 ? { scenes } : {}),
       ...(banks.length ? { banks: banks.map((b) => b.bank) } : {}),

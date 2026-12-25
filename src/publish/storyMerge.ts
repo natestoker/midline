@@ -18,11 +18,12 @@ import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBank
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
 import { sceneGroups } from '../engine/scenes';
-import { audioAssets, buildStory, drawTriggers, randomAttrs, withClickToPlay, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
+import { audioAssets, pictureAsset, buildStory, drawTriggers, randomAttrs, withClickToPlay, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
 import { menuEntryName, menuTitle, unxa, writePlayer } from './storyPlayer';
+import { readGlossary, writeGlossary, writeLogo, writeLogoAlt } from './storyPlayerParts';
 import { defaultPlayerSettings } from '../schema/factory';
 import { md5 } from './md5';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
@@ -336,19 +337,9 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
         listed.set(a.g, a);
         assets.set(t.id, a.g);
       });
-      const same = await sameMedia(parts, story, clips, listed);
-      for (const [id, g] of assets) if (same.has(g)) assets.set(id, same.get(g)!.g);
-      const bring = [...listed].filter(([g]) => !same.has(g));
-      if (bring.length) {
-        const xml = bring.map(([, a]) => a.xml).join('');
-        story = intoList(story, ['story', 'mediaLst', 'mediaLst'], xml);
-        const theme = await parts.read('story/theme/theme.xml');
-        if (theme) await parts.write('story/theme/theme.xml', intoList(theme, [readSpans(theme).kids.find((s) => !s.name.startsWith('?'))!.name, 'assetLst', 'mediaLst'], xml));
-        for (const [, a] of bring) parts.bytes(a.path, await clips.file(a.path)!.async('uint8array'));
-        await parts.write('story/_rels/story.xml.rels', addRels(await parts.read('story/_rels/story.xml.rels'), bring.map(([, a]) => relTag({ type: 'media', target: `/${a.path}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }))));
-        const types = await parts.read('[Content_Types].xml');
-        if (!/<Default Extension="mp3"/i.test(types)) await parts.write('[Content_Types].xml', types.replace(/(<Default [^>]*\/>)(?!<Default)/, '$1<Default Extension="mp3" ContentType="audio/mp3" />'));
-      }
+      const added = await addMedia(parts, story, clips, listed, { ext: 'mp3', type: 'audio/mp3' });
+      story = added.story;
+      for (const [id, g] of assets) if (added.same.has(g)) assets.set(id, added.same.get(g)!.g);
       // Ids from an older Midline say nothing about the file's own tracks.
       story = writeBackground(story, music, (t) => assets.get(t.id), guid);
     }
@@ -362,6 +353,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (src.passingScore !== undefined && pass !== undefined && pass !== src.passingScore) story = story.replace(/(<quiz [^>]*?passScore=")[^"]*"/, (_m, a: string) => `${a}${Math.round(pass)}"`);
   if (fingerprint(authored.resources ?? []) !== src.resources) warnings.push('the list under Resources was changed here but not in the Storyline file; change it in Storyline under Player');
   warnings.push(...await playerOf(parts, authored, src));
+  story = await logoAndGlossary(parts, story, authored, src, warnings);
   if (src.player) story = menuEntries(story, folded.project, folded.ids);
 
   assertXml(story, 'The course');
@@ -519,6 +511,22 @@ async function sameMedia(parts: Parts, story: string, built: JSZip, mediaOut: Ma
     if (hit) out.set(g, hit);
   }
   return out;
+}
+
+// Bring course-wide media (music, the logo) into the file: listed in story.xml
+// and the theme, named by both, unless the file has the same bytes already.
+async function addMedia(parts: Parts, story: string, built: JSZip, listed: Map<string, { xml: string; path: string }>, kind: { ext: string; type: string }): Promise<{ story: string; same: Map<string, { g: string; path: string }> }> {
+  const same = await sameMedia(parts, story, built, listed);
+  const bring = [...listed].filter(([g]) => !same.has(g));
+  if (!bring.length) return { story, same };
+  const xml = bring.map(([, a]) => a.xml).join('');
+  const theme = await parts.read('story/theme/theme.xml');
+  if (theme) await parts.write('story/theme/theme.xml', intoList(theme, [readSpans(theme).kids.find((s) => !s.name.startsWith('?'))!.name, 'assetLst', 'mediaLst'], xml));
+  for (const [, a] of bring) parts.bytes(a.path, await built.file(a.path)!.async('uint8array'));
+  await parts.write('story/_rels/story.xml.rels', addRels(await parts.read('story/_rels/story.xml.rels'), bring.map(([, a]) => relTag({ type: 'media', target: `/${a.path}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }))));
+  const types = await parts.read('[Content_Types].xml');
+  if (!new RegExp(`<Default Extension="${kind.ext}"`, 'i').test(types)) await parts.write('[Content_Types].xml', types.replace(/(<Default [^>]*\/>)(?!<Default)/, `$1<Default Extension="${kind.ext}" ContentType="${kind.type}" />`));
+  return { story: intoList(story, ['story', 'mediaLst', 'mediaLst'], xml), same };
 }
 
 // Add elements at the end of a list found by its path of names.
@@ -777,6 +785,52 @@ async function variablesOf(parts: Parts, story: string, p: Project, src: StorySo
   }
   const out = e.apply();
   return intoList(out, ['story', 'varLst'], extra);
+}
+
+// The player's logo and glossary, when they were changed here. A course opened
+// before Midline read them has no record: a logo or terms added here go in,
+// and what the file has on its own stays.
+async function logoAndGlossary(parts: Parts, story: string, p: Project, src: StorySource, warnings: string[]): Promise<string> {
+  const path = 'story/playerProps.xml';
+  const before = await parts.read(path);
+  if (!before) return story;
+  let xml = before;
+  const missing: string[] = [];
+  const put = (what: string, next: string | null) => { if (next === null) missing.push(what); else xml = next; };
+
+  const logo = p.player?.logo, alt = p.player?.logoAlt;
+  if ((logo ? fingerprint(logo) : '') !== (src.logo ?? '')) {
+    if (!logo) put('the logo', writeLogo(xml, null));
+    else {
+      const pic = await pictureAsset(logo, 'Logo');
+      if (!pic) warnings.push('the logo could not be read, so the one in the Storyline file was kept');
+      else {
+        const built = new JSZip();
+        built.file(pic.path, pic.bytes, { createFolders: false });
+        const next = writeLogo(xml, pic, alt);
+        if (next !== null) {
+          const added = await addMedia(parts, story, built, new Map([[pic.g, pic]]), { ext: 'png', type: 'image/png' });
+          story = added.story;
+          const g = added.same.get(pic.g)?.g;
+          put('the logo', g ? next.replace(`<logo assetguid="${pic.g}"`, `<logo assetguid="${g}"`) : next);
+        } else missing.push('the logo');
+      }
+    }
+  } else if (logo && (alt ?? '') !== (src.player?.logoAlt ?? '')) put("the logo's description", writeLogoAlt(xml, alt));
+
+  const mine = p.glossary ?? [];
+  const shown = p.player?.glossaryTab !== false;
+  if (src.glossary === undefined) {
+    if (mine.length) {
+      const theirs = readGlossary(xml).terms;
+      put('the glossary', writeGlossary(xml, [...theirs, ...mine.filter((m) => !theirs.some((t) => t.term === m.term))], shown, guid));
+    }
+  } else if (fingerprint(mine) !== src.glossary || shown !== (src.player?.glossaryTab !== false)) {
+    put('the glossary', writeGlossary(xml, mine, shown && mine.some((t) => t.term.trim()), guid));
+  }
+  if (missing.length) warnings.push(`${missing.join(' and ')} changed here but not in the Storyline file; change it in Storyline under Player`);
+  if (xml !== before) { assertXml(xml, 'The player'); await parts.write(path, xml); }
+  return story;
 }
 
 // The player: only what was changed here goes into the file. A course opened

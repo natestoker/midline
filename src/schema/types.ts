@@ -1519,6 +1519,11 @@ export interface PlayerSettings {
   tabs?: PlayerTab[];
   // A logo (image data URL or address) at the top of the course menu.
   logo?: string;
+  // What the logo shows, for screen readers. Absent = decoration.
+  logoAlt?: string;
+  // false keeps the glossary's terms in the course without showing them to
+  // learners, as when its tab is off in Storyline.
+  glossaryTab?: false;
   // The presenter, shown in the course menu under the logo: a photo, a
   // name, a job title, and a bio and email address the learner can open.
   presenter?: Presenter;
@@ -1707,8 +1712,13 @@ export interface StorySource {
   // The player settings and course title as they came in (from 0.2.204 on).
   // Absent: the course was opened before Midline read them, so what is in the
   // file is left alone.
+  // Its logo is left out, so the picture isn't kept twice.
   player?: PlayerSettings;
   title?: string;
+  // Fingerprints of the logo and the glossary's terms as they came in ('' = no
+  // logo). Absent: opened before 0.2.215, which did not read them.
+  logo?: string;
+  glossary?: string;
 }
 
 export interface Project {

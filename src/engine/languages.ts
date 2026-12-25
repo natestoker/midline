@@ -174,7 +174,7 @@ export function languageSlots(project: Project): Slot[] {
   for (const sc of project.scenes ?? []) out.push(field(`scene:${sc.id}||name`, 'text', sc as unknown as Bag, 'name', `scene:${sc.id}||name`));
   const player = project.player as unknown as Bag | undefined;
   if (player) {
-    for (const k of ['language', 'labels', 'rtl', 'tabs', 'logo']) out.push(field(`player||${k}`, 'player', player, k));
+    for (const k of ['language', 'labels', 'rtl', 'tabs', 'logo', 'logoAlt']) out.push(field(`player||${k}`, 'player', player, k));
     for (const k of ['next', 'back', 'submit']) out.push(field(`player||${k}`, 'player', player[k], 'label'));
     if (player.presenter) for (const k of ['name', 'title', 'bio']) out.push(field(`presenter||${k}`, 'text', player.presenter, k, `presenter||${k}`));
   }

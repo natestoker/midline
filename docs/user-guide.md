@@ -153,6 +153,11 @@ labels, menu, seekbar, replay, captions, colors, volume, speed, text size, prese
 player language), resources, glossary, pronunciation for text to speech,
 question banks and quizzes.
 
+Under the player's logo there is a field for its description, which screen
+readers read out. In the glossary, **Show the Glossary button to learners** can
+be turned off while you are still writing the terms. The logo, its description
+and the glossary open from a Storyline file and save back to one.
+
 Select a slide with nothing on it selected, then **Course menu** in the
 inspector, to give the slide another title in the menu or leave it out.
 

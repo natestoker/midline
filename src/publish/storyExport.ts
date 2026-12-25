@@ -22,6 +22,7 @@ import { cursorDataUrl } from '../blocks/cursor/glyph';
 import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { menuEntryName, readPlayer, writePlayer } from './storyPlayer';
+import { writeGlossary, writeLogo } from './storyPlayerParts';
 import { sceneGroups } from '../engine/scenes';
 import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
@@ -829,6 +830,19 @@ export async function audioAssets(list: { src: string; name: string }[]): Promis
   return out;
 }
 
+// A picture for a file that is being saved over.
+export async function pictureAsset(src: string, name: string): Promise<{ g: string; name: string; path: string; bytes: Uint8Array; w: number; h: number; xml: string } | null> {
+  const bytes = await toPng(src);
+  if (!bytes) return null;
+  const g = guid();
+  const now = new Date().toISOString().replace('Z', '0000+00:00');
+  return { g, name: `${name}.png`, path: `story/media/${partId(g)}.png`, bytes, ...(pngSize(bytes) ?? { w: 0, h: 0 }), xml: pictureAssetXml({ g, name: `${name}.png`, bytes, hash: md5(bytes) }, now) };
+}
+// A picture's entry in the asset lists of story.xml and theme.xml.
+function pictureAssetXml(m: { g: string; name: string; bytes: Uint8Array; hash: string }, now: string): string {
+  return `<media g="${m.g}" verG="${guid()}" type="Png" displayName="${xa(m.name)}" origFile="C:\\Midline\\${xa(m.name)}" source="C:\\Midline\\${xa(m.name)}" useCnt="0" bytes="${m.bytes.length}" modDT="${now}" addDT="${now}"><langAltText /><md5Checksum><stream>${m.hash}</stream><source>${m.hash}</source></md5Checksum></media>`;
+}
+
 // ---------- web objects ----------
 // Blocks with no Storyline object of their own (code, slider, timer) are
 // saved as a web object: a zipped index.html shown in a frame. The page
@@ -1283,14 +1297,16 @@ function linkXml(paras: Para[], owner: string): { list: string; trigs: string } 
   const links = new Map(paras.flatMap((p) => p.runs).flatMap((r) => (r.link ? [[r.link.id, r.link.to] as const] : [])));
   let list = '', trigs = '';
   for (const [id, to] of links) {
+    const words = paras.flatMap((p) => p.runs).filter((r) => r.link?.id === id).map((r) => r.text).join('').replace(/\s+/g, ' ').trim();
     const g = guid();
     const mail = /^mailto:/i.test(to);
     const slide = /^slide:(.*)$/.exec(to)?.[1];
     list += `<item id="${id}"><txtHlink enabled="true" trigG="${g}" g="${id}" /></item>`;
-    // The trigger panel reads a hyperlink's address from customData, for an
-    // email as well: without it the address shows as unassigned until opened.
+    // The trigger panel reads "When the user clicks ..." from customData, and
+    // shows unassigned when it is empty. Web and email links hold the address
+    // there, a link to a slide the linked words (seen in Storyline's panel).
     const at = !mail ? to : /\?/.test(to) ? to : to.slice(7);
-    trigs += trigXml(owner, slide ? { g, event: 'OnClick', cue: '0', action: 'jumpToSlide', ...(slide === 'next' ? { sub: 'next' } : slide === 'previous' ? { sub: 'prev' } : { sub: 'spec', slide: `jumpG="${slide}" ` }) } : { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
+    trigs += trigXml(owner, slide ? { g, event: 'OnClick', cue: '0', action: 'jumpToSlide', ...(slide === 'next' ? { sub: 'next' } : slide === 'previous' ? { sub: 'prev' } : { sub: 'spec', slide: `jumpG="${slide}" ` }), custom: `<customData enumName="" data="${xa(words)}" g="${ZERO}" bool="false" />` } : { g, event: 'OnClick', action: mail ? 'sendEmail' : 'jumpToFileUrl', cue: '0', ...(mail ? { email: at } : { open: at }), custom: `<customData enumName="" data="${xa(at)}" g="${ZERO}" bool="false" />` })
       .replace(/^<trig mt="[^"]*"|^<trig/, '<hlinkTrig').replace(/<\/trig>$/, '</hlinkTrig>');
   }
   return { list: list ? `<hLinkLst>${list}</hLinkLst>` : '<hLinkLst />', trigs };
@@ -3764,6 +3780,12 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     if (a) musicAssets.set(t.id, a);
     else warn(ctx, `background audio: "${t.name}" could not be read, so it was left out`);
   }
+  // The player's logo and glossary. Like the music, a save over the original
+  // puts them into its own files (storyMerge.ts).
+  const logoSrc = keep ? undefined : project.player?.logo;
+  const logoG = logoSrc ? await mediaFor(ctx, logoSrc, 'Logo') : null;
+  const logoAsset = logoG ? [...ctx.media.values()].find((m) => m.g === logoG) : undefined;
+  if (logoSrc && !logoAsset) warn(ctx, 'the logo could not be read, so it was left out');
   for (const m of ctx.media.values()) put(`story/media/${m.file}`, m.bytes);
   for (const a of ctx.audio.values()) { put(`story/media/${a.file}`, a.bytes); if (a.vtt) put(`story/media/${a.vtt.file}`, a.vtt.bytes); }
   for (const w of ctx.webObjects) put(`story/media/${w.file}`, w.bytes);
@@ -3805,6 +3827,12 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     props = set.xml;
     for (const n of set.notes) warn(ctx, n);
   }
+  if (logoAsset) {
+    const size = pngSize(logoAsset.bytes) ?? { w: 0, h: 0 };
+    props = writeLogo(props, { g: logoAsset.g, name: logoAsset.name, bytes: logoAsset.bytes, ...size }, project.player?.logoAlt) ?? props;
+  }
+  const terms = keep ? [] : (project.glossary ?? []).filter((t) => t.term.trim());
+  if (terms.length) props = writeGlossary(props, terms, project.player?.glossaryTab !== false, guid) ?? props;
   if (resItems) {
     if (props.includes('<items /><BlockGuid>')) props = props.replace('<items /><BlockGuid>', `<items>${resItems}</items><BlockGuid>`);
     else { resFiles.length = 0; warn(ctx, 'resources were left out: the Storyline shell has no empty Resources list to fill'); }
@@ -3871,8 +3899,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   }
   story = story.replace('</varLst>', `${vars}${scoreVar}${entryVars}${quizVars}</varLst>`);
   const now = new Date().toISOString().replace('Z', '0000+00:00');
-  const pictureXml = [...ctx.media.values()].map((m) =>
-    `<media g="${m.g}" verG="${guid()}" type="Png" displayName="${xa(m.name)}" origFile="C:\\Midline\\${xa(m.name)}" source="C:\\Midline\\${xa(m.name)}" useCnt="0" bytes="${m.bytes.length}" modDT="${now}" addDT="${now}"><langAltText /><md5Checksum><stream>${m.hash}</stream><source>${m.hash}</source></md5Checksum></media>`).join('');
+  const pictureXml = [...ctx.media.values()].map((m) => pictureAssetXml(m, now)).join('');
   // Caption files come first, then the clips that point at them, as
   // Storyline orders them. A clip records the WAV it decodes to: mono,
   // 16-bit, at the MP3's own sample rate, with a 78-byte header.
@@ -3929,7 +3956,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     .filter((m) => m[1] !== 'slide').map((m) => ({ type: m[1], target: m[2], id: m[3] }));
   const resRels = resFiles.map((f) => ({ type: 'media', target: `/story/media/${f.file}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }));
   const musicRels = [...new Set([...musicAssets.values()].map((a) => a.file))].map((f) => ({ type: 'media', target: `/story/media/${f}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }));
-  put('story/_rels/story.xml.rels', relsXml([...slideRels, ...kept, ...resRels, ...musicRels]));
+  put('story/_rels/story.xml.rels', relsXml([...slideRels, ...kept, ...resRels, ...musicRels, ...(logoAsset ? [{ type: 'media', target: `/story/media/${logoAsset.file}`, id: `R${guid().replace(/-/g, '').slice(0, 16)}` }] : [])]));
   let types = await read('[Content_Types].xml');
   types = types.replace('<Override PartName="/story/slides/slide.xml" ContentType="application/slide+xml" />', overrides);
   const addType = (ext: string, type: string) => { if (!types.includes(`Extension="${ext}"`)) types = types.replace('<Default Extension="jpg" ContentType="image/jpeg" />', `<Default Extension="jpg" ContentType="image/jpeg" /><Default Extension="${ext}" ContentType="${type}" />`); };

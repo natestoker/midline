@@ -5038,3 +5038,12 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Changing only a state's glow in an opened course changes that one setting in the file. Any other change to a state still rebuilds the object.
 - A glow on a state the author named can't be changed in Midline yet, only seen and saved.
 - A project opened with an earlier version still saves over its original the same way. To see these glows, open the .story file again.
+
+# 0.2.215-alpha
+
+- **Linked words have a name in Storyline's trigger panel.** A link from words to a slide worked in a saved Storyline file, but the panel called it "unassigned" until you opened the trigger. It now shows the linked words. Save the file again to get this.
+- **The player's logo opens from a Storyline file and saves back,** in new files and in ones you opened. A logo now has a description for screen readers, in Course settings > Player.
+- **So does the glossary.** Terms and definitions come in, can be changed, added or removed, and go back to the file. A term you don't touch keeps its place in the file.
+- **The Glossary button can be hidden from learners** while the terms stay in the course, the same as Storyline's own switch. Look for "Show the Glossary button to learners" in Course settings > Glossary.
+- The selected entry in the Course settings menu is readable again in the dark theme when a course has a dark accent color.
+- A project opened with an earlier version still saves over its original the same way, with the file's own logo and glossary. To see and change them, open the .story file again.
