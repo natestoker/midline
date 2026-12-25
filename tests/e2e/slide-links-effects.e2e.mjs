@@ -56,7 +56,7 @@ const course = {
       shape('Mirrored', 520, 200, { reflection: TIGHT }),
       { id: 'Pic', type: 'image', name: 'Pic', x: 40, y: 360, w: 120, h: 90, shadow: { color: '#000000', opacity: 0.4, blur: 8, distance: 6, angle: 45 }, softEdge: 13, props: { src: PNG, fit: 'fill', alt: '' } },
       shape('Odd', 280, 380, { softEdge: 40, reflection: { opacity: 0.9, size: 0.8, distance: 10, direction: 'below' } }),
-      text('Lit', 460, '<p>Lit</p>', { glow: { color: '#ff0000', opacity: 1, size: 5 } }),
+      text('Lit', 460, '<p>Lit</p>', { softEdge: 7 }),
       shape('Plain', 760, 200)
     ]),
     slide('Three', [text('End', 40, '<p>Three</p>')])
@@ -92,7 +92,7 @@ await set(course);
 const made = await save();
 check('a link to a deleted slide is reported', /1 link in text does not lead to a web page, an email address or a slide/.test(report), report);
 check('so are sizes Storyline has no form for', /1 object had soft edges of a size/.test(report) && /1 reflection was saved as/.test(report), report);
-check('and a glow on text', /on 1 object was left out/.test(report), report);
+check('and soft edges on text', /on 1 object was left out/.test(report), report);
 const before = await partsOf(made);
 const slidePath = (n) => Object.keys(before).find((p) => /^story\/slides\/slide\w*\.xml$/.test(p) && new RegExp(`<sld [^>]* name="${n}"`).test(before[p]));
 const [one, two, three] = ['One', 'Two', 'Three'].map(slidePath);

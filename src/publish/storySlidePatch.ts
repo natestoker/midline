@@ -10,7 +10,7 @@
 // object from the fresh copy. Objects Midline has no equivalent for are never
 // touched. A change that can't be placed safely throws CannotPatch, and
 // storyMerge.ts then rebuilds the slide.
-import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeProps, Slide, Trigger } from '../schema/types';
+import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeProps, Slide, StateStyle, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
 import { easyQuestionChange, patchQuestion } from './storyDrag';
 import { picksItself } from './storyPicks';
@@ -91,6 +91,28 @@ function apartWords({ from, to }: { from: Block; to: Block }): { from: Block; to
   if (!a || !b || same(a, b)) return [{ from, to }];
   const bare = (x: Block): Block => ({ ...x, props: { ...x.props, text: undefined } as unknown as Block['props'] });
   return [{ from: bare(from), to: bare(to) }, { from: { ...from, type: 'text', props: a }, to: { ...to, type: 'text', props: b } }];
+}
+
+// Writes one effect into an object's paint, after the ones that come before it.
+function putEffect(e: Edits, bg: Span, name: string, text: string): void {
+  const order = Object.values(EFFECTS);
+  const a = bg.kids.find((s) => s.name === name);
+  if (a) { e.replace(a, text); return; }
+  const before = bg.kids.filter((s) => s.name === 'gradOvrlyFill' || (order.includes(s.name) && order.indexOf(s.name) < order.indexOf(name))).pop();
+  if (!before) return no('it has no place for effects');
+  e.insert(before.end, text);
+}
+
+// The states whose glow changed, by the names Storyline gives them. None when
+// anything else about the states changed too.
+function relitStates({ from, to }: { from: Block; to: Block }): Set<string> {
+  const names = new Set<string>();
+  for (const [a, b, named] of [[from.stateStyles, to.stateStyles, false], [from.customStates, to.customStates, true]] as [Record<string, StateStyle> | undefined, Record<string, StateStyle> | undefined, boolean][]) {
+    const bare = (looks: typeof a) => Object.fromEntries(Object.entries(looks ?? {}).map(([k, look]) => { const { glow: _g, ...rest } = look; return [k, rest]; }));
+    if (!same(bare(a), bare(b))) return new Set();
+    for (const k of Object.keys(b ?? {})) if (!same(a?.[k]?.glow, b?.[k]?.glow)) names.add(named ? esc(k) : k[0].toUpperCase() + k.slice(1));
+  }
+  return names;
 }
 
 // One element of the file changed to match its blocks. `fresh` is the same
@@ -348,31 +370,46 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
 
   // A changed shadow, glow, soft edge or reflection, on the object and on the
   // states that looked like it.
-  const affected = fields.filter((p) => ['shape', 'image', 'button'].includes(p.to.type) && [...p.diff].some((k) => k in EFFECTS));
+  const isWords = /textBox$/i.test(tag);
+  const affected = fields.filter((p) => (['shape', 'image', 'button'].includes(p.to.type) && [...p.diff].some((k) => k in EFFECTS)) || (isWords && p.to.type === 'text' && p.diff.has('glow')));
+  const relit = relitStates(fields[0]);
   if (affected.length) {
     need();
     const mine = kidOf(el, 'bG'), theirs = fkid('bG');
     if (!mine || !theirs || mine.end === mine.openEnd) return no('it has no place for effects');
-    const names = Object.keys(EFFECTS).filter((k) => affected.some((p) => p.diff.has(k))).map((k) => EFFECTS[k]);
-    const put = (bg: Span) => {
-      const order = Object.values(EFFECTS);
-      for (const name of names) {
-        const a = bg.kids.find((s) => s.name === name), b = theirs.kids.find((s) => s.name === name);
-        const text = b ? textOf(fresh!, b) : NO_EFFECT[name];
-        if (a) { e.replace(a, text); continue; }
-        // It goes after the effects that come before it.
-        const before = bg.kids.filter((s) => s.name === 'gradOvrlyFill' || order.indexOf(s.name) >= 0 && order.indexOf(s.name) < order.indexOf(name)).pop();
-        if (!before) return no('it has no place for effects');
-        e.insert(before.end, text);
-      }
+    const names = Object.keys(EFFECTS).filter((k) => affected.some((p) => p.diff.has(k) && (p.to.type !== 'text' || k === 'glow'))).map((k) => EFFECTS[k]);
+    const valueOf = (bg: Span, name: string) => {
+      const s = bg.kids.find((k) => k.name === name) ?? mine.kids.find((k) => k.name === name);
+      return !s || attrOf(xml, s, 'type') === 'none' ? '' : textOf(xml, s);
     };
-    const look = (bg: Span) => bg.kids.filter((s) => names.includes(s.name)).map((s) => textOf(xml, s)).join('');
-    put(mine);
+    const put = (bg: Span, name: string) => {
+      const b = theirs.kids.find((s) => s.name === name);
+      putEffect(e, bg, name, b ? textOf(fresh!, b) : NO_EFFECT[name]);
+    };
+    for (const name of names) put(mine, name);
     const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
     const shown = normal && kidOf(kidOf(normal, 'shapeLst')?.kids[0], 'bG');
     for (const st of states?.kids ?? []) {
       const bg = kidOf(kidOf(st, 'shapeLst')?.kids[0], 'bG');
-      if (bg && bg.end !== bg.openEnd && (bg === shown || look(bg) === look(shown ?? mine))) put(bg);
+      if (!bg || bg.end === bg.openEnd) continue;
+      for (const name of names) {
+        if (name === 'glow' && relit.has(attrOf(xml, st, 'name') ?? '')) continue;
+        // A state that leaves the effect out goes on following the object.
+        const follows = valueOf(bg, name) === valueOf(shown ?? mine, name), says = bg.kids.some((s) => s.name === name);
+        if (bg === shown || (follows && says)) put(bg, name);
+        else if (!follows && !says) putEffect(e, bg, name, valueOf(mine, name) || NO_EFFECT[name]);
+      }
+    }
+  }
+  // The glow of one state, on that state's copy of the object only.
+  if (relit.size) {
+    need();
+    const drawn = (src: string, list: Span | undefined, name: string) => kidOf(kidOf(kidOf(list?.kids.find((st) => attrOf(src, st, 'name') === name), 'shapeLst')?.kids[0] , 'bG'), 'glow');
+    for (const name of relit) {
+      const bg = kidOf(kidOf(states?.kids.find((st) => attrOf(xml, st, 'name') === name), 'shapeLst')?.kids[0], 'bG');
+      if (!bg || bg.end === bg.openEnd) return no(`its ${name} state has no place for a glow`);
+      const glow = drawn(fresh!, fkid('stateLst'), name) ?? kidOf(fkid('bG'), 'glow');
+      putEffect(e, bg, 'glow', glow ? textOf(fresh!, glow) : NO_EFFECT.glow);
     }
   }
 
@@ -454,6 +491,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (WORDS.has(k) && to.type === 'text') continue;
     if (PAINT.has(k) && to.type === 'shape') continue;
     if (k in EFFECTS && affected.length) continue;
+    if ((k === 'stateStyles' || k === 'customStates') && relit.size) continue;
     if (k === 'props.text' && typed.length) continue;
     no(`its ${k.replace('props.', '')} changed`);
   }

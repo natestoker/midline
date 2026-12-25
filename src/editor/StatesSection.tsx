@@ -1,5 +1,7 @@
 import type { Block, StateStyle, StyledState } from '../schema/types';
-import { ColorInput, Field, NumberInput, Row, SelectInput } from './fields';
+import { glowIn } from '../shared/shadow';
+import { CheckboxInput, ColorInput, Field, NumberInput, Row, SelectInput } from './fields';
+import { DEFAULT_GLOW, GlowFields } from './GlowSection';
 
 // Per-state visual overrides (Storyline model). Defining a state also
 // switches behavior on in the runtime: 'selected' toggles on click,
@@ -89,6 +91,8 @@ export function StatesSection({ block, onUpdate }: {
       )}
       {STATES.map(({ key, label, blurb }) => {
         const st = styles[key];
+        const glow = st && glowIn(block, st);
+        const setGlow = (g: StateStyle['glow']) => onUpdate((b) => { b.stateStyles![key] = { ...st, glow: g }; });
         return (
           <div key={key} className="state-row">
             <label className="check-item state-toggle">
@@ -147,6 +151,13 @@ export function StatesSection({ block, onUpdate }: {
                     onChange={(v) => onUpdate((b) => { b.stateStyles![key] = { ...st, emphasis: v === 'none' ? undefined : (v as StateStyle['emphasis']) }; })}
                   />
                 </Field>
+                {/* On means the block's own glow when it has one, off means none. */}
+                <CheckboxInput
+                  label={`Glow when ${label.toLowerCase()}`}
+                  checked={Boolean(glow)}
+                  onChange={(v) => setGlow(v ? (block.glow ? undefined : { ...DEFAULT_GLOW }) : block.glow ? null : undefined)}
+                />
+                {glow && <GlowFields glow={glow} onChange={setGlow} />}
               </>
             )}
           </div>

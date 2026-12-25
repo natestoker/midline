@@ -8,7 +8,7 @@ import JSZip from 'jszip';
 import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
   TableCell,
   MarkerProps, MarkerLabelPos,
-  ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, ShadowSpec,
+  ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, GlowSpec, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid, withSeededIds } from '../schema/factory';
@@ -69,6 +69,7 @@ let asBefore208 = false;
 let asBefore210 = false;
 let asBefore211 = false;
 let asBefore213 = false;
+let asBefore214 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -328,7 +329,8 @@ function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
 // unless the mode is "noShdw". Sizes are slide pixels; alpha is opacity in
 // thousandths of a percent. Unset values are the float minimum.
 // Effects follow an object's outline, so an object with no fill and no line
-// (a plain text box) has nothing to cast them.
+// (a plain text box) has nothing to cast them. A glow is the exception: it
+// goes around the letters.
 function hasNoOutline(shape: Element): boolean {
   const bG = kid(shape, 'bG');
   if (shape.localName === 'pic' || shape.localName === 'video') return false;
@@ -344,20 +346,41 @@ function inkAndOpacity(clr: Element | undefined, theme: Theme): { color: string;
   const alphaEl = clr ? Array.from(clr.getElementsByTagName('alpha'))[0] : undefined;
   return { color, opacity: Number((alphaEl ? Math.max(0, Math.min(1, num(alphaEl, 'val', 100000) / 100000)) : 1).toFixed(2)) };
 }
+// A <glow> as Midline keeps it; undefined when it is off.
+function glowOf(el: Element | undefined | null, theme: Theme): GlowSpec | undefined {
+  if (!el || /^(none|def)?$/.test(el.getAttribute('type') ?? '')) return undefined;
+  const size = Number((Math.max(0, num(el, 'spread', 0)) * fontScale).toFixed(1));
+  return size ? { ...inkAndOpacity(kid(el, 'clr'), theme), size } : undefined;
+}
+// The states whose glow is not the object's own, by lower-case name. A state's
+// copy of the object only names what it changes, so what it leaves out is as
+// the object has it. Storyline puts a glow on the Selected state it makes.
+function stateGlowsOf(shape: Element, base: GlowSpec | undefined, theme: Theme): Map<string, GlowSpec | null> {
+  const out = new Map<string, GlowSpec | null>();
+  const own = kid(kid(shape, 'bG'), 'glow');
+  for (const st of kids(kid(shape, 'stateLst'), 'state')) {
+    const inner = kids(kid(st, 'shapeLst'))[0];
+    if (!inner || inner.localName !== shape.localName) continue;
+    const glow = glowOf(kid(kid(inner, 'bG'), 'glow') ?? own, theme);
+    if (JSON.stringify(glow) !== JSON.stringify(base)) out.set((st.getAttribute('name') ?? '').trim().toLowerCase(), glow ?? null);
+  }
+  return out;
+}
 // Glow, soft edges and reflection, as the Normal state shows them. Each is
 // "none" when it is off. A bevel has no Midline form.
 function effectsOf(shape: Element, theme: Theme): Pick<Block, 'glow' | 'softEdge' | 'reflection'> & { bevel?: boolean } {
-  if (asBefore213 || hasNoOutline(shape)) return {};
+  if (asBefore213 || (asBefore214 && hasNoOutline(shape))) return {};
   const face = normalFaceOf(shape);
   const own = kid(shape, 'bG'), shown = face?.localName === shape.localName ? kid(face, 'bG') : undefined;
   const part = (name: string) => kid(shown, name) ?? kid(own, name);
   const on = (el: Element | undefined | null) => (el && !/^(none|def)?$/.test(el.getAttribute('type') ?? '') ? el : undefined);
-  const glow = on(part('glow')), soft = on(part('softEdge')), mirror = on(part('reflection'));
+  const flat = hasNoOutline(shape);
+  const glow = glowOf(part('glow'), theme), soft = flat ? undefined : on(part('softEdge')), mirror = flat ? undefined : on(part('reflection'));
   const px = (el: Element) => Number((Math.max(0, num(el, 'spread', 0)) * fontScale).toFixed(1));
   const kind = mirror?.getAttribute('type') ?? '';
-  const bevel = kid(part('frmt3d'), 'bevel');
+  const bevel = flat ? undefined : kid(part('frmt3d'), 'bevel');
   return {
-    ...(glow && px(glow) ? { glow: { ...inkAndOpacity(kid(glow, 'clr'), theme), size: px(glow) } } : {}),
+    ...(glow ? { glow } : {}),
     ...(soft && px(soft) ? { softEdge: px(soft) } : {}),
     ...(mirror ? { reflection: { ...REFLECTION_PRESETS[/half/i.test(kind) ? 1 : /full/i.test(kind) ? 2 : 0].spec } } : {}),
     ...(kids(bevel).some((s) => num(s, 'w', 0) > 0 && num(s, 'h', 0) > 0) ? { bevel: true } : {})
@@ -1962,8 +1985,9 @@ async function importShapes(
         if (!ctx.splitWords && !(isDial && asDial && asBefore210) && holder?.type === 'shape' && !open) {
           (holder.props as ShapeProps).text = { ...words, ...(dir === 'rot90' || dir === 'vert' ? { direction: 'rot90' as const } : dir === 'rot270' || dir === 'vert270' ? { direction: 'rot270' as const } : {}) };
         } else made.push({
-          // The shape block under the words carries the shadow.
-          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined, ...(asBefore213 ? {} : { glow: undefined, softEdge: undefined, reflection: undefined }),
+          // The shape block under the words carries the shadow, and the glow
+          // when there is one.
+          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined, ...(asBefore213 ? {} : { ...(asBefore214 || made.length ? { glow: undefined } : {}), softEdge: undefined, reflection: undefined }),
           ...(name ? { name: visible ? `${name} text` : name } : {}),
           props: words
         } as Block);
@@ -2212,6 +2236,16 @@ async function importShapes(
       }
     }
     if (custom) made.forEach((b) => { b.customStates = custom; });
+    // The first block draws the object's outline, so it carries the glow.
+    if (!asBefore214 && made.length && ['shape', 'text', 'image', 'button'].includes(made[0].type)) {
+      const glows = stateGlowsOf(shape, made[0].glow, theme);
+      const lit = (looks: Record<string, StateStyle>) => Object.fromEntries(Object.entries(looks).map(([key, look]) => {
+        const glow = glows.get(key.toLowerCase());
+        return [key, glow === undefined ? look : { ...look, glow }];
+      }));
+      if (styles && glows.size) made[0].stateStyles = lit(styles as Record<string, StateStyle>);
+      if (custom && glows.size) made[0].customStates = lit(custom);
+    }
     const init = shape.getAttribute('initState');
     if (init === 'Hidden') made.forEach((b) => hidden.push(b.id));
     else {
@@ -3109,7 +3143,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3120,10 +3154,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore210 = asBefore208 || !!opts.asBefore210;
   asBefore211 = asBefore210 || !!opts.asBefore211;
   asBefore213 = asBefore211 || !!opts.asBefore213;
+  asBefore214 = asBefore213 || !!opts.asBefore214;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : 213 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : 214 as const }), ...sourceOf };
   return result;
 }
 

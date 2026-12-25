@@ -122,7 +122,7 @@ export function Lightbox({ runtime, slide, stageW, stageH, stageScale = 1 }: { r
                     }}
                   >
                     <BlockFx emphasis={stateStyle?.emphasis ?? block.emphasis}>
-                      <div style={{ width: '100%', height: '100%', ...shadowStyle(block) }}>
+                      <div style={{ width: '100%', height: '100%', ...shadowStyle(block, stateStyle) }}>
                         <Scaled scale={block.scale}><def.Runtime block={block} runtime={runtime} stateStyle={stateStyle} t={hasTimeline ? t : undefined} tState={tState} /></Scaled>
                       </div>
                     </BlockFx>

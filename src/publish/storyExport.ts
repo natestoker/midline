@@ -4,7 +4,7 @@ import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
 import { linkAddress, slideLink } from '../shared/links';
-import { REFLECTION_PRESETS } from '../shared/shadow';
+import { REFLECTION_PRESETS, glowIn } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
 import type { SlideTransition } from '../schema/types';
@@ -239,10 +239,13 @@ const alphaOf = (c: unknown): number => {
 const SOFT_EDGES = [3, 7, 13];
 type Effects = Pick<Block, 'shadow' | 'glow' | 'softEdge' | 'reflection'>;
 let otherEffects = { softEdge: 0, reflection: 0, flat: 0 }; // effects saved as the nearest one, or not at all
-function effectsXml(b: Effects | undefined): string {
-  const { shadow, glow, softEdge, reflection } = b ?? {};
+// `state` is the look of the state a copy is for. What a copy leaves out is as
+// the object has it, so a state without the object's glow says so.
+function effectsXml(b: Effects | undefined, state?: StateStyle): string {
+  const { shadow, softEdge, reflection } = b ?? {};
+  const glow = glowIn(b ?? {}, state);
   const shdw = shadowXml(shadow);
-  if (!glow && !softEdge && !reflection) return shdw;
+  if (!glow && !softEdge && !reflection && state?.glow !== null) return shdw;
   const soft = softEdge ? SOFT_EDGES.reduce((a, c) => (Math.abs(c - softEdge * fontScale) < Math.abs(a - softEdge * fontScale) ? c : a)) : 0;
   return shdw
     + (glow ? `<glow type="cstm" spread="${n(glow.size * fontScale)}"><clr><srgbClr val="${hex6(glow.color, '000000')}" />${glow.opacity < 1 ? `<alpha val="${Math.round(Math.max(0, glow.opacity) * 100000)}" />` : ''}</clr></glow>` : '<glow type="none" spread="0"><clr /></glow>')
@@ -251,13 +254,15 @@ function effectsXml(b: Effects | undefined): string {
 }
 // What the report says about them, counted once for each object.
 function countEffects(b: Block): void {
-  if (!b.glow && !b.softEdge && !b.reflection) return;
+  const glows = b.glow || [...Object.values(b.stateStyles ?? {}), ...Object.values(b.customStates ?? {})].some((st) => st?.glow);
+  if (!glows && !b.softEdge && !b.reflection) return;
+  if (b.type === 'text' && !b.softEdge && !b.reflection) return;
   if (!['shape', 'button', 'image'].includes(b.type)) { otherEffects.flat++; return; }
   if (b.softEdge && !SOFT_EDGES.some((s) => Math.abs(s - b.softEdge! * fontScale) < 0.1)) otherEffects.softEdge++;
   const tight = REFLECTION_PRESETS[0].spec, r = b.reflection;
   if (r && (['opacity', 'size', 'distance'].some((k) => r[k as 'size'] !== tight[k as 'size']) || (r.direction ?? 'below') !== 'below')) otherEffects.reflection++;
 }
-function paintBg(fill: string | null, line: string | null, lineW: number, effects?: Effects, fillAlpha = 1): string {
+function paintBg(fill: string | null, line: string | null, lineW: number, effects?: Effects, fillAlpha = 1, state?: StateStyle): string {
   const fillXml = fill ? `<solidFill><clr><srgbClr val="${fill}" />${fillAlpha < 1 ? `<alpha val="${Math.round(fillAlpha * 100000)}" />` : ''}</clr></solidFill>` : '<noFill />';
   const lineXml = line && lineW > 0 ? `<solidLine><clr><srgbClr val="${line}" /></clr></solidLine>` : '<noLine />';
   const style = line && lineW > 0
@@ -265,7 +270,7 @@ function paintBg(fill: string | null, line: string | null, lineW: number, effect
     // published at 5 px), so the width goes in as pixels at scale 1.
     ? `<lineStyle w="${n(lineW)}" scale="1" cap="flat" join="rnd" dash="sld" cmpnd="sng"><arrow scale="1"><begin type="def" sz="def" /><end type="def" sz="def" /></arrow></lineStyle>`
     : LINE_STYLE_NONE;
-  return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${effectsXml(effects)}</bG>`;
+  return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${effectsXml(effects, state)}</bG>`;
 }
 
 // ---------- text ----------
@@ -1403,7 +1408,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     return withStates(ctx, b, g, z, trigLst, anim, (o, st) => {
       const t = textTail(b, st.textColor ? { ...spec, color: hex6(st.textColor, spec.color) } : spec, o.g, o.copy ? null : starts, totalMs);
       const fit = p.autofit === 'grow' ? 'resize' : p.autofit === 'shrink' || dir !== 'not' ? 'none' : t.fits ? 'none' : 'resize';
-      return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(o.trigs, t.links)}${o.states}${BG_DEFAULT}${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
+      return `<textBox ${o.head('Text')} autoFit="${fit}" shdw="none" wrap="true" scrollOverflow="none" rtl="${p.rtl ? 'true' : 'false'}" defHorzAlign="l" horzAlign="${halignAttr(p.align as string)}" vertAlign="${valignAttr(p.valign as string)}" textDir="${dir}">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks(o.trigs, t.links)}${o.states}<bG>${LINE_STYLE_NONE}${GRAD_NONE}${effectsXml({ glow: b.glow }, st)}</bG>${o.loc}${o.anim}${hLink}${t.text}${propBag()}${t.tail}</textBox>`;
     });
   }
 
@@ -1430,7 +1435,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
       return withStates(ctx, box, g, z, trigLst, anim, (o, st) => {
         const asset = (st.src && stateAssets.get(st.src)) || assetG;
         const px = pictureXml(ctx, pp, st.look ?? pp.look, asset, box);
-        return `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${asset}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}<bG>${LINE_STYLE_NONE}${GRAD_NONE}${effectsXml(b)}</bG>${flipLoc(o.loc, px.flipH, px.flipV)}${o.anim}${hLink}${propBag()}${px.geom}${DIAL}<langAltText />${px.crop}${px.format}</pic>`;
+        return `<pic ${o.head('Picture', o.copy ? PIC_STATE_COPY : o.hasStates ? PIC_WITH_STATES : PIC_PLAIN)} assetG="${asset}" imgSet="true" blend="srcCpy" useFileName="false" freeForm="false">${tmCtx('tmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}<bG>${LINE_STYLE_NONE}${GRAD_NONE}${effectsXml(b, st)}</bG>${flipLoc(o.loc, px.flipH, px.flipV)}${o.anim}${hLink}${propBag()}${px.geom}${DIAL}<langAltText />${px.crop}${px.format}</pic>`;
       }, '2');
     }
     warn(ctx, 'a picture could not be read and was left as an outline');
@@ -1441,7 +1446,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const [a, c] = [pts[0] ?? [0, 50], pts[pts.length - 1] ?? [100, 50]];
     const line: Block = { ...b, x: b.x + (a[0] / 100) * b.w, y: b.y + (a[1] / 100) * b.h, w: ((c[0] - a[0]) / 100) * b.w, h: ((c[1] - a[1]) / 100) * b.h };
     const t = textTail(line, null);
-    return withStates(ctx, line, g, z, trigLst, anim, (o, st) => `<line ${o.head('Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${paintBg(null, hex6(st.borderColor ?? (p.borderColor as string), '000000'), Number(p.borderWidth) || 1, b)}${o.loc}${o.anim}${hLink}${propBag()}${t.tail}</line>`);
+    return withStates(ctx, line, g, z, trigLst, anim, (o, st) => `<line ${o.head('Line')} autoFit="none" shdw="false" wrap="true" scrollOverflow="true" rtl="false" defHorzAlign="c" horzAlign="c" vertAlign="m" textDir="horz">${tmCtx('txtTmCtx', b, totalMs)}<childLst />${o.trigs}${o.states}${paintBg(null, hex6(st.borderColor ?? (p.borderColor as string), '000000'), Number(p.borderWidth) || 1, b, 1, st)}${o.loc}${o.anim}${hLink}${propBag()}${t.tail}</line>`);
   }
 
   if (b.type === 'hotspot') {
@@ -1581,7 +1586,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     const l = wordsOnly ? null : st.borderColor && !sameAsFill ? hex6(st.borderColor, line ?? '000000') : line;
     // A state's opacity (a faded Disabled look) has no whole-object form in
     // Storyline, so it fades the fill: the shape shows see-through.
-    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks('<trigLst />', tt.links)}<stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1))}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
+    return `<${tag} ${head({ ...b, rotation: undefined, buttonSet: undefined }, cg, 0, '110855', tag)} autoFit="${text && !wordsFixed && (wordsGrow || !tt.fits) ? 'resize' : 'none'}" shdw="none" wrap="true" scrollOverflow="none" rtl="${wordsRtl}" defHorzAlign="c" horzAlign="${text ? halignAttr(text.align) : calloutAlign ? 'l' : 'not'}" vertAlign="${text ? valignAttr(text.valign) : calloutAlign ? 't' : 'not'}" textDir="${wordsDir}"${extra}>${tmCtx('txtTmCtx', b, totalMs)}<childLst />${withLinks('<trigLst />', tt.links)}<stateLst />${paintBg(f, l, st.borderColor && !lineW ? 1 : lineW, b, (st.fill ? alphaOf(st.fill) : fillA) * (st.opacity !== undefined ? Math.max(0, Math.min(1, st.opacity)) : 1), st)}${locXml(ctx, { ...b, x: 0, y: 0 })}<animEffect />${hLink}${tt.text}${propBag()}${geom}${tt.tail}</${tag}>`;
   };
   // A styled button's extra shapes (its accent bar) are drawn inside each
   // state, next to the face, the way Storyline keeps them.
@@ -3728,7 +3733,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   if (flatLinks) warn(ctx, `${flatLinks} link${flatLinks === 1 ? '' : 's'} inside a question, table or panel ${flatLinks === 1 ? 'was' : 'were'} saved as underlined words; add ${flatLinks === 1 ? 'it' : 'them'} again in Storyline with Insert > Hyperlink`);
   if (otherEffects.softEdge) warn(ctx, `${otherEffects.softEdge} object${otherEffects.softEdge === 1 ? '' : 's'} had soft edges of a size that Storyline files don't use, so the nearest of Storyline's three sizes was saved`);
   if (otherEffects.reflection) warn(ctx, `${otherEffects.reflection} reflection${otherEffects.reflection === 1 ? ' was' : 's were'} saved as Storyline's Tight reflection, the one form Midline knows`);
-  if (otherEffects.flat) warn(ctx, `a glow, soft edges or a reflection on ${otherEffects.flat} object${otherEffects.flat === 1 ? '' : 's'} was left out: only shapes, buttons and pictures keep ${otherEffects.flat === 1 ? 'it' : 'them'} in Storyline`);
+  if (otherEffects.flat) warn(ctx, `a glow, soft edges or a reflection on ${otherEffects.flat} object${otherEffects.flat === 1 ? '' : 's'} was left out: only shapes, buttons and pictures keep ${otherEffects.flat === 1 ? 'it' : 'them'} in Storyline (text keeps a glow)`);
   badLinks = flatLinks = 0;
   const keepScore = ctx.needsScore && !project.variables.some((v) => v.name === 'Score');
   // Whole numbers only, shared out so a full set of right answers is 100.

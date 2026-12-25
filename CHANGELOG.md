@@ -5030,3 +5030,11 @@ A second sample course, made to show what Midline does and how much of it carrie
 - Changing only a shadow, glow, soft edge or reflection in an opened course now changes that setting in the file, on the object and on the states that looked like it. It used to rebuild the whole slide.
 - Not covered: bevels stay in the file but aren't drawn, and neither is a glow that only one state has, such as the one Storyline puts on a Selected answer.
 - A project opened with an earlier version still saves over its original the same way. To see its glows, soft edges, reflections and slide links, open the .story file again.
+
+# 0.2.214-alpha
+
+- **A state can have its own glow.** Storyline puts a glow on the Selected state it makes, so picked answers in many courses light up. Midline now shows that, on its own states and on ones the author named. Turn it on, off or change it under States in the Effects tab.
+- **Text can glow.** A text box with no fill and no line now glows around its letters, as it does in Storyline. It used to come in without its glow, and a glow set in Midline was left out of the Storyline file.
+- Changing only a state's glow in an opened course changes that one setting in the file. Any other change to a state still rebuilds the object.
+- A glow on a state the author named can't be changed in Midline yet, only seen and saved.
+- A project opened with an earlier version still saves over its original the same way. To see these glows, open the .story file again.

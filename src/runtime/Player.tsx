@@ -1565,7 +1565,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                         timeline transform on the wrapper never fights it. */}
                     <BlockFx emphasis={stateStyle?.emphasis ?? block.emphasis}>
                       <div
-                        style={{ width: '100%', height: '100%', ...shadowStyle(block) }}
+                        style={{ width: '100%', height: '100%', ...shadowStyle(block, stateStyle) }}
                         ref={(el) => {
                           if (timedMedia) {
                             // Media on an own-timeline layer syncs to the
