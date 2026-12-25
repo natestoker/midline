@@ -57,7 +57,7 @@ in any copy of Midline.
 
 ### Insert
 
-- **Text:** text box, table, and markers (callouts, a mouse pointer, zoom
+- **Text:** text box, table (cells can be merged), and markers (callouts, a mouse pointer, zoom
   regions).
 - **Shapes:** rectangles, ellipses, stars, arrows and the rest of the preset
   shapes; lines and arrows; an SVG file as shapes; a custom shape drawn with

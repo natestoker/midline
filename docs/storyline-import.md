@@ -83,7 +83,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | When the timeline ends | Timeline ends |
 | When an animation completes | Block finishes animating in |
 | When the state of objects is... | Blocks all reach a state |
-| When a key is pressed | A key is pressed |
+| When a key is pressed, with Ctrl, Alt or Shift held or not | A key is pressed, with the same ones held |
 | When Next / Previous is clicked (custom) | Next is pressed / Back is pressed |
 | Jump to slide (next, previous, a named slide) | Next slide / previous slide / go to slide |
 | Show layer, hide layer | Show layer / hide layer |
@@ -196,6 +196,15 @@ for multiple choice, pick one, pick many and drag and drop.
 - Gradients beyond two stops, shadows and other effects.
 
 ## Saving back to .story
+
+**Merged table cells.** The cell that covers others has `rowSpan` and
+`columnSpan`. The covered cells stay in the grid, empty, as 1 by 1 cells with
+`horizontalMerge="true"` when the cell over them starts to their left and
+`verticalMerge="true"` when it starts above. In a merge over both rows and
+columns, the cells both to the right and below get both flags. That is a
+guess, since no real file with one has turned up. Key names with something
+held are written `J, Shift, Control`. An object's accessibility switch is
+`acc` on the object itself.
 
 **Player settings.** Only a setting that was changed in Midline is written, in
 every place the file keeps it (`src/publish/storyPlayer.ts`). A setting whose
@@ -324,7 +333,7 @@ Written:
   course. Exits are not yet confirmed in Storyline.
 - Your variables.
 - Triggers: click, slide loads, timeline ends, animation finishes, block
-  enters, layer shown, hover, key press (arrows, letters, digits), custom Next; with jump to slide, next/previous slide,
+  enters, layer shown, hover, key press (arrows, letters, digits, with Ctrl, Alt or Shift held), custom Next; with jump to slide, next/previous slide,
   show and hide layer, lightbox, set/adjust variable, multiply or divide a
   number variable by a number (op="mult" / "div", opened in Storyline on
   2026-12-09), set state, show/hide block,
@@ -381,7 +390,8 @@ Other blocks:
 | Checklist | A row per item that ticks through its Selected state |
 | Scenario | A layer per passage, a button per choice; an ending choice goes to the next slide |
 | Labelled graphic | The picture, a numbered marker per pin, and a layer per pin with its card |
-| Table | One text box per cell, in the table's layout and colors (not a Storyline table object) |
+| Table | A Storyline table, merged cells included |
+| Hidden from screen readers (the accessibility switch on the timeline) | The object's accessibility switch, off. Turning it on an opened course changes only that value |
 | Mouse pointer | A picture of the pointer on a straight motion path from its start to its end (no curve, click ring or sound; not a Storyline mouse cursor object) |
 | Zoom region | Left out, with a line in the report (Storyline's XML for zoom regions is not known) |
 | Text entry | A Storyline text-entry field writing to a text variable |

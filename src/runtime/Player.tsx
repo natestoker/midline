@@ -36,7 +36,8 @@ import { slideBackgroundStyle } from '../shared/background';
 import { TimelineClock, playbackPrefs } from './TimelineClock';
 import { TimedMedia } from './TimedMedia';
 import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
-import { accessibilityFor } from './accessibility';
+import { accessibilityFor, takesKeyboard } from './accessibility';
+import { comboOf } from '../shared/keyCombo';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
 import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
 import { blockAccessibleName, blockDisplayName } from '../shared/blockName';
@@ -338,17 +339,18 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
     try { window.close(); } catch { /* not allowed; the end screen covers it */ }
   };
 
-  // Keyboard triggers. Ignored while the learner is typing, with Ctrl/Cmd/Alt
-  // held (browser shortcuts), and on key repeat. When a trigger takes the
+  // Keyboard triggers. Ignored while the learner is typing and on key repeat.
+  // With Ctrl or Alt held only a trigger on that very combination runs, so
+  // browser shortcuts keep working; Cmd is always the browser's. When a trigger takes the
   // key, the browser's own action (scrolling on Space and arrows) is skipped.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.metaKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       // The learner turned keyboard shortcuts off (WCAG 2.1.4).
       if (a11yMenuRef.current && !a11yRef.current.keyShortcuts) return;
-      if (runtime.keyPress(e.key)) e.preventDefault();
+      if (runtime.keyPress(e.ctrlKey || e.altKey ? '' : e.key, comboOf(e))) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -1507,7 +1509,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                     aria-roledescription={draggable ? 'draggable' : undefined}
                     aria-disabled={disabled || (choice && !choiceOpen) || undefined}
                     aria-description={answerMark === true ? (choice ? L.correctAnswer : L.placedCorrectly) : answerMark === false && (on || !choice) ? (choice ? L.notCorrectAnswer : L.notPlacedCorrectly) : undefined}
-                    aria-hidden={(acc.hidden && !draggable && !choice && !clickable) || undefined}
+                    aria-hidden={(acc.hidden && !draggable && !choice && !clickable && !takesKeyboard(block, (id) => runtime.blockHasInteractionTrigger(id))) || undefined}
                     aria-label={acc.label ?? ((clickable || draggable || choice) ? blockAccessibleName(block) : undefined)}
                     onKeyDown={
                       clickable || draggable

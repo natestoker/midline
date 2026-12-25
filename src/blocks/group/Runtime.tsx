@@ -4,7 +4,7 @@ import { StoryPage } from '../../shared/storyPage';
 import { RuntimeRendererProps } from '../blockApi';
 import { BLOCKS } from '../registry';
 import { shadowStyle } from '../../shared/shadow';
-import { accessibilityFor } from '../../runtime/accessibility';
+import { accessibilityFor, takesKeyboard } from '../../runtime/accessibility';
 import { blockDisplayName } from '../../shared/blockName';
 
 // Height the children need: the lowest child bottom (at least the box).
@@ -45,7 +45,7 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
         className={clickable ? 'clickable' : undefined}
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
-        aria-hidden={(!isVisible || (acc.hidden && !clickable)) || undefined}
+        aria-hidden={(!isVisible || (acc.hidden && !clickable && !takesKeyboard(child, (id) => runtime.blockHasInteractionTrigger(id)))) || undefined}
         aria-label={acc.label ?? (clickable ? blockDisplayName(child) : undefined)}
         onClick={clickable ? () => runtime.clickBlock(child.id) : undefined}
         onKeyDown={clickable ? (e) => {

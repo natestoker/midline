@@ -14,6 +14,7 @@ import { slideTriggerIssues } from '../engine/validate';
 import { describeTrigger } from '../engine/describeTrigger';
 import { SelectInput } from './fields';
 import { variableLabel } from '../shared/variableLabel';
+import { MODIFIERS, browserKeeps, joinKey, keyComboLabel, splitKey } from '../shared/keyCombo';
 import { Lucide } from './lucide';
 import { BUILT_INS, builtInDef } from '../engine/builtins';
 
@@ -704,11 +705,28 @@ export function TriggersPanel() {
           })
         })));
       }
-      case 'key':
-        return list('Choose key', KEY_OPTIONS.map((k) => ({
-          label: k.label, icon: 'keyboard', selected: (t.key ?? 'Enter') === k.value,
-          pick: () => edit(t.id, (x) => { x.key = k.value; })
-        })));
+      case 'key': {
+        const { key, mods } = splitKey(t.key ?? 'Enter');
+        const other = key && !KEY_OPTIONS.some((k) => k.value === key) ? [{ value: key, label: keyComboLabel(key) }] : [];
+        return (
+          <>
+            <div className="tp-mods" role="group" aria-label="Held together with">
+              <span className="tp-form-and">Hold</span>
+              {MODIFIERS.map((m) => (
+                <label key={m} className="checkbox tiny">
+                  <input type="checkbox" checked={mods.includes(m)}
+                    onChange={(e) => edit(t.id, (x) => { x.key = joinKey(key, e.target.checked ? [...mods, m] : mods.filter((y) => y !== m)); }, false)} /> {m}
+                </label>
+              ))}
+            </div>
+            {browserKeeps(t.key ?? '') && <p className="tp-tray-note">Browsers keep {keyComboLabel(t.key ?? '')} for themselves, so a course never sees it. Pick another combination.</p>}
+            {list('Choose key', [...other, ...KEY_OPTIONS].map((k) => ({
+              label: k.label, icon: 'keyboard', selected: key === k.value,
+              pick: () => edit(t.id, (x) => { x.key = joinKey(k.value, mods); })
+            })))}
+          </>
+        );
+      }
       case 'swipe':
         return list('Swipe direction', SWIPE_DIRS.map((d) => ({
           label: d.label, icon: d.icon, selected: (t.swipeDir ?? 'left') === d.value,
@@ -1179,7 +1197,7 @@ export function TriggersPanel() {
                   <Chip chevron active={isOpen(t.id, 'event')} onClick={() => toggleOpen(t.id, 'event')}>{ev.label}</Chip>
                   {t.event === 'onKeyPress' && (
                     <Chip icon="keyboard" chevron active={isOpen(t.id, 'key')} onClick={() => toggleOpen(t.id, 'key')}>
-                      {KEY_OPTIONS.find((k) => k.value === (t.key ?? 'Enter'))?.label ?? t.key}
+                      {keyComboLabel(t.key ?? 'Enter')}
                     </Chip>
                   )}
                   {t.event === 'onSwipe' && (

@@ -14,6 +14,7 @@ import { isCompact } from '../tracking/adapter';
 import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, scorePercentOf, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
+import { normalKey } from '../shared/keyCombo';
 import { blockContains } from './hotspotShape';
 
 // Trigger engine v1: deliberately thin per the brief.
@@ -1943,16 +1944,18 @@ export class Runtime {
 
   // The player reports a keydown. Returns true when a trigger on this slide
   // handled it, so the player can stop the browser scrolling on Space/arrows.
-  keyPress(key: string): boolean {
-    const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
-    const matches = this.liveTriggers().filter(
-      (t) => t.event === 'onKeyPress' && t.key !== undefined && norm(t.key) === norm(key)
-    );
+  // combo: the same press with its modifiers ('Shift+a'). A trigger on the
+  // combination wins over one on the plain key. key is '' when Ctrl or Alt
+  // is held, since the plain key was not what the learner pressed.
+  keyPress(key: string, combo = ''): boolean {
+    const on = (k: string) => (k ? this.liveTriggers().filter((t) => t.event === 'onKeyPress' && t.key !== undefined && normalKey(t.key) === normalKey(k)) : []);
+    const exact = on(combo);
+    const matches = exact.length ? exact : on(key);
     // A shortcut key question takes the key as the answer.
     const q = this.slideQuestion();
-    const answers = q?.kind === 'shortcutKey' && !!q.key && isAnswerKey(key) && !this.questionLocked();
+    const answers = key !== '' && q?.kind === 'shortcutKey' && !!q.key && isAnswerKey(key) && !this.questionLocked();
     if (!matches.length && !answers) return false;
-    this.whyBegin('key', { key });
+    this.whyBegin('key', { key: exact.length ? combo : key });
     if (answers) this.gradeQuestion(0, sameKey(key, q!.key!), key);
     this.runTriggers(matches, 0);
     this.whyEnd();

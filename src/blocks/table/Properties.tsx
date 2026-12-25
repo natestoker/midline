@@ -3,7 +3,7 @@ import type { PropertiesRendererProps } from '../blockApi';
 import type { TableProps } from '../../schema/types';
 import { CheckboxInput, ColorInput, Field, NumberInput, SelectInput, TextInput } from '../../editor/fields';
 import { Modal } from '../../editor/Modal';
-import { MAX_COLS, MAX_ROWS, addCol, addRow, parseGrid, pasteGrid, removeCol, removeRow } from './tableOps';
+import { MAX_COLS, MAX_ROWS, addCol, addRow, coveredCells, mergeCells, mergeTarget, parseGrid, pasteGrid, removeCol, removeRow, spanOf, splitCell } from './tableOps';
 
 export function TableProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const p = block.props as TableProps;
@@ -52,8 +52,10 @@ const ALIGNS = [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Cen
 function CellEditor({ p, set, onClose }: { p: TableProps; set: (fn: (t: TableProps) => void) => void; onClose: () => void }) {
   const [at, setAt] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [note, setNote] = useState('');
-  const r = Math.min(at.r, p.rows.length - 1);
-  const c = Math.min(at.c, p.cols.length - 1);
+  const covered = coveredCells(p);
+  const near = { r: Math.min(at.r, p.rows.length - 1), c: Math.min(at.c, p.cols.length - 1) };
+  const { r, c } = covered.get(`${near.r},${near.c}`) ?? near;
+  const span = spanOf(p, r, c);
   const cell = p.rows[r]?.[c] ?? { text: '' };
 
   const onPaste = (e: React.ClipboardEvent, pr: number, pc: number) => {
@@ -72,10 +74,13 @@ function CellEditor({ p, set, onClose }: { p: TableProps; set: (fn: (t: TablePro
   return (
     <Modal title="Edit table cells" onClose={onClose} width="min(920px, 94vw)">
       <div className="table-edit-bar">
-        <button className="btn" disabled={p.rows.length >= MAX_ROWS} onClick={() => set((t) => addRow(t, r + 1))}>Add row below</button>
-        <button className="btn" disabled={p.cols.length >= MAX_COLS} onClick={() => set((t) => addCol(t, c + 1))}>Add column to the right</button>
+        <button className="btn" disabled={p.rows.length >= MAX_ROWS} onClick={() => set((t) => addRow(t, r + span.rows))}>Add row below</button>
+        <button className="btn" disabled={p.cols.length >= MAX_COLS} onClick={() => set((t) => addCol(t, c + span.cols))}>Add column to the right</button>
         <button className="btn btn-danger" disabled={p.rows.length <= 1} onClick={() => set((t) => removeRow(t, r))}>Delete row {r + 1}</button>
         <button className="btn btn-danger" disabled={p.cols.length <= 1} onClick={() => set((t) => removeCol(t, c))}>Delete column {c + 1}</button>
+        <button className="btn" disabled={!mergeTarget(p, r, c, 'right')} title="Join this cell with the one to its right" onClick={() => set((t) => { mergeCells(t, r, c, 'right'); })}>Merge right</button>
+        <button className="btn" disabled={!mergeTarget(p, r, c, 'down')} title="Join this cell with the one below it" onClick={() => set((t) => { mergeCells(t, r, c, 'down'); })}>Merge down</button>
+        <button className="btn" disabled={span.rows * span.cols < 2} title="Undo the merge; the words stay in the first cell" onClick={() => set((t) => splitCell(t, r, c))}>Split cell</button>
       </div>
 
       <div className="table-edit-scroll">
@@ -99,8 +104,8 @@ function CellEditor({ p, set, onClose }: { p: TableProps; set: (fn: (t: TablePro
             {p.rows.map((row, ri) => (
               <tr key={ri}>
                 <th scope="row" className="table-edit-head">{ri + 1}</th>
-                {p.cols.map((_, ci) => (
-                  <td key={ci} className={ri === r && ci === c ? 'current' : undefined}>
+                {p.cols.map((_, ci) => (covered.has(`${ri},${ci}`) ? null :
+                  <td key={ci} rowSpan={spanOf(p, ri, ci).rows} colSpan={spanOf(p, ri, ci).cols} className={ri === r && ci === c ? 'current' : undefined}>
                     <textarea
                       className="input textarea" rows={2}
                       aria-label={`Row ${ri + 1}, column ${ci + 1}`}

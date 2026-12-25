@@ -64,7 +64,7 @@ export const EVENT_HELP: Record<TriggerEvent, string> = {
   onSubmit: 'the player Submit button is pressed',
   onNext: 'the player Next button is pressed; replaces going to the next slide',
   onBack: 'the player Back button is pressed; replaces going to the previous slide',
-  onKeyPress: 'the key `key` is pressed (a KeyboardEvent.key value)',
+  onKeyPress: 'the key `key` is pressed (a KeyboardEvent.key value; put Ctrl+, Alt+ or Shift+ in front, in that order, for a combination such as Ctrl+Shift+a)',
   onSwipe: 'a touch swipe in swipeDir (left, right, up, down)',
   onMouseLeaveSlide: 'the pointer leaves the slide',
   onLayerShown: 'the layer layerId is shown',

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { TableProps } from '../../schema/types';
+import { coveredCells, spanOf } from './tableOps';
 
 // The table itself, shared by the editor canvas and the player. A real
 // <table>: header cells carry a scope, and the caption names it.
@@ -23,6 +24,7 @@ export function TableView({ props, live }: { props: TableProps; live: boolean })
   const total = props.cols.reduce((a, b) => a + Math.max(0.1, b), 0) || 1;
   const line = props.borderWidth > 0 ? `${props.borderWidth}px solid ${props.borderColor}` : 'none';
   const caption = props.caption?.trim();
+  const covered = coveredCells(props);
   return (
     <div
       ref={host}
@@ -42,7 +44,10 @@ export function TableView({ props, live }: { props: TableProps; live: boolean })
             return (
               <tr key={r}>
                 {props.cols.map((_, c) => {
+                  if (covered.has(`${r},${c}`)) return null;
                   const cell = row[c] ?? { text: '' };
+                  const { rows: tall, cols: wide } = spanOf(props, r, c);
+                  const span = { ...(tall > 1 ? { rowSpan: tall } : {}), ...(wide > 1 ? { colSpan: wide } : {}) };
                   const headCol = props.headerCol && c === 0;
                   const head = headRow || headCol;
                   const style: CSSProperties = {
@@ -54,8 +59,8 @@ export function TableView({ props, live }: { props: TableProps; live: boolean })
                     color: cell.color ?? (head ? props.headerText : undefined)
                   };
                   return head
-                    ? <th key={c} scope={headRow ? 'col' : 'row'} style={style}>{cell.text}</th>
-                    : <td key={c} style={style}>{cell.text}</td>;
+                    ? <th key={c} {...span} scope={headRow ? (wide > 1 ? 'colgroup' : 'col') : tall > 1 ? 'rowgroup' : 'row'} style={style}>{cell.text}</th>
+                    : <td key={c} {...span} style={style}>{cell.text}</td>;
                 })}
               </tr>
             );

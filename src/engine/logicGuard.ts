@@ -1,5 +1,6 @@
 import { randomRange } from '../shared/randomVariable';
 import type { Action, Block, Project, Slide, Trigger } from '../schema/types';
+import { keyComboLabel, normalKey } from '../shared/keyCombo';
 import { bankKeepsAll } from './banks';
 import { SELF_TARGET } from '../schema/types';
 
@@ -61,9 +62,8 @@ function slideCode(slide: Slide): string {
   return fromTriggers + '\n' + fromBlocks;
 }
 
-const KEY_NAMES: Record<string, string> = { ' ': 'Space', Enter: 'Enter' };
-const keyName = (k: string) => KEY_NAMES[k] ?? (k.length === 1 ? k.toUpperCase() : k);
-const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+const keyName = keyComboLabel;
+const norm = normalKey;
 
 // Variables a block writes by itself (a slider's value, a question's
 // "correct" flag). Their names follow <prefix>_<blockId>_<suffix>.

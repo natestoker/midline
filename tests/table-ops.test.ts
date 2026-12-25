@@ -1,4 +1,4 @@
-import { MAX_COLS, MAX_ROWS, addCol, addRow, parseGrid, pasteGrid, removeCol, removeRow } from '../src/blocks/table/tableOps';
+import { MAX_COLS, MAX_ROWS, addCol, addRow, coveredCells, mergeCells, mergeTarget, parseGrid, pasteGrid, removeCol, removeRow, spanOf, splitCell } from '../src/blocks/table/tableOps';
 import { createBlock } from '../src/schema/factory';
 import { collectText } from '../src/publish/courseText';
 import type { TableProps } from '../src/schema/types';
@@ -48,6 +48,35 @@ p.rows[1][0].text = 'North';
 const proj: any = { title: 'T', slides: [{ id: 's', name: 'S', layers: [{ id: 'l', name: 'Base', blocks: [{ ...createBlock('table', 0, 0), props: p }] }], triggers: [] }], variables: [] };
 const texts = collectText(proj).map((t) => t.text);
 eq('cell text and the caption are course text', [texts.includes('North'), texts.includes('Quarterly totals'), texts.includes('Column 1')], [true, true, true]);
+
+// ---- merged cells ----
+const grid = (rows: number, cols: number) => { const t = fresh(); t.rows = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_x, c) => ({ text: `${r}${c}` }))); t.cols = Array(cols).fill(1); return t; };
+const lead = (t: TableProps, r: number, c: number) => [t.rows[r][c].text, spanOf(t, r, c).rows, spanOf(t, r, c).cols];
+p = grid(4, 4);
+eq('merge right keeps both cells\' words', [mergeCells(p, 1, 1, 'right'), ...lead(p, 1, 1)], [true, '11\n12', 1, 2]);
+eq('the cell below lines up only when it is as wide', mergeTarget(p, 1, 1, 'down'), null);
+mergeCells(p, 2, 1, 'right');
+eq('then both merge into one of two by two', [mergeCells(p, 1, 1, 'down'), ...lead(p, 1, 1)], [true, '11\n12\n21\n22', 2, 2]);
+eq('which covers three cells', [...coveredCells(p).keys()], ['1,2', '2,1', '2,2']);
+eq('there is nothing to merge past the edge', [mergeTarget(p, 3, 0, 'down'), mergeTarget(p, 0, 3, 'right')], [null, null]);
+addRow(p, 2); addCol(p, 2);
+eq('a row and a column added inside it make it bigger', lead(p, 1, 1).slice(1), [3, 3]);
+addRow(p, 1);
+eq('one added before it does not', lead(p, 2, 1).slice(1), [3, 3]);
+removeRow(p, 2);
+eq('taking out its first row keeps the words', lead(p, 2, 1), ['11\n12\n21\n22', 2, 3]);
+removeCol(p, 1);
+eq('and its first column', lead(p, 2, 1), ['11\n12\n21\n22', 2, 2]);
+removeRow(p, 3); removeCol(p, 2);
+eq('down to a plain cell', [lead(p, 2, 1), coveredCells(p).size], [['11\n12\n21\n22', 1, 1], 0]);
+p = grid(3, 3);
+mergeCells(p, 0, 0, 'right'); mergeCells(p, 2, 0, 'right');
+pasteGrid(p, 0, 1, [['x']]);
+eq('a paste splits only the merge it lands on', [lead(p, 0, 0), p.rows[0][1].text, lead(p, 2, 0).slice(1)], [['00\n01', 1, 1], 'x', [1, 2]]);
+splitCell(p, 2, 0);
+eq('split puts the cells back', coveredCells(p).size, 0);
+p.rows[2][2].colSpan = 9;
+eq('a span never reaches past the table', spanOf(p, 2, 2), { rows: 1, cols: 1 });
 
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

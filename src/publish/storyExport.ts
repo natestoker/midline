@@ -10,6 +10,7 @@ import type { SlideTransition } from '../schema/types';
 import { joinWords, wordsIn } from './storyJoinWords';
 import { wordsShare } from '../shared/shapeText';
 import { toStoryKey } from './storyKeys';
+import { coveredCells, spanOf } from '../blocks/table/tableOps';
 import { buttonStateStyles } from '../schema/buttonLooks';
 import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
@@ -1318,6 +1319,10 @@ function textDirection(ctx: Ctx, p: Record<string, unknown>): 'rot90' | 'rot270'
 const valignAttr = (v: string | undefined) => (v === 'center' ? 'm' : v === 'bottom' ? 'b' : 't');
 const halignAttr = (a: string | undefined) => (a === 'center' ? 'c' : a === 'right' ? 'r' : 'l');
 
+// Hidden from screen readers by the author: Storyline's accessibility column.
+// An object written as several goes whole.
+const heard = (b: Block, xml: string) => (b.aria === 'exclude' ? xml.replace(/ acc="true"/g, ' acc="false"') : xml);
+
 // A picture with no alt text and a shape with no words are decorative: the
 // player already hides them from screen readers, so the file says the same.
 async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
@@ -2579,11 +2584,12 @@ function nativeTableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { 
   const lineClr = hex6(p.borderColor, 'C3CCC5');
   const lw = Math.max(0, Math.round(p.borderWidth));
   const edge = (side: string) => `<${side} dashType="Solid" weight="${lw}"><themeColor><srgbClr val="${lineClr}" /></themeColor></${side}>`;
+  const covered = coveredCells(p);
   const rows = p.rows.map((row, r) => {
     const headRow = p.headerRow && r === 0;
     const band = p.banded && !headRow && (r - (p.headerRow ? 1 : 0)) % 2 === 1;
     const cells = p.cols.map((_, c) => {
-      const cell = row[c] ?? { text: '' };
+      const cell = covered.has(`${r},${c}`) ? { ...row[c], text: '' } : row[c] ?? { text: '' };
       const head = headRow || (p.headerCol && c === 0);
       const fill = hex6(cell.fill ?? (head ? p.headerFill : band ? p.bandFill : p.fill), 'FFFFFF');
       const color = hex6(cell.color ?? (head ? p.headerText : p.textColor), '1C211D');
@@ -2591,7 +2597,11 @@ function nativeTableXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { 
         align: cell.align ?? 'left', list: '',
         runs: [{ text: line, bold: !!cell.bold || head, italic: false, underline: false, strike: false, sup: false, color, size: p.fontSize, font: DEFAULT_FONT }]
       } as Para));
-      return `<tableCell ${gv()} rowSpan="1" columnSpan="1" verticalMerge="false" horizontalMerge="false" isAccessible="true" text="${xa(documentXml(paras))}" textShadow="false"><style verticalAlign="Middle"><background isUserAppliedStyle="false"><fillColor><srgbClr val="${fill}" /></fillColor></background>${edge('bottomBorder')}${edge('leftBorder')}<margins l="${pad}" t="${Math.round(pad / 2)}" r="${pad}" b="${Math.round(pad / 2)}" />${edge('rightBorder')}${edge('topBorder')}</style><localizedText /><localizedAltText /></tableCell>`;
+      // A covered cell stays in its row, empty, and says which way it was
+      // merged: to the right of the cell that covers it, below it, or both.
+      const over = covered.get(`${r},${c}`);
+      const span = over ? { rows: 1, cols: 1 } : spanOf(p, r, c);
+      return `<tableCell ${gv()} rowSpan="${span.rows}" columnSpan="${span.cols}" verticalMerge="${!!over && over.r < r}" horizontalMerge="${!!over && over.c < c}" isAccessible="true" text="${xa(documentXml(paras))}" textShadow="false"><style verticalAlign="Middle"><background isUserAppliedStyle="false"><fillColor><srgbClr val="${fill}" /></fillColor></background>${edge('bottomBorder')}${edge('leftBorder')}<margins l="${pad}" t="${Math.round(pad / 2)}" r="${pad}" b="${Math.round(pad / 2)}" />${edge('rightBorder')}${edge('topBorder')}</style><localizedText /><localizedAltText /></tableCell>`;
     }).join('');
     return `<tableRow ${gv()} height="${n(rowH)}"><cells>${cells}</cells></tableRow>`;
   }).join('');
@@ -3128,10 +3138,10 @@ function groupXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string,
     const fill = gp.panelFill ? `<solidFill><clr><srgbClr val="${hex6(gp.panelFill, 'FFFFFF')}" /></clr></solidFill>` : '';
     const line = gp.panelBorder ? `<solidLine><clr><srgbClr val="${hex6(gp.panelBorder, '000000')}" /></clr></solidLine>` : '';
     return `<dragDropPnl ${head(b, g, z, '106887', 'Scrolling Panel')} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not" ansG="${guid()}" canDel="true" canCopy="true" hScroll="false" allowDrop="true">${tmCtx('txtTmCtx', b, totalMs)}<childLst>${kids.map((k) => `<g>${ctx.blockG.get(k)}</g>`).join('')}</childLst>${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst /><bG>${fill}${line}</bG>${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}${hLink}${propBag()}${alt ? `<alt>${xa(alt)}</alt>` : ''}${DIAL}<langText /><langAltText /><textMargin l="-1" t="-1" r="-1" b="-1" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><localizedPlainText /><autoScrollMrgn w="0" h="10" /><autoScrollPos x="0" y="0" /></dragDropPnl>`
-      .replace(' acc="true"', acc.hidden && !alt ? ' acc="false"' : ' acc="true"');
+      .replace(' acc="true"', b.aria === 'exclude' || (acc.hidden && !alt) ? ' acc="false"' : ' acc="true"');
   }
   return `<group ${head(b, g, z, '107015', 'Group')}>${tmCtx('tmCtx', b, totalMs)}<childLst>${kids.map((k) => `<g>${ctx.blockG.get(k)}</g>`).join('')}</childLst>${trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />'}<stateLst />${GROUP_BG}${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}${hLink}${propBag()}${alt ? `<alt>${xa(alt)}</alt>` : ''}${DIAL}<langText /><langAltText /></group>`
-    .replace(' acc="true"', acc.hidden && !alt ? ' acc="false"' : ' acc="true"');
+    .replace(' acc="true"', b.aria === 'exclude' || (acc.hidden && !alt) ? ' acc="false"' : ' acc="true"');
 }
 
 async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
@@ -3307,7 +3317,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     const before = out;
     out = '';
     await one(b);
-    out = before + marked(b.id, out);
+    out = before + marked(b.id, heard(b, out));
     for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
       const top = stack.pop();
       if (!top) continue;
@@ -3739,7 +3749,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     .replace(/<ShowSeekBar>false<\/ShowSeekBar>/g, '<ShowSeekBar>true</ShowSeekBar>');
   if (project.player) {
     // A course that came from Storyline has every setting spelled out.
-    const set = writePlayer(props, project.storySource?.player ? readPlayer(props) : defaultPlayerSettings(), project.player);
+    const set = writePlayer(props, project.storySource?.player ? readPlayer(props, (project.storySource.since ?? 0) < 211) : defaultPlayerSettings(), project.player);
     props = set.xml;
     for (const n of set.notes) warn(ctx, n);
   }
