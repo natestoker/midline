@@ -12,12 +12,31 @@ export function linkAddress(raw: string | null | undefined): string | null {
   return /^[^\s/]+\.[^\s/.]{2,}([/?#:]|$)/.test(s) ? `https://${s}` : null;
 }
 
+// A link can also lead to a slide of the course: "#slide:next",
+// "#slide:previous", or "#slide:" and the slide's id.
+export type SlideLink = 'next' | 'previous' | { slideId: string };
+export const SLIDE_LINK = '#slide:';
+export function slideLink(raw: string | null | undefined): SlideLink | null {
+  const s = (raw ?? '').trim();
+  if (!s.startsWith(SLIDE_LINK)) return null;
+  const to = s.slice(SLIDE_LINK.length);
+  return !to ? null : to === 'next' || to === 'previous' ? to : { slideId: to };
+}
+
+// The slide links in the words of a block and of the blocks inside it.
+export function slideLinksIn(value: unknown): SlideLink[] {
+  if (typeof value === 'string') return value.includes(SLIDE_LINK) ? [...value.matchAll(/<a\b[^>]*?\bhref="(#slide:[^"]*)"/g)].flatMap((m) => slideLink(m[1]) ?? []) : [];
+  if (Array.isArray(value)) return value.flatMap(slideLinksIn);
+  return value && typeof value === 'object' ? Object.values(value).flatMap(slideLinksIn) : [];
+}
+
 // Links the author wrote in text, made safe to follow from a course: a page
 // opens beside the course instead of replacing it (which would end the
 // learner's session), and an address that is not a page or an email does
-// nothing.
+// nothing. A link to a slide is left for the player to follow.
 export function openLinksOutside(root: HTMLElement): void {
   root.querySelectorAll('a[href]').forEach((a) => {
+    if (slideLink(a.getAttribute('href'))) { a.removeAttribute('target'); return; }
     const to = linkAddress(a.getAttribute('href'));
     if (!to) { a.removeAttribute('href'); return; }
     a.setAttribute('href', to);

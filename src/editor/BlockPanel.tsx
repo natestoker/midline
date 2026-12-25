@@ -23,7 +23,7 @@ export function blockTabCounts(block: Block | null | undefined): { effects: numb
   const t = block.timing;
   const anim = (spec?: { type?: string }) => (spec && spec.type && spec.type !== 'none' ? 1 : 0);
   return {
-    effects: (block.shadow ? 1 : 0) + (block.reflection ? 1 : 0) + Object.keys(block.stateStyles ?? {}).length,
+    effects: (block.shadow ? 1 : 0) + (block.glow ? 1 : 0) + (block.softEdge ? 1 : 0) + (block.reflection ? 1 : 0) + Object.keys(block.stateStyles ?? {}).length,
     // Emphasis is set on the Animate tab, so it counts there.
     animate: anim(t?.animIn) + anim(t?.animOut) + (t?.animInStack?.length ?? 0) + (t?.animOutStack?.length ?? 0) + (block.motion ? 1 : 0) + (block.emphasis && block.emphasis !== 'none' ? 1 : 0)
   };

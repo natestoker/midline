@@ -54,6 +54,9 @@ function changedFields(a: Block, b: Block): Set<string> {
 const GEOMETRY = new Set(['x', 'y', 'w', 'h']);
 const WORDS = new Set(['props.html', 'props.fontSize', 'props.color', 'props.fontFamily', 'props.align', 'props.valign', 'props.lineHeight', 'props.letterSpacing', 'props.inset', 'props.bold', 'props.fontWeight', 'props.rtl']);
 const PAINT = new Set(['props.fill', 'props.noFill', 'props.borderColor', 'props.borderWidth']);
+// Effects, and the part of an object's paint each one is.
+const EFFECTS: Record<string, string> = { shadow: 'shdw', glow: 'glow', softEdge: 'softEdge', reflection: 'reflection' };
+const NO_EFFECT: Record<string, string> = { glow: '<glow type="none" spread="0"><clr /></glow>', softEdge: '<softEdge type="none" spread="0" />', reflection: '<reflection type="none" />' };
 // Tags whose drawing simply fills their box, so the box alone can change.
 const RESIZABLE = new Set(['pic', 'svgimage', 'char', 'textBox', 'feedbackTextBox', 'rect', 'roundRect', 'ellipse', 'oval', 'btn', 'feedBackBtn', 'video', 'web', 'clkAreaRect', 'clkAreaOval', 'group', 'textEntry', 'triangle', 'rtTriangle', 'diamond']);
 
@@ -343,6 +346,36 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (states) walkSpans(states, (s) => { if (s.name === 'bG' && s.end !== s.openEnd && (s === shown || [old, drawn].includes(innerOf(xml, s)))) paint(s); });
   }
 
+  // A changed shadow, glow, soft edge or reflection, on the object and on the
+  // states that looked like it.
+  const affected = fields.filter((p) => ['shape', 'image', 'button'].includes(p.to.type) && [...p.diff].some((k) => k in EFFECTS));
+  if (affected.length) {
+    need();
+    const mine = kidOf(el, 'bG'), theirs = fkid('bG');
+    if (!mine || !theirs || mine.end === mine.openEnd) return no('it has no place for effects');
+    const names = Object.keys(EFFECTS).filter((k) => affected.some((p) => p.diff.has(k))).map((k) => EFFECTS[k]);
+    const put = (bg: Span) => {
+      const order = Object.values(EFFECTS);
+      for (const name of names) {
+        const a = bg.kids.find((s) => s.name === name), b = theirs.kids.find((s) => s.name === name);
+        const text = b ? textOf(fresh!, b) : NO_EFFECT[name];
+        if (a) { e.replace(a, text); continue; }
+        // It goes after the effects that come before it.
+        const before = bg.kids.filter((s) => s.name === 'gradOvrlyFill' || order.indexOf(s.name) >= 0 && order.indexOf(s.name) < order.indexOf(name)).pop();
+        if (!before) return no('it has no place for effects');
+        e.insert(before.end, text);
+      }
+    };
+    const look = (bg: Span) => bg.kids.filter((s) => names.includes(s.name)).map((s) => textOf(xml, s)).join('');
+    put(mine);
+    const normal = states?.kids.find((st) => attrOf(xml, st, 'name') === 'Normal');
+    const shown = normal && kidOf(kidOf(normal, 'shapeLst')?.kids[0], 'bG');
+    for (const st of states?.kids ?? []) {
+      const bg = kidOf(kidOf(st, 'shapeLst')?.kids[0], 'bG');
+      if (bg && bg.end !== bg.openEnd && (bg === shown || look(bg) === look(shown ?? mine))) put(bg);
+    }
+  }
+
   if (picture) {
     need();
     if (!fel || fel.name !== 'pic') return no('its picture has no Storyline form');
@@ -420,6 +453,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (GEOMETRY.has(k) || k === 'rotation' || k === 'name' || k === 'timing' || k === 'accLabel' || k === 'aria' || k === 'props.alt') continue;
     if (WORDS.has(k) && to.type === 'text') continue;
     if (PAINT.has(k) && to.type === 'shape') continue;
+    if (k in EFFECTS && affected.length) continue;
     if (k === 'props.text' && typed.length) continue;
     no(`its ${k.replace('props.', '')} changed`);
   }

@@ -114,7 +114,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211 }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.flatMap((d) => d.members.map((id) => [id, d.g]))));
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);

@@ -15,7 +15,8 @@ import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
-import { linkAddress } from '../shared/links';
+import { linkAddress, SLIDE_LINK } from '../shared/links';
+import { REFLECTION_PRESETS } from '../shared/shadow';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
 import { STORYLINE_THEME_COLORS, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, isThemeSlot, parseThemeRef, realFont, refHex, themeCssColor, themeRef, variantHex } from '../shared/theme';
@@ -67,6 +68,7 @@ let asBefore206 = false;
 let asBefore208 = false;
 let asBefore210 = false;
 let asBefore211 = false;
+let asBefore213 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -325,29 +327,55 @@ function paintFrom(bG: Element | null | undefined, theme: Theme): Paint {
 // <bG><shdw blur angle dist><preset mode><clr>..<alpha val>: a shadow
 // unless the mode is "noShdw". Sizes are slide pixels; alpha is opacity in
 // thousandths of a percent. Unset values are the float minimum.
-function shadowOf(shape: Element, theme: Theme): ShadowSpec | null {
+// Effects follow an object's outline, so an object with no fill and no line
+// (a plain text box) has nothing to cast them.
+function hasNoOutline(shape: Element): boolean {
   const bG = kid(shape, 'bG');
-  const sd = kid(bG, 'shdw');
-  // Storyline shadows the shape's outline; a text box with no fill and no
-  // line casts nothing (Midline would shadow the letters instead).
-  const tag = shape.localName;
-  if (tag !== 'pic' && tag !== 'video' && (!bG || kid(bG, 'noFill') || !(kid(bG, 'solidFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')))) {
-    if (!bG || kid(bG, 'noLine') || !(kid(bG, 'solidLine') || kid(bG, 'gradLine'))) return null;
-  }
+  if (shape.localName === 'pic' || shape.localName === 'video') return false;
+  const filled = !!bG && !kid(bG, 'noFill') && !!(kid(bG, 'solidFill') || kid(bG, 'gradFill') || kid(bG, 'picFill'));
+  return !filled && (!bG || !!kid(bG, 'noLine') || !(kid(bG, 'solidLine') || kid(bG, 'gradLine')));
+}
+// A color and how solid it is, kept apart as a shadow or a glow wants them.
+function inkAndOpacity(clr: Element | undefined, theme: Theme): { color: string; opacity: number } {
+  // colorOf folds alpha into rgba().
+  const raw = colorOf(clr, theme) ?? '#000000';
+  const m = /^rgba\((\d+), (\d+), (\d+)/.exec(raw);
+  const color = m ? '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase() : raw;
+  const alphaEl = clr ? Array.from(clr.getElementsByTagName('alpha'))[0] : undefined;
+  return { color, opacity: Number((alphaEl ? Math.max(0, Math.min(1, num(alphaEl, 'val', 100000) / 100000)) : 1).toFixed(2)) };
+}
+// Glow, soft edges and reflection, as the Normal state shows them. Each is
+// "none" when it is off. A bevel has no Midline form.
+function effectsOf(shape: Element, theme: Theme): Pick<Block, 'glow' | 'softEdge' | 'reflection'> & { bevel?: boolean } {
+  if (asBefore213 || hasNoOutline(shape)) return {};
+  const face = normalFaceOf(shape);
+  const own = kid(shape, 'bG'), shown = face?.localName === shape.localName ? kid(face, 'bG') : undefined;
+  const part = (name: string) => kid(shown, name) ?? kid(own, name);
+  const on = (el: Element | undefined | null) => (el && !/^(none|def)?$/.test(el.getAttribute('type') ?? '') ? el : undefined);
+  const glow = on(part('glow')), soft = on(part('softEdge')), mirror = on(part('reflection'));
+  const px = (el: Element) => Number((Math.max(0, num(el, 'spread', 0)) * fontScale).toFixed(1));
+  const kind = mirror?.getAttribute('type') ?? '';
+  const bevel = kid(part('frmt3d'), 'bevel');
+  return {
+    ...(glow && px(glow) ? { glow: { ...inkAndOpacity(kid(glow, 'clr'), theme), size: px(glow) } } : {}),
+    ...(soft && px(soft) ? { softEdge: px(soft) } : {}),
+    ...(mirror ? { reflection: { ...REFLECTION_PRESETS[/half/i.test(kind) ? 1 : /full/i.test(kind) ? 2 : 0].spec } } : {}),
+    ...(kids(bevel).some((s) => num(s, 'w', 0) > 0 && num(s, 'h', 0) > 0) ? { bevel: true } : {})
+  };
+}
+
+function shadowOf(shape: Element, theme: Theme): ShadowSpec | null {
+  const sd = kid(kid(shape, 'bG'), 'shdw');
+  // Midline would shadow the letters of a text box instead.
+  if (hasNoOutline(shape)) return null;
   const mode = kid(sd, 'preset')?.getAttribute('mode') ?? 'noShdw';
   if (!sd || mode === 'noShdw') return null;
   const val = (a: string) => { const v = num(sd, a, 0); return v < -1e30 ? 0 : v; };
   const dist = val('dist'), blur = val('blur');
   if (!dist && !blur) return null;
   const clr = kid(sd, 'clr');
-  // colorOf folds alpha into rgba(); the shadow keeps it as opacity.
-  const raw = colorOf(clr, theme) ?? '#000000';
-  const m = /^rgba\((\d+), (\d+), (\d+)/.exec(raw);
-  const color = m ? '#' + [m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase() : raw;
-  const alphaEl = clr ? Array.from(clr.getElementsByTagName('alpha'))[0] : undefined;
-  const opacity = alphaEl ? Math.max(0, Math.min(1, num(alphaEl, 'val', 100000) / 100000)) : 1;
   return {
-    color, opacity: Number(opacity.toFixed(2)),
+    ...inkAndOpacity(clr, theme),
     blur: Number((blur * fontScale).toFixed(1)), distance: Number((dist * fontScale).toFixed(1)),
     angle: Math.round(val('angle'))
   };
@@ -358,9 +386,10 @@ interface TextResult { html: string; fontSize: number; align: 'left' | 'center' 
 
 // The links in an object's words. A linked run names an item of the object's
 // <hLinkLst>, which names an <hlinkTrig> among its triggers. The address is
-// null for a link that does something other than open a page or an email.
+// null for a link that does something other than open a page, an email or a
+// slide.
 type TextLinks = Map<string, string | null>;
-function linksOf(host: Element): TextLinks {
+function linksOf(host: Element, slideByG: Map<string, string>): TextLinks {
   const out: TextLinks = new Map();
   if (asBefore203) return out;
   const trigs = new Map(kids(kid(host, 'trigLst'), 'hlinkTrig').map((t) => [t.getAttribute('g') ?? '', t]));
@@ -370,7 +399,10 @@ function linksOf(host: Element): TextLinks {
     const other = kid(data, 'other');
     const plain = !!data && data.getAttribute('enabled') !== 'false' && !kids(kid(t, 'condLst')).length;
     const what = data?.getAttribute('action');
-    const to = !plain ? null : what === 'jumpToFileUrl' ? linkAddress(other?.getAttribute('open')) : what === 'sendEmail' ? linkAddress(`mailto:${(other?.getAttribute('email') ?? '').replace(/^mailto:/i, '')}`) : null;
+    const jump = slideByG.get(kid(data, 'slide')?.getAttribute('jumpG') ?? '');
+    const sub = data?.getAttribute('actSubType');
+    const slide = sub === 'next' ? 'next' : sub === 'prev' ? 'previous' : jump;
+    const to = !plain ? null : what === 'jumpToSlide' && !asBefore213 ? (slide ? SLIDE_LINK + slide : null) : what === 'jumpToFileUrl' ? linkAddress(other?.getAttribute('open')) : what === 'sendEmail' ? linkAddress(`mailto:${(other?.getAttribute('email') ?? '').replace(/^mailto:/i, '')}`) : null;
     out.set(item.getAttribute('id') ?? '', to);
   }
   return out;
@@ -1666,6 +1698,8 @@ async function importShapes(
     endMs = Math.max(endMs, end);
     const alt = kid(shape, 'alt')?.textContent?.split('\n')[0]?.trim();
     const shadow = shadowOf(shape, theme);
+    const { bevel, ...effects } = effectsOf(shape, theme);
+    if (bevel) ctx.note(slideName, `"${name ?? 'Shape'}" has a bevel, which Midline doesn't draw. It stays in the Storyline file`);
     // Storyline's button set: objects sharing a grpId (its Pick One answers
     // share grpId="Pick One").
     const grpId = shape.getAttribute('grpId')?.trim();
@@ -1673,6 +1707,7 @@ async function importShapes(
       ...(name ? { name } : {}),
       ...(grpId ? { buttonSet: grpId } : {}),
       ...(shadow ? { shadow } : {}),
+      ...effects,
       ...(rotation ? { rotation } : {}),
       ...(timing ? { timing } : {}),
       // Switched off in Storyline's accessibility column.
@@ -1863,9 +1898,9 @@ async function importShapes(
       // shape itself is empty.
       const host = textHostOf(shape);
       const said = kid(host, 'text')?.textContent;
-      const links = linksOf(host);
+      const links = linksOf(host, ctx.slideByG);
       let text = parseText(said, theme, ctx.fonts, links);
-      if ([...links.values()].includes(null)) ctx.note(slideName, `a link in the words of "${name ?? 'Text'}" does something other than open a web page or an email. It shows underlined here and stays as it is in the Storyline file unless those words are edited`);
+      if ([...links.values()].includes(null)) ctx.note(slideName, `a link in the words of "${name ?? 'Text'}" does something other than open a web page, an email or a slide. It shows underlined here and stays as it is in the Storyline file unless those words are edited`);
       // Feedback nobody has edited ("That's right! You selected the correct
       // response.") is kept as bare words, not as a text document.
       if (!text && !ctx.asBefore201 && rawTag === 'feedbackTextBox' && said?.trim() && !said.trim().startsWith('<')) {
@@ -1928,7 +1963,7 @@ async function importShapes(
           (holder.props as ShapeProps).text = { ...words, ...(dir === 'rot90' || dir === 'vert' ? { direction: 'rot90' as const } : dir === 'rot270' || dir === 'vert270' ? { direction: 'rot270' as const } : {}) };
         } else made.push({
           // The shape block under the words carries the shadow.
-          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined,
+          id: uid('blk'), type: 'text', ...box, w: Math.max(20, box.w), h: Math.max(16, box.h), ...common, shadow: undefined, ...(asBefore213 ? {} : { glow: undefined, softEdge: undefined, reflection: undefined }),
           ...(name ? { name: visible ? `${name} text` : name } : {}),
           props: words
         } as Block);
@@ -3074,7 +3109,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3084,10 +3119,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore208 = asBefore206 || !!opts.asBefore208;
   asBefore210 = asBefore208 || !!opts.asBefore210;
   asBefore211 = asBefore210 || !!opts.asBefore211;
+  asBefore213 = asBefore211 || !!opts.asBefore213;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : 211 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : 213 as const }), ...sourceOf };
   return result;
 }
 

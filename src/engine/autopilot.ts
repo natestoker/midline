@@ -4,6 +4,7 @@ import { Runtime } from './runtime';
 import { gradedBlockIds, GRADED_BLOCK_TYPES, slideQuestionId } from './scoring';
 import { questionWantsSubmit } from './slideQuestion';
 import { defaultPlayerSettings, dragDropVariableName, fillBlankVariableName, mcVariableName, sequenceVariableName } from '../schema/factory';
+import { slideLinksIn } from '../shared/links';
 
 // Test course: a self-QA autopilot. It plays the course on the real runtime,
 // the way a learner would, twice: once answering every question right and
@@ -197,6 +198,14 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
       clicked.add(`${s.id}:${candidates[0]}`);
       const [id, hs] = candidates[0].split('#');
       if (hs) rt.clickHotspot(id, hs); else rt.clickBlock(id);
+      continue;
+    }
+
+    // Then a link in the words on show that leads to a slide.
+    const link = slideLinksIn(visibleBlocks(s)).find((to) => !clicked.has(`${s.id}:link:${JSON.stringify(to)}`));
+    if (link) {
+      clicked.add(`${s.id}:link:${JSON.stringify(link)}`);
+      rt.followSlideLink(link);
       continue;
     }
 

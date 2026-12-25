@@ -180,7 +180,7 @@ eq('the slide panel passes axe', await axeViolations(ed, '.sidebar-right'), []);
 // ---- things Midline doesn't know stay in the file ----
 const zip = await JSZip.loadAsync(made);
 const odd = before[one].replace('<trans dur="PT1.2S"><fade dur="PT1S" type="smooth" /></trans>', '<trans dur="PT1.2S"><swirl dur="PT1S" /></trans>')
-  .replace(/(<hlinkTrig [^>]*><data [^>]*)action="jumpToFileUrl"/, '$1action="jumpToSlide"');
+  .replace(/(<hlinkTrig [^>]*><data [^>]*)action="jumpToFileUrl"/, '$1action="jumpToScene"');
 zip.file(one, odd, { createFolders: false });
 const oddBytes = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 const p5 = await open(oddBytes);

@@ -1,4 +1,4 @@
-import type { Block, ReflectionSpec, ShadowSpec } from '../schema/types';
+import type { Block, GlowSpec, ReflectionSpec, ShadowSpec } from '../schema/types';
 
 // PowerPoint-style reflection: a mirrored copy hugging one edge of the block,
 // fading out away from it. Implemented with -webkit-box-reflect
@@ -79,6 +79,29 @@ export function innerShadowBoxCss(s: ShadowSpec | undefined): string | undefined
   return `inset ${dx.toFixed(1)}px ${dy.toFixed(1)}px ${s.blur}px ${s.spread ?? 0}px ${shadowRgba(s)}`;
 }
 
+// A glow is a shadow that falls evenly on all sides: a wide faint one with a
+// tighter one over it, so it is strongest at the outline.
+export function glowFilter(g: GlowSpec | undefined): string | undefined {
+  if (!g || g.size <= 0 || g.opacity <= 0) return undefined;
+  const color = shadowRgba({ color: g.color, opacity: g.opacity, blur: 0, distance: 0, angle: 0 });
+  return [0.4, 0.6].map((k) => `drop-shadow(0 0 ${(g.size * k).toFixed(1)}px ${color})`).join(' ');
+}
+
+// Soft edges need an SVG filter: the outline is drawn in by half the size and
+// blurred, and what is left covers the block. The page keeps one filter for
+// each size in use.
+export function softEdgeFilter(size: number | undefined): string | undefined {
+  if (!size || size <= 0 || typeof document === 'undefined') return undefined;
+  const px = Math.round(Math.min(100, size) * 10) / 10;
+  const id = `midline-soft-edge-${String(px).replace('.', '_')}`;
+  if (!document.getElementById(id)) {
+    const holder = document.createElement('div');
+    holder.innerHTML = `<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="erode" radius="${px / 2}"/><feGaussianBlur stdDeviation="${px / 4}" result="inside"/><feComposite in="SourceGraphic" in2="inside" operator="in"/></filter></svg>`;
+    document.body.appendChild(holder.firstElementChild!);
+  }
+  return `url(#${id})`;
+}
+
 // Block-level content styling shared verbatim by the editor canvas and the
 // player: the shadow, plus rotation (both live on the same wrapper so the
 // shadow rotates with the content). Shape blocks draw inner shadows inside
@@ -87,10 +110,9 @@ export function shadowStyle(block: Block): React.CSSProperties {
   const out: React.CSSProperties = {};
   if (block.rotation) out.transform = `rotate(${block.rotation}deg)`;
   const s = effectiveShadow(block);
-  if (s) {
-    if (!s.inner) out.filter = outerShadowFilter(s);
-    else if (block.type !== 'shape') out.boxShadow = innerShadowBoxCss(s);
-  }
+  if (s?.inner && block.type !== 'shape') out.boxShadow = innerShadowBoxCss(s);
+  const filters = [softEdgeFilter(block.softEdge), glowFilter(block.glow), outerShadowFilter(s)].filter(Boolean);
+  if (filters.length) out.filter = filters.join(' ');
   const refl = reflectionCss(block.reflection);
   // WebkitBoxReflect isn't in the CSSProperties type; set it through an index.
   if (refl) (out as Record<string, string>).WebkitBoxReflect = refl;

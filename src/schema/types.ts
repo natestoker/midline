@@ -889,6 +889,10 @@ export interface Block {
   shadow?: ShadowSpec;
   // PowerPoint-style reflection: a mirrored, fading copy below the block.
   reflection?: ReflectionSpec;
+  // A colored light around the outline, and edges that fade out over this
+  // many px (Storyline's Glow and Soft Edges).
+  glow?: GlowSpec;
+  softEdge?: number;
   // Travels along a curve over the slide timeline (see MotionPath).
   motion?: MotionPath;
   // The author's own states by name, each with its look. A trigger sets one
@@ -906,6 +910,12 @@ export interface Block {
   // Button set (Storyline's): clicking one member selects it and returns the
   // others on the slide with the same set name to Normal.
   buttonSet?: string;
+}
+
+export interface GlowSpec {
+  color: string;   // hex
+  opacity: number; // 0..1
+  size: number;    // px it reaches past the outline
 }
 
 // A mirrored reflection hugging one edge of the block (CSS -webkit-box-reflect).
@@ -1680,8 +1690,9 @@ export interface StorySource {
   // 202 adds crops, flips and color changes on pictures, 203 transitions and
   // links in text, 205 shuffled answers, every drag option and question banks,
   // 206 the attempts of a question made in Form view, 208 random numbers and
-  // how a video starts and sounds.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211;
+  // how a video starts and sounds, 213 links to slides, glows, soft edges and
+  // reflections.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

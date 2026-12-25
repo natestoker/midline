@@ -6,7 +6,7 @@ import { ensureFont, fontStack, substituteFont, weightFromName } from '../../sha
 import { getMathRenderer } from '../../shared/mathHook';
 import { useShrinkFit } from './fit';
 import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared/paragraphs';
-import { linkAddress } from '../../shared/links';
+import { linkAddress, slideLink, SLIDE_LINK } from '../../shared/links';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
 
@@ -189,6 +189,18 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
     exec('formatBlock', tag);
   };
 
+  // A link that leads to a slide: "next", "previous" or a slide's id. The
+  // whole of a link is changed, not only the part that is selected.
+  const linkToSlide = (to: string) => {
+    ref.current?.focus();
+    restoreRange();
+    const at = window.getSelection()?.anchorNode;
+    const link = (at instanceof Element ? at : at?.parentElement)?.closest('a');
+    if (link && ref.current?.contains(link)) window.getSelection()?.selectAllChildren(link);
+    exec('createLink', SLIDE_LINK + to);
+    saveRange();
+  };
+
   const commit = () => {
     const html = toSemanticHtml(ref.current?.innerHTML ?? props.html);
     onUpdateProps((p: TextProps) => { p.html = html; });
@@ -236,7 +248,7 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
             onClick={() => {
               const at = window.getSelection()?.anchorNode;
               const link = (at instanceof Element ? at : at?.parentElement)?.closest('a');
-              const asked = window.prompt('Link to a web page or an email address. Leave it empty to remove the link.', link?.getAttribute('href') ?? '');
+              const asked = window.prompt('Link to a web page or an email address. Leave it empty to remove the link.', slideLink(link?.getAttribute('href')) ? '' : link?.getAttribute('href') ?? '');
               if (asked === null) return;
               // The whole link is changed, not only the part that is selected.
               if (link && ref.current?.contains(link)) window.getSelection()?.selectAllChildren(link);
@@ -248,6 +260,19 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
             title="Link"
             aria-label="Link"
           >{'\u{1F517}'}</button>
+          <select
+            className="rte-select rte-slide-link"
+            defaultValue=""
+            title="Link the selected words to a slide"
+            aria-label="Link to a slide"
+            onMouseDown={(e) => { e.stopPropagation(); saveRange(); }}
+            onChange={(e) => { if (e.target.value) linkToSlide(e.target.value); e.target.selectedIndex = 0; }}
+          >
+            <option value="" disabled>To slide…</option>
+            <option value="next">Next slide</option>
+            <option value="previous">Previous slide</option>
+            {useProjectStore.getState().project.slides.map((s, i) => <option key={s.id} value={s.id}>{`${i + 1}. ${s.name}`}</option>)}
+          </select>
           <button onClick={() => exec('removeFormat')} title="Clear formatting">{'\u2717'}</button>
           {mathRender && (
             <>

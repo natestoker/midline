@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type SyntheticEvent } from 'react';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
 import { textStyle, textContentStyle } from './Canvas';
@@ -6,7 +6,7 @@ import { buildUnits, applyTextAnim, type TextUnit } from './textAnim';
 import { useShrinkFit } from './fit';
 import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared/paragraphs';
 import { motionReduced } from '../emphasis';
-import { openLinksOutside } from '../../shared/links';
+import { openLinksOutside, slideLink } from '../../shared/links';
 
 export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   const props = block.props as TextProps;
@@ -59,11 +59,18 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   // A link in the words of an object that can be clicked or dragged is still a
   // link: the object doesn't react to it.
   const ownLink = (e: SyntheticEvent) => { if ((e.target as HTMLElement).closest?.('a[href]')) e.stopPropagation(); };
+  const follow = (e: MouseEvent) => {
+    ownLink(e);
+    const to = slideLink((e.target as HTMLElement).closest?.('a[href]')?.getAttribute('href'));
+    if (!to) return;
+    e.preventDefault();
+    runtime?.followSlideLink(to);
+  };
 
   // ref points at the inner content element (normal block flow), so animated
   // word/letter spans flow inline; the outer .text-block handles valign.
   return (
-    <div ref={outerRef} className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)} onClick={ownLink} onPointerDown={ownLink} onKeyDown={(e) => { if (e.key === 'Enter') ownLink(e); }}>
+    <div ref={outerRef} className="text-block" data-theme-font={props.fontFamily ? undefined : ''} style={textStyle(props)} onClick={follow} onAuxClick={(e) => { if (slideLink((e.target as HTMLElement).closest?.('a[href]')?.getAttribute('href'))) e.preventDefault(); }} onPointerDown={ownLink} onKeyDown={(e) => { if (e.key === 'Enter') ownLink(e); }}>
       <div ref={ref} className="text-content" style={textContentStyle(props)} />
     </div>
   );
