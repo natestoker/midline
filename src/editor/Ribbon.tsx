@@ -14,17 +14,18 @@ const TABS: { id: RibbonTab; label: string; contextual?: boolean }[] = [
   { id: 'arrange', label: 'Arrange' },
   { id: 'animate', label: 'Animate' },
   { id: 'view', label: 'View' },
-  // Shows only while one object is selected.
+  // Shows only while something is selected.
   { id: 'format', label: 'Format', contextual: true }
 ];
 
 export function Ribbon({ saveState }: { saveState: SaveState }) {
   const storedTab = useUiStore((s) => s.ribbonTab);
   const setTab = useUiStore((s) => s.setRibbonTab);
-  // The Format tab belongs to a single selected object.
   const selectedId = useProjectStore((s) => { const ids = selectedIds(s.selection); return ids.length === 1 ? ids[0] : null; });
+  // Only a single object opens the Format tab by itself; with several, the
+  // author stays on the tab they were on.
   const blockCount = useProjectStore((s) => s.project.slides.reduce((n, sl) => n + sl.layers.reduce((m, l) => m + l.blocks.length, 0), 0));
-  const hasObject = selectedId !== null;
+  const hasObject = useProjectStore((s) => selectedIds(s.selection).length > 0);
   const activeTab: RibbonTab = storedTab === 'format' && !hasObject ? 'arrange' : storedTab;
   // Clicking an object that was already on the slide opens its Format tab.
   // Not when the selection came from adding an object (the author is still

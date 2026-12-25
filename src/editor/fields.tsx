@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { THEME_SLOTS, THEME_SLOT_LABELS, describeThemeRef, describeVariant, parseThemeRef, refHex, themeColorsOf, themeRef } from '../shared/theme';
@@ -47,18 +47,31 @@ export function TextInput(props: {
 }
 
 export function NumberInput(props: {
-  value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; ariaLabel?: string;
+  value: number | ''; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean; ariaLabel?: string; placeholder?: string;
 }) {
+  // What is being typed. A number on its way to the one meant ("4" of "48",
+  // or an emptied box) can be below the minimum: it waits here, so the
+  // caller's clamp does not rewrite the box between two keystrokes.
+  const [draft, setDraft] = useState<string | null>(null);
+  const { value, min } = props;
+  // Undo, another object or a caller that rounds: the real value wins.
+  useEffect(() => { setDraft((d) => (d !== null && Number(d) !== value ? null : d)); }, [value]);
   return (
     <input
       className="input input-number"
       type="number"
       aria-label={props.ariaLabel}
-      value={props.value}
+      placeholder={props.placeholder}
+      value={draft ?? value}
       min={props.min}
       max={props.max}
       step={props.step}
-      onChange={(e) => props.onChange(Number(e.target.value))}
+      onChange={(e) => {
+        const v = Number(e.target.value);
+        setDraft(e.target.value);
+        if (min === undefined || v >= min) props.onChange(v);
+      }}
+      onBlur={() => setDraft(null)}
       disabled={props.disabled}
     />
   );
@@ -121,11 +134,14 @@ export function SelectInput(props: {
 
 export function CheckboxInput(props: {
   checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean;
+  // Several objects that differ: neither on nor off. A click turns it on.
+  mixed?: boolean;
 }) {
   return (
     <label className={`checkbox ${props.disabled ? 'disabled' : ''}`}>
       <input
         type="checkbox"
+        ref={(el) => { if (el) el.indeterminate = !!props.mixed; }}
         checked={props.checked}
         onChange={(e) => props.onChange(e.target.checked)}
         disabled={props.disabled}
@@ -183,7 +199,7 @@ export function ImagePicker(props: { src: string; onChange: (src: string) => voi
 // theme slot ("theme:accent1/3") instead of copying its hex, so the object
 // follows the theme. Turn it off for colors read outside the slide (the
 // course accent, player colors) and for the theme's own slots.
-export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string; themeRefs?: boolean; themeMenu?: boolean }) {
+export function ColorInput(props: { value: string; onChange: (v: string) => void; disabled?: boolean; ariaLabel?: string; themeRefs?: boolean; themeMenu?: boolean; placeholder?: string }) {
   // Swatch picker (the browser's native popup, including its built-in
   // eyedropper) plus a hex text field.
   //
@@ -303,7 +319,7 @@ export function ColorInput(props: { value: string; onChange: (v: string) => void
               setLocal(null);
             }
           }}
-          placeholder="#3ddc97"
+          placeholder={props.placeholder ?? '#3ddc97'}
         />
       </div>
       {ref && allowRefs && (
@@ -357,6 +373,32 @@ function ThemeColorMenu(props: { current: string | null; currentHex: string; all
   const theme = useProjectStore((s) => s.project.theme);
   const colors = themeColorsOf(theme);
   const box = useRef<HTMLDivElement>(null);
+  // The ribbon shelf and the side panels clip what overflows them, so the
+  // menu opens in the browser's top layer, next to its button and always
+  // inside the window. Browsers without popovers get position: fixed alone.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const btn = el?.parentElement?.querySelector('.theme-menu-btn');
+    const win = el?.ownerDocument.defaultView;
+    if (!el || !btn || !win) return;
+    if (typeof el.showPopover === 'function') {
+      el.setAttribute('popover', 'manual');
+      el.showPopover();
+    }
+    const place = () => {
+      const b = btn.getBoundingClientRect();
+      const gap = 4, edge = 8;
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const below = b.bottom + gap;
+      const top = below + h <= win.innerHeight - edge ? below : b.top - gap - h;
+      el.style.left = `${Math.max(edge, Math.min(b.left, win.innerWidth - w - edge))}px`;
+      el.style.top = `${Math.max(edge, Math.min(top, win.innerHeight - h - edge))}px`;
+    };
+    place();
+    win.addEventListener('resize', place);
+    win.addEventListener('scroll', place, true);
+    return () => { win.removeEventListener('resize', place); win.removeEventListener('scroll', place, true); };
+  }, []);
   useEffect(() => {
     const down = (e: PointerEvent) => { if (box.current && !box.current.parentElement?.contains(e.target as Node)) props.onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); props.onClose(); } };
