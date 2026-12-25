@@ -5,6 +5,7 @@ import type { TextProps } from '../../schema/types';
 import { ensureFont, fontStack, substituteFont, weightFromName } from '../../shared/fonts';
 import { getMathRenderer } from '../../shared/mathHook';
 import { useShrinkFit } from './fit';
+import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared/paragraphs';
 import { linkAddress } from '../../shared/links';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
@@ -128,6 +129,16 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
     document.fonts?.ready.then(run).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, fitDeps);
+  // Scrubbing the timeline shows the paragraphs that have come in by then.
+  const byParagraph = !preview && !editing && !!paragraphStarts(block);
+  const scrubT = useUiStore((s) => (byParagraph ? s.scrubT : null));
+  useLayoutEffect(() => {
+    const root = viewInner.current;
+    if (!root || !byParagraph || scrubT === null) return;
+    const els = paragraphElements(root);
+    showParagraphs(els, block, scrubT);
+    return () => showParagraphs(els, block, null);
+  }, [byParagraph, scrubT, block]);
   // Equation popover: LaTeX in, MathML out (editor only, see mathHook).
   const mathRender = getMathRenderer();
   const [math, setMath] = useState<{ latex: string; display: boolean; target: HTMLElement | null } | null>(null);

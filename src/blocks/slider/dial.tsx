@@ -1,5 +1,5 @@
-import type { CSSProperties } from 'react';
-import type { SliderProps } from '../../schema/types';
+import type { CSSProperties, ReactNode } from 'react';
+import type { Block, ShapeProps, SliderProps } from '../../schema/types';
 
 // Dial geometry. Angles are degrees, 0 at 12 o'clock, clockwise positive.
 // The turn is centered on 12 o'clock; a full 360 starts at 12 o'clock.
@@ -55,14 +55,22 @@ export function arcPath(cx: number, cy: number, r: number, a0: number, a1: numbe
   return `M ${x0} ${y0} A ${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
 }
 
+// A dial's knob shape as a shape block in the dial's place, for the shape
+// renderers and Save as Storyline.
+export function knobShapeBlock(b: Block, shape: ShapeProps): Block {
+  return { ...b, type: 'shape', rotation: undefined, props: shape };
+}
+
 // The dial's face, shared by the editor canvas and the player.
-export function DialFace({ p, value, style }: { p: SliderProps; value: number; style?: CSSProperties }) {
+// `art` is the drawn knob shape, when it has one.
+export function DialFace({ p, value, style, art }: { p: SliderProps; value: number; style?: CSSProperties; art?: ReactNode }) {
   const sweep = dialSweep(p);
   const start = dialStart(sweep);
   const at = angleForValue(value, p.min, p.max, sweep);
   const [ix, iy] = polar(50, 50, 22, at);
   const color = p.color || 'var(--player-accent, var(--accent))';
   // A picture dial turns the whole picture, as Storyline does.
+  if (art) return <div className="dial-shape" style={{ ...style, transform: `rotate(${at + (p.knobTurn ?? 0)}deg)` }}>{art}</div>;
   if (p.knobImage) return <img className="dial-picture" src={p.knobImage} alt="" draggable={false} style={{ ...style, transform: `rotate(${at + (p.knobTurn ?? 0)}deg)` }} />;
   return (
     <svg className="dial-face" viewBox="0 0 100 100" aria-hidden="true" focusable="false" style={style}>

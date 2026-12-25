@@ -71,7 +71,9 @@ in any copy of Midline.
   or pick many), true/false, matching, fill in the blank and its variants,
   drag and drop, flashcards, sequence, labeled graphic, scenario and survey.
 - **Widgets:** panels (tabs, accordion, scrolling panel), statement,
-  progress, timer, code, slider and dial, checklist, score and results.
+  progress, timer, code, slider and dial, checklist, score and results. Any
+  shape or picture can become a dial: **Convert to dial** in its properties.
+  A slider bar has its own colors for each state.
 
 New questions create a variable that turns true when they are answered
 correctly, so a trigger can react to them.
@@ -92,6 +94,10 @@ a looping **Emphasis** (Pulse, Glow, Shake...) and a **Motion path** (line,
 arc, circle, curve or freeform). Start time, duration, direction and easing
 are set in the inspector's Animate tab or by dragging the bar on the
 timeline.
+
+To bring text in one paragraph at a time, give it an entrance and tick **One
+paragraph at a time** in the inspector's Animate tab. Each paragraph then has
+its own start, marked on its bar in the timeline.
 
 ### View
 

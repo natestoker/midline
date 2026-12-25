@@ -5,6 +5,7 @@ import { SHAPE_LABELS } from '../shape/geometry';
 import { useUiStore } from '../../state/uiStore';
 import { altTextTool } from './altTool';
 import { cleanCrop, MAX_CROP } from '../video/edit';
+import { DialButton } from '../slider/DialButton';
 import { ROUND_CORNER, setLook } from './look';
 
 export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProps) {
@@ -20,6 +21,7 @@ export function ImageProperties({ block, onUpdateProps }: PropertiesRendererProp
           onChange={(src) => onUpdateProps((p: ImageProps) => { if (src !== p.src) setLook(p, { crop: undefined }); p.src = src; })}
         />
       </Field>
+      <DialButton block={block} />
       <CheckboxInput
         label="Picture placeholder (double-click or drop to replace)"
         checked={Boolean(props.placeholder)}

@@ -137,8 +137,8 @@ function blockSlots(b: Block, slideId: string, out: Slot[]): void {
   });
   out.push({
     id: `${key}@timing`, kind: 'timing', needsOriginal: true,
-    get: () => (b.timing ? { start: b.timing.start, ...(b.timing.end !== undefined ? { end: b.timing.end } : {}) } : null),
-    set: (v) => { if (!v || !b.timing) return; delete b.timing.end; Object.assign(b.timing, v); }
+    get: () => (b.timing ? { start: b.timing.start, ...(b.timing.end !== undefined ? { end: b.timing.end } : {}), ...(b.timing.paragraphs ? { paragraphs: b.timing.paragraphs } : {}) } : null),
+    set: (v) => { if (!v || !b.timing) return; delete b.timing.end; Object.assign(b.timing, structuredClone(v)); }
   });
   out.push({
     id: `${key}@motion`, kind: 'timing', needsOriginal: true,

@@ -16,6 +16,7 @@ import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters
 import { PreviewBlock } from './SlidePreview';
 import { CALLOUT_BODY, DEFAULT_TAIL } from '../blocks/shape/geometry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
+import { ownTiming } from '../shared/paragraphs';
 import { motionEnd, motionPoints, pathNodes } from '../engine/motionPath';
 import { shadowStyle } from '../shared/shadow';
 
@@ -885,7 +886,7 @@ export function EditorCanvas() {
   const scrubDuration = timelineDuration(slide.timeline, slide.layers.flatMap((l) => walkBlocks(l.blocks)));
   const previewFor = (block: Block): React.CSSProperties | undefined => {
     if (scrubT === null || !slide.timeline) return undefined;
-    const st = blockStateAt(scrubT, block.timing, scrubDuration, block.motion);
+    const st = blockStateAt(scrubT, ownTiming(block), scrubDuration, block.motion);
     if (!st.present) return { opacity: 0.15, filter: 'grayscale(0.8)' };
     const css = styleFor(st);
     delete css.pointerEvents; // authoring: everything stays selectable

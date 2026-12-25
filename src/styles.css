@@ -2896,6 +2896,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .timeline-lane { position: relative; flex: 1; height: 100%; }
 .timeline-bar { position: absolute; top: 3px; bottom: 3px; }
 .tl-ramp { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.tl-para { position: absolute; top: 3px; bottom: 3px; width: 1px; background: currentColor; opacity: 0.55; pointer-events: none; }
 .tl-ramp-in {
   left: 0;
   background: linear-gradient(to right, rgba(var(--accent-rgb), 0.05), rgba(var(--accent-rgb), 0.5));
@@ -4044,6 +4045,10 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .slider-block input.looked:hover:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-hover); border-color: var(--thumb-line-hover); }
 .slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
 .slider-block input.looked:hover:not(:disabled)::-moz-range-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
+.slider-block input.looked:active:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-down); border-color: var(--thumb-line-down); }
+.slider-block input.looked:active:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-down); border-color: var(--thumb-line-down); }
+.slider-block input.looked:active:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-down); border-color: var(--track-line-down); }
+.slider-block input.looked:active:not(:disabled)::-moz-range-track { background-color: var(--track-down); border-color: var(--track-line-down); }
 .slider-block input:disabled { cursor: default; }
 .slider-block input.looked:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 4px; }
 /* Dial: the slider's knob form. The face keeps its aspect and fills what the
@@ -4055,6 +4060,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .dial-hit:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 2px; }
 .dial-face { height: 100%; max-width: 100%; aspect-ratio: 1; overflow: visible; }
 .dial-picture { width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.dial-shape { width: 100%; height: 100%; pointer-events: none; user-select: none; }
 .dial-knob { fill: #ffffff; stroke: rgba(0, 0, 0, 0.18); stroke-width: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2)); }
 .dial-value { text-align: center; }
 .slider-scale {

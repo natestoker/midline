@@ -30,6 +30,7 @@ import { Lightbox } from './Lightbox';
 import { BlockFx } from './BlockFx';
 import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
+import { ownTiming, paragraphStarts } from '../shared/paragraphs';
 import { motionEnd, motionOffsetAt, motionRunTime } from '../engine/motionPath';
 import { slideBackgroundStyle } from '../shared/background';
 import { TimelineClock, playbackPrefs } from './TimelineClock';
@@ -776,7 +777,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
             if (e !== undefined && prev < e && tt >= e) exited.push(bl.id);
             const aIn = bl.timing.animIn;
             if (aIn && aIn.type !== 'none') {
-              const done = s + aIn.duration;
+              const done = s + aIn.duration + Math.max(0, ...(paragraphStarts(bl) ?? []));
               if (prev < done && tt >= done) animDone.push(bl.id);
             }
           }
@@ -1452,7 +1453,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                 // they are on; a set member with no Selected look gets an outline.
                 const toggles = clickable && Boolean(control || block.buttonSet || block.stateStyles?.selected);
                 const on = pState === 'selected';
-                const tState = hasTimeline || ownTl ? blockStateAt(layerClockT, block.timing, layerDur, block.motion, a11yOn.reduceMotion) : null;
+                const tState = hasTimeline || ownTl ? blockStateAt(layerClockT, ownTiming(block), layerDur, block.motion, a11yOn.reduceMotion) : null;
                 const attachedAudio = block.audio?.src;
                 const timedMedia = (hasTimeline || ownTl) && block.timing &&
                   (block.type === 'audio' || block.type === 'video' || Boolean(attachedAudio));

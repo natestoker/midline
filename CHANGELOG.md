@@ -4995,3 +4995,12 @@ A second sample course, made to show what Midline does and how much of it carrie
 - A setting that differs between the selected objects shows "Mixed".
 - Typing a number into a size box gives that number. Typing 48 over a font size used to give 68, because the first digit was raised to the smallest size allowed.
 - **The Theme colors menu shows all of its colors.** In the ribbon it was cut off after the first row. It now opens over the rest of the window beside its button, and above the button when there is no room below.
+
+# 0.2.210-alpha
+
+- **Text can come in one paragraph at a time.** Give a text box, or a shape with words, an entrance and tick "One paragraph at a time" in the Animate tab. Each paragraph has its own start time, marked on the timeline, and moving the seekbar shows the right ones.
+- **Storyline's By Paragraph animations open with their times and save back.** They used to come in all at once. Changing a time changes only that time in the file.
+- **A slider can have its own colors in each state:** Hover, Down, Selected, Visited, Disabled, and states you named in Storyline. These open from a Storyline file and save back. A picture used in only one state isn't kept, and the report says so.
+- **A shape or a picture can become a dial** with "Convert to dial" in its properties. The words on a shape turn with it. "Turn back into a shape" undoes it later.
+- A shape converted to a dial in Storyline opens as that shape, gradient included, with its words turning too. It saves back as the shape and not as a picture of it.
+- A project opened with an earlier version still saves over its original the same way. To see its paragraph times, slider looks and dials, open the .story file again.

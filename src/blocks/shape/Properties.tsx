@@ -1,3 +1,4 @@
+import { DialButton } from '../slider/DialButton';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { LineEndSize, LineEndType, ShapeProps } from '../../schema/types';
 import { ButtonField, ColorInput, Field, NumberInput, Row, SelectInput } from '../../editor/fields';
@@ -112,6 +113,7 @@ export function ShapeProperties({ block, onUpdateProps }: PropertiesRendererProp
           <NumberInput value={props.cornerRadius} onChange={(v) => onUpdateProps((p: ShapeProps) => { p.cornerRadius = Math.max(0, v); })} />
         </Field>
       </Row>
+      <DialButton block={block} />
       {canHoldText(block) && <ShapeWords block={block} onUpdateProps={onUpdateProps} />}
     </>
   );

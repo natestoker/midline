@@ -225,13 +225,28 @@ export function blockStateAt(t: number, timing: BlockTiming | undefined, timelin
   return state;
 }
 
+// The look of something that started coming in `since` seconds ago.
+export function entranceStyle(timing: BlockTiming, since: number, reduced: boolean): React.CSSProperties {
+  if (since < 0) return { opacity: 0, visibility: 'hidden' };
+  const state = { ...REST };
+  let moving = false;
+  if (!reduced) for (const a of [timing.animIn, ...(timing.animInStack ?? [])]) {
+    if (!a || a.type === 'none' || !(a.duration > since)) continue;
+    composeInto(state, animOffsets(a, easeFn(a.ease)(since / a.duration), true));
+    moving = true;
+  }
+  if (!moving) return {};
+  const { opacity, transform, filter, clipPath } = styleFor(state);
+  return { opacity, transform, filter, clipPath };
+}
+
 export function timelineDuration(timeline: SlideTimeline | undefined, blocks: Block[]): number {
   if (!timeline) return 0;
   // Blocks scheduled past the set duration extend it so nothing is cut off.
   let d = Math.max(1, timeline.duration || 0);
   for (const b of blocks) {
     if (b.timing?.end !== undefined) d = Math.max(d, b.timing.end);
-    else if (b.timing) d = Math.max(d, b.timing.start + 1);
+    else if (b.timing) d = Math.max(d, b.timing.start + Math.max(0, ...(b.timing.paragraphs ?? [])) + 1);
   }
   return d;
 }

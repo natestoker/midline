@@ -4,6 +4,8 @@ import type { TextProps } from '../../schema/types';
 import { textStyle, textContentStyle } from './Canvas';
 import { buildUnits, applyTextAnim, type TextUnit } from './textAnim';
 import { useShrinkFit } from './fit';
+import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared/paragraphs';
+import { motionReduced } from '../emphasis';
 import { openLinksOutside } from '../../shared/links';
 
 export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
@@ -11,6 +13,8 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
   const ref = useRef<HTMLDivElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const unitsRef = useRef<TextUnit[] | null>(null);
+  const parasRef = useRef<HTMLElement[]>([]);
+  const byParagraph = t !== undefined && !!paragraphStarts(block);
   const anim = props.textAnim ?? 'none';
   const animated = anim !== 'none';
 
@@ -27,9 +31,15 @@ export function TextRuntime({ block, runtime, t }: RuntimeRendererProps) {
     if (!el) return;
     el.innerHTML = html;
     openLinksOutside(el);
+    parasRef.current = byParagraph ? paragraphElements(el) : [];
     unitsRef.current = animated ? buildUnits(el, anim) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [html, anim]);
+  }, [html, anim, byParagraph]);
+
+  // Before the paint, so a paragraph that has not started never flashes.
+  useLayoutEffect(() => {
+    if (byParagraph) showParagraphs(parasRef.current, block, t!, motionReduced());
+  }, [html, anim, byParagraph, block, t]);
 
   // Recompute animation state on every t change. Stateless: progress is a
   // pure function of t, so scrubbing the seekbar reverses it.

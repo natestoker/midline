@@ -142,9 +142,9 @@ eq('Storyline dials and sliders open as slider blocks bound to their variables',
   ['Fan knob', 'dial', 0, 8, 1, 180, 'Pressure', 4],
   ['Pressure slider', 'bar', 1, 10, 1, null, 'Pressure', 4]
 ]);
-// A shape turned into a dial turns a picture of that shape, in its color.
-const knobSvg = await ed.evaluate(() => { const b = window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((x) => x.name === 'Fan knob'); return atob(b.props.knobImage.split(',')[1]); });
-check('the shape dial draws its rounded green shape', /<rect [^>]*rx="20"[^>]*fill="#2F9E44"/i.test(knobSvg), knobSvg.slice(0, 300));
+// A shape turned into a dial turns that shape, in its color.
+const kept = await ed.evaluate(() => { const b = window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((x) => x.name === 'Fan knob'); return b.props.knobShape && [b.props.knobShape.kind, b.props.knobShape.fill.toUpperCase(), b.props.knobImage ?? null]; });
+eq('the shape dial keeps its rounded green shape', kept, ['roundedRectangle', '#2F9E44', null]);
 
 await browser.close();
 finish();
