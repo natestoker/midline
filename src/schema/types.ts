@@ -546,7 +546,14 @@ export interface LabelStyle {
   color?: string;
 }
 
-export interface SliderLook { thumb?: string; thumbLine?: string; thumbLineWidth?: number; track?: string; trackLine?: string; trackLineWidth?: number }
+export interface SliderLook {
+  thumb?: string; thumbLine?: string; thumbLineWidth?: number;
+  track?: string; trackLine?: string; trackLineWidth?: number;
+  // Pictures (data URLs) drawn on the thumb and the track, as Storyline does
+  // with a picture fill. In a state, '' means its color shows and not the
+  // picture that Normal has.
+  thumbImage?: string; trackImage?: string;
+}
 export interface SliderProps {
   labelStyle?: LabelStyle;
   label: string;
@@ -581,10 +588,7 @@ export interface SliderProps {
   // Hover and Disabled states of a slider).
   // states: the same for its other states, by state ('selected', 'visited',
   // 'down', or 'custom:' and the author's own name).
-  // thumbImage: a picture (data URL) drawn on the thumb, as Storyline does
-  // with a picture fill on a slider. trackImage: the same on the track (a
-  // picture fill on the slider's track).
-  look?: SliderLook & { thumbImage?: string; trackImage?: string; hover?: SliderLook; disabled?: SliderLook; states?: Record<string, SliderLook> };
+  look?: SliderLook & { hover?: SliderLook; disabled?: SliderLook; states?: Record<string, SliderLook> };
   // Bar only: just the track and thumb, with no label row or min and max
   // under it (how Storyline draws a slider).
   bare?: boolean;
@@ -1643,6 +1647,9 @@ export interface QuestionBank {
   // (Storyline's "lock in place"): the draw and the shuffle only move the
   // others around them.
   locked?: string[];
+  // Slides that stay right after the slide above them in the bank, wherever
+  // the shuffle puts it (Storyline's lock to the question above).
+  linked?: string[];
   // Groups inside the bank, each with its own draw count, mixed together
   // (Storyline: one draw slide pulling from several banks). Slides in no
   // group are always given. With groups, `draw` above is not used.
@@ -1654,7 +1661,7 @@ export interface QuestionBank {
 
 // The settings of a further draw. They mean what they mean on the bank, whose
 // slides it draws from.
-export interface BankDraw extends Pick<QuestionBank, 'draw' | 'shuffle' | 'locked' | 'groups' | 'never'> {
+export interface BankDraw extends Pick<QuestionBank, 'draw' | 'shuffle' | 'locked' | 'linked' | 'groups' | 'never'> {
   bankId: string;
 }
 
@@ -1718,8 +1725,10 @@ export interface StorySource {
   // how a video starts and sounds, 213 links to slides, glows, soft edges and
   // reflections, 214 glows on text and on single states, 216 the focus order,
   // triggers on the background audio and how low a reflection sits, 217 links
-  // in a marker's words and further draws from one question bank.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217;
+  // in a marker's words and further draws from one question bank, 218 the focus
+  // order of layers, how a marker opens, slides locked together in a bank and
+  // a slider's pictures for single states.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

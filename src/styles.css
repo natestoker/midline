@@ -4042,14 +4042,14 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   box-sizing: border-box; width: var(--thumb-size); height: var(--thumb-size); border-radius: 50%;
   background: var(--thumb-img, none) center / cover no-repeat, var(--thumb); border: var(--thumb-lw) solid var(--thumb-line);
 }
-.slider-block input.looked:hover:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-hover); border-color: var(--thumb-line-hover); }
-.slider-block input.looked:hover:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-hover); border-color: var(--thumb-line-hover); }
-.slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
-.slider-block input.looked:hover:not(:disabled)::-moz-range-track { background-color: var(--track-hover); border-color: var(--track-line-hover); }
-.slider-block input.looked:active:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-down); border-color: var(--thumb-line-down); }
-.slider-block input.looked:active:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-down); border-color: var(--thumb-line-down); }
-.slider-block input.looked:active:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-down); border-color: var(--track-line-down); }
-.slider-block input.looked:active:not(:disabled)::-moz-range-track { background-color: var(--track-down); border-color: var(--track-line-down); }
+.slider-block input.looked:hover:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-hover); background-image: var(--thumb-img-hover, none); border-color: var(--thumb-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-hover); background-image: var(--thumb-img-hover, none); border-color: var(--thumb-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-hover); background-image: var(--track-img-hover, none); border-color: var(--track-line-hover); }
+.slider-block input.looked:hover:not(:disabled)::-moz-range-track { background-color: var(--track-hover); background-image: var(--track-img-hover, none); border-color: var(--track-line-hover); }
+.slider-block input.looked:active:not(:disabled)::-webkit-slider-thumb { background-color: var(--thumb-down); background-image: var(--thumb-img-down, none); border-color: var(--thumb-line-down); }
+.slider-block input.looked:active:not(:disabled)::-moz-range-thumb { background-color: var(--thumb-down); background-image: var(--thumb-img-down, none); border-color: var(--thumb-line-down); }
+.slider-block input.looked:active:not(:disabled)::-webkit-slider-runnable-track { background-color: var(--track-down); background-image: var(--track-img-down, none); border-color: var(--track-line-down); }
+.slider-block input.looked:active:not(:disabled)::-moz-range-track { background-color: var(--track-down); background-image: var(--track-img-down, none); border-color: var(--track-line-down); }
 .slider-block input:disabled { cursor: default; }
 .slider-block input.looked:focus-visible { outline: 2px solid var(--player-accent, var(--accent)); outline-offset: 4px; }
 /* Dial: the slider's knob form. The face keeps its aspect and fills what the
@@ -5315,7 +5315,8 @@ label.cs-line { cursor: default; }
 .ks-row kbd { font-family: var(--mono); font-size: var(--fs-micro); padding: 1px 5px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--well); }
 
 .bank-slides .check-item { display: flex; align-items: center; gap: var(--sp-1); }
-.bank-lock { margin-left: auto; opacity: 0.55; }
+.bank-lock, .bank-link { margin-left: auto; opacity: 0.55; }
+.bank-link + .bank-lock { margin-left: 0; }
 .bank-group-pick { margin-left: auto; width: auto; max-width: 130px; padding-block: 0; }
 .bank-group-pick + .bank-lock { margin-left: 0; }
 .bank-groups { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-2); }
@@ -5328,7 +5329,7 @@ label.cs-line { cursor: default; }
 .draw-again { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .draw-again-card { max-width: 70%; padding: var(--sp-4); text-align: center; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); }
 .draw-again-card p { color: var(--muted); margin-block: var(--sp-2); }
-.bank-lock.on { opacity: 1; color: var(--accent); }
+.bank-lock.on, .bank-link.on { opacity: 1; color: var(--accent); }
 
 /* Preview console (debug dock). Player chrome, so it keeps the dark look. */
 .player-console-actions { display: flex; align-items: center; gap: 6px; }

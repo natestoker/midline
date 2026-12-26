@@ -25,7 +25,7 @@ export interface DrawSlide {
   random: boolean;
   always: Set<string>; // question slides every learner gets
   never: Set<string>;  // left out of the draw
-  linked: boolean;     // some questions stay below the one above them
+  linked: Set<string>; // questions that stay below the one above them
 }
 
 export function readDraw(el: Element): DrawSlide {
@@ -35,7 +35,7 @@ export function readDraw(el: Element): DrawSlide {
   return {
     g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || 'Draw from question bank', bankG: el.getAttribute('bankG') ?? '',
     count: Number(el.getAttribute('incCnt') ?? -1) || -1, random: el.getAttribute('rnd') !== 'false',
-    always: named('inc'), never: named('exc'), linked: items.some((i) => (i.getAttribute('link') ?? 'none') !== 'none')
+    always: named('inc'), never: named('exc'), linked: new Set(items.filter((i) => (i.getAttribute('link') ?? 'none') !== 'none').map((i) => i.getAttribute('sldG') ?? ''))
   };
 }
 
@@ -50,18 +50,20 @@ export function drawPool(d: DrawSlide, slides: string[]): string[] {
 
 // `all` can hold questions only another draw from the bank gives; `pool` is
 // what this one gives.
-export function bankOf(d: DrawSlide, name: string, all: { id: string; g: string }[], uid: (prefix: string) => string, pool?: string[]): QuestionBank {
+export function bankOf(d: DrawSlide, name: string, all: { id: string; g: string }[], uid: (prefix: string) => string, pool?: string[], links = true): QuestionBank {
   const members = pool ? all.filter((m) => pool.includes(m.g)) : all;
   const always = members.filter((m) => d.always.has(m.g)), free = members.filter((m) => !d.always.has(m.g));
   const partial = d.random && d.count > 0 && d.count < members.length;
   const bank: QuestionBank = { id: uid('bank'), name, slideIds: all.map((m) => m.id), draw: partial ? d.count : 0, shuffle: d.random };
   if (members.length < all.length) bank.never = all.filter((m) => !members.includes(m)).map((m) => m.id);
+  const linked = links ? members.filter((m, i) => i > 0 && d.linked.has(m.g)).map((m) => m.id) : [];
+  if (linked.length) bank.linked = linked;
   // Questions that always show stand outside a group that holds the rest.
   if (partial && always.length && free.length) bank.groups = [{ id: uid('grp'), name: 'Drawn at random', slideIds: free.map((m) => m.id), draw: Math.max(1, d.count - always.length) }];
   return bank;
 }
 
-export const bankPrint = (b: QuestionBank) => fingerprint({ name: b.name, slideIds: b.slideIds, draw: b.draw, shuffle: b.shuffle, locked: b.locked ?? [], groups: (b.groups ?? []).map((g) => [g.slideIds, g.draw]), ...(b.never?.length ? { never: b.never } : {}) });
+export const bankPrint = (b: QuestionBank) => fingerprint({ name: b.name, slideIds: b.slideIds, draw: b.draw, shuffle: b.shuffle, locked: b.locked ?? [], groups: (b.groups ?? []).map((g) => [g.slideIds, g.draw]), ...(b.never?.length ? { never: b.never } : {}), ...(b.linked?.length ? { linked: b.linked } : {}) });
 
 // ---------- writing ----------
 export interface Draw {
@@ -159,7 +161,10 @@ function askOf(d: Draw): { want: number; always: Set<string>; random: boolean; n
   return { want, always: want < members.length ? always : new Set(), random, notes };
 }
 
-const question = (g: string, inc: boolean, exc: boolean, guid: () => string) => `<bankSld g="${guid()}" verG="${guid()}" sldG="${g}" inc="${inc}" exc="${exc}" link="none" />`;
+// The word Storyline writes for a lock is only known from a file that has one,
+// so a new lock is saved with the word of another in the same draw, or not.
+const NO_LINK_WORD = (bank: string) => `the slides locked together in the bank "${bank}" were saved unlocked, because Storyline's word for that lock is not known; lock them again on the draw slide in Storyline`;
+const question = (g: string, inc: boolean, exc: boolean, guid: () => string, link = 'none') => `<bankSld g="${guid()}" verG="${guid()}" sldG="${g}" inc="${inc}" exc="${exc}" link="${link}" />`;
 const never = (d: Draw, id: string) => !!d.bank.never?.includes(id);
 
 export interface DrawParts { layoutG: string; triggers: string; xa: (s: string) => string; width: number; height: number; guid: () => string }
@@ -169,7 +174,7 @@ export function drawSlideXml(d: Draw, ids: Map<string, string>, o: DrawParts): {
   const rect = '<cropRect l="0" t="0" r="0" b="0" />';
   const list = d.members.map((id) => question(ids.get(id)!, ask.always.has(id), never(d, id), o.guid)).join('');
   return {
-    notes: ask.notes,
+    notes: d.bank.linked?.length ? [...ask.notes, NO_LINK_WORD(d.bank.name)] : ask.notes,
     xml: `<?xml version="1.0" encoding="utf-8" standalone="yes"?><bankSld g="${d.g}" verG="${o.guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${o.xa(drawName(d))}" role="" resetMode="auto" layoutG="${o.layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="Content" hideToc="false" advMode="user" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true" bankG="${d.bankG}" incCnt="${ask.want < shown(d).length ? ask.want : -1}" rnd="${ask.random}" sync="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg /><shapeLst /><trigLst>${o.triggers}</trigLst><localizedName /><trans /><note /><szCalc mode="scale" fillA="tl" v="2">${rect}<currSz w="${o.width}" h="${o.height}" /><lastSz w="${o.width}" h="${o.height}" /></szCalc><thumb g="${o.guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${o.guid()}"><rect l="0" t="0" r="0" b="0" /></panRect><questionLst>${list}</questionLst><excLst /></bankSld>`
   };
 }
@@ -188,9 +193,13 @@ export function patchDraw(xml: string, d: Draw, ids: Map<string, string>, known:
   const mine = new Set(d.members.map((id) => ids.get(id)!));
   const others = list.kids.filter((k) => { const g = attrOf(xml, k, 'sldG') ?? ''; return !mine.has(g) && !known.has(g); });
   e.attrs(root, { incCnt: ask.want < shown(d).length || others.length ? String(ask.want) : '-1', rnd: String(ask.random), ...(d.again ? { name: xa(d.again) } : {}) });
-  const set = (k: Span, inc: boolean, exc: boolean) => { const one = xml.slice(k.start, k.end); return one.replace(/(\sinc=")[^"]*"/, `$1${inc}"`).replace(/(\sexc=")[^"]*"/, `$1${exc}"`); };
-  e.inner(list, d.members.map((id) => { const g = ids.get(id)!, k = by.get(g); return k ? set(k, ask.always.has(id), never(d, id)) : question(g, ask.always.has(id), never(d, id), guid); }).join('') + others.map((k) => xml.slice(k.start, k.end)).join(''));
-  return { xml: e.apply(), notes: ask.notes };
+  const locks = new Set(d.bank.linked ?? []);
+  const wordOf = (k: Span | undefined) => (k && attrOf(xml, k, 'link')) || 'none';
+  const word = list.kids.map(wordOf).find((w) => w !== 'none');
+  const linkOf = (id: string, k?: Span) => (!locks.has(id) ? 'none' : wordOf(k) !== 'none' ? wordOf(k) : word ?? 'none');
+  const set = (k: Span, inc: boolean, exc: boolean, link: string) => { const one = xml.slice(k.start, k.end); return one.replace(/(\slink=")[^"]*"/, `$1${link}"`).replace(/(\sinc=")[^"]*"/, `$1${inc}"`).replace(/(\sexc=")[^"]*"/, `$1${exc}"`); };
+  e.inner(list, d.members.map((id) => { const g = ids.get(id)!, k = by.get(g); return k ? set(k, ask.always.has(id), never(d, id), linkOf(id, k)) : question(g, ask.always.has(id), never(d, id), guid, linkOf(id)); }).join('') + others.map((k) => xml.slice(k.start, k.end)).join(''));
+  return { xml: e.apply(), notes: locks.size && !word ? [...ask.notes, NO_LINK_WORD(d.bank.name)] : ask.notes };
 }
 
 // The banks in story.xml: which questions each holds, new ones added, and the

@@ -60,14 +60,40 @@ function shuffled<T>(list: T[], rand: () => number): T[] {
   return out;
 }
 
+// The slides of a list, each with the ones that stay right after it.
+function units(bank: QuestionBank, members: string[], ids: string[]): string[][] {
+  const linked = new Set(bank.linked ?? []);
+  const out: string[][] = [];
+  const has = new Set(ids);
+  members.forEach((id, i) => {
+    if (!has.has(id)) return;
+    if (linked.has(id) && i > 0 && has.has(members[i - 1])) out[out.length - 1].push(id);
+    else out.push([id]);
+  });
+  return out;
+}
+
+// Picks `want` slides. Slides that belong together come together; only when
+// nothing else can fill the last places does a set lose its later slides.
+function pick(sets: string[][], want: number): string[] {
+  const out: string[] = [];
+  const over: string[][] = [];
+  for (const set of sets) {
+    if (out.length + set.length <= want) out.push(...set);
+    else over.push(set);
+  }
+  if (out.length < want && over.length) out.push(...over[0].slice(0, want - out.length));
+  return out;
+}
+
 // One learner's draw, in the order they see it.
 export function drawBank(bank: QuestionBank, all: string[], rand: () => number = Math.random): string[] {
   const members = given(bank, all);
   const locked = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
-  let free = bankPools(bank, members).flatMap((p) => shuffled(p.ids, rand).slice(0, p.draw));
+  let free = bankPools(bank, members).flatMap((p) => pick(shuffled(bank.linked?.length ? units(bank, members, p.ids) : p.ids.map((id) => [id]), rand), p.draw));
   // Groups mix together: with shuffle on, in random order; otherwise in the
   // bank's own order.
-  if (bank.shuffle) free = shuffled(free, rand);
+  if (bank.shuffle) free = (bank.linked?.length ? shuffled(units(bank, members, free), rand).flat() : shuffled(free, rand));
   else free.sort((a, b) => members.indexOf(a) - members.indexOf(b));
   // Locked slides keep their place in the bank's order; the drawn ones fill
   // the places around them.

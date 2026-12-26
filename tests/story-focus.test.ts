@@ -32,5 +32,18 @@ eq('and stay when an order is added', writeTabOrder(mixed, [B, A, C], partId), s
 eq('and when it is taken out again', writeTabOrder(writeTabOrder(mixed, [B, A, C], partId)!, undefined, partId), mixed);
 eq('with no transition to follow, nothing is written', writeTabOrder(none.replace('<trans type="none" />', ''), [A], partId), null);
 
+// Objects on layers: the layer's id comes first, in the same count.
+const [L1, L2, D, E, F] = [7, 8, 9, 10, 11].map((n) => `000000${String(n).padStart(2, '0')}-1111-2222-3333-444444444444`);
+const layered = (bag: string, second = `<sldLayer g="${L2}"><shapeLst><rect g="${F}" /></shapeLst></sldLayer>`) => slide(bag).replace('<note />', `<note /><sldLayerLst><sldLayer g="${L1}"><shapeLst><rect g="${D}" /><rect g="${E}" /></shapeLst></sldLayer>${second}</sldLayerLst>`);
+const onLayer = (l: string, o: string, at: number) => `<prop><key>TabOrderShape_${partId(l).slice(1)}${partId(SLD).slice(1)}${partId(o).slice(1)}</key><val int="${at}" /></prop>`;
+const base = `${prop(SLD, B, 0)}${prop(SLD, A, 1)}${prop(SLD, C, 2)}`;
+const both = writeTabOrder(layered(''), [B, A, C, E, D], partId)!;
+eq('a layer goes on counting after the slide', both, layered(`<propBag>${base}${onLayer(L1, E, 3)}${onLayer(L1, D, 4)}</propBag>`));
+eq('and reads back', tabOrderOf(both, partId), [B, A, C, E, D]);
+const old = layered(`<propBag>${onLayer(L2, F, 6)}</propBag>`);
+eq('a layer the order says nothing about keeps its entries', writeTabOrder(old, [B, A, C, E, D], partId), layered(`<propBag>${onLayer(L2, F, 6)}${base}${onLayer(L1, E, 3)}${onLayer(L1, D, 4)}</propBag>`));
+eq('the entries of a layer that is gone go too', writeTabOrder(layered(`<propBag>${onLayer(L2, F, 6)}</propBag>`, ''), [B, A, C], partId), layered(`<propBag>${base}</propBag>`, ''));
+eq('no order takes the layers\' entries out as well', writeTabOrder(both, undefined, partId), layered('<propBag />'));
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

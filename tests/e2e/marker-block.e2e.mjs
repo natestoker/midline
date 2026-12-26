@@ -1,6 +1,6 @@
 // Marker block: Insert > Marker, the label in the player (click, hover,
 // Escape, click outside, done variable, stacking), opening a Storyline
-// marker as a marker block, and saving one as a button plus a layer.
+// marker as a marker block, and saving one as Storyline's own marker.
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,20 +78,41 @@ await ed.getByLabel('Label position').selectOption('bl');
 eq('the properties edit the marker', await ed.evaluate(() => { const b = window.__forgeStore.getState().project.slides.flatMap((sl) => sl.layers.flatMap((l) => l.blocks)).find((x) => x.type === 'marker'); return [b.props.title, b.props.icon, b.props.labelPos]; }), ['Gauge', 'question', 'bl']);
 eq('axe: marker properties', await axeViolations(ed, '.inspector, .insp, [class*="insp"]'), []);
 
-// ---- Save as Storyline: a button and a layer -----------------------------------------
+// ---- Save as Storyline: Storyline's own marker ---------------------------------------
 await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), { ...project, slides: [{ ...project.slides[0], layers: [{ ...project.slides[0].layers[0], blocks: [project.slides[0].layers[0].blocks[1]] }] }] });
 await ed.waitForTimeout(200);
 await ed.getByRole('button', { name: /^File/ }).click();
 const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
-check('the save report says how markers were saved', (await ed.locator('.story-report').innerText()).includes('markers were saved as a round button'));
+check('the save report says nothing about markers', !/marker/i.test(await ed.locator('.story-report').innerText()));
 await ed.locator('.story-report .btn-accent').click();
 const out = await JSZip.loadAsync(readFileSync(await dl.path()));
 const sx = await out.file('story/slides/slide.xml').async('string');
-const lay = /<sldLayer g="([^"]+)"[^>]*name="Valve label"/.exec(sx);
-check('the marker has a layer named for its label', !!lay);
-check('the marker button shows that layer on click', !!lay && new RegExp(`name="m1"(?:(?!</roundRect>).)*event="OnClick" action="showSubSlide"(?:(?!</trig>).)*showG="${lay[1]}"`, 's').test(sx));
-check('the label text is in the layer and clicking it hides the layer', sx.includes('Turn it clockwise to close.') && !!lay && sx.includes(`hideG="${lay[1]}"`));
+check('the marker is a Storyline marker, with no layer', /<marker [^>]*typeName="m1"/.test(sx) && !sx.includes('<sldLayer g=') && !sx.includes('@@'));
+check('its settings are written', /<markerProps pos="bc" [^>]*shwHvr="false"[^>]*picto="Default">/.test(sx), /<markerProps[^>]*>/.exec(sx)?.[0]);
+check('its words are written', /<title>[^<]*Valve[^<]*<\/title><desc>[^<]*Turn it clockwise to close\.[^<]*<\/desc>/.test(sx));
+
+// Opened again: the same marker. One opens on hover, has the info icon, its
+// own colors and place, and sits on another layer.
+{
+  const base = project.slides[0].layers[0];
+  const other = mk('m2', 100, 440, { title: 'Pump', body: 'Opens on hover.', openOn: 'hover', icon: 'info', iconColor: '#112233', color: '#cc2255', labelFill: '#ffffee', labelBorder: '#444444', labelText: '#202020', labelPos: 'br', labelW: 300, labelH: 120, fontSize: 16 });
+  const two = { ...project, slides: [{ ...project.slides[0], layers: [{ ...base, blocks: [base.blocks[1]] }, { id: 'more', name: 'More', visibleByDefault: false, blocks: [other] }] }] };
+  await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), two);
+  await ed.waitForTimeout(200);
+  await ed.getByRole('button', { name: /^File/ }).click();
+  const [d] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+  await ed.waitForSelector('.story-report');
+  await ed.locator('.story-report .btn-accent').click();
+  await ed.locator('input[aria-label="Storyline file"]').setInputFiles(await d.path());
+  await ed.waitForSelector('.story-report');
+  await ed.locator('.story-report .btn-accent').click();
+  await ed.waitForTimeout(400);
+  const back = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers.map((l) => l.blocks.filter((b) => b.type === 'marker').map((b) => b.props)));
+  eq('both markers come back, each on its layer', back.map((l) => l.map((p) => [p.title, p.body, p.icon, p.openOn])), [[['Valve', 'Turn it clockwise to close.', 'plus', 'click']], [['Pump', 'Opens on hover.', 'info', 'hover']]]);
+  const p = back[1][0], low = (c) => c.toLowerCase();
+  eq('with its look', [low(p.color), low(p.iconColor), low(p.labelFill), low(p.labelBorder), low(p.labelText), p.labelPos, p.labelW, p.labelH, Math.round(p.fontSize)], ['#cc2255', '#112233', '#ffffee', '#444444', '#202020', 'br', 300, 120, 16]);
+}
 
 // ---- Open Storyline: a marker object comes in as a marker block ----------------------
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -156,7 +177,7 @@ eq('axe: a link in the marker properties', await axeViolations(ed, '.mk-links'),
 await ed.getByRole('button', { name: 'Remove link 1' }).click();
 eq('and can be removed', await ed.evaluate(() => 'links' in window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props), false);
 
-// Saved: the words of the layer's boxes hold the links.
+// Saved: the shapes beside the marker's words hold the links.
 const saveStory = async () => {
   await ed.getByRole('button', { name: /^File/ }).click();
   const [d] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
@@ -168,11 +189,11 @@ await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), three(lin
 await ed.waitForTimeout(200);
 const linkedZip = await JSZip.loadAsync(readFileSync(await saveStory()));
 const lx = await linkedZip.file('story/slides/slide.xml').async('string');
-const boxOf = (name) => new RegExp(`<textBox [^>]*name="${name}"[\\s\\S]*?</textBox>`).exec(lx)?.[0] ?? '';
+const boxOf = (tag) => new RegExp(`<${tag} [\\s\\S]*?</${tag}>`).exec(lx)?.[0] ?? '';
+const wordsOf = (tag) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(lx)?.[1] ?? '';
 const saved = (name) => [...boxOf(name).matchAll(/<hlinkTrig [\s\S]*?<\/hlinkTrig>/g)].map(([t]) => [/ action="(\w+)"/.exec(t)[1], / open="([^"]*)"/.exec(t)?.[1] || / actSubType="(\w*)"/.exec(t)?.[1]]);
-eq('the saved label holds the links', [saved('Label title'), saved('Label text')], [[['jumpToFileUrl', 'https://example.com/guide']], [['jumpToSlide', 'next'], ['jumpToSlide', 'spec']]]);
-eq('each link has its item and its words', [boxOf('Label text').match(/<item id=/g)?.length, boxOf('Label text').match(/LinkId=/g)?.length], [2, 2]);
-check('words with a link do not hide the label, the panel does', !boxOf('Label text').includes('hideSubSlide') && /name="Label"[\s\S]*?hideSubSlide/.test(lx));
+eq('the saved label holds the links', [saved('ttlShp'), saved('descShp')], [[['jumpToFileUrl', 'https://example.com/guide']], [['jumpToSlide', 'next'], ['jumpToSlide', 'spec']]]);
+eq('each link has its item and its words', [boxOf('descShp').match(/<item id=/g)?.length, wordsOf('desc').match(/LinkId=/g)?.length], [2, 2]);
 
 // Opened: a Storyline marker with links, one of them on a repeated word.
 const linkRun = (words, id) => `<Span Text="${words}"><Style FontSize="14" ForegroundColor="#202020"${id ? ` LinkId="${id}"` : ''} /></Span>`;

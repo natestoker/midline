@@ -26,6 +26,10 @@ export function barLook(p: SliderProps, state: BlockState = 'normal'): { classNa
     vars[`--thumb-line${suffix}`] = s.thumbLine ?? 'transparent';
     vars[`--track${suffix}`] = s.track ?? '#d9ddd9';
     vars[`--track-line${suffix}`] = s.trackLine ?? 'transparent';
+    for (const [name, src] of [['thumb', s.thumbImage], ['track', s.trackImage]] as const) {
+      if (src && /^data:image\//.test(src)) vars[`--${name}-img${suffix}`] = `url("${src.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}")`;
+      else if (suffix) vars[`--${name}-img${suffix}`] = 'none';
+    }
     if (!suffix) {
       vars['--thumb-lw'] = `${tw}px`;
       vars['--thumb-size'] = `${THUMB + tw}px`;
@@ -36,7 +40,5 @@ export function barLook(p: SliderProps, state: BlockState = 'normal'): { classNa
   put(base, '');
   put(hover, '-hover');
   put(down, '-down');
-  if (l.thumbImage && /^data:image\//.test(l.thumbImage)) vars['--thumb-img'] = `url("${l.thumbImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}")`;
-  if (l.trackImage && /^data:image\//.test(l.trackImage)) vars['--track-img'] = `url("${l.trackImage.replace(/["\\\s<>]/g, (c) => encodeURIComponent(c))}")`;
   return { className: 'looked', style: vars as CSSProperties };
 }

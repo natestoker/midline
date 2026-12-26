@@ -86,7 +86,7 @@ export function BanksEditor() {
               {groups.length > 0 && <p className="hint">Pick each slide's group in the list. Slides in no group are always given; locked slides too.</p>}
             </div>
             <CheckboxInput label="Show them in random order" checked={bank.shuffle} onChange={(v) => edit(bank.id, (b) => { b.shuffle = v; })} />
-            <p className="hint">The padlock beside a slide locks it in place: every learner gets it, at that spot.</p>
+            <p className="hint">The padlock beside a slide locks it in place: every learner gets it, at that spot. The chain keeps a slide right after the one above it, wherever that one comes up.</p>
             <div className="check-list bank-slides">
               {slides.map((s) => {
                 const owner = banks.find((o) => o.id !== bank.id && o.slideIds.includes(s.id));
@@ -119,6 +119,20 @@ export function BanksEditor() {
                         <option value="">No group</option>
                         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                       </select>
+                    )}
+                    {members.has(s.id) && s.id !== liveIds[0] && (
+                      <button
+                        type="button"
+                        className={`btn btn-ghost btn-icon bank-link${bank.linked?.includes(s.id) ? ' on' : ''}`}
+                        aria-pressed={!!bank.linked?.includes(s.id)}
+                        aria-label={`Keep ${s.name} after the slide above`}
+                        title="Kept together: this slide always follows the one above it in the bank"
+                        onClick={(e) => { e.preventDefault(); edit(bank.id, (b) => {
+                          const set = new Set(b.linked ?? []);
+                          if (set.has(s.id)) set.delete(s.id); else set.add(s.id);
+                          b.linked = set.size ? b.slideIds.filter((id) => set.has(id)) : undefined;
+                        }); }}
+                      ><Lucide name="link" size={13} /></button>
                     )}
                     {members.has(s.id) && (
                       <button
