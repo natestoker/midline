@@ -341,7 +341,7 @@ Written:
   object, 5 below it or 10 below it: `tight`, `tigh5` (its own spelling),
   `half`, `full5` and `full10` have been seen in a file, and Storyline opened
   test files with `half5`, `half10` and `full`. Its word for tight, 10 below is
-  unknown (`tigh10` makes the file corrupt), so `tigh5` is saved instead.
+  unknown (`tigh10`, `tight10` and `tig10` make the file corrupt), so `tigh5` is saved instead.
 - See-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.
 - Cue points (timeline markers) and straight motion paths (a line path next
