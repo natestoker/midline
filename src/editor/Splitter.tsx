@@ -21,8 +21,10 @@ export function Splitter({ target }: { target: 'left' | 'right' | 'timeline' }) 
     const [min, max] = LIMITS[target];
     const onMove = (ev: PointerEvent) => {
       const pos = horizontal ? ev.clientY : ev.clientX;
-      // left grows rightward; right and timeline grow toward the center.
-      const delta = target === 'left' ? pos - startPos : startPos - pos;
+      // The panel on the left grows rightward; the one on the right and the
+      // timeline grow toward the center.
+      const onLeft = target !== 'timeline' && (target === 'left') !== useUiStore.getState().panelsSwapped;
+      const delta = onLeft ? pos - startPos : startPos - pos;
       setPanelSize(target, Math.max(min, Math.min(max, startSize + delta)));
     };
     const onUp = () => {

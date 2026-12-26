@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MERGE_OPS } from './mergeShapes';
 import { mergeSelected } from './mergeAction';
 import { useProjectStore } from '../state/projectStore';
-import { useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
+import { RIGHT_TABS, useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
+import { PANEL_NAMES } from './RightPanels';
 import { BLOCKS } from '../blocks/registry';
 import type { BlockType } from '../schema/types';
 import { exportProjectJson, resetFileHandle } from '../state/persistence';
@@ -92,6 +93,14 @@ function buildCommands(): Command[] {
   add('Slides', 'Edit this slide\'s narration audio', () => ui.setTool('audioEditNarration'), { hint: 'Volume, rumble, background noise, fades', words: 'audio editor volume louder quieter normalize noise silence trim cleanup narration' });
   add('Insert', 'Record the screen', () => ui.setTool('screenRecord'), { hint: 'A screen, window or tab, added as a video', words: 'screen recording screencast capture record software demo simulation video window tab microphone' });
   add('Edit', 'Edit the selected video', () => ui.setTool('videoEdit'), { hint: 'Trim, crop, volume, brightness, contrast', words: 'video editor trim cut crop volume quieter brightness contrast clip shorten' });
+  RIGHT_TABS.forEach((t) => {
+    const place = ui.panelPlaces[t], name = PANEL_NAMES[t], words = 'undock dock pop out popout detach float separate window monitor panel layout workspace split';
+    if (place !== 'tab') add('View', `Put the ${name} panel back in the tabs`, () => ui.placePanel(t, 'tab'), { words });
+    if (place !== 'below') add('View', `Show the ${name} panel below the tabs`, () => ui.placePanel(t, 'below'), { hint: 'Two panels at once', words });
+    if (place !== 'window') add('View', `Open the ${name} panel in its own window`, () => ui.placePanel(t, 'window'), { hint: 'For a second monitor', words });
+  });
+  add('View', 'Swap the side panels', () => ui.swapPanels(), { hint: 'Slides on one side, settings on the other', words: 'dock left right move panels layout workspace' });
+  add('View', 'Reset the panel layout', () => ui.resetPanels(), { words: 'dock default panels workspace' });
   add('View', ui.timelinePopped ? 'Bring the timeline back into the editor' : 'Open the timeline in its own window', () => ui.setTimelinePopped(!ui.timelinePopped), { hint: 'For a second monitor', words: 'undock dock pop out popout detach float separate window second monitor screen timeline' });
   MERGE_OPS.forEach((m) => add('Arrange', `Merge shapes: ${m.label.toLowerCase()}`, () => { const problem = mergeSelected(m.op); if (problem) ui.setToast({ message: problem }); }, { hint: m.hint, words: 'merge shapes boolean union combine fragment intersect subtract join cut weld punch' }));
   add('Insert', 'Character', () => ui.setTool('character'), { hint: 'Build a person from a body, face, hair and glasses', words: 'character person people illustrated pose expression avatar open peeps' });

@@ -229,8 +229,9 @@ taking, as ideas (their code is Rust):
 - **web objects locked down by default** unless the author marks them
   trusted.
 
-**Not planned from the review:** 360 and 3D media, an equation editor and
-charts. Large, and outside what Midline is for right now.
+**Not planned from the review:** an equation editor and charts. Large, and
+outside what Midline is for right now. (3D models and 360-degree pictures were
+on this list and have since been built.)
 
 **Export side note.** Xogogy has said `.story` export is coming to their tool,
 so writing `.story` files will not stay unique to Midline. Running in the

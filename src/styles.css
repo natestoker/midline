@@ -5895,3 +5895,22 @@ input.char-saved-name { text-align: left; }
 .pano-edit { height: 190px; margin-top: var(--sp-2); border-radius: var(--r-md); overflow: hidden; }
 .pano-edit.placing .pano-stage { cursor: crosshair; }
 .pano-edit-row { margin: var(--sp-2) 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+
+/* ---- moving panels: below the tabs, in a window, on the other side ---- */
+.workspace.swapped { flex-direction: row-reverse; }
+.workspace.swapped .sidebar-right { border-left: 0; border-right: 1px solid var(--border); }
+.workspace.swapped .sidebar-left { border-right: 0; border-left: 1px solid var(--border); }
+.panel-strip { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; }
+.panel-strip .panel-collapse-btn.right { margin-left: 0; }
+.panel-collapse-btn.arrange { position: static; display: block; }
+.panel-arrange { position: relative; }
+.panel-arrange-menu { position: absolute; right: 0; top: 100%; z-index: 30; min-width: 230px; padding: var(--sp-1); background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
+.workspace.swapped .panel-arrange-menu { right: auto; left: 0; }
+.workspace.swapped .panel-strip { justify-content: flex-start; }
+.panel-part { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.panel-part.below { border-top: 2px solid var(--border-hover); }
+.panel-part-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-md); border-bottom: 1px solid var(--border); }
+.panel-part.below .panel-arrange-menu { left: auto; right: 0; }
+.panel-empty { padding: var(--sp-3); }
+.popped-panel { height: 100vh; border: 0; }
+.popped-panel .panel-strip { padding: var(--sp-2); }

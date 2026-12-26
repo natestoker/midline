@@ -1,4 +1,4 @@
-// Player text labels: every word the player itself shows or speaks, in 36
+// Player text labels: every word the player itself shows or speaks, in 48
 // languages, with per-course overrides (Course settings > Player >
 // Text labels). The author's own button labels (Next, Back, Submit) stay
 // in PlayerSettings; picking a language rewrites those too.
@@ -313,7 +313,19 @@ export const PLAYER_LANGUAGES: { code: string; name: string; labels: Labels; rtl
   inWorld('sk', 'Slovenčina (Slovak)', WORLD.SK),
   inWorld('th', 'ไทย (Thai)', WORLD.TH),
   inWorld('uk', 'Українська (Ukrainian)', WORLD.UK),
-  inWorld('vi', 'Tiếng Việt (Vietnamese)', WORLD.VI)
+  inWorld('vi', 'Tiếng Việt (Vietnamese)', WORLD.VI),
+  inWorld('af', 'Afrikaans', WORLD.AF),
+  inWorld('bn', 'বাংলা (Bengali)', WORLD.BN),
+  inWorld('et', 'Eesti (Estonian)', WORLD.ET),
+  inWorld('gl', 'Galego (Galician)', WORLD.GL),
+  inWorld('is', 'Íslenska (Icelandic)', WORLD.IS),
+  inWorld('lt', 'Lietuvių (Lithuanian)', WORLD.LT),
+  inWorld('lv', 'Latviešu (Latvian)', WORLD.LV),
+  inWorld('sl', 'Slovenščina (Slovenian)', WORLD.SL),
+  inWorld('sr', 'Српски (Serbian)', WORLD.SR),
+  inWorld('sw', 'Kiswahili (Swahili)', WORLD.SW),
+  inWorld('ta', 'தமிழ் (Tamil)', WORLD.TA),
+  inWorld('ur', 'اردو (Urdu)', WORLD.UR, true)
 ];
 
 // Regional languages a course can also be in. The player uses the parent

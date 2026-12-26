@@ -9,6 +9,21 @@ export type RibbonTab = 'insert' | 'arrange' | 'animate' | 'view' | 'format';
 // The right panel: the inspector (selected block, or the slide when nothing
 // is selected), or the slide's triggers, or the project's variables.
 export type RightTab = 'inspect' | 'triggers' | 'variables' | 'assistant';
+export const RIGHT_TABS: RightTab[] = ['inspect', 'triggers', 'variables', 'assistant'];
+// Where a right-hand panel is: among the tabs, below them, or in a window.
+export type PanelPlace = 'tab' | 'below' | 'window';
+const ALL_TABS: Record<RightTab, PanelPlace> = { inspect: 'tab', triggers: 'tab', variables: 'tab', assistant: 'tab' };
+const LAYOUT_KEY = 'midline.panelLayout';
+// Windows are not reopened with the page: a browser only allows one after a click.
+const savedLayout = (): { below: RightTab | null; swapped: boolean } => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as { below?: unknown; swapped?: unknown };
+    return { below: RIGHT_TABS.find((t) => t === v.below) ?? null, swapped: v.swapped === true };
+  } catch { return { below: null, swapped: false }; }
+};
+const keepLayout = (places: Record<RightTab, PanelPlace>, swapped: boolean) => {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ below: RIGHT_TABS.find((t) => places[t] === 'below') ?? null, swapped })); } catch { /* ignore */ }
+};
 // What the Inspect tab shows: the selected object, the slide, or the course.
 export type InspectScope = 'object' | 'slide' | 'course';
 
@@ -50,6 +65,11 @@ interface UiStore {
   inspectScope: InspectScope;
   setInspectScope: (s: InspectScope) => void;
   setRightTab: (tab: RightTab) => void;
+  panelPlaces: Record<RightTab, PanelPlace>;
+  placePanel: (tab: RightTab, place: PanelPlace) => void;
+  panelsSwapped: boolean; // slides and layers on the right, the other panels on the left
+  swapPanels: () => void;
+  resetPanels: () => void;
   snapEnabled: boolean;
   setSnapEnabled: (on: boolean) => void;
   timelineSnap: boolean;
@@ -159,6 +179,18 @@ export const useUiStore = create<UiStore>((set) => ({
   inspectScope: 'slide',
   setInspectScope: (s) => set({ inspectScope: s }),
   setRightTab: (tab) => set({ rightTab: tab }),
+  panelPlaces: (() => { const { below } = savedLayout(); return below ? { ...ALL_TABS, [below]: 'below' } : ALL_TABS; })(),
+  placePanel: (tab, place) =>
+    set((s) => {
+      const places = { ...s.panelPlaces, [tab]: place };
+      // Only one panel fits below the tabs: the one there goes back to them.
+      if (place === 'below') RIGHT_TABS.forEach((t) => { if (t !== tab && places[t] === 'below') places[t] = 'tab'; });
+      keepLayout(places, s.panelsSwapped);
+      return { panelPlaces: places, ...(place === 'tab' ? { rightTab: tab } : {}) };
+    }),
+  panelsSwapped: savedLayout().swapped,
+  swapPanels: () => set((s) => { keepLayout(s.panelPlaces, !s.panelsSwapped); return { panelsSwapped: !s.panelsSwapped }; }),
+  resetPanels: () => { keepLayout(ALL_TABS, false); set({ panelPlaces: ALL_TABS, panelsSwapped: false }); },
   snapEnabled: true,
   timelineSnap: true,
   panelSizes: (() => {
