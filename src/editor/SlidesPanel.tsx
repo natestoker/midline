@@ -200,6 +200,7 @@ export function SlidesPanel() {
         <span style={{ display: 'flex', gap: 2 }}>
           <button className="btn btn-ghost btn-icon" title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
           <button className="btn btn-ghost btn-icon" title="Add slide" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" title="Add a ready-made slide" aria-label="Add a ready-made slide" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={14} /></button>
         </span>
       </div>
       <div className="panel-body slides-list">

@@ -50,6 +50,7 @@ function buildCommands(): Command[] {
   add('Insert', 'Insert scrolling panel', () => { ui.setRibbonTab('insert'); ps.addBlock('group', makeScrollPanel); }, { words: 'scroll panel overflow long text' });
   add('Insert', 'Insert dial', () => { ui.setRibbonTab('insert'); ps.addBlock('slider', makeDial); }, { words: 'dial knob rotate turn slider' });
   add('Slides', 'Add a slide', () => ps.addSlide());
+  add('Slides', 'Add a slide from a template', () => ui.setTool('newSlide'), { words: 'ready made layout title section cards steps quote timeline question reveal popup new' });
   add('Slides', 'Add a slide master', () => ps.addMaster(), { words: 'master layout background logo every slide template' });
   add('Slides', 'Add a feedback master', () => ps.addFeedbackMaster(), { words: 'feedback master correct incorrect try again layer look shared' });
   add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
@@ -109,6 +110,9 @@ function buildCommands(): Command[] {
   add('Insert', 'Free media library', () => ui.setTool('mediaLibrary'), { hint: 'Search free pictures, and other free sites', words: 'content library stock photo picture image icon illustration character video music openverse unsplash pexels credits attribution' });
   add('Slides', 'Sync to narration', () => ui.setTool('syncNarration'), { hint: 'Start each object when the narration says its words', words: 'sync animations timing narration captions audio voice over align timeline' });
   add('Course', 'Write alt text with AI', () => ui.setTool('aiAlt'), { hint: 'A description for every picture that has none, for you to check', words: 'alt text image description accessibility screen reader ai generate' });
+  add('Insert', 'Screen simulation', () => ui.setTool('simulation'), { hint: 'Slides that show a task in some software, let learners try it, or test them', words: 'software step by step view try test mode screenshots capture demo' });
+  add('Insert', 'Make a picture with AI', () => ui.setTool('aiPicture'), { hint: 'With your own OpenAI, Gemini or OpenRouter account', words: 'image generate illustration photo dall-e gpt' });
+  add('Insert', 'Make a sound effect with AI', () => ui.setTool('aiSound'), { hint: 'With your own ElevenLabs account', words: 'audio generate noise sfx' });
   add('Course', 'Write questions with AI', () => ui.setTool('aiQuiz'), { hint: 'Questions from the course\'s own text, for you to check', words: 'quiz question generate ai assessment knowledge check' });
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
   add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
