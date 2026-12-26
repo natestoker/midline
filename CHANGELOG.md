@@ -5091,3 +5091,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **The script behind an AI voice** opens with a Storyline course. Select the audio to read it, change it and make the audio again with one of Midline's voices. The script is never part of a published course. Saving over the original keeps Storyline's own script for every clip you left alone; a clip you made again saves as ordinary audio.
 - **Drawing guides** open from Storyline and save back. Storyline has one set for the whole course, so a guide is saved once every slide has it. View > Use on every slide copies this slide's guides to the rest.
+
+# 0.2.222-alpha
+
+- **More question edits keep Storyline's own slide.** Deleting an answer, choosing a different right answer, and moving or resizing a question or a results block now change only that part of the Storyline file. Before, the first two and any resize made Midline write the whole slide new. Moving a question built in Storyline's Form view now moves its title and answers too; only its outline moved before.

@@ -532,6 +532,37 @@ function takeFresh(xml: string, fresh: string): string {
 
 const stripMarks = (xml: string) => xml.replace(/<!--\/?mt[^>]*-->/g, '').replace(/(<trig) mt="[^"]*"/g, '$1');
 
+// Moves and stretches the objects of one question. The block is drawn over the
+// question area and its title (`area`), and can be taller than they are, to fit
+// its rows: once it is resized, they take the size the author gave it.
+function stretchQuestion(parts: { xml: string }[], area: { xml: string }[], from: Block, to: Block): void {
+  const boxOf = (xml: string) => {
+    const loc = kidOf(readSpans(xml).kids[0], 'loc');
+    if (!loc) return null;
+    const [l, t, r, b] = ['l', 't', 'r', 'b'].map((k) => numAttr(xml, loc, k));
+    return { l: Math.min(l, r), t: Math.min(t, b), w: Math.abs(r - l), h: Math.abs(b - t) };
+  };
+  const boxes = area.map((p) => boxOf(p.xml)).filter((b): b is NonNullable<typeof b> => !!b && b.w > 0 && b.h > 0);
+  const tall = boxes.length ? Math.max(...boxes.map((b) => b.t + b.h)) - Math.min(...boxes.map((b) => b.t)) : from.h;
+  const sx = to.w / from.w, sy = Math.abs(to.h - from.h) < 0.001 ? 1 : to.h / Math.min(tall, from.h);
+  for (const p of parts) {
+    const box = boxOf(p.xml);
+    if (!box) continue;
+    const doc = readSpans(p.xml), el = doc.kids[0], e = new Edits(p.xml);
+    const dw = box.w * (sx - 1), dh = box.h * (sy - 1);
+    e.attrs(kidOf(el, 'loc')!, moved(p.xml, kidOf(el, 'loc')!, to.x + (box.l - from.x) * sx - box.l, to.y + (box.t - from.y) * sy - box.t, dw, dh));
+    // Each state draws the object again. What reaches its far edge, such as an
+    // answer's words beside its button, still does.
+    const states = kidOf(el, 'stateLst');
+    if (states && (Math.abs(dw) > 0.001 || Math.abs(dh) > 0.001)) walkSpans(states, (s) => {
+      if (s.name !== 'loc') return;
+      const far = (a: string, b: string, size: number) => Math.abs(Math.max(numAttr(p.xml, s, a), numAttr(p.xml, s, b)) - size) <= 1.5;
+      e.attrs(s, moved(p.xml, s, 0, 0, far('l', 'r', box.w) ? dw : 0, far('t', 'b', box.h) ? dh : 0));
+    });
+    p.xml = e.apply();
+  }
+}
+
 export interface PatchInput {
   xml: string;    // the slide as the file has it
   before: Slide;  // what Midline read from it
@@ -591,11 +622,15 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       units.set(g, [...(units.get(g) ?? []), p.block.id]);
     }
     for (const [id, p] of nowBy) if (wasBy.has(id) && wasBy.get(id)!.parent !== p.parent) no('objects were grouped or ungrouped');
+    // What the slide's question names. An answer in its own list can go: it is
+    // taken off that list too (patchQuestion). A hotspot keeps a copy of each
+    // area there, so its answers stay.
     const questionRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => it.xml).join('');
+    const heldRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => (/hotspot/i.test(it.tag) ? it.xml : it.xml.replace(/<intrFreeChoice [\s\S]*?<\/intrFreeChoice>|<order>[\s\S]*?<\/order>/g, ''))).join('');
 
     const drop = new Set<string>();
     const take = (g: string) => {
-      if (questionRefs.includes(g)) no('an answer of the slide\'s question was removed');
+      if (heldRefs.includes(g)) no('a part of the slide\'s question was removed');
       for (const it of items) if (it.g === g || it.shape === g) { drop.add(it.g); gone.add(it.g); }
       for (const it of items) if (it.parent === g && !drop.has(it.g)) take(it.g);
     };
@@ -606,7 +641,26 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       const pairs = left.map((id) => ({ from: wasBy.get(id)!.block, to: nowBy.get(id)!.block }));
       if (left.length === ids.length && pairs.every((p) => !changedFields(p.from, p.to).size)) continue;
       // A question's Shuffle and attempts are values on its object.
-      const diff = pairs.length === 1 ? [...changedFields(pairs[0].from, pairs[0].to)] : [];
+      let diff = pairs.length === 1 ? [...changedFields(pairs[0].from, pairs[0].to)] : [];
+      // The object that keeps the quiz's score is never drawn, so where it
+      // sits and how big it is have no place in the file.
+      if (it.tag === 'rsltsIntr' && diff.length && diff.every((k) => GEOMETRY.has(k))) continue;
+      // A question in Storyline's Form view is several objects: they move and
+      // stretch together.
+      if (/Intr$/.test(it.tag) && QUIZ.has(pairs[0].to.type) && diff.some((k) => GEOMETRY.has(k)) && diff.every((k) => GEOMETRY.has(k) || k === 'props.shuffle' || k === 'props.maxAttempts')) {
+        const theirs = new Set([it]);
+        for (const x of items) if (!units.has(x.g) && !/Intr$/.test(x.tag) && it.xml.includes(x.g)) theirs.add(x);
+        // A dropdown can stand on its own in the file, with nothing to say
+        // which question it is part of.
+        const loose = items.filter((x) => /^combo/.test(x.tag) && !theirs.has(x) && x.parent !== it.g);
+        if (loose.length && items.filter((x) => /Intr$/.test(x.tag) && x.tag !== 'rsltsIntr').length > 1) no('a question with dropdowns shares its slide with another one');
+        for (const x of loose) theirs.add(x);
+        for (let n = 0; n !== theirs.size;) { n = theirs.size; for (const x of items) if (!units.has(x.g) && [...theirs].some((p) => p.g === x.parent)) theirs.add(x); }
+        const title = attrOf(it.xml, kidOf(readSpans(it.xml).kids[0], 'intrProps') ?? readSpans(it.xml).kids[0], 'titleBoxG');
+        stretchQuestion([...theirs], [it, ...items.filter((x) => x.g === title)], pairs[0].from, pairs[0].to);
+        diff = diff.filter((k) => !GEOMETRY.has(k));
+        if (!diff.length) continue;
+      }
       if (QUIZ.has(pairs[0].to.type) && diff.length && diff.every((k) => k === 'props.shuffle' || k === 'props.maxAttempts') && it.xml.split(/<intrProps /).length === 2) {
         const made = /<intrProps [^>]*>/.exec(freshBlocks.get(pairs[0].to.id) ?? fresh)?.[0] ?? no('the question was not written');
         const valueOf = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
@@ -799,7 +853,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const t = kidOf(sld, 'tmProps');
     if (t) e.attrs(t, { min: String(Math.round(after.timeline.duration * 1000)) });
   }
-  let out = patchQuestion(e.apply(), before, after, fresh) ?? no('the slide\'s question changed');
+  let out = patchQuestion(e.apply(), before, after, fresh, gone, maps.blocks) ?? no('the slide\'s question changed');
 
   out = patchTriggers(out, before, after, freshTrigs, maps, gone);
   // Whatever still names an object that is gone names nothing, which is what
