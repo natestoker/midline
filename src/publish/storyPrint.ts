@@ -31,8 +31,8 @@ export function fingerprint(value: unknown): string {
   return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0');
 }
 
-// Things only the editor uses, and the id scripts use, never make an object count as edited.
-const EDITOR_ONLY = new Set(['locked', 'editorHidden', 'storyId']);
+// Things only the editor uses, the id scripts use and an AI voice's script never make an object count as edited.
+const EDITOR_ONLY = new Set(['locked', 'editorHidden', 'storyId', 'voiceScript']);
 export function withoutEditorState<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutEditorState) as T;
   if (value === null || typeof value !== 'object') return value;

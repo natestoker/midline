@@ -14,6 +14,7 @@ import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, Slide
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
 import { readTabOrder } from './storyFocus';
+import { readGuides } from './storyGuides';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
 import { readGlossary, readLogo } from './storyPlayerParts';
@@ -673,6 +674,7 @@ interface Ctx {
   warnings: string[];
   fonts: Set<string>;
   mediaByAsset: Map<string, string>;   // asset g -> zip path
+  voiceScripts: Map<string, string>;   // audio asset g -> what its AI voice says
   dataUrls: Map<string, string>;       // zip path -> data url
   slideByG: Map<string, string>;       // sld g -> our slide id
   drawn: Map<string, string[]>;        // draw slide g -> its bank's slides
@@ -1817,7 +1819,7 @@ async function importShapes(
         const cc = ccPath ? await ctx.zip.file(ccPath)?.async('string') : null;
         if (cc && /-->/.test(cc)) ctx.captions = cc.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\nNOTE\n(?:.+\n)+/g, '\n');
       }
-      if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true } } as Block);
+      if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true, ...(ctx.voiceScripts.has(shape.getAttribute('assetG') ?? '') ? { voiceScript: ctx.voiceScripts.get(shape.getAttribute('assetG') ?? '') } : {}) } } as Block);
     } else if (tag === 'radio' || tag === 'checkBox') {
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the
@@ -3229,7 +3231,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   if (tongues > 1) warnings.push(`This course has ${tongues} languages in Storyline. Midline shows the original one; the others stay in the Storyline file.`);
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
-    splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
+    splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), voiceScripts: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
     picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), drawn: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
@@ -3307,6 +3309,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   for (const m of mediaEls) {
     const g = m.getAttribute('g');
     if (!g) continue;
+    const script = kid(m, 'aiAudioTts')?.getAttribute('text')?.trim();
+    if (script) ctx.voiceScripts.set(g, script);
     const hash = (kid(kid(m, 'md5Checksum'), 'stream') ?? kid(kid(m, 'checksum'), 'stream'))?.textContent?.trim().toLowerCase();
     if (hash && byHash.has(hash)) { ctx.mediaByAsset.set(g, byHash.get(hash)!); continue; }
     const same = bySize.get(num(m, 'bytes', -1));
@@ -3717,6 +3721,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // A slide that is only ever opened as a lightbox becomes a lightbox slide,
   // so it drops out of Next/Back and the menu as it did in Storyline.
   const slides = agains.length ? inOrder.map((x) => x.slide) : pending.map((p) => p.slide);
+  const guides = readGuides(storyText, width, height);
+  if (guides.length) for (const s of slides) s.guides = guides.map((g) => ({ ...g }));
   slides.forEach((s, i) => { if (i > 0 && lightboxed.has(s.id) && !jumpedTo.has(s.id)) s.lightbox = true; });
 
   for (const [slide, notes] of perSlide) {
@@ -3826,6 +3832,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     scenes: scenes.length > 1 ? sourceScenes : sourceScenes.slice(0, 1).map((x) => ({ ...x, id: null })),
     theme: fingerprint(courseTheme),
     resources: fingerprint(resources),
+    guides: guides.map(({ axis, pos }) => ({ axis, pos })),
     ...(asBefore208 ? {} : { background: fingerprint(background ?? null) }),
     ...(passingScore !== undefined ? { passingScore } : {}),
     ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })).concat(agains.map(({ d, slide }) => { const { bank } = banks.find((b) => b.d.bankG === d.bankG)!; return { id: slide.id, g: d.g, bankG: d.bankG, name: slide.name, slideIds: [...bank.slideIds], print: bankPrint({ ...slide.drawAgain!, id: slide.id, name: bank.name, slideIds: bank.slideIds }), again: true }; })) } : {}),

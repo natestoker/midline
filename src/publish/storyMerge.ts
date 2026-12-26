@@ -13,6 +13,7 @@
 // translations, publish settings) stays as Storyline wrote it, whether or not
 // Midline has a name for it.
 import { tabOrderOf, writeTabOrder } from './storyFocus';
+import { updateGuides } from './storyGuides';
 import { BACKGROUND_OFF, hasBackground, playlistG, writeBackground } from './storyBackground';
 import { randomRange } from '../shared/randomVariable';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
@@ -357,6 +358,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (fingerprint(authored.resources ?? []) !== src.resources) warnings.push('the list under Resources was changed here but not in the Storyline file; change it in Storyline under Player');
   warnings.push(...await playerOf(parts, authored, src));
   story = await logoAndGlossary(parts, story, authored, src, warnings);
+  story = updateGuides(story, slides, src.guides);
   if (src.player) story = menuEntries(story, folded.project, folded.ids);
 
   assertXml(story, 'The course');

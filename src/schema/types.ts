@@ -274,6 +274,9 @@ export interface AudioProps {
   autoplay: boolean;
   label?: string;    // shown on the canvas/timeline (e.g. "Narration")
   hideInPlayer?: boolean; // narration-style: audible but no visible element
+  // The words an AI voice was given to make this clip. For the author only:
+  // left out of published courses.
+  voiceScript?: string;
 }
 
 export interface TextEntryProps {
@@ -1750,6 +1753,9 @@ export interface StorySource {
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
   theme: string;
   resources: string;
+  // The course's drawing guides as they came in, in slide px. Absent = opened
+  // before 0.2.221, or none of them were read.
+  guides?: { axis: 'h' | 'v'; pos: number }[];
   passingScore?: number;
   // Question banks: the draw slide and the bank scene each one came from (from
   // 0.2.205 on). `again` marks a further draw: its id and name are those of the
