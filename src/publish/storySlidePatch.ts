@@ -649,7 +649,12 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       // stretch together.
       if (/Intr$/.test(it.tag) && QUIZ.has(pairs[0].to.type) && diff.some((k) => GEOMETRY.has(k)) && diff.every((k) => GEOMETRY.has(k) || k === 'props.shuffle' || k === 'props.maxAttempts')) {
         const theirs = new Set([it]);
-        for (const x of items) if (!units.has(x.g) && !/Intr$/.test(x.tag) && (it.xml.includes(x.g) || /^combo/.test(x.tag))) theirs.add(x);
+        for (const x of items) if (!units.has(x.g) && !/Intr$/.test(x.tag) && it.xml.includes(x.g)) theirs.add(x);
+        // A dropdown can stand on its own in the file, with nothing to say
+        // which question it is part of.
+        const loose = items.filter((x) => /^combo/.test(x.tag) && !theirs.has(x) && x.parent !== it.g);
+        if (loose.length && items.filter((x) => /Intr$/.test(x.tag) && x.tag !== 'rsltsIntr').length > 1) no('a question with dropdowns shares its slide with another one');
+        for (const x of loose) theirs.add(x);
         for (let n = 0; n !== theirs.size;) { n = theirs.size; for (const x of items) if (!units.has(x.g) && [...theirs].some((p) => p.g === x.parent)) theirs.add(x); }
         const title = attrOf(it.xml, kidOf(readSpans(it.xml).kids[0], 'intrProps') ?? readSpans(it.xml).kids[0], 'titleBoxG');
         stretchQuestion([...theirs], [it, ...items.filter((x) => x.g === title)], pairs[0].from, pairs[0].to);
