@@ -156,6 +156,8 @@ export function SlidesPanel() {
                   <span className="slide-name" title={slide.master ? 'Double-click to rename' : 'Double-click to rename; drag to reorder'}>{slide.name}</span>
                 )}
                 {(() => {
+                  const from = slide.drawAgain && banks?.find((b) => b.id === slide.drawAgain!.bankId);
+                  if (slide.drawAgain) return <span className="slide-bank-tag" title={from ? `Draws again from question bank "${from.name}"` : 'Its question bank was deleted'}>{from ? from.name : 'no bank'}</span>;
                   const bank = banks?.find((b) => b.slideIds.includes(slide.id));
                   return bank ? <span className="slide-bank-tag" title={`In question bank "${bank.name}"`}>{bank.name}</span> : null;
                 })()}

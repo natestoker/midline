@@ -2,9 +2,10 @@ import { languageStatus, sourceView } from '../engine/languages';
 import { accessibilityFor } from '../runtime/accessibility';
 import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { resolveMasters } from '../engine/masters';
+import { drawsAgain, expandDraws, redrawBank, redrawMembers } from '../engine/redraws';
 import { bankWant } from '../engine/banks';
 import { sceneGroups } from '../engine/scenes';
-import type { Block, Project, Slide } from '../schema/types';
+import type { Block, MarkerProps, Project, Slide } from '../schema/types';
 import { GRADED_BLOCK_TYPES, blendParts, gradedBlockIds, completionNeedsPass, isBlended, passingScoreOf, quizSlideIds } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
@@ -16,7 +17,7 @@ import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
 import { resolveThemeRefs } from '../shared/theme';
-import { slideLinksIn } from '../shared/links';
+import { labelText, linkAddress, slideLink, slideLinksIn, wordsAt } from '../shared/links';
 import { hasPosition } from '../blocks/model3d/shared';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
@@ -139,7 +140,8 @@ export function unreachableSlides(authored: Project): Slide[] {
   return slides.filter((_, i) => !seen.has(i));
 }
 
-function suspendEstimate(project: Project): number {
+function suspendEstimate(authored: Project): number {
+  const project = expandDraws(authored);
   const graded = gradedBlockIds(project).length;
   const state: CompactResume = {
     v: 2,
@@ -158,7 +160,7 @@ function suspendEstimate(project: Project): number {
 // How many slides each learner's run holds: lightbox slides and the bank
 // slides a learner isn't drawn are not in it.
 export function learnerSlideCount(authored: Project): number {
-  const project = resolveMasters(authored);
+  const project = expandDraws(resolveMasters(authored));
   const lightbox = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
   const exists = new Set(project.slides.map((s) => s.id));
   const claimed = new Set<string>();
@@ -421,17 +423,27 @@ export function runChecks(open: Project, target: string): Check[] {
       else seenInBank.set(id, bank.name);
     }
   }
+  for (const slide of project.slides.filter(drawsAgain)) {
+    const bank = redrawBank(project, slide);
+    const size = redrawMembers(project, slide).length;
+    const fix = { label: 'Go to slide', slideId: slide.id };
+    if (!bank) out.push({ sev: 'warn', title: `"${slide.name}" draws from a question bank that was deleted`, detail: 'Learners skip it. Delete the slide.', fix });
+    else if (!size) out.push({ sev: 'warn', title: `"${slide.name}" has no questions to draw`, detail: `Learners skip it. Add slides to the bank "${bank.name}".`, fix });
+    else if (!bank.groups?.length && bank.draw > size) out.push({ sev: 'warn', title: `"${slide.name}" draws ${bank.draw} but there are only ${size} slides to draw from`, detail: 'Learners will get all of them.', fix });
+    if (slide.layers.some((l) => l.blocks.length) || slide.triggers.length) out.push({ sev: 'warn', title: `Objects or triggers on "${slide.name}" never show`, detail: 'This slide stands for questions from a bank. Put them on a slide of their own.', fix });
+  }
   if ((project.banks ?? []).some((b) => bankWant(b, b.slideIds) < b.slideIds.length)) {
     out.push({ sev: 'pass', title: 'Question banks draw a random selection per learner', detail: 'The score counts only the questions each learner is given.' });
   }
 
   // 4c. Quizzes.
   const quizIds = new Set((project.quizzes ?? []).map((q) => q.id));
+  const played = expandDraws(project);
   for (const quiz of project.quizzes ?? []) {
-    const live = quizSlideIds(project, quiz);
+    const live = quizSlideIds(played, played.quizzes!.find((q) => q.id === quiz.id)!);
     const blended = isBlended(quiz);
     if (blended && blendParts(project, quiz).length < quiz.blend!.length) out.push({ sev: 'warn', title: `Blended quiz "${quiz.name}" counts a quiz that was deleted`, detail: 'Its score leaves that quiz out. Check what it adds up in Course settings, Quizzes.' });
-    if (gradedBlockIds(project, new Set(live)).length === 0) out.push({ sev: 'warn', title: `Quiz "${quiz.name}" has no scored questions`, detail: blended ? 'The quizzes it adds up have no questions. Pick them in Course settings, Quizzes, or delete it.' : 'Pick its question slides in Course settings, Quizzes, or delete it.' });
+    if (gradedBlockIds(played, new Set(live)).length === 0) out.push({ sev: 'warn', title: `Quiz "${quiz.name}" has no scored questions`, detail: blended ? 'The quizzes it adds up have no questions. Pick them in Course settings, Quizzes, or delete it.' : 'Pick its question slides in Course settings, Quizzes, or delete it.' });
     if (!blended && (quiz.timeLimit ?? 0) > 0 && !(quiz.resultSlideId && project.slides.some((s) => s.id === quiz.resultSlideId))) {
       out.push({ sev: 'warn', title: `"${quiz.name}" is timed but has nowhere to go when time runs out`, detail: 'The learner stays on a locked question. Choose a slide in Course settings, Quizzes.' });
     }
@@ -476,6 +488,19 @@ export function runChecks(open: Project, target: string): Check[] {
       title: `${deadLinks.length} slide${deadLinks.length === 1 ? ' has' : 's have'} a link to a deleted slide`,
       detail: deadLinks.slice(0, 3).map((s) => `${slideNo(s.id)}. ${s.name}`).join(', ') + '. Clicking those words does nothing.',
       fix: { label: 'Go to slide', slideId: deadLinks[0].id }
+    });
+  }
+  // Links in a marker's label whose words are gone, or that lead nowhere.
+  const loose = project.slides.filter((s) => s.layers.some((l) => walk(l.blocks).some((b) => {
+    const p = b.props as MarkerProps;
+    return b.type === 'marker' && !!p.links?.some((x) => wordsAt(labelText(p.title, p.body), x) < 0 || !(slideLink(x.to) || linkAddress(x.to)));
+  })));
+  if (loose.length) {
+    out.push({
+      sev: 'warn',
+      title: `${loose.length} slide${loose.length === 1 ? ' has' : 's have'} a marker link that does not work`,
+      detail: loose.slice(0, 3).map((s) => `${slideNo(s.id)}. ${s.name}`).join(', ') + '. Its words are not in the label, or it has no address.',
+      fix: { label: 'Go to slide', slideId: loose[0].id }
     });
   }
   const lost = unreachableSlides(project);

@@ -5057,3 +5057,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **All six of Storyline's soft edge sizes** open and save. Midline knew three.
 - **Reflections keep their size and their gap.** Tight, half and full ones open as they are. Eight of Storyline's nine kinds save as themselves. The ninth, a tight one with the largest gap, is saved with a smaller gap and listed in the save report.
 - A project opened with an earlier version still saves over its original the same way. To see its focus order, audio triggers and other reflections, open the .story file again.
+
+# 0.2.217-alpha
+
+- **A course can draw from the same question bank more than once.** In Course settings > Question banks, "Draw from this bank again" adds a slide that gives each learner another selection. Drag it to where the questions should come up. Each draw picks from the whole bank, so a question can come up twice, and it starts fresh the second time.
+- **Second draws open from a Storyline file and save back.** Midline used to show only the first. A question that only one of the draws can give keeps that setting.
+- **Links in a marker's words.** Pick words in a marker's title or text and link them to a web page, an email address or a slide. They open from Storyline and save back.
+- A project opened with an earlier version still saves over its original the same way. To see its second draws and marker links, open the .story file again.

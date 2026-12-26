@@ -7,7 +7,7 @@ import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
   TableCell,
-  MarkerProps, MarkerLabelPos,
+  MarkerProps, MarkerLabelPos, WordLink,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, GlowSpec, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
@@ -17,7 +17,7 @@ import { readTabOrder } from './storyFocus';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
 import { readGlossary, readLogo } from './storyPlayerParts';
-import { linkAddress, SLIDE_LINK } from '../shared/links';
+import { labelText, linkAddress, SLIDE_LINK, wordsAt } from '../shared/links';
 import { REFLECTION_PRESETS } from '../shared/shadow';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -73,6 +73,7 @@ let asBefore211 = false;
 let asBefore213 = false;
 let asBefore214 = false;
 let asBefore216 = false;
+let asBefore217 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -2154,9 +2155,12 @@ async function importShapes(
       const paint = paintOf(shape, theme);
       const icon = await mediaDataUrl(ctx, paint.fillImageG);
       const mp = kid(shape, 'markerProps');
-      const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts);
-      const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts);
-      if ([kid(mp, 'titleShp'), kid(mp, 'descShp')].some((t) => t && kids(kid(t, 'trigLst'), 'hlinkTrig').length)) ctx.note(slideName, 'a link in the words of a marker shows as plain text. It stays in the Storyline file unless the marker is edited');
+      // The links of the title and the text sit on a shape beside each.
+      const linksAt = (tag: string) => { const host = asBefore217 ? undefined : kid(mp, tag); return host && linksOf(host, ctx.slideByG); };
+      const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts, linksAt('ttlShp'));
+      const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts, linksAt('descShp'));
+      if (['ttlShp', 'descShp'].some((t) => [...(linksAt(t)?.values() ?? [])].includes(null))) ctx.note(slideName, 'a link in the words of a marker that opens neither a page, an email nor a slide shows as plain text. It stays in the Storyline file unless the marker is edited');
+      const links = labelLinks(title?.html, desc?.html);
       const bgEl = kid(mp, 'contentBg');
       const pos = mp?.getAttribute('pos') ?? 'auto';
       const lblH = num(mp, 'lblH', 0);
@@ -2174,7 +2178,8 @@ async function importShapes(
         labelFill: colorOf(kid(kid(bgEl, 'solidFill'), 'clr'), theme) ?? '#FFFFFF',
         labelBorder: colorOf(kid(kid(bgEl, 'solidLine'), 'clr'), theme) ?? '#333333',
         labelText: (desc ?? title)?.color ?? '#1c211d',
-        ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {})
+        ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {}),
+        ...(links.length ? { links } : {})
       };
       made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
     } else if (tag === 'web') {
@@ -3160,7 +3165,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3173,10 +3178,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore213 = asBefore211 || !!opts.asBefore213;
   asBefore214 = asBefore213 || !!opts.asBefore214;
   asBefore216 = asBefore214 || !!opts.asBefore216;
+  asBefore217 = asBefore216 || !!opts.asBefore217;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : 216 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : 217 as const }), ...sourceOf };
   return result;
 }
 
@@ -3290,7 +3296,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       relTarget.set(r.getAttribute('Id') ?? '', (r.getAttribute('Target') ?? '').replace(/^\//, ''));
     }
   }
-  let ordered: { path: string; scene: string; sceneG: string; draw?: DrawSlide }[] = [];
+  let ordered: { path: string; scene: string; sceneG: string; draw?: DrawSlide; again?: DrawSlide }[] = [];
   for (const scene of kids(kid(story, 'sceneLst'), 'scene')) {
     for (const id of kids(kid(scene, 'sldIdLst'), 'sldId')) {
       const path = relTarget.get(id.textContent ?? '');
@@ -3300,19 +3306,35 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // Question banks: the questions of a bank stand where its draw slide is.
   const bankEls = asBefore205 ? [] : kids(kid(kid(story, 'quizMgr'), 'bankLst'), 'scene').map((el) => ({ el, g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || el.getAttribute('desc') || 'Question bank', paths: kids(kid(el, 'sldIdLst'), 'sldId').map((x) => relTarget.get((x.textContent ?? '').trim()) ?? '').filter((p) => p && zip.file(p)) }));
   if (!asBefore205) {
-    const used = new Set<string>();
+    const used = new Map<string, string[]>(); // bank -> its questions here, in its order
     const out: typeof ordered = [];
+    // What every draw from a bank can give: a question only a later draw shows
+    // stands with the others, where the first draw is.
+    const pools = new Map<string, Set<string>>();
+    if (!asBefore217) for (const o of ordered) {
+      const text = await readText(zip, o.path);
+      if (!text || !/<bankSld[\s>]/.test(text.slice(0, 1000))) continue;
+      const draw = readDraw(parseXml(text).documentElement);
+      const all: string[] = [];
+      for (const p of bankEls.find((b) => b.g === draw.bankG)?.paths ?? []) all.push(/<sld [^>]*?\bg="([^"]+)"/.exec((await readText(zip, p)) ?? '')?.[1] ?? '');
+      pools.set(draw.bankG, new Set([...(pools.get(draw.bankG) ?? []), ...drawPool(draw, all)]));
+    }
     for (const o of ordered) {
       const text = await readText(zip, o.path);
       if (!text || !/<bankSld[\s>]/.test(text.slice(0, 1000))) { out.push(o); continue; }
       const draw = readDraw(parseXml(text).documentElement);
       const bank = bankEls.find((b) => b.g === draw.bankG);
       if (!bank?.paths.length) { warnings.push(`"${draw.name}" draws from a question bank with no questions, so it was left out; it stays in the Storyline file.`); continue; }
-      if (used.has(bank.g)) { warnings.push(`The question bank "${bank.name}" is drawn from more than once. Midline shows the first draw; "${draw.name}" stays in the Storyline file.`); continue; }
-      used.add(bank.g);
+      if (used.has(bank.g)) {
+        if (asBefore217) warnings.push(`The question bank "${bank.name}" is drawn from more than once. Midline shows the first draw; "${draw.name}" stays in the Storyline file.`);
+        else if (!drawPool(draw, used.get(bank.g)!).length) warnings.push(`"${draw.name}" never shows a question, so it was left out; it stays in the Storyline file.`);
+        else out.push({ ...o, again: draw });
+        continue;
+      }
       const at = new Map<string, string>();
       for (const p of bank.paths) at.set(/<sld [^>]*?\bg="([^"]+)"/.exec((await readText(zip, p)) ?? '')?.[1] ?? '', p);
-      const pool = drawPool(draw, [...at.keys()]);
+      const pool = asBefore217 ? drawPool(draw, [...at.keys()]) : [...at.keys()].filter((g) => pools.get(bank.g)!.has(g));
+      used.set(bank.g, pool);
       const out1 = at.size - pool.length;
       if (out1) warnings.push(`${out1} question${out1 === 1 ? '' : 's'} in the bank "${bank.name}" never show${out1 === 1 ? 's' : ''}, so ${out1 === 1 ? 'it was' : 'they were'} left out; ${out1 === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
       if (draw.linked) warnings.push(`In the bank "${bank.name}" some questions are locked to the one above. Midline mixes them freely; the lock stays in the Storyline file.`);
@@ -3352,14 +3374,26 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
 
   // Pass 1: parse every slide and reserve ids, so triggers can point anywhere.
   const parsed: { el: Element; slide: Slide; scene: string; sceneG: string }[] = [];
+  // Further draws from a bank, each a slide that only stands for its questions.
+  const agains: { d: DrawSlide; slide: Slide; scene: string; sceneG: string }[] = [];
+  const inOrder: { slide: Slide; scene: string; sceneG: string }[] = [];
   const drawSlides = new Map<DrawSlide, { id: string; g: string }[]>();
-  for (const { path, scene, sceneG, draw } of ordered) {
+  for (const { path, scene, sceneG, draw, again } of ordered) {
+    if (again) {
+      const slide: Slide = { id: uid('sld'), name: again.name, width, height, layers: [createLayer('Base layer', true)], triggers: [] };
+      ctx.slideByG.set(again.g, slide.id);
+      ctx.drawn.set(again.g, [slide.id]);
+      agains.push({ d: again, slide, scene, sceneG });
+      inOrder.push({ slide, scene, sceneG });
+      continue;
+    }
     const text = await readText(zip, path);
     if (!text) continue;
     const el = parseXml(text).documentElement;
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+    inOrder.push({ slide, scene, sceneG });
     if (draw) {
       drawSlides.set(draw, [...(drawSlides.get(draw) ?? []), { id: slide.id, g: el.getAttribute('g') ?? '' }]);
       // A jump to the draw lands on its first question (engine/runtime.ts
@@ -3370,7 +3404,13 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
 
   const bankName = (d: DrawSlide) => bankEls.find((b) => b.g === d.bankG)!.name;
-  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid) }));
+  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid, asBefore217 ? undefined : drawPool(d, members.map((m) => m.g))) }));
+  for (const { d, slide } of agains) {
+    const first = banks.find((b) => b.d.bankG === d.bankG)!;
+    const members = drawSlides.get(first.d)!;
+    const { id: _id, name: _name, slideIds: _all, ...rest } = bankOf(d, '', members, uid, drawPool(d, members.map((m) => m.g)));
+    slide.drawAgain = { bankId: first.bank.id, ...rest };
+  }
 
   // The course theme: the one on the master most slides use. Masters that
   // share its colors (or fonts) keep theme references; others are written
@@ -3398,7 +3438,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // can name them.
   const scenes: { id: string; name: string }[] = [];
   ctx.sceneByG = new Map();
-  for (const { slide, scene, sceneG } of parsed) {
+  for (const { slide, scene, sceneG } of inOrder) {
     if (!ctx.sceneByG.has(sceneG)) { const id = uid('scene'); ctx.sceneByG.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
     slide.sceneId = ctx.sceneByG.get(sceneG);
   }
@@ -3647,7 +3687,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
   // A slide that is only ever opened as a lightbox becomes a lightbox slide,
   // so it drops out of Next/Back and the menu as it did in Storyline.
-  const slides = pending.map((p) => p.slide);
+  const slides = agains.length ? inOrder.map((x) => x.slide) : pending.map((p) => p.slide);
   slides.forEach((s, i) => { if (i > 0 && lightboxed.has(s.id) && !jumpedTo.has(s.id)) s.lightbox = true; });
 
   for (const [slide, notes] of perSlide) {
@@ -3684,7 +3724,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     return {
       id, name,
       // A lone timed quiz with no list covers every question.
-      slideIds: slides.filter((s) => (listed.size ? listed.has(s.id) : quizzesIn.length === 1 && gradedBlockIds({ slides: [s] } as Project).length > 0)).map((s) => s.id),
+      slideIds: slides.filter((s) => (listed.size ? listed.has(s.id) : quizzesIn.length === 1 && gradedBlockIds({ slides: s.drawAgain ? slides.filter((x) => banks.find((b) => b.bank.id === s.drawAgain!.bankId)!.bank.slideIds.includes(x.id)) : [s] } as Project).length > 0)).map((s) => s.id),
       ...(el.hasAttribute('passScore') ? { passingScore: Math.max(0, Math.min(100, num(el, 'passScore', 80))) } : {}),
       ...(limit > 0 ? { timeLimit: limit } : {}),
       ...(result ? { resultSlideId: result } : {})
@@ -3759,7 +3799,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     resources: fingerprint(resources),
     ...(asBefore208 ? {} : { background: fingerprint(background ?? null) }),
     ...(passingScore !== undefined ? { passingScore } : {}),
-    ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })) } : {}),
+    ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })).concat(agains.map(({ d, slide }) => { const { bank } = banks.find((b) => b.d.bankG === d.bankG)!; return { id: slide.id, g: d.g, bankG: d.bankG, name: slide.name, slideIds: [...bank.slideIds], print: bankPrint({ ...slide.drawAgain!, id: slide.id, name: bank.name, slideIds: bank.slideIds }), again: true }; })) } : {}),
     ...(player ? { player: structuredClone({ ...player, logo: undefined }), title, logo: logo ? fingerprint(logo) : '', glossary: fingerprint(glossary.terms) } : {})
   };
   return {
@@ -3786,6 +3826,31 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     },
     warnings
   };
+}
+
+// The links in a label's title and text, as words of its plain text.
+function labelLinks(title: string | undefined, body: string | undefined): WordLink[] {
+  const all = labelText(plainOf(title), plainOf(body));
+  // Each link's words between two characters no text has, to see where they
+  // are once the HTML is gone.
+  const marked = [title, body].map((html) => plainOf((html ?? '').replace(/<a\b[^>]*>/g, '$&\uE000').replace(/<\/a>/g, '\uE001$&'))).join('\n');
+  const tos = [...`${title ?? ''}${body ?? ''}`.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)].map((m) => new DOMParser().parseFromString(m[1], 'text/html').body.textContent ?? '');
+  const out: WordLink[] = [];
+  let at = 0;
+  marked.split(/([\uE000\uE001])/).forEach((piece, i, list) => {
+    if (piece === '\uE000' || piece === '\uE001') return;
+    if (list[i - 1] === '\uE000') {
+      const to = tos.shift() ?? '', words = piece.trim();
+      if (words && to) {
+        const start = at + piece.indexOf(words);
+        const link: WordLink = { id: uid('lnk'), words, to };
+        if (wordsAt(all, link) !== start) link.nth = [...Array(all.length).keys()].findIndex((n) => { const p = wordsAt(all, { words, nth: n }); return p === start || p < 0; });
+        out.push(link);
+      }
+    }
+    at += piece.length;
+  });
+  return out;
 }
 
 // Rich text from parseText as plain lines: a label's title and text.

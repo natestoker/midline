@@ -23,6 +23,7 @@ import { shadowStyle } from '../shared/shadow';
 import { Lucide } from './lucide';
 import { applyPicture, pickPictureInto } from './imageReplace';
 import { readFileAsDataUrl } from './fields';
+import { DrawAgainCard } from './DrawAgainCard';
 const GRID = 8;
 const MIN_SIZE = 40;
 // Pasteboard margin around the slide, in stage units: objects staged here
@@ -981,6 +982,7 @@ export function EditorCanvas() {
               {feedbackBlocksFor(layerMaster).map((b) => <PreviewBlock key={b.id} block={b} />)}
             </div>
           )}
+          {slide.drawAgain && <DrawAgainCard slideId={slide.id} />}
           {showGrid && <div className="stage-grid" aria-hidden="true" />}
         {swapTargetId && (() => {
           const t = slide.layers.flatMap((l) => l.blocks).find((b) => b.id === swapTargetId);

@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { useKept } from '../useKept';
 import type { RuntimeRendererProps } from '../blockApi';
 import type { MarkerProps } from '../../schema/types';
 import { markerDoneVariableName } from '../../schema/factory';
+import { linkedParts, slideLink, type TextPart } from '../../shared/links';
 import { MarkerGlyph, labelSide } from './glyph';
 
 // A Storyline-style marker: the icon is a button; its label opens beside it
@@ -35,6 +36,15 @@ export function MarkerRuntime({ block, runtime }: RuntimeRendererProps) {
   }, [open]);
 
   const hover = p.openOn === 'hover';
+  const words = linkedParts(p.title, p.body, p.links);
+  // A page opens beside the course; a slide link is the player's to follow.
+  const said = (parts: TextPart[]) => parts.map((part, i) => {
+    if (!part.to) return part.text;
+    const slide = slideLink(part.to);
+    if (!slide) return <a key={i} href={part.to} {...(/^mailto:/i.test(part.to) ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>{part.text}</a>;
+    const follow = (e: MouseEvent) => { e.preventDefault(); setOpen(false); runtime.followSlideLink(slide); };
+    return <a key={i} href={part.to} onClick={follow} onAuxClick={(e) => e.preventDefault()}>{part.text}</a>;
+  });
   const gap = 10;
   return (
     <div
@@ -73,10 +83,10 @@ export function MarkerRuntime({ block, runtime }: RuntimeRendererProps) {
           }}
         >
           <div className="mk-label-head">
-            {p.title && <b>{p.title}</b>}
+            {p.title && <b>{said(words.title)}</b>}
             <button type="button" className="mk-label-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
           </div>
-          {p.body && <p>{p.body}</p>}
+          {p.body && <p>{said(words.body)}</p>}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import { buttonStateStyles } from '../schema/buttonLooks';
 import { focusSorted } from '../shared/focusOrder';
 import { gainOf, trimOf } from '../blocks/video/edit';
 import { resolveMasters } from '../engine/masters';
+import { authoredSlideId, authoredTriggerId, expandDraws } from '../engine/redraws';
 import { MORPH_EASE, moveFrames, planLayerMorph, planMorph, type MorphPlan } from '../engine/morph';
 import { LAYER_SECONDS, transitionPace } from '../shared/transitions';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
@@ -147,7 +148,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
   // plays, so a published file carries each master's artwork once.
   // Theme color references become hex here too, so everything the player
   // draws (and so the published course) shows the theme's current colors.
-  const project = useMemo(() => resolveThemeRefs(resolveMasters(authored), authored.theme), [authored]);
+  const project = useMemo(() => resolveThemeRefs(expandDraws(resolveMasters(authored)), authored.theme), [authored]);
   const review = useReview(authored, !!reviewOn);
   // Preview opened on a master starts on the first slide that uses it.
   const startSlideId = authored.slides.find((s) => s.id === startAt)?.master
@@ -1770,7 +1771,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
               <JsConsole entries={jsLog} onRun={(code) => runConsoleInput(code, createForge(runtime), gsap, createSlApi({ runtime, stage: () => stageAnimRef.current }))} onClear={() => setJsLog([])} onClose={() => setDebugPanel(null)} />
             )}
             {debugPanel === 'why' && (
-              <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger} />
+              <WhyPanel project={project} runtime={runtime} onClose={() => setDebugPanel(null)} onOpenTrigger={onOpenTrigger && ((slideId, triggerId) => onOpenTrigger(authoredSlideId(authored, slideId), authoredTriggerId(authored, triggerId)))} />
             )}
             {showInspector && (
               <div className="player-inspector" role="dialog" aria-label="State inspector">

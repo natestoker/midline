@@ -1,5 +1,6 @@
 import type { Block, Project, Slide, Trigger } from '../schema/types';
 import { resolveMasters } from './masters';
+import { authoredSlideId, drawsAgain, expandDraws } from './redraws';
 import { Runtime } from './runtime';
 import { gradedBlockIds, GRADED_BLOCK_TYPES, slideQuestionId } from './scoring';
 import { questionWantsSubmit } from './slideQuestion';
@@ -231,7 +232,7 @@ function play(project: Project, mode: AutopilotMode): { run: AutopilotRun; rt: R
 }
 
 export function runAutopilot(authored: Project, target: string = 'scorm12'): AutopilotReport {
-  const project = resolveMasters(authored);
+  const project = expandDraws(resolveMasters(authored));
   const issues: AutopilotIssue[] = [];
   const name = (id: string) => {
     const i = project.slides.findIndex((s) => s.id === id);
@@ -325,5 +326,8 @@ export function runAutopilot(authored: Project, target: string = 'scorm12'): Aut
     });
   }
 
+  // What happened on a copy made for a further draw is said about the slide the
+  // author can open.
+  if (authored.slides.some(drawsAgain)) for (const is of issues) if (is.slideId) is.slideId = authoredSlideId(authored, is.slideId);
   return { runs, issues, reached, suspendChars };
 }
