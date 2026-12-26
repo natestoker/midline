@@ -30,7 +30,8 @@ export function buildPublishedHtml(project: Project, target: PublishTarget | 'ri
   // Where the course was opened from is the author's business, not the learner's.
   // A video is one language, the one shown; a course carries them all.
   const course = opts.video ? shownLanguage(project) : sourceView(project);
-  const json = JSON.stringify({ ...course, storySource: undefined }).replace(/</g, '\\u003c');
+  // So are the scripts given to AI voices.
+  const json = JSON.stringify({ ...course, storySource: undefined }, (key, value) => (key === 'voiceScript' ? undefined : value)).replace(/</g, '\\u003c');
   // Preload any Google fonts the project uses so published text renders in
   // the chosen face without a flash (the app also lazy-loads them, but the
   // link here covers the very first paint).

@@ -1,12 +1,18 @@
 import type { PropertiesRendererProps } from '../blockApi';
+import { useState } from 'react';
 import type { AudioProps } from '../../schema/types';
-import { CheckboxInput, Field, ImagePicker, TextInput } from '../../editor/fields';
+import { CheckboxInput, Field, ImagePicker, TextArea, TextInput } from '../../editor/fields';
 import { VoiceRecorder } from '../../editor/VoiceRecorder';
+import { AudioBaker } from '../../editor/AudioBaker';
+import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
 
 export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProps) {
   const props = block.props as AudioProps;
   const timed = Boolean(block.timing);
+  const captioned = useProjectStore((s) => Boolean(s.project.slides.find((x) => x.id === s.selection.slideId)?.timeline?.captionsVtt));
+  const [speaking, setSpeaking] = useState(false);
+  const [remade, setRemade] = useState(false);
   return (
     <>
       <Field label="Label (shown on the canvas and timeline)">
@@ -17,6 +23,20 @@ export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProp
       </Field>
       <VoiceRecorder onRecorded={(dataUrl) => onUpdateProps((p: AudioProps) => { p.src = dataUrl; })} />
       <button type="button" className="btn" disabled={!props.src} title="Change the volume, trim silence, cut rumble and quiet the background" onClick={() => useUiStore.getState().setTool('audioEdit')}>Edit audio</button>
+      <Field label="Voice script">
+        <TextArea value={props.voiceScript ?? ''} rows={5} placeholder="What the voice says" onChange={(v) => onUpdateProps((p: AudioProps) => { p.voiceScript = v || undefined; })} />
+      </Field>
+      <button type="button" className="btn" aria-expanded={speaking} disabled={!speaking && !props.voiceScript?.trim()} onClick={() => setSpeaking(!speaking)}>Make audio from the script</button>
+      {speaking && (
+        <AudioBaker
+          text={props.voiceScript ?? ''}
+          bakeLabel="Make and replace the audio"
+          emptyHint="Write the script first."
+          onBaked={(r) => { onUpdateProps((p: AudioProps) => { p.src = r.dataUrl; }); setRemade(true); }}
+        />
+      )}
+      {remade && captioned && <p className="hint" role="status">This slide's captions were timed to the old audio. Check them under Captions in the Slide settings.</p>}
+      <p className="hint">Only you see the script. Changing it doesn't change the audio until you make it again.</p>
       <CheckboxInput
         label="Hidden in player (narration track)"
         checked={props.hideInPlayer ?? false}

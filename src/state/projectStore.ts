@@ -115,6 +115,7 @@ interface ProjectStore {
   alignBlocks: (edge: 'left' | 'hcenter' | 'right' | 'top' | 'vcenter' | 'bottom', to: 'stage' | 'selection' | 'key') => void;
   distributeBlocks: (axis: 'h' | 'v') => void;
   addGuide: (axis: 'h' | 'v', pos: number) => void;
+  guidesEverywhere: () => void;
   removeGuide: (guideId: string) => void;
   moveGuide: (guideId: string, pos: number) => void;
   deleteLayer: (slideId: string, layerId: string) => void;
@@ -569,6 +570,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       const slide = p.slides.find((s) => s.id === get().selection.slideId);
       if (!slide) return;
       slide.guides = [...(slide.guides ?? []), { id: uid('gd'), axis, pos: Math.round(pos) }];
+    }),
+
+  // Storyline has one set of guides for the whole course.
+  guidesEverywhere: () =>
+    get().mutate((p) => {
+      const from = p.slides.find((s) => s.id === get().selection.slideId)?.guides;
+      if (!from?.length) return;
+      for (const s of p.slides) if (s.id !== get().selection.slideId) s.guides = from.map((g) => ({ ...g, id: uid('gd') }));
     }),
 
   removeGuide: (guideId) =>

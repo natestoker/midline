@@ -8,6 +8,7 @@ import { REFLECTION_PRESETS, glowIn } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
 import { writeTabOrder } from './storyFocus';
+import { courseGuides, writeGuides } from './storyGuides';
 import { attrOf, readSpans } from './xmlSpans';
 import { focusSorted } from '../shared/focusOrder';
 import type { ReflectionSpec, SlideTransition } from '../schema/types';
@@ -4002,6 +4003,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   if (folded) story = writeBanks(story, folded, new Set(), partId, xa, guid);
   story = story.replace(/<prop id="15"><sz w="\d+" h="\d+" \/><\/prop>/, `<prop id="15"><sz w="${ctx.w}" h="${ctx.h}" /></prop>`);
   if (musicAssets.size) story = writeBackground(story, music, (t) => musicAssets.get(t.id)?.g, guid, ctx.musicG);
+  const guides = courseGuides(course.slides.filter((s) => !s.master), []);
+  if (guides.length) story = writeGuides(story, guides, ctx.w, ctx.h);
   put('story/story.xml', BOM + story);
 
   // Relationships and content types.

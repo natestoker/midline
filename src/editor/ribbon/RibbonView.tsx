@@ -6,6 +6,8 @@ export function RibbonView() {
   const mutate = useProjectStore((s) => s.mutate);
   const slide = useCurrentSlide();
   const addGuide = useProjectStore((s) => s.addGuide);
+  const guidesEverywhere = useProjectStore((s) => s.guidesEverywhere);
+  const manySlides = useProjectStore((s) => s.project.slides.length > 1);
   const showGrid = useUiStore((s) => s.showGrid);
   const toggleShowGrid = useUiStore((s) => s.toggleShowGrid);
   const snapEnabled = useUiStore((s) => s.snapEnabled);
@@ -40,6 +42,10 @@ export function RibbonView() {
               title="Remove every guide on this slide"
               onClick={() => mutate((p) => { const sl = p.slides.find((x) => x.id === slide.id); if (sl) sl.guides = undefined; })}>
               Clear guides
+            </button>
+            <button className="btn" style={{ fontSize: 11 }} disabled={!slide.guides?.length || !manySlides}
+              title="Give every slide the same guides as this one" onClick={guidesEverywhere}>
+              Use on every slide
             </button>
             <span className="rbn-note">Right-click the stage</span>
           </div>
