@@ -76,7 +76,11 @@ const KEY = 'midline.assistant.key.';
 const SETTINGS = 'midline.assistant.settings';
 export const DEFAULT_CUSTOM_URL = 'http://localhost:11434/v1';
 
-export function loadKey(provider: ProviderId): { key: string; remembered: boolean } {
+// Services with a key here: the ones the assistant talks to, and ElevenLabs
+// for sound effects.
+export type KeyOwner = ProviderId | 'elevenlabs';
+
+export function loadKey(provider: KeyOwner): { key: string; remembered: boolean } {
   try {
     const kept = localStorage.getItem(KEY + provider);
     if (kept) return { key: kept, remembered: true };
@@ -84,7 +88,7 @@ export function loadKey(provider: ProviderId): { key: string; remembered: boolea
   } catch { return { key: '', remembered: false }; }
 }
 
-export function saveKey(provider: ProviderId, key: string, remember: boolean): void {
+export function saveKey(provider: KeyOwner, key: string, remember: boolean): void {
   try {
     localStorage.removeItem(KEY + provider);
     sessionStorage.removeItem(KEY + provider);

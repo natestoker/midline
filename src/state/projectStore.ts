@@ -1,3 +1,4 @@
+import { buildTemplateSlide } from '../shared/slideTemplates';
 import { textPropsOf } from '../shared/shapeText';
 import { isDarkHex, TEXT_ON_DARK } from '../schema/buttonLooks';
 import { resolveColor } from '../shared/theme';
@@ -103,6 +104,8 @@ interface ProjectStore {
   duplicateSlide: (slideId: string) => void;
   saveSlideAsTemplate: (slideId: string, name: string) => void;
   addSlideFromTemplate: (templateId: string) => void;
+  // A ready-made slide (shared/slideTemplates.ts), after the selected one.
+  addReadyMadeSlide: (id: string) => void;
   deleteTemplate: (templateId: string) => void;
   deleteSlide: (slideId: string) => void;
   moveSlide: (slideId: string, dir: -1 | 1) => void;
@@ -395,6 +398,21 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     get().mutate((p) => {
       p.slides.push(slide);
       if (newVariables.length) p.variables.push(...newVariables);
+    });
+    get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+  },
+
+  addReadyMadeSlide: (id) => {
+    const { project, selection } = get();
+    const here = project.slides.find((s) => s.id === selection.slideId);
+    const real = realSlides(project);
+    const after = here && !here.master ? here : real[real.length - 1];
+    const made = buildTemplateSlide(id, { width: after.width, height: after.height });
+    if (!made) return;
+    const { slide, variables } = made;
+    get().mutate((p) => {
+      p.slides.splice(p.slides.findIndex((s) => s.id === after.id) + 1, 0, slide);
+      p.variables.push(...variables);
     });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
   },

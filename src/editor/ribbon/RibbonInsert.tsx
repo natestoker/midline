@@ -281,15 +281,20 @@ export function RibbonInsert() {
               { label: 'Image', onClick: () => addBlock('image') },
               { label: '3D model', onClick: () => addBlock('model3d') },
               { label: '360-degree picture', onClick: () => addBlock('panorama') },
+              { label: 'Make a picture with AI', onClick: () => useUiStore.getState().setTool('aiPicture') },
               { label: 'Free media library', onClick: () => useUiStore.getState().setTool('mediaLibrary') },
               { label: 'Character', onClick: () => useUiStore.getState().setTool('character') },
               { label: 'Saved characters', onClick: () => useUiStore.getState().openCharacterLibrary() }
             ]} />
             <MenuBtn icon="video" label="Video" items={[
               { label: 'Video', onClick: () => addBlock('video') },
-              { label: 'Record the screen', onClick: () => useUiStore.getState().setTool('screenRecord') }
+              { label: 'Record the screen', onClick: () => useUiStore.getState().setTool('screenRecord') },
+              { label: 'Screen simulation', onClick: () => useUiStore.getState().setTool('simulation') }
             ]} />
-            <MBtn icon="audio" label="Audio" onClick={() => addBlock('audio')} />
+            <MenuBtn icon="audio" label="Audio" items={[
+              { label: 'Audio', onClick: () => addBlock('audio') },
+              { label: 'Make a sound effect with AI', onClick: () => useUiStore.getState().setTool('aiSound') }
+            ]} />
           </div>
         </div>
         <span className="ribbon-group-title">Media</span>

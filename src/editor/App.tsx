@@ -22,6 +22,9 @@ import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
+import { NewSlideDialog } from './NewSlideDialog';
+import { AiMediaDialogs } from './AiMediaDialogs';
+import { SimulationDialog } from './SimulationDialog';
 import { QuestionSettingsDialog } from './QuestionSettingsDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { LanguagePicker, LanguageStrip } from './LanguageBar';
@@ -264,6 +267,9 @@ export function App() {
       <CourseSettingsDialog />
       <FindReplaceDialog />
       <ReplaceFontsDialog />
+      <NewSlideDialog />
+      <AiMediaDialogs />
+      <SimulationDialog />
       <QuestionSettingsDialog />
       <ShortcutsDialog />
       <TranslateDialog />

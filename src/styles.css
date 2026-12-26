@@ -5914,3 +5914,35 @@ input.char-saved-name { text-align: left; }
 .panel-empty { padding: var(--sp-3); }
 .popped-panel { height: 100vh; border: 0; }
 .popped-panel .panel-strip { padding: var(--sp-2); }
+
+/* Add a ready-made slide */
+.ns-group { margin-top: var(--sp-3); }
+.ns-head { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: 600; }
+.ns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-3); }
+.ns-card { position: relative; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ns-thumb { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-md); }
+.ns-name { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.ns-name::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-md); }
+.ns-name:focus-visible { outline: none; }
+.ns-name:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ns-card:hover .ns-thumb { border-color: var(--accent); }
+.ns-about { font-size: var(--fs-micro); color: var(--muted); }
+
+/* Pictures and sounds made with AI */
+.aim-fields { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); }
+.aim-picture { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border: 1px solid var(--border); border-radius: var(--r-md); }
+.aim-audio { width: 100%; }
+
+/* Screen simulation */
+.sim-start { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.sim-body { display: grid; grid-template-columns: 132px 1fr; gap: var(--sp-3); }
+.sim-list { list-style: none; margin: 0; padding: 2px; max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.sim-thumb { display: block; width: 100%; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.sim-thumb.on { border-color: var(--accent); }
+.sim-thumb img { display: block; width: 100%; border-radius: var(--r-sm); }
+.sim-main { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.sim-screen { position: relative; align-self: center; max-width: 100%; border: 1px solid var(--border); }
+.sim-screen.marks { cursor: crosshair; touch-action: none; }
+.sim-screen img { display: block; max-width: 100%; max-height: 380px; user-select: none; }
+.sim-spot { position: absolute; border: 2px solid var(--accent); background: rgba(var(--accent-rgb), 0.2); pointer-events: none; }
+.sim-nums .input { width: 90px; }

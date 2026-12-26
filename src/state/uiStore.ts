@@ -37,7 +37,7 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'publishVideo' | 'character' | 'characterEdit';
+export type Tool = 'find' | 'newSlide' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'aiPicture' | 'aiSound' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'simulation' | 'publishVideo' | 'character' | 'characterEdit';
 
 // What the pen editor draws: a custom shape, a picture's clip, or a
 // hotspot's click area.
