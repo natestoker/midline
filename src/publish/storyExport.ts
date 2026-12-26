@@ -22,7 +22,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
+import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, PanoramaProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { menuEntryName, readPlayer, writePlayer } from './storyPlayer';
 import { writeGlossary, writeLogo } from './storyPlayerParts';
@@ -39,7 +39,8 @@ import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
 import { MARKER_TPL } from './storyMarkerTemplate';
-import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { panoramaPage, panoramaStill } from '../blocks/panorama/shared';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
 import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
@@ -912,6 +913,25 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   } catch { /* the labelled box will do */ }
   return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar, ctx.extraVars.some((v) => v.name === hsVar) || ctx.project.slides.some((s) => s.triggers.some((t) => t.sourceBlockId === b.id && t.hotspotId)) ? hsVar : ''), [file]: bytes, 'three-engine.js': threeEngineJs } };
 }
+// A 360-degree picture's web object: the page with the viewer, and the picture.
+async function panoramaFiles(ctx: Ctx, b: Block): Promise<{ label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null> {
+  const p = b.props as PanoramaProps;
+  if (!p.src) return null;
+  let bytes: Uint8Array;
+  let kind = 'jpg';
+  try {
+    const r = await fetch(p.src);
+    if (!r.ok) return null;
+    kind = /png/.test(r.headers.get('content-type') ?? '') ? 'png' : /webp/.test(r.headers.get('content-type') ?? '') ? 'webp' : 'jpg';
+    bytes = new Uint8Array(await r.arrayBuffer());
+  } catch { return null; }
+  const doneVar = safeVar(panoramaDoneVariableName(b.id));
+  if (p.pins.length) ensureVar(ctx, panoramaDoneVariableName(b.id), 'bool', 'False');
+  if (p.pins.some((x) => x.slideId)) warn(ctx, 'a pin that goes to another slide was left out of a 360-degree picture; the web object it becomes cannot change slides');
+  const thumb = await panoramaStill(p, b.w, b.h);
+  const file = `picture.${kind}`;
+  return { label: '360-degree picture', ...(thumb ? { thumb } : {}), files: { 'index.html': panoramaPage({ ...p, alt: b.accLabel || p.alt }, file, doneVar), [file]: bytes } };
+}
 const pageShell = (body: string, css: string, js: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${SL_BRIDGE}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 
@@ -985,7 +1005,7 @@ function webBlockFiles(b: Block): { label: string; files: Record<string, string 
 }
 
 async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Promise<string | null> {
-  const w: { label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null = (b.type === 'model3d' ? await model3dFiles(ctx, b) : null) ?? webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
+  const w: { label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null = (b.type === 'model3d' ? await model3dFiles(ctx, b) : b.type === 'panorama' ? await panoramaFiles(ctx, b) : null) ?? webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
   if (!w) return null;
   const inner = new JSZip();
   for (const [path, data] of Object.entries(w.files)) inner.file(path, data);
@@ -3270,6 +3290,10 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     if (b.type === 'model3d') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
       if (wx) { out += wx; z++; warn(ctx, '3D models were saved as web objects (the model, its hotspots and the 3D engine): they run in the published course, not in Storyline\'s slide preview'); return; }
+    }
+    if (b.type === 'panorama') {
+      const wx = await webObjectXml(ctx, b, z, totalMs);
+      if (wx) { out += wx; z++; warn(ctx, '360-degree pictures were saved as web objects: they run in the published course, not in Storyline\'s slide preview'); return; }
     }
     if (b.type === 'button' && (b.props as ButtonProps).control) {
       out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');

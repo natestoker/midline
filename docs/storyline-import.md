@@ -444,6 +444,7 @@ Other blocks:
 | Text that comes in by paragraph | Storyline's By Paragraph animation, with each paragraph's start. An effect Storyline has no form for becomes a fade, and the report says so |
 | Slider and dial | Storyline's own slider or dial. A dial made from a shape or picture is that shape or picture, converted to a dial |
 | Timer, code | A web object: a small page in a frame. A countdown writes its "done" flag to a Storyline variable. These run in the published course, not in Storyline's slide preview |
+| 360-degree picture | A web object with the same viewer and its picture. Opening every pin sets a Storyline variable. A pin that goes to a slide is left out, and the report says so. Storyline's own 360 images don't open here yet: no sample file has shown how they are stored |
 | Code block showing a folder or an address | A Storyline web object: the folder's files, or a small page that frames the address |
 | Equations in text | Plain text `\(LaTeX\)` or `\[LaTeX\]`, flagged in the report (Storyline's own equation editor is not written) |
 

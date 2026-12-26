@@ -8,10 +8,7 @@ import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportP
 import { Ribbon } from './Ribbon';
 import { SlidesPanel } from './SlidesPanel';
 import { LayersPanel } from './LayersPanel';
-import { TriggersPanel } from './TriggersPanel';
-import { AssistantPanel } from './AssistantPanel';
-import { VariablesPanel } from './VariablesPanel';
-import { InspectPanel, useInspectFollowsSelection } from './InspectPanel';
+import { useInspectFollowsSelection } from './InspectPanel';
 import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
@@ -37,6 +34,7 @@ import { AudioEditDialog } from './AudioEditDialog';
 import { VideoEditDialog } from './VideoEditDialog';
 import { ScreenRecordDialog } from './ScreenRecordDialog';
 import { PublishVideoDialog } from './PublishVideoDialog';
+import { PoppedPanels, RightPanels } from './RightPanels';
 import { MediaLibraryDialog } from './MediaLibraryDialog';
 import { CharacterDialog } from './CharacterDialog';
 import { altTextTool } from '../blocks/image/altTool';
@@ -68,10 +66,7 @@ export function App() {
   // ask the browser to bring it forward (it may decline).
   const openTool = useUiStore((s) => s.tool);
   useEffect(() => { if (timelinePopped && openTool) window.focus(); }, [timelinePopped, openTool]);
-  const rightTab = useUiStore((s) => s.rightTab);
-  const setRightTab = useUiStore((s) => s.setRightTab);
-  const triggerCount = useProjectStore((s) => s.project.slides.find((sl) => sl.id === s.selection.slideId)?.triggers.length ?? 0);
-  const variableCount = useProjectStore((s) => s.project.variables.length);
+  const panelsSwapped = useUiStore((s) => s.panelsSwapped);
   useInspectFollowsSelection();
   // Characters in theme colors follow a change of theme.
   useEffect(() => watchCharacterTheme(), []);
@@ -204,7 +199,7 @@ export function App() {
   return (
     <div className="app bg-background text-on-surface font-body-sm overflow-hidden h-screen flex flex-col">
       <Ribbon saveState={saveState} />
-      <div className="workspace flex-1 flex overflow-hidden">
+      <div className={`workspace flex-1 flex overflow-hidden${panelsSwapped ? ' swapped' : ''}`}>
         {collapsed.left ? (
           <button className="panel-rail left" onClick={() => toggleCollapsed('left')} title="Show slides & layers">
             <span className="rail-label">Slides / Layers</span>
@@ -253,20 +248,13 @@ export function App() {
           <>
             <Splitter target="right" />
             <aside className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
-              <button className="panel-collapse-btn right" onClick={() => toggleCollapsed('right')} title="Hide this panel">{'›'}</button>
-              <div className="rtabs" role="tablist" aria-label="Right panel">
-                {([['inspect', 'Inspect', null], ['triggers', 'Triggers', triggerCount], ['variables', 'Variables', variableCount], ['assistant', 'AI', null]] as const).map(([id, label, count]) => (
-                  <button key={id} role="tab" aria-selected={rightTab === id} aria-label={id === 'assistant' ? 'AI Assistant' : undefined} title={id === 'assistant' ? 'AI Assistant' : undefined} className={`rtab${rightTab === id ? ' active' : ''}`} onClick={() => setRightTab(id)}>
-                    {label}{count !== null && <span className="rtab-count">{count}</span>}
-                  </button>
-                ))}
-              </div>
-              {rightTab === 'triggers' ? <TriggersPanel /> : rightTab === 'variables' ? <VariablesPanel /> : rightTab === 'assistant' ? <AssistantPanel /> : <InspectPanel />}
+              <RightPanels onHide={() => toggleCollapsed('right')} />
             </aside>
           </>
         )}
       </div>
 
+      <PoppedPanels />
       <StatusBar saveState={saveState} />
 
       {welcomeOpen && <Welcome />}

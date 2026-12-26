@@ -12,6 +12,8 @@ export function RibbonView() {
   const setSnapEnabled = useUiStore((s) => s.setSnapEnabled);
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
+  const swapPanels = useUiStore((s) => s.swapPanels);
+  const resetPanels = useUiStore((s) => s.resetPanels);
 
   return (
     <>
@@ -69,6 +71,16 @@ export function RibbonView() {
           </div>
         </div>
         <span className="ribbon-group-title">Editor theme</span>
+      </div>
+
+      <div className="ribbon-group">
+        <div className="ribbon-items" style={{ alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <button className="btn btn-sm" title="Put the slides on the other side" onClick={swapPanels}>Swap sides</button>
+            <button className="btn btn-sm" title="Every panel back where it started" onClick={resetPanels}>Reset layout</button>
+          </div>
+        </div>
+        <span className="ribbon-group-title">Panels</span>
       </div>
 
     </>

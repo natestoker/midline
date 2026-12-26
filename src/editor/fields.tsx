@@ -402,10 +402,12 @@ function ThemeColorMenu(props: { current: string | null; currentHex: string; all
   useEffect(() => {
     const down = (e: PointerEvent) => { if (box.current && !box.current.parentElement?.contains(e.target as Node)) props.onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); props.onClose(); } };
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('keydown', key, true);
+    // The panel can be in a window of its own.
+    const doc = box.current?.ownerDocument ?? document;
+    doc.addEventListener('pointerdown', down, true);
+    doc.addEventListener('keydown', key, true);
     box.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')?.focus();
-    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key, true); };
+    return () => { doc.removeEventListener('pointerdown', down, true); doc.removeEventListener('keydown', key, true); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

@@ -72,7 +72,9 @@ async function compressImage(dataUrl: string, mime: string, onProgress: Progress
   const img = new Image();
   img.src = dataUrl;
   await img.decode();
-  const MAX = q.imageMax;
+  // A 360-degree picture (2 to 1, large) shows only a slice at a time, so it
+  // keeps twice the pixels.
+  const MAX = img.naturalWidth >= 3000 && Math.abs(img.naturalWidth / img.naturalHeight - 2) < 0.02 ? q.imageMax * 2 : q.imageMax;
   const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));

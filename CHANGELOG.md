@@ -5074,3 +5074,9 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **A state you named yourself can have its own glow,** in Effects > States.
 - Markers now open with the icon, colors and hover setting they have in Storyline.
 - A project opened with an earlier version still saves over its original the same way. To see these settings from its file, open the .story file again.
+
+# 0.2.219-alpha
+
+- **360-degree pictures.** Insert > Image > 360-degree picture takes a photo from a 360 camera or a phone app. Learners look around by dragging, with the arrow keys or with the buttons, and can zoom. Set where it starts and click in the picture to add pins, which open a popup or go to a slide. Opening every pin sets a variable for your triggers. In a Storyline file it becomes a web object with the same viewer.
+- **Move the panels.** Inspect, Triggers, Variables and AI can sit below the tabs, so two show at once, or open in a window of their own for a second monitor. Use the button with three dots above the tabs. View > Swap sides puts the slides on the right.
+- **Twelve more player languages,** 48 in all: Afrikaans, Bengali, Estonian, Galician, Icelandic, Latvian, Lithuanian, Serbian, Slovenian, Swahili, Tamil and Urdu. The words were written with AI and no native speaker has checked them. You can change any of them in Course settings > Player > Text labels.

@@ -1,4 +1,4 @@
-// The player's words in twenty more languages (0.2.211). To keep published
+// The player's words in the languages added since 0.2.211. To keep published
 // courses small, each language is one text with its labels in the order of
 // LABELS_EN, split by "|". tests/player-labels.test.ts checks that none is
 // missing and that every {slot} is there.
@@ -182,3 +182,111 @@ Mga setting ng accessibility|Mga keyboard shortcut|Bawasan ang galaw|Mas malalak
 Mga kontrol ng kurso|Tapos na ang kurso|Natapos mo na ang kurso|Lumabas ka sa kurso|Ang iyong marka: {score}%|Na-save ang iyong progreso. Maaari mo nang isara ang window na ito.|Maligayang pagbabalik|Gusto mo bang magpatuloy kung saan ka huminto?|Magpatuloy|Magsimulang muli|Ginawa ang slide na ito para sa malapad na screen.|Ihiga ang iyong telepono|, o kurutin para mag-zoom.|Alisin|
 Tamang sagot|Hindi tamang sagot|Tama ang pagkakalagay|Hindi tama ang pagkakalagay|I-click muna ang iyong sagot.|Pumili muna ng sagot.|Mag-drag muna ng item sa target.|Mag-type muna ng sagot.|
 Mga resulta ng {title}|Tanong|Resulta|Tama|Mali|Hindi nasagot|Walang tanong.|Marka: {score}|wala pang marka|(pasadong marka {pass}%)|Pasado.|Hindi pasado.|{earned} ng {max} puntos|Natitirang oras: {time}|Nagamit na oras: {time}|Tapos na ang oras.|Isang minuto na lang.`;
+
+export const SR = `Следеће|Назад|Пошаљи|Заврши|Завршите овај слајд да бисте наставили|
+Мени курса|Садржај|Претрага|Претражи курс|Нема одговарајућих слајдова|1 слајд одговара|Одговарајућих слајдова: {n}|Прикажи навигацију|Сакриј навигацију|
+{name}, слајд {n} од {total}|Слајд {n} од {total}|{n} од {total}|Транскрипт|Белешке|Ресурси|Речник појмова|Затвори|Језик|Овај слајд нема белешке.|Овај слајд нема титлове.|
+Пусти|Паузирај|Пусти поново|Помери временску линију слајда|{t} од {d} секунди|Прикажи титлове|Сакриј титлове|
+Подешавања приступачности|Пречице на тастатури|Смањи покрете|Већи титлови|Величина текста|Већи размак у тексту|Звук у позадини|Искључи звук|Укључи звук|Јачина звука|Брзина репродукције|Цео екран|Изађи из целог екрана|
+Контроле курса|Курс је завршен|Завршили сте курс|Изашли сте из курса|Ваш резултат: {score}%|Ваш напредак је сачуван. Можете да затворите овај прозор.|Добро дошли назад|Желите ли да наставите тамо где сте стали?|Настави|Почни испочетка|Овај слајд је предвиђен за широк екран.|Окрените телефон водоравно|, или раширите прсте за зумирање.|Одбаци|
+Тачан одговор|Није тачан одговор|Правилно постављено|Није правилно постављено|Прво кликните на одговор.|Прво изаберите одговор.|Прво превуците ставку на циљ.|Прво упишите одговор.|
+Резултати: {title}|Питање|Резултат|Тачно|Нетачно|Без одговора|Нема питања.|Резултат: {score}|још није оцењено|(пролазни резултат {pass}%)|Положено.|Није положено.|{earned} од {max} поена|Преостало време: {time}|Утрошено време: {time}|Време је истекло.|Остао је један минут.`;
+
+export const SL = `Naprej|Nazaj|Pošlji|Končaj|Za nadaljevanje dokončajte ta diapozitiv|
+Meni tečaja|Vsebina|Iskanje|Išči po tečaju|Ni ustreznih diapozitivov|1 ustrezen diapozitiv|Ustreznih diapozitivov: {n}|Pokaži krmarjenje|Skrij krmarjenje|
+{name}, diapozitiv {n} od {total}|Diapozitiv {n} od {total}|{n} od {total}|Prepis|Opombe|Viri|Slovar izrazov|Zapri|Jezik|Ta diapozitiv nima opomb.|Ta diapozitiv nima podnapisov.|
+Predvajaj|Začasno ustavi|Predvajaj znova|Premik po časovnici diapozitiva|{t} od {d} sekund|Pokaži podnapise|Skrij podnapise|
+Nastavitve dostopnosti|Bližnjice na tipkovnici|Zmanjšaj gibanje|Večji podnapisi|Velikost besedila|Več razmika v besedilu|Zvok v ozadju|Izklopi zvok|Vklopi zvok|Glasnost|Hitrost predvajanja|Celoten zaslon|Zapri celozaslonski način|
+Kontrolniki tečaja|Tečaj je končan|Tečaj ste dokončali|Tečaj ste zapustili|Vaš rezultat: {score} %|Vaš napredek je shranjen. To okno lahko zaprete.|Dobrodošli nazaj|Želite nadaljevati tam, kjer ste končali?|Nadaljuj|Začni znova|Ta diapozitiv je zasnovan za širok zaslon.|Obrnite telefon vodoravno|, ali razmaknite prste za povečavo.|Opusti|
+Pravilen odgovor|Ni pravilen odgovor|Pravilno postavljeno|Ni pravilno postavljeno|Najprej kliknite svoj odgovor.|Najprej izberite odgovor.|Najprej povlecite element na cilj.|Najprej vnesite odgovor.|
+Rezultati: {title}|Vprašanje|Rezultat|Pravilno|Nepravilno|Brez odgovora|Ni vprašanj.|Rezultat: {score}|še ni ocenjeno|(meja za uspeh {pass} %)|Uspešno.|Neuspešno.|{earned} od {max} točk|Preostali čas: {time}|Porabljeni čas: {time}|Čas je potekel.|Še ena minuta.`;
+
+export const LT = `Toliau|Atgal|Pateikti|Baigti|Norėdami tęsti, užbaikite šią skaidrę|
+Kurso meniu|Turinys|Ieškoti|Ieškoti kurse|Atitinkančių skaidrių nėra|Atitinka 1 skaidrė|Atitinkančių skaidrių: {n}|Rodyti naršymą|Slėpti naršymą|
+{name}, skaidrė {n} iš {total}|Skaidrė {n} iš {total}|{n} iš {total}|Nuorašas|Pastabos|Ištekliai|Žodynėlis|Uždaryti|Kalba|Ši skaidrė neturi pastabų.|Ši skaidrė neturi subtitrų.|
+Leisti|Pristabdyti|Leisti iš naujo|Slinkti skaidrės laiko juosta|{t} iš {d} sek.|Rodyti subtitrus|Slėpti subtitrus|
+Pritaikymo neįgaliesiems nustatymai|Spartieji klavišai|Sumažinti judėjimą|Didesni subtitrai|Teksto dydis|Didesni tarpai tekste|Foninis garsas|Išjungti garsą|Įjungti garsą|Garsumas|Leidimo greitis|Visas ekranas|Išeiti iš viso ekrano|
+Kurso valdikliai|Kursas baigtas|Jūs baigėte kursą|Jūs išėjote iš kurso|Jūsų rezultatas: {score} %|Jūsų pažanga įrašyta. Galite uždaryti šį langą.|Sveiki sugrįžę|Ar norite tęsti nuo ten, kur sustojote?|Tęsti|Pradėti iš naujo|Ši skaidrė skirta plačiam ekranui.|Pasukite telefoną horizontaliai|, arba priartinkite pirštais.|Atmesti|
+Teisingas atsakymas|Neteisingas atsakymas|Padėta teisingai|Padėta neteisingai|Pirmiausia spustelėkite atsakymą.|Pirmiausia pasirinkite atsakymą.|Pirmiausia nuvilkite elementą į tikslą.|Pirmiausia įveskite atsakymą.|
+Rezultatai: {title}|Klausimas|Rezultatas|Teisingai|Neteisingai|Neatsakyta|Klausimų nėra.|Rezultatas: {score}|dar neįvertinta|(išlaikymo riba {pass} %)|Išlaikyta.|Neišlaikyta.|{earned} iš {max} taškų|Liko laiko: {time}|Sunaudota laiko: {time}|Laikas baigėsi.|Liko viena minutė.`;
+
+export const LV = `Tālāk|Atpakaļ|Iesniegt|Pabeigt|Lai turpinātu, pabeidziet šo slaidu|
+Kursa izvēlne|Saturs|Meklēt|Meklēt kursā|Nav atbilstošu slaidu|Atbilst 1 slaids|Atbilstošie slaidi: {n}|Rādīt navigāciju|Paslēpt navigāciju|
+{name}, {n}. slaids no {total}|{n}. slaids no {total}|{n} no {total}|Atšifrējums|Piezīmes|Resursi|Terminu vārdnīca|Aizvērt|Valoda|Šim slaidam nav piezīmju.|Šim slaidam nav subtitru.|
+Atskaņot|Pauzēt|Atskaņot vēlreiz|Pārvietoties slaida laika joslā|{t} no {d} sekundēm|Rādīt subtitrus|Paslēpt subtitrus|
+Pieejamības iestatījumi|Īsinājumtaustiņi|Samazināt kustību|Lielāki subtitri|Teksta lielums|Lielākas atstarpes tekstā|Fona skaņa|Izslēgt skaņu|Ieslēgt skaņu|Skaļums|Atskaņošanas ātrums|Pilnekrāna režīms|Iziet no pilnekrāna režīma|
+Kursa vadīklas|Kurss beidzies|Jūs esat pabeidzis kursu|Jūs esat izgājis no kursa|Jūsu rezultāts: {score}%|Jūsu progress ir saglabāts. Varat aizvērt šo logu.|Laipni lūdzam atpakaļ|Vai vēlaties turpināt no vietas, kur beidzāt?|Turpināt|Sākt no jauna|Šis slaids ir paredzēts platam ekrānam.|Pagrieziet tālruni horizontāli|, vai tuviniet ar pirkstiem.|Nerādīt|
+Pareizā atbilde|Nav pareizā atbilde|Novietots pareizi|Novietots nepareizi|Vispirms noklikšķiniet uz atbildes.|Vispirms izvēlieties atbildi.|Vispirms velciet vienumu uz mērķi.|Vispirms ierakstiet atbildi.|
+Rezultāti: {title}|Jautājums|Rezultāts|Pareizi|Nepareizi|Nav atbildēts|Nav jautājumu.|Rezultāts: {score}|vēl nav novērtēts|(nokārtošanas slieksnis {pass}%)|Nokārtots.|Nav nokārtots.|{earned} no {max} punktiem|Atlikušais laiks: {time}|Izmantotais laiks: {time}|Laiks ir beidzies.|Atlikusi viena minūte.`;
+
+export const ET = `Edasi|Tagasi|Esita|Lõpeta|Jätkamiseks lõpetage see slaid|
+Kursuse menüü|Sisukord|Otsi|Otsi kursusest|Sobivaid slaide pole|Sobib 1 slaid|Sobivaid slaide: {n}|Näita navigeerimist|Peida navigeerimine|
+{name}, slaid {n}/{total}|Slaid {n}/{total}|{n}/{total}|Transkriptsioon|Märkmed|Materjalid|Sõnastik|Sulge|Keel|Sellel slaidil pole märkmeid.|Sellel slaidil pole subtiitreid.|
+Esita|Peata|Esita uuesti|Liigu slaidi ajajoonel|{t}/{d} sekundit|Näita subtiitreid|Peida subtiitrid|
+Hõlbustuse seaded|Kiirklahvid|Vähenda liikumist|Suuremad subtiitrid|Teksti suurus|Suuremad vahed tekstis|Taustaheli|Vaigista|Lülita heli sisse|Helitugevus|Esituskiirus|Täisekraan|Välju täisekraanist|
+Kursuse juhtnupud|Kursus on lõppenud|Olete kursuse lõpetanud|Olete kursusest väljunud|Teie tulemus: {score}%|Teie edenemine on salvestatud. Võite selle akna sulgeda.|Tere tulemast tagasi|Kas soovite jätkata sealt, kus pooleli jäite?|Jätka|Alusta algusest|See slaid on mõeldud laiale ekraanile.|Pöörake telefon külili|, või suumige sõrmedega.|Loobu|
+Õige vastus|Vale vastus|Õigesti paigutatud|Valesti paigutatud|Klõpsake kõigepealt oma vastust.|Valige kõigepealt vastus.|Lohistage kõigepealt üksus sihtkohta.|Tippige kõigepealt vastus.|
+Tulemused: {title}|Küsimus|Tulemus|Õige|Vale|Vastamata|Küsimusi pole.|Tulemus: {score}|pole veel hinnatud|(läbimise piir {pass}%)|Läbitud.|Läbimata.|{earned}/{max} punkti|Aega jäänud: {time}|Aega kulunud: {time}|Aeg on läbi.|Jäänud on üks minut.`;
+
+export const IS = `Áfram|Til baka|Senda|Ljúka|Ljúktu við þessa glæru til að halda áfram|
+Valmynd námskeiðs|Efnisyfirlit|Leita|Leita í námskeiðinu|Engar glærur fundust|1 glæra fannst|Glærur sem fundust: {n}|Sýna leiðsögn|Fela leiðsögn|
+{name}, glæra {n} af {total}|Glæra {n} af {total}|{n} af {total}|Afrit|Glósur|Ítarefni|Orðalisti|Loka|Tungumál|Engar glósur fylgja þessari glæru.|Enginn skjátexti fylgir þessari glæru.|
+Spila|Gera hlé|Spila aftur|Færa til á tímalínu glærunnar|{t} af {d} sekúndum|Sýna skjátexta|Fela skjátexta|
+Aðgengisstillingar|Flýtilyklar|Minni hreyfing|Stærri skjátexti|Leturstærð|Meira bil í texta|Bakgrunnshljóð|Slökkva á hljóði|Kveikja á hljóði|Hljóðstyrkur|Spilunarhraði|Allur skjárinn|Hætta í öllum skjánum|
+Stýringar námskeiðs|Námskeiði lokið|Þú hefur lokið námskeiðinu|Þú hefur farið út úr námskeiðinu|Einkunn þín: {score}%|Framvinda þín var vistuð. Þú getur lokað þessum glugga.|Velkomin aftur|Viltu halda áfram þar sem frá var horfið?|Halda áfram|Byrja upp á nýtt|Þessi glæra er gerð fyrir breiðan skjá.|Snúðu símanum á hlið|, eða stækkaðu með fingrunum.|Hunsa|
+Rétt svar|Ekki rétt svar|Rétt staðsett|Ekki rétt staðsett|Smelltu fyrst á svarið þitt.|Veldu fyrst svar.|Dragðu fyrst atriði á áfangastað.|Sláðu fyrst inn svar.|
+Niðurstöður: {title}|Spurning|Niðurstaða|Rétt|Rangt|Ósvarað|Engar spurningar.|Einkunn: {score}|ekki enn metið|(lágmarkseinkunn {pass}%)|Staðist.|Ekki staðist.|{earned} af {max} stigum|Tími eftir: {time}|Tími notaður: {time}|Tíminn er liðinn.|Ein mínúta eftir.`;
+
+export const GL = `Seguinte|Atrás|Enviar|Rematar|Remate esta diapositiva para continuar|
+Menú do curso|Contido|Buscar|Buscar no curso|Ningunha diapositiva coincide|1 diapositiva coincide|{n} diapositivas coinciden|Amosar a navegación|Agochar a navegación|
+{name}, diapositiva {n} de {total}|Diapositiva {n} de {total}|{n} de {total}|Transcrición|Notas|Recursos|Glosario|Pechar|Idioma|Esta diapositiva non ten notas.|Esta diapositiva non ten subtítulos.|
+Reproducir|Pausar|Reproducir de novo|Mover a liña de tempo da diapositiva|{t} de {d} segundos|Amosar os subtítulos|Agochar os subtítulos|
+Opcións de accesibilidade|Atallos de teclado|Reducir o movemento|Subtítulos máis grandes|Tamaño do texto|Máis espazo no texto|Audio de fondo|Silenciar|Activar o son|Volume|Velocidade de reprodución|Pantalla completa|Saír da pantalla completa|
+Controis do curso|Curso rematado|Rematou o curso|Saíu do curso|A súa puntuación: {score}%|Gardouse o seu progreso. Pode pechar esta xanela.|Dámoslle a benvida de novo|Quere continuar onde o deixou?|Continuar|Comezar de novo|Esta diapositiva está deseñada para unha pantalla ancha.|Xire o teléfono|, ou belisque para ampliar.|Descartar|
+Resposta correcta|Non é unha resposta correcta|Colocado correctamente|Non colocado correctamente|Primeiro prema na súa resposta.|Primeiro escolla unha resposta.|Primeiro arrastre un elemento a un destino.|Primeiro escriba unha resposta.|
+Resultados de {title}|Pregunta|Resultado|Correcta|Incorrecta|Sen responder|Non hai preguntas.|Puntuación: {score}|aínda sen puntuar|(nota para aprobar {pass}%)|Aprobado.|Non aprobado.|{earned} de {max} puntos|Tempo restante: {time}|Tempo usado: {time}|Rematou o tempo.|Queda un minuto.`;
+
+export const AF = `Volgende|Terug|Dien in|Voltooi|Voltooi hierdie skyfie om voort te gaan|
+Kursuskieslys|Inhoud|Soek|Deursoek die kursus|Geen skyfies stem ooreen nie|1 skyfie stem ooreen|{n} skyfies stem ooreen|Wys navigasie|Versteek navigasie|
+{name}, skyfie {n} van {total}|Skyfie {n} van {total}|{n} van {total}|Transkripsie|Notas|Hulpbronne|Woordelys|Maak toe|Taal|Hierdie skyfie het geen notas nie.|Hierdie skyfie het geen onderskrifte nie.|
+Speel|Onderbreek|Speel weer|Beweeg op die skyfie se tydlyn|{t} van {d} sekondes|Wys onderskrifte|Versteek onderskrifte|
+Toeganklikheidinstellings|Sleutelbordkortpaaie|Verminder beweging|Groter onderskrifte|Teksgrootte|Meer spasie in teks|Agtergrondklank|Demp|Ontdemp|Volume|Speelspoed|Volskerm|Verlaat volskerm|
+Kursuskontroles|Kursus beëindig|U het die kursus voltooi|U het die kursus verlaat|U punt: {score}%|U vordering is gestoor. U kan hierdie venster toemaak.|Welkom terug|Wil u voortgaan waar u opgehou het?|Gaan voort|Begin oor|Hierdie skyfie is vir ’n wye skerm uitgelê.|Draai u foon dwars|, of knyp om te zoem.|Verwerp|
+Korrekte antwoord|Nie ’n korrekte antwoord nie|Korrek geplaas|Nie korrek geplaas nie|Klik eers op u antwoord.|Kies eers ’n antwoord.|Sleep eers ’n item na ’n teiken.|Tik eers ’n antwoord.|
+Uitslae: {title}|Vraag|Uitslag|Korrek|Verkeerd|Nie beantwoord nie|Geen vrae nie.|Punt: {score}|nog nie gepunt nie|(slaagpunt {pass}%)|Geslaag.|Nie geslaag nie.|{earned} van {max} punte|Tyd oor: {time}|Tyd gebruik: {time}|Die tyd is om.|Een minuut oor.`;
+
+export const SW = `Endelea|Rudi|Wasilisha|Maliza|Maliza slaidi hii ili kuendelea|
+Menyu ya kozi|Yaliyomo|Tafuta|Tafuta katika kozi|Hakuna slaidi inayolingana|Slaidi 1 inalingana|Slaidi {n} zinalingana|Onyesha urambazaji|Ficha urambazaji|
+{name}, slaidi {n} kati ya {total}|Slaidi {n} kati ya {total}|{n} kati ya {total}|Nakala ya maneno|Vidokezo|Nyenzo|Faharasa|Funga|Lugha|Slaidi hii haina vidokezo.|Slaidi hii haina manukuu.|
+Cheza|Sitisha|Cheza tena|Sogea kwenye mstari wa muda wa slaidi|Sekunde {t} kati ya {d}|Onyesha manukuu|Ficha manukuu|
+Mipangilio ya ufikivu|Njia za mkato za kibodi|Punguza mwendo|Manukuu makubwa zaidi|Ukubwa wa maandishi|Nafasi zaidi katika maandishi|Sauti ya usuli|Zima sauti|Washa sauti|Kiwango cha sauti|Kasi ya kucheza|Skrini nzima|Ondoka kwenye skrini nzima|
+Vidhibiti vya kozi|Kozi imeisha|Umemaliza kozi|Umeondoka kwenye kozi|Alama yako: {score}%|Maendeleo yako yamehifadhiwa. Unaweza kufunga dirisha hili.|Karibu tena|Je, ungependa kuendelea ulipoishia?|Endelea|Anza upya|Slaidi hii imeundwa kwa skrini pana.|Geuza simu yako upande|, au bana ili kukuza.|Ondoa|
+Jibu sahihi|Si jibu sahihi|Imewekwa sahihi|Haijawekwa sahihi|Kwanza bofya jibu lako.|Kwanza chagua jibu.|Kwanza buruta kipengee hadi kwenye lengo.|Kwanza andika jibu.|
+Matokeo ya {title}|Swali|Matokeo|Sahihi|Si sahihi|Halijajibiwa|Hakuna maswali.|Alama: {score}|bado haijapewa alama|(alama ya kufaulu {pass}%)|Umefaulu.|Hujafaulu.|Pointi {earned} kati ya {max}|Muda uliobaki: {time}|Muda uliotumika: {time}|Muda umeisha.|Imebaki dakika moja.`;
+
+export const BN = `পরবর্তী|পূর্ববর্তী|জমা দিন|শেষ করুন|এগিয়ে যেতে এই স্লাইডটি শেষ করুন|
+কোর্স মেনু|সূচিপত্র|খুঁজুন|কোর্সে খুঁজুন|কোনো স্লাইড মেলেনি|১টি স্লাইড মিলেছে|{n}টি স্লাইড মিলেছে|নেভিগেশন দেখান|নেভিগেশন লুকান|
+{name}, {total}টির মধ্যে স্লাইড {n}|{total}টির মধ্যে স্লাইড {n}|{total}টির মধ্যে {n}|প্রতিলিপি|নোট|রিসোর্স|শব্দকোষ|বন্ধ করুন|ভাষা|এই স্লাইডে কোনো নোট নেই।|এই স্লাইডে কোনো ক্যাপশন নেই।|
+চালান|বিরতি দিন|আবার চালান|স্লাইডের টাইমলাইনে সরুন|{d} সেকেন্ডের মধ্যে {t}|ক্যাপশন দেখান|ক্যাপশন লুকান|
+অ্যাক্সেসিবিলিটি সেটিংস|কিবোর্ড শর্টকাট|নড়াচড়া কমান|বড় ক্যাপশন|লেখার আকার|লেখায় বেশি ফাঁক|পটভূমির অডিও|মিউট করুন|আনমিউট করুন|ভলিউম|চালানোর গতি|পূর্ণ স্ক্রিন|পূর্ণ স্ক্রিন থেকে বেরোন|
+কোর্স নিয়ন্ত্রণ|কোর্স শেষ|আপনি কোর্সটি শেষ করেছেন|আপনি কোর্স থেকে বেরিয়ে গেছেন|আপনার স্কোর: {score}%|আপনার অগ্রগতি সংরক্ষণ করা হয়েছে। আপনি এই উইন্ডোটি বন্ধ করতে পারেন।|আবার স্বাগতম|আপনি যেখানে থেমেছিলেন সেখান থেকে শুরু করতে চান?|চালিয়ে যান|আবার শুরু করুন|এই স্লাইডটি চওড়া স্ক্রিনের জন্য সাজানো।|ফোনটি আড়াআড়ি ঘোরান|, অথবা দুই আঙুলে জুম করুন।|বাদ দিন|
+সঠিক উত্তর|সঠিক উত্তর নয়|সঠিক জায়গায় রাখা হয়েছে|সঠিক জায়গায় রাখা হয়নি|আগে আপনার উত্তরে ক্লিক করুন।|আগে একটি উত্তর বেছে নিন।|আগে একটি আইটেম টেনে লক্ষ্যে রাখুন।|আগে একটি উত্তর লিখুন।|
+{title}-এর ফলাফল|প্রশ্ন|ফলাফল|সঠিক|ভুল|উত্তর দেওয়া হয়নি|কোনো প্রশ্ন নেই।|স্কোর: {score}|এখনও স্কোর হয়নি|(পাস নম্বর {pass}%)|উত্তীর্ণ।|উত্তীর্ণ নয়।|{max} পয়েন্টের মধ্যে {earned}|বাকি সময়: {time}|ব্যবহৃত সময়: {time}|সময় শেষ।|এক মিনিট বাকি।`;
+
+export const UR = `اگلا|پچھلا|جمع کرائیں|ختم کریں|جاری رکھنے کے لیے یہ سلائیڈ مکمل کریں|
+کورس مینو|فہرست|تلاش کریں|کورس میں تلاش کریں|کوئی سلائیڈ نہیں ملی|1 سلائیڈ ملی|{n} سلائیڈیں ملیں|نیویگیشن دکھائیں|نیویگیشن چھپائیں|
+{name}، {total} میں سے سلائیڈ {n}|{total} میں سے سلائیڈ {n}|{total} میں سے {n}|تحریری متن|نوٹس|وسائل|فرہنگ|بند کریں|زبان|اس سلائیڈ کے کوئی نوٹس نہیں ہیں۔|اس سلائیڈ کے کوئی کیپشن نہیں ہیں۔|
+چلائیں|روکیں|دوبارہ چلائیں|سلائیڈ کی ٹائم لائن پر آگے پیچھے جائیں|{d} میں سے {t} سیکنڈ|کیپشن دکھائیں|کیپشن چھپائیں|
+رسائی کی ترتیبات|کی بورڈ شارٹ کٹس|حرکت کم کریں|بڑے کیپشن|متن کا سائز|متن میں زیادہ فاصلہ|پس منظر کی آواز|آواز بند کریں|آواز کھولیں|آواز کی سطح|چلانے کی رفتار|پوری اسکرین|پوری اسکرین سے نکلیں|
+کورس کے کنٹرول|کورس ختم ہوا|آپ نے کورس مکمل کر لیا ہے|آپ کورس سے نکل گئے ہیں|آپ کا اسکور: {score}%|آپ کی پیش رفت محفوظ ہو گئی ہے۔ آپ یہ ونڈو بند کر سکتے ہیں۔|دوبارہ خوش آمدید|کیا آپ وہیں سے جاری رکھنا چاہتے ہیں جہاں چھوڑا تھا؟|جاری رکھیں|شروع سے کریں|یہ سلائیڈ چوڑی اسکرین کے لیے بنائی گئی ہے۔|اپنا فون آڑا کریں|، یا چٹکی سے زوم کریں۔|ہٹائیں|
+درست جواب|درست جواب نہیں|درست جگہ رکھا گیا|درست جگہ نہیں رکھا گیا|پہلے اپنے جواب پر کلک کریں۔|پہلے کوئی جواب منتخب کریں۔|پہلے کوئی آئٹم ہدف پر گھسیٹیں۔|پہلے جواب لکھیں۔|
+{title} کے نتائج|سوال|نتیجہ|درست|غلط|جواب نہیں دیا گیا|کوئی سوال نہیں۔|اسکور: {score}|ابھی اسکور نہیں ہوا|(کامیابی کا اسکور {pass}%)|کامیاب۔|ناکام۔|{max} میں سے {earned} پوائنٹس|باقی وقت: {time}|استعمال شدہ وقت: {time}|وقت ختم ہو گیا۔|ایک منٹ باقی ہے۔`;
+
+export const TA = `அடுத்து|பின்செல்|சமர்ப்பி|முடி|தொடர இந்த ஸ்லைடை முடிக்கவும்|
+பாட மெனு|உள்ளடக்கம்|தேடு|பாடத்தில் தேடு|பொருந்தும் ஸ்லைடுகள் இல்லை|1 ஸ்லைடு பொருந்துகிறது|{n} ஸ்லைடுகள் பொருந்துகின்றன|வழிசெலுத்தலைக் காட்டு|வழிசெலுத்தலை மறை|
+{name}, ஸ்லைடு {n} / {total}|ஸ்லைடு {n} / {total}|{n} / {total}|உரைவடிவம்|குறிப்புகள்|வளங்கள்|சொற்களஞ்சியம்|மூடு|மொழி|இந்த ஸ்லைடில் குறிப்புகள் இல்லை.|இந்த ஸ்லைடில் வசனங்கள் இல்லை.|
+இயக்கு|இடைநிறுத்து|மீண்டும் இயக்கு|ஸ்லைடின் காலவரிசையில் நகர்த்து|{t} / {d} விநாடிகள்|வசனங்களைக் காட்டு|வசனங்களை மறை|
+அணுகல்தன்மை அமைப்புகள்|விசைப்பலகை குறுக்குவழிகள்|அசைவைக் குறை|பெரிய வசனங்கள்|உரை அளவு|உரையில் அதிக இடைவெளி|பின்னணி ஒலி|ஒலியை முடக்கு|ஒலியை இயக்கு|ஒலியளவு|இயக்க வேகம்|முழுத்திரை|முழுத்திரையிலிருந்து வெளியேறு|
+பாடக் கட்டுப்பாடுகள்|பாடம் முடிந்தது|நீங்கள் பாடத்தை முடித்துவிட்டீர்கள்|நீங்கள் பாடத்திலிருந்து வெளியேறிவிட்டீர்கள்|உங்கள் மதிப்பெண்: {score}%|உங்கள் முன்னேற்றம் சேமிக்கப்பட்டது. இந்தச் சாளரத்தை மூடலாம்.|மீண்டும் வருக|நீங்கள் விட்ட இடத்திலிருந்து தொடர விரும்புகிறீர்களா?|தொடர்|முதலிலிருந்து தொடங்கு|இந்த ஸ்லைடு அகலமான திரைக்காக அமைக்கப்பட்டது.|தொலைபேசியைக் கிடைமட்டமாகத் திருப்பவும்|, அல்லது விரல்களால் பெரிதாக்கவும்.|நிராகரி|
+சரியான பதில்|சரியான பதில் அல்ல|சரியாக வைக்கப்பட்டது|சரியாக வைக்கப்படவில்லை|முதலில் உங்கள் பதிலைக் கிளிக் செய்யவும்.|முதலில் ஒரு பதிலைத் தேர்ந்தெடுக்கவும்.|முதலில் ஒரு உருப்படியை இலக்கிற்கு இழுக்கவும்.|முதலில் ஒரு பதிலைத் தட்டச்சு செய்யவும்.|
+{title} முடிவுகள்|கேள்வி|முடிவு|சரி|தவறு|பதிலளிக்கப்படவில்லை|கேள்விகள் இல்லை.|மதிப்பெண்: {score}|இன்னும் மதிப்பிடப்படவில்லை|(தேர்ச்சி மதிப்பெண் {pass}%)|தேர்ச்சி.|தேர்ச்சி இல்லை.|{earned} / {max} புள்ளிகள்|மீதமுள்ள நேரம்: {time}|பயன்படுத்திய நேரம்: {time}|நேரம் முடிந்தது.|ஒரு நிமிடம் மீதமுள்ளது.`;

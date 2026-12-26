@@ -8,7 +8,7 @@ export type BlockType =
   | 'code' | 'matching' | 'group'
   | 'fillBlank' | 'progress' | 'timer' | 'dragDrop' | 'tabs'
   | 'flashcards' | 'sequence' | 'slider' | 'checklist' | 'varDisplay'
-  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor' | 'zoomRegion' | 'model3d'
+  | 'labeledGraphic' | 'scenario' | 'results' | 'likert' | 'marker' | 'table' | 'cursor' | 'zoomRegion' | 'model3d' | 'panorama'
   | 'symbol';
 
 export type TextAnim = 'none' | 'fadeIn' | 'typewriter' | 'wordsUp' | 'lettersUp' | 'blurIn';
@@ -423,6 +423,22 @@ export interface MarkerProps {
 // first place where they stand as whole words.
 export interface WordLink { id: string; words: string; to: string; nth?: number }
 
+// A 360-degree picture (equirectangular, 2 to 1) the learner looks around in.
+// Angles are degrees: yaw 0 is the middle of the picture and grows to the
+// right, pitch 0 is the horizon and grows upward, fov is how much of the
+// height is in view. Opening every pin sets pano_{blockId}_done.
+export interface PanoramaProps {
+  src: string;
+  alt: string;
+  startView: { yaw: number; pitch: number; fov: number };
+  pins: { id: string; yaw: number; pitch: number; title: string; body: string; slideId?: string }[]; // slideId: a click goes there instead of opening a popup
+  allowZoom: boolean;
+  autoRotate: boolean;
+  showControls: boolean;
+  pinColor: string;
+  pinText: string;
+}
+
 // Likert scale survey: statements rated on one shared scale. Not scored; each
 // statement is reported as its own neutral likert interaction.
 export interface LikertStatement { id: string; text: string }
@@ -762,7 +778,7 @@ export type BlockProps =
   | TextEntryProps | CodeProps | GroupProps | SymbolProps
   | FillBlankProps | ProgressProps | TimerProps | DragDropProps | TabsProps
   | FlashcardsProps | SequenceProps | SliderProps | ChecklistProps | VarDisplayProps
-  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps | ZoomRegionProps | Model3dProps;
+  | LabeledGraphicProps | ScenarioProps | ResultsProps | LikertProps | MarkerProps | TableProps | CursorProps | ZoomRegionProps | Model3dProps | PanoramaProps;
 
 // One entry per EFFECT; direction is an option, not a separate animation.
 // Legacy per-direction values (slideUp, wipeUp, flipX...) still parse -

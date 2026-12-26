@@ -59,6 +59,7 @@ const ICON_NAMES: Record<string, string> = {
   labeledGraphic: 'map-pin',
   scenario: 'git-fork',
   model3d: 'box',
+  panorama: 'globe',
   symbol: 'component'
 };
 
@@ -279,6 +280,7 @@ export function RibbonInsert() {
             <MenuBtn icon="image" label="Image" items={[
               { label: 'Image', onClick: () => addBlock('image') },
               { label: '3D model', onClick: () => addBlock('model3d') },
+              { label: '360-degree picture', onClick: () => addBlock('panorama') },
               { label: 'Free media library', onClick: () => useUiStore.getState().setTool('mediaLibrary') },
               { label: 'Character', onClick: () => useUiStore.getState().setTool('character') },
               { label: 'Saved characters', onClick: () => useUiStore.getState().openCharacterLibrary() }
