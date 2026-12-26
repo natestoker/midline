@@ -96,6 +96,9 @@ import { LikertRuntime } from './likert/Runtime';
 import { Model3dCanvas } from './model3d/Canvas';
 import { Model3dProperties } from './model3d/Properties';
 import { Model3dRuntime } from './model3d/Runtime';
+import { PanoramaCanvas } from './panorama/Canvas';
+import { PanoramaProperties } from './panorama/Properties';
+import { PanoramaRuntime } from './panorama/Runtime';
 
 export const BLOCKS: Record<BlockType, BlockDefinition> = {
   text: {
@@ -158,6 +161,7 @@ export const BLOCKS: Record<BlockType, BlockDefinition> = {
   labeledGraphic: { type: 'labeledGraphic', label: 'Labeled graphic', glyph: 'LG', Canvas: LabeledGraphicCanvas, Properties: LabeledGraphicProperties, Runtime: LabeledGraphicRuntime },
   scenario: { type: 'scenario', label: 'Scenario', glyph: 'SC', Canvas: ScenarioCanvas, Properties: ScenarioProperties, Runtime: ScenarioRuntime },
   model3d: { type: 'model3d', label: '3D model', glyph: '3D', Canvas: Model3dCanvas, Properties: Model3dProperties, Runtime: Model3dRuntime },
+  panorama: { type: 'panorama', label: '360-degree picture', glyph: '360', Canvas: PanoramaCanvas, Properties: PanoramaProperties, Runtime: PanoramaRuntime },
   symbol: { type: 'symbol', label: 'Symbol copy', glyph: 'SYM', Canvas: SymbolCanvas, Properties: SymbolProperties, Runtime: SymbolRuntime }
 };
 

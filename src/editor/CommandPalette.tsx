@@ -31,7 +31,8 @@ const ALSO: Partial<Record<BlockType, string>> = {
   cursor: 'mouse cursor pointer click software demo screen',
   zoomRegion: 'zoom region magnify pan camera close up',
   table: 'table grid rows columns cells spreadsheet',
-  model3d: '3d model three gltf glb obj stl fbx object cad hotspot pin'
+  model3d: '3d model three gltf glb obj stl fbx object cad hotspot pin',
+  panorama: '360 degree image picture photo panorama vr sphere equirectangular tour hotspot pin'
 };
 
 function buildCommands(): Command[] {

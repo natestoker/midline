@@ -135,7 +135,8 @@ export const DEFAULT_BLOCK_SIZE: Record<BlockType, { w: number; h: number }> = {
   table: { w: 640, h: 220 },
   cursor: { w: 32, h: 32 },
   zoomRegion: { w: 640, h: 360 },
-  model3d: { w: 560, h: 400 }
+  model3d: { w: 560, h: 400 },
+  panorama: { w: 640, h: 360 }
 };
 
 export function defaultPlayerSettings(): PlayerSettings {
@@ -309,6 +310,11 @@ export function defaultProps(type: BlockType): BlockProps {
         animationAutoplay: true, animationLoop: true, showControls: true,
         hotspots: []
       };
+    case 'panorama':
+      return {
+        src: '', alt: '', startView: { yaw: 0, pitch: 0, fov: 75 }, pins: [],
+        allowZoom: true, autoRotate: false, showControls: true, pinColor: '#1f6feb', pinText: '#ffffff'
+      };
     case 'labeledGraphic':
       return {
         src: '',
@@ -406,6 +412,9 @@ export function labeledGraphicDoneVariableName(blockId: string): string {
 export function model3dDoneVariableName(blockId: string): string {
   return `m3d_${blockId}_done`;
 }
+export function panoramaDoneVariableName(blockId: string): string {
+  return `pano_${blockId}_done`;
+}
 export function scenarioDoneVariableName(blockId: string): string {
   return `sc_${blockId}_done`;
 }
@@ -423,6 +432,7 @@ export function blockResultVariable(block: Block): Variable | null {
     case 'timer': return v(timerDoneVariableName(block.id), 'boolean', false);
     case 'dragDrop': return v(dragDropVariableName(block.id), 'boolean', false);
     case 'model3d': return v(model3dDoneVariableName(block.id), 'boolean', false);
+    case 'panorama': return v(panoramaDoneVariableName(block.id), 'boolean', false);
     default: return null;
   }
 }

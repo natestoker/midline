@@ -126,7 +126,7 @@ const BLOCK_TYPES = Object.keys(DEFAULT_BLOCK_SIZE) as BlockType[];
 const ADDABLE: BlockType[] = BLOCK_TYPES.filter((t) => t !== 'group' && t !== 'symbol');
 const CONDITION_OPS = ['eq', 'ne', 'gt', 'lt', 'gte', 'lte', 'contains', 'notContains', 'startsWith', 'endsWith', 'between', 'isEmpty', 'notEmpty', 'eqIgnoreCase', 'neIgnoreCase'];
 // Arrays in block props whose items each need an id of their own.
-const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels', 'hotspots', 'views']);
+const ID_LISTS = new Set(['choices', 'pairs', 'targets', 'items', 'cards', 'statements', 'markers', 'passages', 'panels', 'hotspots', 'views', 'pins']);
 
 // ---- tool definitions --------------------------------------------------------
 

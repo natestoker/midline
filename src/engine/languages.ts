@@ -64,6 +64,7 @@ const MEDIA: Partial<Record<Block['type'], string[]>> = {
   video: ['src', 'poster', 'captionsVtt', 'captionsLabel', 'captionsLang', 'trimStart', 'trimEnd'],
   audio: ['src'],
   labeledGraphic: ['src'],
+  panorama: ['src'],
   marker: ['iconSrc'],
   slider: ['knobImage'],
   code: ['html', 'css', 'js', 'web']

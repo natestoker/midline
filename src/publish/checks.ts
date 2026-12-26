@@ -267,20 +267,20 @@ export function runChecks(open: Project, target: string): Check[] {
     out.push({ sev: 'pass', title: decorative ? `${described} image${described === 1 ? ' has' : 's have'} alt text, ${decorative} treated as decorative` : 'All images have alt text' });
   }
 
-  // 2a. 3D models with no description. The model is a picture a screen
+  // 2a. 3D models and 360-degree pictures with no description. The model is a picture a screen
   // reader cannot see; the description is all it has to say.
   const noDesc: { slide: Slide; block: Block }[] = [];
   for (const s of project.slides) {
     for (const b of slideBlocks(s)) {
       const p = b.props as { src?: string; alt?: string };
-      if (b.type === 'model3d' && p.src && !p.alt?.trim() && b.aria !== 'exclude' && !b.accLabel?.trim()) noDesc.push({ slide: s, block: b });
+      if ((b.type === 'model3d' || b.type === 'panorama') && p.src && !p.alt?.trim() && b.aria !== 'exclude' && !b.accLabel?.trim()) noDesc.push({ slide: s, block: b });
     }
   }
   if (noDesc.length) {
     out.push({
       sev: 'warn',
-      title: `${noDesc.length} 3D model${noDesc.length === 1 ? '' : 's'} without a description`,
-      detail: noDesc.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + '. Say what the model shows, for screen reader users.',
+      title: `${noDesc.length} ${noDesc.every((x) => x.block.type === 'model3d') ? '3D model' : noDesc.every((x) => x.block.type === 'panorama') ? '360-degree picture' : '3D model or 360-degree picture'}${noDesc.length === 1 ? '' : 's'} without a description`,
+      detail: noDesc.slice(0, 3).map((x) => `Slide ${slideNo(x.slide.id)}`).join(', ') + `. Say what ${noDesc.length === 1 ? 'it shows' : 'each one shows'}, for screen reader users.`,
       fix: { label: 'Add a description', slideId: noDesc[0].slide.id, blockId: noDesc[0].block.id }
     });
   }
