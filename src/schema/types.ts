@@ -1291,6 +1291,9 @@ export interface Slide {
   // the objects of each answer, and whether learners get them in random places
   // (Storyline's Shuffle answers).
   answerShuffle?: { answers: string[][]; on: boolean };
+  // A further draw from a question bank: this slide has no objects of its own
+  // and stands for the questions the learner gets here (engine/redraws.ts).
+  drawAgain?: BankDraw;
 }
 
 // Storyline's "Convert to freeform": any slide becomes a graded question
@@ -1644,6 +1647,15 @@ export interface QuestionBank {
   // (Storyline: one draw slide pulling from several banks). Slides in no
   // group are always given. With groups, `draw` above is not used.
   groups?: BankGroup[];
+  // Slides of the bank that this draw never gives. They are only met in a
+  // further draw from the bank (Slide.drawAgain).
+  never?: string[];
+}
+
+// The settings of a further draw. They mean what they mean on the bank, whose
+// slides it draws from.
+export interface BankDraw extends Pick<QuestionBank, 'draw' | 'shuffle' | 'locked' | 'groups' | 'never'> {
+  bankId: string;
 }
 
 export interface BankGroup {
@@ -1705,7 +1717,8 @@ export interface StorySource {
   // 206 the attempts of a question made in Form view, 208 random numbers and
   // how a video starts and sounds, 213 links to slides, glows, soft edges and
   // reflections, 214 glows on text and on single states, 216 the focus order,
-  // triggers on the background audio and how low a reflection sits.
+  // triggers on the background audio and how low a reflection sits, 217 links
+  // in a marker's words and further draws from one question bank.
   since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
@@ -1714,8 +1727,9 @@ export interface StorySource {
   resources: string;
   passingScore?: number;
   // Question banks: the draw slide and the bank scene each one came from (from
-  // 0.2.205 on).
-  banks?: { id: string; g: string; bankG: string; name: string; slideIds: string[]; print: string }[];
+  // 0.2.205 on). `again` marks a further draw: its id and name are those of the
+  // slide that stands for it.
+  banks?: { id: string; g: string; bankG: string; name: string; slideIds: string[]; print: string; again?: boolean }[];
   // The player settings and course title as they came in (from 0.2.204 on).
   // Absent: the course was opened before Midline read them, so what is in the
   // file is left alone.

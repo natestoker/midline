@@ -3716,7 +3716,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   if (project.slides.some((s) => s.width !== ctx.w || s.height !== ctx.h)) warn(ctx, 'slides of different sizes were all saved at the size of the first slide');
   // Each question bank becomes a bank of the file and one draw slide.
   const folded = keep ? null : foldBanks(project, null, ctx.slideG, guid);
-  ctx.jumps = keep?.jumps ?? new Map(folded!.draws.flatMap((d) => d.members.map((id) => [id, d.g])));
+  ctx.jumps = keep?.jumps ?? new Map(folded!.draws.filter((d) => !d.again).flatMap((d) => d.members.map((id) => [id, d.g])));
   // Compare with what withResultSlide was given: the button passes before it
   // always copy the project, so comparing with `input` warned on every save.
   if (project !== sets.project) warn(ctx, 'a Results slide was added at the end so Storyline can report the quiz score');
@@ -3737,7 +3737,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   const ownQuiz = ctx.quiz;
   for (const [i, slide] of project.slides.entries()) {
     const name = `slide${i === 0 ? '' : (i + 1).toString(16)}.xml`;
-    if (keep && !keep.only.has(slide.id)) continue;
+    if (slide.drawAgain || (keep && !keep.only.has(slide.id))) continue;
     if (keep) ctx.quiz = keep.quizzes.get(slide.id) ?? (flatBlocks(slide.layers[0]?.blocks ?? []).some((b) => b.type === 'results') ? ownQuiz : keep.mainQuiz ?? ownQuiz);
     slideFiles.set(slide.id, name);
     ctx.slideMedia = new Set();
@@ -3907,7 +3907,9 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const path = partId(q.g).slice(1);
     const qv = (g: string, name: string, prop: string) => `<var g="${g}" verG="${guid()}" name="Quiz1.${name}" dataType="num" val="0" type="prop" propPath="_player.${path}.$${prop}" isRandom="false" randomMin="0" randomMax="0" defaultEmptyIfZero="false" />`;
     quizVars = qv(q.scorePct, 'ScorePercent', 'PercentScore') + qv(q.score, 'ScorePoints', 'Score') + qv(q.pass, 'PassPoints', 'PassScore') + qv(q.passPct, 'PassPercent', 'PassPercent');
-    const items = ctx.questionSlides.filter((g) => !mine || mine.has(g)).map((g) => `<item>${g}</item>`).join('');
+    // Further draws from a bank count too: those of this quiz, or all of them.
+    const more = (folded?.draws ?? []).filter((d) => d.again && (!project.quizzes?.length || !main || quizSlideIds(project, main).includes(d.stub)) && d.members.some((id) => ctx.questionSlides.includes(ctx.slideG.get(id)!)));
+    const items = [...ctx.questionSlides.filter((g) => !mine || mine.has(g)), ...more.map((d) => d.g)].map((g) => `<item>${g}</item>`).join('');
     const quizXml = `<quiz g="${q.g}" verG="${guid()}" timed="${limit ? 'true' : 'false'}" name="Quiz1" passScore="${pass}" timeLimit="${iso}" timerMode="course" passPoints="${q.pass}" passPct="${q.passPct}" scorePoints="${q.score}" scorePct="${q.scorePct}" passG="${ZERO}" totalQuizzesG="${ZERO}" passedQuizzesG="${ZERO}" failedQuizzesG="${ZERO}" resultSldG="${q.resultSlideG}" resultMode="qstn" showcorrectincorrectinreview="true" reviewincorrectquestionsonly="false" resetincorrectquestionsonly="false" mustPass="false" onlyScoreViewedQuestions="false" roundUpScorePercent="${ctx.project.completion?.exactScore ? 'false' : 'true'}">${items ? `<questionIdLst>${items}</questionIdLst>` : '<questionIdLst />'}<dataLst /></quiz>`;
     if (!story.includes('<quizLst />')) warn(ctx, 'the result slide could not be linked to a quiz in the Storyline file');
     story = story.replace('<quizLst />', `<quizLst>${quizXml}</quizLst>`);

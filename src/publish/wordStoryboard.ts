@@ -1,5 +1,7 @@
 import JSZip from 'jszip';
 import { resolveMasters } from '../engine/masters';
+import { redrawBank, redrawMembers } from '../engine/redraws';
+import { bankWant } from '../engine/banks';
 import type { Block, MultipleChoiceProps, Project, Slide } from '../schema/types';
 import { collectText } from './courseText';
 import { describeTrigger } from '../engine/describeTrigger';
@@ -93,6 +95,8 @@ export async function storyboardDocx(authored: Project): Promise<Uint8Array> {
         body += para(where ? `${where}: ${text}` : text, { indent: true, after: 40 });
       }
     }
+    const again = redrawBank(project, slide);
+    if (again) body += para(`Draws ${bankWant(again, redrawMembers(project, slide).map((s) => s.id))} more from the question bank "${again.name}".`, { indent: true, after: 40 });
     const right = answers(slide);
     if (right.length) {
       body += label('Correct answers');

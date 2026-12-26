@@ -1,4 +1,6 @@
-import type { BankGroup } from '../schema/types';
+import type { BankDraw, BankGroup } from '../schema/types';
+import { addRedraw } from './addRedraw';
+import { drawsAgain, redrawBank, redrawMembers } from '../engine/redraws';
 import { uid } from '../schema/factory';
 import { useProjectStore } from '../state/projectStore';
 import { CheckboxInput, Field, NumberInput, TextInput } from './fields';
@@ -12,12 +14,17 @@ export function BanksEditor() {
   const project = useProjectStore((s) => s.project);
   const mutate = useProjectStore((s) => s.mutate);
   const banks = project.banks ?? [];
-  const slides = project.slides.filter((s) => !s.lightbox && !s.master);
+  const shown = project.slides.filter((s) => !s.lightbox && !s.master);
+  const slides = shown.filter((s) => !drawsAgain(s));
+  const select = useProjectStore((s) => s.select);
 
   const edit = (id: string, fn: (b: NonNullable<typeof project.banks>[number]) => void, history = true) =>
     mutate((p) => { const b = p.banks?.find((x) => x.id === id); if (b) fn(b); }, history);
   const editGroup = (bankId: string, groupId: string, fn: (g: BankGroup) => void, history = true) =>
     edit(bankId, (b) => { const g = b.groups?.find((x) => x.id === groupId); if (g) fn(g); }, history);
+
+  const editDraw = (slideId: string, fn: (d: BankDraw) => void, history = true) =>
+    mutate((p) => { const s = p.slides.find((x) => x.id === slideId); if (s?.drawAgain) fn(s.drawAgain); }, history);
 
   return (
     <div>
@@ -38,7 +45,11 @@ export function BanksEditor() {
               <TextInput ariaLabel="Bank name" value={bank.name} onChange={(v) => edit(bank.id, (b) => { b.name = v; }, false)} />
               <button
                 type="button" className="btn btn-ghost btn-icon btn-danger" title="Delete this bank (its slides stay in the course)" aria-label="Delete bank"
-                onClick={() => mutate((p) => { p.banks = (p.banks ?? []).filter((b) => b.id !== bank.id); })}
+                onClick={() => mutate((p) => {
+                  p.banks = (p.banks ?? []).filter((b) => b.id !== bank.id);
+                  // Its further draws have nothing left to draw from.
+                  p.slides = p.slides.filter((s) => s.drawAgain?.bankId !== bank.id);
+                })}
               ><Lucide name="trash-2" size={14} /></button>
             </div>
             {groups.length === 0 ? (
@@ -77,7 +88,7 @@ export function BanksEditor() {
             <CheckboxInput label="Show them in random order" checked={bank.shuffle} onChange={(v) => edit(bank.id, (b) => { b.shuffle = v; })} />
             <p className="hint">The padlock beside a slide locks it in place: every learner gets it, at that spot.</p>
             <div className="check-list bank-slides">
-              {slides.map((s, i) => {
+              {slides.map((s) => {
                 const owner = banks.find((o) => o.id !== bank.id && o.slideIds.includes(s.id));
                 return (
                   <label key={s.id} className="check-item" title={owner ? `Already in ${owner.name}` : undefined}>
@@ -91,7 +102,7 @@ export function BanksEditor() {
                         b.slideIds = project.slides.filter((x) => set.has(x.id)).map((x) => x.id);
                       })}
                     />
-                    {i + 1}. {s.name}{owner ? ` (in ${owner.name})` : ''}
+                    {shown.indexOf(s) + 1}. {s.name}{owner ? ` (in ${owner.name})` : ''}{bank.never?.includes(s.id) ? ' (only in later draws)' : ''}
                     {members.has(s.id) && groups.length > 0 && (
                       <select
                         className="input bank-group-pick"
@@ -127,6 +138,45 @@ export function BanksEditor() {
                 );
               })}
             </div>
+            {!!bank.never?.length && (
+              <button type="button" className="btn btn-sm" onClick={() => edit(bank.id, (b) => { delete b.never; })}>Let the first draw give every slide</button>
+            )}
+            <div className="question-head">Draw again later in the course</div>
+            {shown.filter((s) => s.drawAgain?.bankId === bank.id).map((s) => {
+              const again = s.drawAgain!;
+              const size = redrawMembers(project, s).length;
+              const at = shown.indexOf(s) + 1;
+              // Set up in Storyline with questions that always or never show.
+              const special = !!(again.groups?.length || again.locked?.length || again.never?.length);
+              return (
+                <div key={s.id} className="bank-again" data-draw={s.id}>
+                  <div className="trigger-row">
+                    <button type="button" className="btn btn-ghost btn-sm bank-again-name" title="Show this slide" onClick={() => select({ slideId: s.id })}>{at}. {s.name}</button>
+                    <span className="hint">draw</span>
+                    <NumberInput ariaLabel={`Slides drawn at slide ${at}`} value={again.groups?.length ? bankWant(redrawBank(project, s)!, redrawMembers(project, s).map((x) => x.id)) : again.draw} min={0} max={Math.max(size, 1)}
+                      onChange={(v) => editDraw(s.id, (d) => { d.draw = Math.max(0, Math.floor(v)); delete d.groups; }, false)} />
+                    <span className="hint">of {size}</span>
+                    <button
+                      type="button" className="btn btn-ghost btn-icon btn-danger" title="Delete this draw (the bank and its slides stay)" aria-label={`Delete the draw at slide ${at}`}
+                      onClick={() => mutate((p) => { p.slides = p.slides.filter((x) => x.id !== s.id); })}
+                    ><Lucide name="trash-2" size={14} /></button>
+                  </div>
+                  <CheckboxInput label="Show these in random order" checked={again.shuffle} onChange={(v) => editDraw(s.id, (d) => { d.shuffle = v; })} />
+                  {special && (
+                    <p className="hint">
+                      Some questions always or never show in this draw.{' '}
+                      <button type="button" className="btn btn-sm" onClick={() => editDraw(s.id, (d) => { delete d.groups; delete d.locked; delete d.never; })}>Treat them all alike</button>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button" className="btn btn-sm" disabled={!inCourse}
+              title="Adds a slide that gives each learner another selection from this bank"
+              onClick={() => mutate((p) => addRedraw(p, bank.id))}
+            >+ Draw from this bank again</button>
+            <p className="hint">This adds a slide after the bank. Drag it to where the questions should come up. Each draw picks from the whole bank, so a learner can get the same question twice, and answers it fresh.</p>
           </div>
         );
       })}

@@ -5321,6 +5321,13 @@ label.cs-line { cursor: default; }
 .bank-groups { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-2); }
 .bank-group { align-items: center; gap: var(--sp-1); }
 .bank-group .input-number { width: 64px; }
+.bank-again { margin-block: var(--sp-1); }
+.bank-again .trigger-row { align-items: center; gap: var(--sp-1); }
+.bank-again .input-number { width: 64px; }
+.bank-again-name { flex: 1; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-again { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.draw-again-card { max-width: 70%; padding: var(--sp-4); text-align: center; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); }
+.draw-again-card p { color: var(--muted); margin-block: var(--sp-2); }
 .bank-lock.on { opacity: 1; color: var(--accent); }
 
 /* Preview console (debug dock). Player chrome, so it keeps the dark look. */

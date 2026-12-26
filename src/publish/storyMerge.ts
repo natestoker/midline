@@ -89,7 +89,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (!story || !storyRels) throw new Error('The original is not a Storyline file.');
 
   const known = new Map(src.slides.map((s) => [s.id, s]));
-  const slides = authored.slides.filter((s) => !s.master);
+  const slides = authored.slides.filter((s) => !s.master && !s.drawAgain);
   const changed = slides.filter((s) => known.has(s.id) && known.get(s.id)!.print !== slidePrint(s));
   const added = slides.filter((s) => !known.has(s.id));
   const nowIds = new Set(slides.map((s) => s.id));
@@ -100,7 +100,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   for (const v of authored.variables) if (!varIds.has(v.id)) varIds.set(v.id, guid());
   let kept: string[] = [];
   // With the new slides, whose ids are the same wherever they are named.
-  const slideIds = new Map(src.slides.map((s) => [s.id, s.g]));
+  const slideIds = new Map([...src.slides, ...(src.banks ?? []).filter((b) => b.again)].map((s) => [s.id, s.g]));
   for (const s of authored.slides) if (!slideIds.has(s.id)) slideIds.set(s.id, guid());
   // Each question bank as one stand-in slide, as the file's scenes have it.
   const folded = foldBanks(authored, src, slideIds, guid);
@@ -118,7 +118,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
     const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216, asBefore217: (src.since ?? 0) < 217 }) : null;
-    const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.flatMap((d) => d.members.map((id) => [id, d.g]))));
+    const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.filter((d) => !d.again).flatMap((d) => d.members.map((id) => [id, d.g]))));
     keep.musicG = musicG;
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
@@ -279,7 +279,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   }
   for (const d of folded.draws) {
     if (d.isNew || !d.changed) continue;
-    const made = patchDraw(await parts.read(pathOf(d.g)), d, folded.ids, knownG, guid);
+    const made = patchDraw(await parts.read(pathOf(d.g)), d, folded.ids, knownG, xa, guid);
     warnings.push(...made.notes);
     assertXml(made.xml, `The bank "${d.bank.name}"`);
     newText.set(pathOf(d.g), made.xml);

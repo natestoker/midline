@@ -105,7 +105,7 @@ Same approach as the PPTX importer, and it reuses JSZip, which we already ship.
 ### Phase 2: save back to `.story` (built in 0.2.199)
 Save as Storyline writes into the file the course was opened from; see `docs/storyline-import.md`. Slides that weren't edited keep their bytes, edited ones are changed object by object, and a slide that can't be edited in place is written new inside the file's own slide. Still to do:
 - Open saved files in real Storyline (each kind of edit once).
-- Words in buttons that carry more than a label, and links in a marker's words.
+- Words in buttons that carry more than a label.
 - Show and edit what is now only carried through: the player's logo and glossary.
 - Save to the same file with the File System Access API, with a backup copy.
 

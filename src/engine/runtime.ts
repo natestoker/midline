@@ -3,6 +3,7 @@ import type { MultipleChoiceProps,
   Action, Block, BlockState, Condition, Project, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { resolveMasters } from './masters';
+import { expandDraws } from './redraws';
 import { drawBank } from './banks';
 import { shuffleAnswers, type Random } from './shuffleAnswers';
 import { groupByScene, sceneGroups, sceneOf } from './scenes';
@@ -496,8 +497,9 @@ export class Runtime {
   // `random` shuffles answers; the same one shuffles them the same way when
   // the learner changes language.
   constructor(authored: Project, random?: Random) {
-    // Masters are folded into their slides first (a no-op without masters).
-    const project = shuffleAnswers(resolveMasters(authored), random);
+    // Masters are folded into their slides first (a no-op without masters),
+    // and further draws from a question bank are written out.
+    const project = shuffleAnswers(expandDraws(resolveMasters(authored)), random);
     this.project = project;
     const variables: Record<string, VariableValue> = {};
     for (const v of project.variables) variables[v.id] = this.starts[v.id] = startValue(v, random);

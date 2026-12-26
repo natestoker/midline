@@ -10,10 +10,14 @@ import type { QuestionBank } from '../schema/types';
 
 interface Pool { ids: string[]; draw: number }
 
+// The members a draw can give: all but those it never shows.
+const given = (bank: QuestionBank, members: string[]): string[] => (bank.never?.length ? members.filter((id) => !bank.never!.includes(id)) : members);
+
 // The pools a bank draws from, among its live members, leaving locked slides
 // out. With groups, slides in no group form one more pool that is drawn in
 // full, so a slide is never silently dropped by forgetting to group it.
-export function bankPools(bank: QuestionBank, members: string[]): Pool[] {
+export function bankPools(bank: QuestionBank, all: string[]): Pool[] {
+  const members = given(bank, all);
   const locked = new Set(bank.locked ?? []);
   const free = members.filter((id) => !locked.has(id));
   // Group mode starts as soon as a group exists, even an empty one: from
@@ -36,7 +40,8 @@ export function bankPools(bank: QuestionBank, members: string[]): Pool[] {
 }
 
 // How many of these members each learner gets, locked ones included.
-export function bankWant(bank: QuestionBank, members: string[]): number {
+export function bankWant(bank: QuestionBank, all: string[]): number {
+  const members = given(bank, all);
   const lockedIn = members.filter((id) => (bank.locked ?? []).includes(id)).length;
   return Math.min(members.length, lockedIn + bankPools(bank, members).reduce((n, p) => n + Math.min(p.draw, p.ids.length), 0));
 }
@@ -56,7 +61,8 @@ function shuffled<T>(list: T[], rand: () => number): T[] {
 }
 
 // One learner's draw, in the order they see it.
-export function drawBank(bank: QuestionBank, members: string[], rand: () => number = Math.random): string[] {
+export function drawBank(bank: QuestionBank, all: string[], rand: () => number = Math.random): string[] {
+  const members = given(bank, all);
   const locked = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
   let free = bankPools(bank, members).flatMap((p) => shuffled(p.ids, rand).slice(0, p.draw));
   // Groups mix together: with shuffle on, in random order; otherwise in the

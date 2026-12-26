@@ -3,6 +3,7 @@ import { uid } from '../schema/factory';
 import { useProjectStore } from '../state/projectStore';
 import { CheckboxInput, Field, NumberInput, SelectInput, TextInput } from './fields';
 import { Lucide } from './lucide';
+import { expandDraws, redrawMembers } from '../engine/redraws';
 import { gradedBlockIds, quizRefName, quizSlideIds } from '../engine/scoring';
 
 // True when quiz `from` adds up the quiz `target`, directly or through
@@ -21,7 +22,10 @@ export function QuizzesEditor() {
   const mutate = useProjectStore((s) => s.mutate);
   const quizzes = project.quizzes ?? [];
   const slides = project.slides.filter((s) => !s.lightbox && !s.master);
-  const hasQuestion = new Set(slides.filter((s) => gradedBlockIds(project, new Set([s.id])).length > 0).map((s) => s.id));
+  const hasQuestion = new Set(slides.filter((s) => gradedBlockIds(project, new Set(s.drawAgain ? redrawMembers(project, s).map((x) => x.id) : [s.id])).length > 0).map((s) => s.id));
+  // With further draws from a question bank written out, as learners get them.
+  const played = expandDraws(project);
+  const live = new Set(played.slides.filter((s) => !s.lightbox && !s.master).map((s) => s.id));
   const coursePass = project.completion?.passingScore ?? 80;
 
   const edit = (id: string, fn: (q: Quiz) => void, history = true) =>
@@ -57,7 +61,7 @@ export function QuizzesEditor() {
       {quizzes.map((quiz) => {
         const members = new Set(quiz.slideIds);
         const blended = quiz.blend !== undefined;
-        const count = gradedBlockIds(project, new Set(quizSlideIds(project, quiz).filter((id) => slides.some((s) => s.id === id)))).length;
+        const count = gradedBlockIds(played, new Set(quizSlideIds(played, played.quizzes!.find((q) => q.id === quiz.id)!).filter((id) => live.has(id)))).length;
         const timed = !blended && (quiz.timeLimit ?? 0) > 0;
         // Quizzes this one can add up: not itself, and not one that already
         // counts this one (directly or through another), so no loop forms.

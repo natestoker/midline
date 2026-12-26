@@ -3296,7 +3296,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       relTarget.set(r.getAttribute('Id') ?? '', (r.getAttribute('Target') ?? '').replace(/^\//, ''));
     }
   }
-  let ordered: { path: string; scene: string; sceneG: string; draw?: DrawSlide }[] = [];
+  let ordered: { path: string; scene: string; sceneG: string; draw?: DrawSlide; again?: DrawSlide }[] = [];
   for (const scene of kids(kid(story, 'sceneLst'), 'scene')) {
     for (const id of kids(kid(scene, 'sldIdLst'), 'sldId')) {
       const path = relTarget.get(id.textContent ?? '');
@@ -3306,19 +3306,35 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // Question banks: the questions of a bank stand where its draw slide is.
   const bankEls = asBefore205 ? [] : kids(kid(kid(story, 'quizMgr'), 'bankLst'), 'scene').map((el) => ({ el, g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || el.getAttribute('desc') || 'Question bank', paths: kids(kid(el, 'sldIdLst'), 'sldId').map((x) => relTarget.get((x.textContent ?? '').trim()) ?? '').filter((p) => p && zip.file(p)) }));
   if (!asBefore205) {
-    const used = new Set<string>();
+    const used = new Map<string, string[]>(); // bank -> its questions here, in its order
     const out: typeof ordered = [];
+    // What every draw from a bank can give: a question only a later draw shows
+    // stands with the others, where the first draw is.
+    const pools = new Map<string, Set<string>>();
+    if (!asBefore217) for (const o of ordered) {
+      const text = await readText(zip, o.path);
+      if (!text || !/<bankSld[\s>]/.test(text.slice(0, 1000))) continue;
+      const draw = readDraw(parseXml(text).documentElement);
+      const all: string[] = [];
+      for (const p of bankEls.find((b) => b.g === draw.bankG)?.paths ?? []) all.push(/<sld [^>]*?\bg="([^"]+)"/.exec((await readText(zip, p)) ?? '')?.[1] ?? '');
+      pools.set(draw.bankG, new Set([...(pools.get(draw.bankG) ?? []), ...drawPool(draw, all)]));
+    }
     for (const o of ordered) {
       const text = await readText(zip, o.path);
       if (!text || !/<bankSld[\s>]/.test(text.slice(0, 1000))) { out.push(o); continue; }
       const draw = readDraw(parseXml(text).documentElement);
       const bank = bankEls.find((b) => b.g === draw.bankG);
       if (!bank?.paths.length) { warnings.push(`"${draw.name}" draws from a question bank with no questions, so it was left out; it stays in the Storyline file.`); continue; }
-      if (used.has(bank.g)) { warnings.push(`The question bank "${bank.name}" is drawn from more than once. Midline shows the first draw; "${draw.name}" stays in the Storyline file.`); continue; }
-      used.add(bank.g);
+      if (used.has(bank.g)) {
+        if (asBefore217) warnings.push(`The question bank "${bank.name}" is drawn from more than once. Midline shows the first draw; "${draw.name}" stays in the Storyline file.`);
+        else if (!drawPool(draw, used.get(bank.g)!).length) warnings.push(`"${draw.name}" never shows a question, so it was left out; it stays in the Storyline file.`);
+        else out.push({ ...o, again: draw });
+        continue;
+      }
       const at = new Map<string, string>();
       for (const p of bank.paths) at.set(/<sld [^>]*?\bg="([^"]+)"/.exec((await readText(zip, p)) ?? '')?.[1] ?? '', p);
-      const pool = drawPool(draw, [...at.keys()]);
+      const pool = asBefore217 ? drawPool(draw, [...at.keys()]) : [...at.keys()].filter((g) => pools.get(bank.g)!.has(g));
+      used.set(bank.g, pool);
       const out1 = at.size - pool.length;
       if (out1) warnings.push(`${out1} question${out1 === 1 ? '' : 's'} in the bank "${bank.name}" never show${out1 === 1 ? 's' : ''}, so ${out1 === 1 ? 'it was' : 'they were'} left out; ${out1 === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
       if (draw.linked) warnings.push(`In the bank "${bank.name}" some questions are locked to the one above. Midline mixes them freely; the lock stays in the Storyline file.`);
@@ -3358,14 +3374,26 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
 
   // Pass 1: parse every slide and reserve ids, so triggers can point anywhere.
   const parsed: { el: Element; slide: Slide; scene: string; sceneG: string }[] = [];
+  // Further draws from a bank, each a slide that only stands for its questions.
+  const agains: { d: DrawSlide; slide: Slide; scene: string; sceneG: string }[] = [];
+  const inOrder: { slide: Slide; scene: string; sceneG: string }[] = [];
   const drawSlides = new Map<DrawSlide, { id: string; g: string }[]>();
-  for (const { path, scene, sceneG, draw } of ordered) {
+  for (const { path, scene, sceneG, draw, again } of ordered) {
+    if (again) {
+      const slide: Slide = { id: uid('sld'), name: again.name, width, height, layers: [createLayer('Base layer', true)], triggers: [] };
+      ctx.slideByG.set(again.g, slide.id);
+      ctx.drawn.set(again.g, [slide.id]);
+      agains.push({ d: again, slide, scene, sceneG });
+      inOrder.push({ slide, scene, sceneG });
+      continue;
+    }
     const text = await readText(zip, path);
     if (!text) continue;
     const el = parseXml(text).documentElement;
     const slide: Slide = { id: uid('sld'), name: el.getAttribute('name') || 'Untitled slide', width, height, layers: [], triggers: [] };
     ctx.slideByG.set(el.getAttribute('g') ?? '', slide.id);
     parsed.push({ el, slide, scene, sceneG });
+    inOrder.push({ slide, scene, sceneG });
     if (draw) {
       drawSlides.set(draw, [...(drawSlides.get(draw) ?? []), { id: slide.id, g: el.getAttribute('g') ?? '' }]);
       // A jump to the draw lands on its first question (engine/runtime.ts
@@ -3376,7 +3404,13 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
 
   const bankName = (d: DrawSlide) => bankEls.find((b) => b.g === d.bankG)!.name;
-  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid) }));
+  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid, asBefore217 ? undefined : drawPool(d, members.map((m) => m.g))) }));
+  for (const { d, slide } of agains) {
+    const first = banks.find((b) => b.d.bankG === d.bankG)!;
+    const members = drawSlides.get(first.d)!;
+    const { id: _id, name: _name, slideIds: _all, ...rest } = bankOf(d, '', members, uid, drawPool(d, members.map((m) => m.g)));
+    slide.drawAgain = { bankId: first.bank.id, ...rest };
+  }
 
   // The course theme: the one on the master most slides use. Masters that
   // share its colors (or fonts) keep theme references; others are written
@@ -3404,7 +3438,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   // can name them.
   const scenes: { id: string; name: string }[] = [];
   ctx.sceneByG = new Map();
-  for (const { slide, scene, sceneG } of parsed) {
+  for (const { slide, scene, sceneG } of inOrder) {
     if (!ctx.sceneByG.has(sceneG)) { const id = uid('scene'); ctx.sceneByG.set(sceneG, id); scenes.push({ id, name: scene || `Scene ${scenes.length + 1}` }); }
     slide.sceneId = ctx.sceneByG.get(sceneG);
   }
@@ -3653,7 +3687,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
   // A slide that is only ever opened as a lightbox becomes a lightbox slide,
   // so it drops out of Next/Back and the menu as it did in Storyline.
-  const slides = pending.map((p) => p.slide);
+  const slides = agains.length ? inOrder.map((x) => x.slide) : pending.map((p) => p.slide);
   slides.forEach((s, i) => { if (i > 0 && lightboxed.has(s.id) && !jumpedTo.has(s.id)) s.lightbox = true; });
 
   for (const [slide, notes] of perSlide) {
@@ -3690,7 +3724,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     return {
       id, name,
       // A lone timed quiz with no list covers every question.
-      slideIds: slides.filter((s) => (listed.size ? listed.has(s.id) : quizzesIn.length === 1 && gradedBlockIds({ slides: [s] } as Project).length > 0)).map((s) => s.id),
+      slideIds: slides.filter((s) => (listed.size ? listed.has(s.id) : quizzesIn.length === 1 && gradedBlockIds({ slides: s.drawAgain ? slides.filter((x) => banks.find((b) => b.bank.id === s.drawAgain!.bankId)!.bank.slideIds.includes(x.id)) : [s] } as Project).length > 0)).map((s) => s.id),
       ...(el.hasAttribute('passScore') ? { passingScore: Math.max(0, Math.min(100, num(el, 'passScore', 80))) } : {}),
       ...(limit > 0 ? { timeLimit: limit } : {}),
       ...(result ? { resultSlideId: result } : {})
@@ -3765,7 +3799,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     resources: fingerprint(resources),
     ...(asBefore208 ? {} : { background: fingerprint(background ?? null) }),
     ...(passingScore !== undefined ? { passingScore } : {}),
-    ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })) } : {}),
+    ...(banks.length ? { banks: banks.map(({ d, bank }) => ({ id: bank.id, g: d.g, bankG: d.bankG, name: bank.name, slideIds: [...bank.slideIds], print: bankPrint(bank) })).concat(agains.map(({ d, slide }) => { const { bank } = banks.find((b) => b.d.bankG === d.bankG)!; return { id: slide.id, g: d.g, bankG: d.bankG, name: slide.name, slideIds: [...bank.slideIds], print: bankPrint({ ...slide.drawAgain!, id: slide.id, name: bank.name, slideIds: bank.slideIds }), again: true }; })) } : {}),
     ...(player ? { player: structuredClone({ ...player, logo: undefined }), title, logo: logo ? fingerprint(logo) : '', glossary: fingerprint(glossary.terms) } : {})
   };
   return {

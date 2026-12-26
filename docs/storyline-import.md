@@ -51,7 +51,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
 | Buttons | Button blocks |
-| Markers | The marker icon, plus a layer holding its label (click the icon to open, click the label to close) |
+| Markers | The marker icon and its label. Links in the label's title or text open a page, an email or a slide |
 | Groups | The objects inside, ungrouped. A trigger aimed at the group acts on all of them |
 | Layers | Layers, hidden to start, with Hide other slide layers, Prevent clicking on the base layer (Midline's block base), When revisiting and Allow seeking |
 | Slide "When revisiting" | The slide's revisit setting: reset, resume or automatically decide |
@@ -172,15 +172,22 @@ slide (`<bankSld bankG incCnt rnd>`, with one `questionLst` entry per question)
 stands where learners meet it. Midline puts the bank's questions in the course
 at that place, with a question bank that says how many each learner gets.
 Questions set to always show (`inc`) stay outside a group that holds the rest.
-Questions set to never show, a second draw from the same bank, and banks no
-slide draws from do not come in; they stay in the file and the report names
-them. A jump to the draw starts the questions the learner was given.
+Questions no draw ever shows and banks no slide draws from do not come in; they
+stay in the file and the report names them. A jump to the draw starts the
+questions the learner was given.
+
+A second draw from the same bank comes in as a slide that stands for its
+questions (`Slide.drawAgain`). The questions themselves sit where the first draw
+is. One that only some draws show (`exc`) is marked so in the others. Each draw
+picks from the whole bank, and a question that comes up twice starts fresh the
+second time. That last part is Midline's choice: it is **not checked in
+Storyline**.
 
 Saving writes the bank, the draw slide and the count back. Storyline has no
 groups inside a bank, so several groups are saved as one count, and the report
 says so. The quiz lists the draw slide instead of each question. The form of
-banks comes from public notes on the format and is **not yet checked in
-Storyline**.
+banks comes from public notes on the format. Files with one draw have been
+opened in Storyline; files with two draws from one bank have **not yet**.
 
 Shuffled answers are `shuffle` on the question's `intrProps`, read and written
 for multiple choice, pick one, pick many and drag and drop.
