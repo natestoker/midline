@@ -3,7 +3,7 @@ import { RANDOM_MAX, randomRange } from '../shared/randomVariable';
 import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
-import { linkAddress, slideLink } from '../shared/links';
+import { linkAddress, linkedParts, slideLink, type TextPart } from '../shared/links';
 import { REFLECTION_PRESETS, glowIn } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
@@ -2260,7 +2260,7 @@ const plainDoc = (text: string, size: number, color: string, bold: boolean, alig
 
 interface BoxOpts {
   tag: 'roundRect' | 'textBox' | 'rect'; g: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number;
-  fill: string | null; line: string | null; lineW: number; text?: { value: string; size: number; color: string; bold: boolean; align: string; pad: number };
+  fill: string | null; line: string | null; lineW: number; text?: { value: string; size: number; color: string; bold: boolean; align: string; pad: number; parts?: TextPart[] };
   trigs?: string; states?: string; initState?: string; radius?: number;
   grow?: boolean; // the box grows to fit its text
   grpId?: string; // the button set it belongs to
@@ -2282,13 +2282,17 @@ function boxShape(ctx: Ctx, o: BoxOpts): string {
   o = { ...o, text: fitFixedText(o) };
   const timing = `<tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="2"><txtTmCtx ${gv()} start="0" dur="${o.totalMs}" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="true" assetStart="0" name="" /></tmCtxLst>`;
   const t = o.text;
-  const text = t ? `<text>${xa(plainDoc(t.value, t.size, t.color, t.bold, t.align))}</text>` : '';
+  // Words with links in them are written as rich text, which can hold them.
+  const linked = t?.parts?.some((x) => x.to) ? htmlToParas(t.parts.map((x) => { const words = xa(x.text).replace(/\n/g, '<br/>'); return x.to ? `<a href="${xa(x.to)}" style="color: inherit;">${words}</a>` : words; }).join(''), { color: t.color, size: t.size, font: DEFAULT_FONT, align: t.align, bold: t.bold }) : null;
+  const links = linked ? linkXml(linked, o.g) : null;
+  if (links) o.trigs = (o.trigs ?? '') + links.trigs;
+  const text = t ? `<text>${xa(linked ? documentXml(linked) : plainDoc(t.value, t.size, t.color, t.bold, t.align))}</text>` : '';
   if (t) t.pad = Math.round(t.pad);
   // Choice rows, drag items and buttons sit in a fixed layout, so they keep
   // their size; only the question text may grow.
   const fits = !t || !o.grow || fitsBox(o.h, textHeight(xa(t.value), o.w - t.pad * 2, t.size, DEFAULT_FONT, t.bold), 6, 6, t.size);
   const tail = t
-    ? `${DIAL}<textMargin l="${t.pad}" t="6" r="${t.pad}" b="6" /><bounds l="${t.pad}" t="6" r="${n(Math.max(t.pad + 1, o.w - t.pad))}" b="${n(Math.max(7, o.h - 6))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(t.value)}</plain><hLinkLst />`
+    ? `${DIAL}<textMargin l="${t.pad}" t="6" r="${t.pad}" b="6" /><bounds l="${t.pad}" t="6" r="${n(Math.max(t.pad + 1, o.w - t.pad))}" b="${n(Math.max(7, o.h - 6))}" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain>${xa(linked ? plainOf(linked) : t.value)}</plain>${links?.list ?? '<hLinkLst />'}`
     : `${DIAL}<textMargin l="7" t="3" r="7" b="3" /><bounds l="0" t="0" r="0" b="0" /><resize fontNm="" fontSz="0" /><margins l="0" t="0" r="0" b="0" /><parLst /><plain></plain><hLinkLst />`;
   const geom = o.tag === 'roundRect' ? `<prstGeom><roundRect vertexSet="true" radius="${n(o.radius ?? 0.16667)}" /></prstGeom>` : '';
   const bg = o.tag === 'textBox' ? BG_DEFAULT : paintBg(o.fill, o.line, o.lineW);
@@ -2735,10 +2739,14 @@ function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, layerId: numb
   const pad = px(14);
   const textColor = hex6(p.labelText, '1C211D');
   const titleG = guid(), bodyG = guid();
+  // Words with a link in them don't also hide the label when clicked; the
+  // panel around them still does.
+  const words = linkedParts(p.title, p.body, p.links);
+  const closes = (sg: string, parts: TextPart[]) => (parts.some((x) => x.to) ? '' : close(sg));
   const card =
     boxShape(ctx, { tag: 'roundRect', g: panelG, name: 'Label', z: 0, x, y, w: lw, h: lh, totalMs, fill: hex6(p.labelFill, 'FFFFFF'), line: hex6(p.labelBorder, '333333'), lineW: 1, radius: 0.04, trigs: close(panelG) }) +
-    (p.title ? boxShape(ctx, { tag: 'textBox', g: titleG, name: 'Label title', z: 1, x: x + pad, y: y + px(8), w: lw - pad * 2, h: titleH, totalMs, fill: null, line: null, lineW: 0, text: { value: p.title, size: Math.round(size * 1.07), color: textColor, bold: true, align: 'left', pad: 0 }, trigs: close(titleG) }) : '') +
-    boxShape(ctx, { tag: 'textBox', g: bodyG, name: 'Label text', z: 2, x: x + pad, y: y + px(8) + titleH, w: lw - pad * 2, h: Math.max(px(20), lh - titleH - px(16)), totalMs, fill: null, line: null, lineW: 0, grow: true, text: { value: p.body, size, color: textColor, bold: false, align: 'left', pad: 0 }, trigs: close(bodyG) });
+    (p.title ? boxShape(ctx, { tag: 'textBox', g: titleG, name: 'Label title', z: 1, x: x + pad, y: y + px(8), w: lw - pad * 2, h: titleH, totalMs, fill: null, line: null, lineW: 0, text: { value: p.title, size: Math.round(size * 1.07), color: textColor, bold: true, align: 'left', pad: 0, parts: words.title }, trigs: closes(titleG, words.title) }) : '') +
+    boxShape(ctx, { tag: 'textBox', g: bodyG, name: 'Label text', z: 2, x: x + pad, y: y + px(8) + titleH, w: lw - pad * 2, h: Math.max(px(20), lh - titleH - px(16)), totalMs, fill: null, line: null, lineW: 0, grow: true, text: { value: p.body, size, color: textColor, bold: false, align: 'left', pad: 0, parts: words.body }, trigs: closes(bodyG, words.body) });
   const layer = layerXml(ctx, { g: lg, id: layerId, name: `${p.title || 'Marker'} label`.slice(0, 60), shapes: `<shapeLst>${card}</shapeLst>`, trigs: '', modal: false, pause: false, ms: totalMs });
   return { shape, layer };
 }

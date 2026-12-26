@@ -4,7 +4,7 @@ import { phoneLayoutFor } from '../runtime/phoneLayout';
 import { resolveMasters } from '../engine/masters';
 import { bankWant } from '../engine/banks';
 import { sceneGroups } from '../engine/scenes';
-import type { Block, Project, Slide } from '../schema/types';
+import type { Block, MarkerProps, Project, Slide } from '../schema/types';
 import { GRADED_BLOCK_TYPES, blendParts, gradedBlockIds, completionNeedsPass, isBlended, passingScoreOf, quizSlideIds } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
@@ -16,7 +16,7 @@ import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
 import { resolveThemeRefs } from '../shared/theme';
-import { slideLinksIn } from '../shared/links';
+import { labelText, linkAddress, slideLink, slideLinksIn, wordsAt } from '../shared/links';
 import { hasPosition } from '../blocks/model3d/shared';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
@@ -476,6 +476,19 @@ export function runChecks(open: Project, target: string): Check[] {
       title: `${deadLinks.length} slide${deadLinks.length === 1 ? ' has' : 's have'} a link to a deleted slide`,
       detail: deadLinks.slice(0, 3).map((s) => `${slideNo(s.id)}. ${s.name}`).join(', ') + '. Clicking those words does nothing.',
       fix: { label: 'Go to slide', slideId: deadLinks[0].id }
+    });
+  }
+  // Links in a marker's label whose words are gone, or that lead nowhere.
+  const loose = project.slides.filter((s) => s.layers.some((l) => walk(l.blocks).some((b) => {
+    const p = b.props as MarkerProps;
+    return b.type === 'marker' && !!p.links?.some((x) => wordsAt(labelText(p.title, p.body), x) < 0 || !(slideLink(x.to) || linkAddress(x.to)));
+  })));
+  if (loose.length) {
+    out.push({
+      sev: 'warn',
+      title: `${loose.length} slide${loose.length === 1 ? ' has' : 's have'} a marker link that does not work`,
+      detail: loose.slice(0, 3).map((s) => `${slideNo(s.id)}. ${s.name}`).join(', ') + '. Its words are not in the label, or it has no address.',
+      fix: { label: 'Go to slide', slideId: loose[0].id }
     });
   }
   const lost = unreachableSlides(project);

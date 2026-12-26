@@ -27,8 +27,52 @@ export function slideLink(raw: string | null | undefined): SlideLink | null {
 export function slideLinksIn(value: unknown): SlideLink[] {
   if (typeof value === 'string') return value.includes(SLIDE_LINK) ? [...value.matchAll(/<a\b[^>]*?\bhref="(#slide:[^"]*)"/g)].flatMap((m) => slideLink(m[1]) ?? []) : [];
   if (Array.isArray(value)) return value.flatMap(slideLinksIn);
-  return value && typeof value === 'object' ? Object.values(value).flatMap(slideLinksIn) : [];
+  if (!value || typeof value !== 'object') return [];
+  // Links kept beside plain text (a marker's label) name the slide in `to`.
+  const to = 'words' in value && 'to' in value && typeof value.to === 'string' ? slideLink(value.to) : null;
+  return [...(to ? [to] : []), ...Object.values(value).flatMap(slideLinksIn)];
 }
+
+// Links on some words of plain text, which holds no HTML of its own.
+type OnWords = { words: string; to: string; nth?: number };
+export interface TextPart { text: string; to?: string }
+const LETTER = /[\p{L}\p{N}_]/u;
+
+// Where a link's words are in the text, or -1.
+export function wordsAt(text: string, link: { words: string; nth?: number }): number {
+  const { words, nth } = link;
+  if (!words.trim()) return -1;
+  const places: number[] = [];
+  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + words.length)) places.push(at);
+  if (nth !== undefined) return places[nth] ?? -1;
+  const whole = places.find((at) => !(LETTER.test(words[0]) && LETTER.test(text[at - 1] ?? '')) && !(LETTER.test(words[words.length - 1]) && LETTER.test(text[at + words.length] ?? '')));
+  return whole ?? places[0] ?? -1;
+}
+
+// A label's title and text cut into plain and linked parts. The two are
+// searched as one text, the title first. Links that overlap one before them
+// in the text are left out.
+export function linkedParts(title: string, body: string, links: OnWords[] | undefined): { title: TextPart[]; body: TextPart[] } {
+  const cut = (text: string, from: number): TextPart[] => {
+    const out: TextPart[] = [];
+    let done = 0;
+    for (const p of placed) {
+      const at = p.at - from;
+      if (at < done || at + p.words.length > text.length) continue;
+      if (at > done) out.push({ text: text.slice(done, at) });
+      out.push({ text: p.words, to: p.to });
+      done = at + p.words.length;
+    }
+    if (done < text.length) out.push({ text: text.slice(done) });
+    return out;
+  };
+  const all = labelText(title, body);
+  const placed = (links ?? []).map((l) => ({ words: l.words, to: slideLink(l.to) ? l.to.trim() : linkAddress(l.to), at: wordsAt(all, l) }))
+    .filter((l): l is { words: string; to: string; at: number } => l.at >= 0 && !!l.to)
+    .sort((a, b) => a.at - b.at);
+  return { title: cut(title, 0), body: cut(body, title.length + 1) };
+}
+export const labelText = (title: string, body: string): string => `${title}\n${body}`;
 
 // Links the author wrote in text, made safe to follow from a course: a page
 // opens beside the course instead of replacing it (which would end the

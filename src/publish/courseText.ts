@@ -25,7 +25,7 @@ export interface TextUnit {
 export const TEXT_KEYS = new Set([
   'html', 'label', 'tooltip', 'heading', 'body', 'question', 'text', 'title', 'front', 'back',
   'speaker', 'feedbackCorrect', 'feedbackIncorrect', 'passMessage', 'failMessage', 'noScoreMessage', 'reviewLabel', 'retryLabel', 'printLabel',
-  'left', 'right', 'placeholder', 'alt', 'suffix', 'prefix', 'caption', 'description', 'prompt'
+  'left', 'right', 'placeholder', 'alt', 'suffix', 'prefix', 'caption', 'description', 'prompt', 'words'
 ]);
 // Lists of plain strings a learner reads or types: accepted answers, the
 // other words in a word bank, the points on a rating scale.
@@ -33,7 +33,7 @@ export const TEXT_LISTS = new Set(['correctAnswers', 'wordBank', 'scale']);
 // Whole block types, and props inside others, that are never course text.
 const SKIP_TYPES = new Set(['code']);
 const FIELD_LABEL: Record<string, string> = {
-  html: 'text', feedbackCorrect: 'correct feedback', feedbackIncorrect: 'incorrect feedback',
+  html: 'text', words: 'link words', feedbackCorrect: 'correct feedback', feedbackIncorrect: 'incorrect feedback',
   passMessage: 'pass message', failMessage: 'fail message', noScoreMessage: 'no-score message', reviewLabel: 'review button', retryLabel: 'retry button', printLabel: 'print button', alt: 'alt text'
 };
 

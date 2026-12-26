@@ -7,7 +7,7 @@ import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
 import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
   TableCell,
-  MarkerProps, MarkerLabelPos,
+  MarkerProps, MarkerLabelPos, WordLink,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, GlowSpec, ShadowSpec,
   Action, AnimDirection, AnimSpec, Block, BlockState, BlockTiming, Condition, ConditionOperator,
   DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
@@ -17,7 +17,7 @@ import { readTabOrder } from './storyFocus';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
 import { readGlossary, readLogo } from './storyPlayerParts';
-import { linkAddress, SLIDE_LINK } from '../shared/links';
+import { labelText, linkAddress, SLIDE_LINK, wordsAt } from '../shared/links';
 import { REFLECTION_PRESETS } from '../shared/shadow';
 import { fontStack, singleLineHeight, substituteFont, weightFromName } from '../shared/fonts';
 import { textPropsOf } from '../shared/shapeText';
@@ -73,6 +73,7 @@ let asBefore211 = false;
 let asBefore213 = false;
 let asBefore214 = false;
 let asBefore216 = false;
+let asBefore217 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -2154,9 +2155,12 @@ async function importShapes(
       const paint = paintOf(shape, theme);
       const icon = await mediaDataUrl(ctx, paint.fillImageG);
       const mp = kid(shape, 'markerProps');
-      const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts);
-      const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts);
-      if ([kid(mp, 'titleShp'), kid(mp, 'descShp')].some((t) => t && kids(kid(t, 'trigLst'), 'hlinkTrig').length)) ctx.note(slideName, 'a link in the words of a marker shows as plain text. It stays in the Storyline file unless the marker is edited');
+      // The links of the title and the text sit on a shape beside each.
+      const linksAt = (tag: string) => { const host = asBefore217 ? undefined : kid(mp, tag); return host && linksOf(host, ctx.slideByG); };
+      const title = parseText(kid(mp, 'title')?.textContent, theme, ctx.fonts, linksAt('ttlShp'));
+      const desc = parseText(kid(mp, 'desc')?.textContent, theme, ctx.fonts, linksAt('descShp'));
+      if (['ttlShp', 'descShp'].some((t) => [...(linksAt(t)?.values() ?? [])].includes(null))) ctx.note(slideName, 'a link in the words of a marker that opens neither a page, an email nor a slide shows as plain text. It stays in the Storyline file unless the marker is edited');
+      const links = labelLinks(title?.html, desc?.html);
       const bgEl = kid(mp, 'contentBg');
       const pos = mp?.getAttribute('pos') ?? 'auto';
       const lblH = num(mp, 'lblH', 0);
@@ -2174,7 +2178,8 @@ async function importShapes(
         labelFill: colorOf(kid(kid(bgEl, 'solidFill'), 'clr'), theme) ?? '#FFFFFF',
         labelBorder: colorOf(kid(kid(bgEl, 'solidLine'), 'clr'), theme) ?? '#333333',
         labelText: (desc ?? title)?.color ?? '#1c211d',
-        ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {})
+        ...((desc ?? title)?.fontSize ? { fontSize: (desc ?? title)!.fontSize } : {}),
+        ...(links.length ? { links } : {})
       };
       made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
     } else if (tag === 'web') {
@@ -3160,7 +3165,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3173,10 +3178,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore213 = asBefore211 || !!opts.asBefore213;
   asBefore214 = asBefore213 || !!opts.asBefore214;
   asBefore216 = asBefore214 || !!opts.asBefore216;
+  asBefore217 = asBefore216 || !!opts.asBefore217;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : 216 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : 217 as const }), ...sourceOf };
   return result;
 }
 
@@ -3786,6 +3792,31 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     },
     warnings
   };
+}
+
+// The links in a label's title and text, as words of its plain text.
+function labelLinks(title: string | undefined, body: string | undefined): WordLink[] {
+  const all = labelText(plainOf(title), plainOf(body));
+  // Each link's words between two characters no text has, to see where they
+  // are once the HTML is gone.
+  const marked = [title, body].map((html) => plainOf((html ?? '').replace(/<a\b[^>]*>/g, '$&\uE000').replace(/<\/a>/g, '\uE001$&'))).join('\n');
+  const tos = [...`${title ?? ''}${body ?? ''}`.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)].map((m) => new DOMParser().parseFromString(m[1], 'text/html').body.textContent ?? '');
+  const out: WordLink[] = [];
+  let at = 0;
+  marked.split(/([\uE000\uE001])/).forEach((piece, i, list) => {
+    if (piece === '\uE000' || piece === '\uE001') return;
+    if (list[i - 1] === '\uE000') {
+      const to = tos.shift() ?? '', words = piece.trim();
+      if (words && to) {
+        const start = at + piece.indexOf(words);
+        const link: WordLink = { id: uid('lnk'), words, to };
+        if (wordsAt(all, link) !== start) link.nth = [...Array(all.length).keys()].findIndex((n) => { const p = wordsAt(all, { words, nth: n }); return p === start || p < 0; });
+        out.push(link);
+      }
+    }
+    at += piece.length;
+  });
+  return out;
 }
 
 // Rich text from parseText as plain lines: a label's title and text.

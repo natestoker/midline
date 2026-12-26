@@ -415,7 +415,13 @@ export interface MarkerProps {
   labelText: string;       // text color in the label
   fontSize?: number;       // label text, slide px
   pulse?: boolean;         // a soft ring until first opened
+  links?: WordLink[];      // words of the title or text that are links
 }
+// A link on some words of plain text. `to` is a web or email address, or a
+// slide link ("#slide:next", "#slide:<id>"). `nth` picks a later place where
+// the same words appear (0 is the first one); without it the link goes on the
+// first place where they stand as whole words.
+export interface WordLink { id: string; words: string; to: string; nth?: number }
 
 // Likert scale survey: statements rated on one shared scale. Not scored; each
 // statement is reported as its own neutral likert interaction.
@@ -1700,7 +1706,7 @@ export interface StorySource {
   // how a video starts and sounds, 213 links to slides, glows, soft edges and
   // reflections, 214 glows on text and on single states, 216 the focus order,
   // triggers on the background audio and how low a reflection sits.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216;
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

@@ -3504,6 +3504,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .mk-label-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .mk-label-head b { font-size: 1.07em; }
 .mk-label-close { border: none; background: none; color: inherit; opacity: 0.6; font-size: 1.1em; line-height: 1; cursor: pointer; padding: 0 2px; margin-left: auto; }
+.mk-label a { color: inherit; text-decoration: underline; }
 .mk-label p { margin: 4px 0 0; line-height: 1.45; white-space: pre-wrap; }
 /* An open label sits above every other object on the slide. */
 .player-block:has(.mk-block.open) { z-index: 60; }

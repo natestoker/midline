@@ -124,5 +124,72 @@ check('a Storyline marker opens as a marker block, with no extra layer', !!m && 
 eq('it keeps its box, text, position, size and colors', m && [m.box, m.p.title, m.p.body, m.p.labelPos, m.p.labelW, m.p.labelH, m.p.color.toUpperCase(), m.p.labelFill.toUpperCase(), m.p.labelBorder.toUpperCase()],
   [[700, 400, 36, 36], 'Safety first', 'Wear gloves.', 'tl', 300, 140, '#CC2255', '#FFFFEE', '#444444']);
 
+// ---- links in the words of a label -----------------------------------------------------
+const three = (links) => ({ ...project, variables: [], slides: ['One', 'Two', 'Three'].map((name, i) => ({
+  id: name, name, width: 960, height: 540, triggers: [],
+  layers: [{ id: `base${i}`, name: 'Base layer', visibleByDefault: true, blocks: i ? (i === 2 ? [{ ...later, id: 'end' }] : []) : [mk('ml', 100, 80, { title: 'Read the guide', body: 'Open the guide online,\nor go to the end.', links })] }]
+})) });
+const links = [{ id: 'a', words: 'guide', to: 'example.com/guide' }, { id: 'b', words: 'go to the end', to: '#slide:Three' }, { id: 'c', words: 'guide', to: '#slide:next', nth: 1 }];
+const lp = await playerPage(browser, three(links));
+await lp.locator('[data-block-id="ml"] .mk-icon').click();
+const anchors = lp.locator('.mk-label a');
+eq('the linked words are links', await anchors.evaluateAll((as) => as.map((a) => [a.parentElement.tagName, a.textContent, a.getAttribute('href'), a.target])),
+  [['B', 'guide', 'https://example.com/guide', '_blank'], ['P', 'guide', '#slide:next', ''], ['P', 'go to the end', '#slide:Three', '']]);
+eq('axe: a label with links', await axeViolations(lp, '.player-stage'), []);
+await anchors.nth(2).click();
+await lp.waitForTimeout(300);
+check('a slide link goes to its slide', await lp.locator('[data-block-id="end"]').isVisible());
+await lp.context().close();
+
+// In the editor: add one, and see it warn until its words are in the label.
+await ed.evaluate((p) => { const s = window.__forgeStore.getState(); s.setProject(p); }, three(undefined));
+await ed.waitForTimeout(200);
+await ed.locator('[data-block-id="ml"]').first().click();
+await ed.getByRole('button', { name: 'Add a link' }).click();
+await ed.getByLabel('Words', { exact: true }).fill('gide');
+check('words that are not in the label are pointed out', await ed.getByText('These words are not in the title or text').isVisible());
+await ed.getByLabel('Words', { exact: true }).fill('guide');
+check('and the note goes once they are', !(await ed.getByText('These words are not in the title or text').isVisible()));
+await ed.getByLabel('Link 1 leads to').selectOption({ label: '3. Three' });
+eq('the link is kept', await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props.links.map(({ words, to }) => [words, to])), [['guide', '#slide:Three']]);
+eq('axe: a link in the marker properties', await axeViolations(ed, '.mk-links'), []);
+await ed.getByRole('button', { name: 'Remove link 1' }).click();
+eq('and can be removed', await ed.evaluate(() => 'links' in window.__forgeStore.getState().project.slides[0].layers[0].blocks[0].props), false);
+
+// Saved: the words of the layer's boxes hold the links.
+const saveStory = async () => {
+  await ed.getByRole('button', { name: /^File/ }).click();
+  const [d] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+  await ed.waitForSelector('.story-report');
+  await ed.locator('.story-report .btn-accent').click();
+  return d.path();
+};
+await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), three(links));
+await ed.waitForTimeout(200);
+const linkedZip = await JSZip.loadAsync(readFileSync(await saveStory()));
+const lx = await linkedZip.file('story/slides/slide.xml').async('string');
+const boxOf = (name) => new RegExp(`<textBox [^>]*name="${name}"[\\s\\S]*?</textBox>`).exec(lx)?.[0] ?? '';
+const saved = (name) => [...boxOf(name).matchAll(/<hlinkTrig [\s\S]*?<\/hlinkTrig>/g)].map(([t]) => [/ action="(\w+)"/.exec(t)[1], / open="([^"]*)"/.exec(t)?.[1] || / actSubType="(\w*)"/.exec(t)?.[1]]);
+eq('the saved label holds the links', [saved('Label title'), saved('Label text')], [[['jumpToFileUrl', 'https://example.com/guide']], [['jumpToSlide', 'next'], ['jumpToSlide', 'spec']]]);
+eq('each link has its item and its words', [boxOf('Label text').match(/<item id=/g)?.length, boxOf('Label text').match(/LinkId=/g)?.length], [2, 2]);
+check('words with a link do not hide the label, the panel does', !boxOf('Label text').includes('hideSubSlide') && /name="Label"[\s\S]*?hideSubSlide/.test(lx));
+
+// Opened: a Storyline marker with links, one of them on a repeated word.
+const linkRun = (words, id) => `<Span Text="${words}"><Style FontSize="14" ForegroundColor="#202020"${id ? ` LinkId="${id}"` : ''} /></Span>`;
+const rich = (...runs) => esc(`<Document><Content><Block>${runs.join('')}</Block></Content></Document>`);
+const shp = (tag, trigs) => `<${tag}><trigLst>${trigs.map(([id, data]) => `<hlinkTrig g="t-${id}"><data ${data[0]} enabled="true">${data[1]}</data><condLst /></hlinkTrig>`).join('')}</trigLst><plain /><hLinkLst>${trigs.map(([id]) => `<item id="${id}"><txtHlink enabled="true" trigG="t-${id}" g="${id}" /></item>`).join('')}</hLinkLst></${tag}>`;
+zip.file('story/slides/slide.xml', slideXml
+  .replace(/<title>[\s\S]*?<\/title>/, `<title>${rich(linkRun('Safety'), linkRun(' first', 'k1'))}</title>`)
+  .replace(/<desc>[\s\S]*?<\/desc>/, `<desc>${rich(linkRun('Wear gloves, not old '), linkRun('gloves', 'k2'), linkRun('. '), linkRun('Send', 'k3'))}</desc>`)
+  .replace('</markerProps>', `${shp('ttlShp', [['k1', ['event="OnClick" action="jumpToFileUrl"', '<other open="https://example.com/a?b=1&amp;c=2" />']]])}${shp('descShp', [['k2', ['event="OnClick" action="jumpToSlide" actSubType="next"', '<slide />']], ['k3', ['event="OnClick" action="exitProject"', '']]])}</markerProps>`));
+writeFileSync(path, await zip.generateAsync({ type: 'nodebuffer' }));
+await ed.locator('input[aria-label="Storyline file"]').setInputFiles(path);
+await ed.waitForSelector('.story-report');
+check('a link that does something else is reported', (await ed.locator('.story-report').innerText()).includes('a link in the words of a marker that opens neither'));
+await ed.locator('.story-report .btn-accent').click();
+await ed.waitForTimeout(400);
+eq('the links of a Storyline marker come in', await ed.evaluate(() => { const p = window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.type === 'marker').props; return [p.title, p.body, p.links.map(({ id: _i, ...l }) => l)]; }),
+  ['Safety first', 'Wear gloves, not old gloves. Send', [{ words: 'first', to: 'https://example.com/a?b=1&c=2' }, { words: 'gloves', to: '#slide:next', nth: 1 }]]);
+
 await browser.close();
 finish();

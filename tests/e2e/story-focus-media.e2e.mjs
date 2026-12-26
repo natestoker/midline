@@ -127,7 +127,7 @@ await set(fewer);
 const fifth = await partsOf(await save());
 eq('a deleted one leaves no entry', entries(fifth[order]), ['0', '1']);
 
-eq('a project says which version read its file', opened.storySource.since, 216);
+eq('a project says which version read its file', opened.storySource.since, 217);
 eq('no errors', errors, []);
 await browser.close();
 finish();
