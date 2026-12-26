@@ -95,6 +95,9 @@ function SliderLooks({ block, props, set }: { block: Block; props: SliderProps; 
     const look = { ...(p.look ?? {}) };
     const next: SliderLook = { ...(read(look) ?? {}) };
     if (v) next[key] = v; else delete next[key];
+    // A color picked for a state shows in place of a picture there.
+    const picture = key === 'thumb' ? 'thumbImage' : key === 'track' ? 'trackImage' : null;
+    if (at !== 'normal' && picture) { if (v && (look[picture] || next[picture])) next[picture] = ''; else delete next[picture]; }
     const width = key === 'thumbLine' ? 'thumbLineWidth' : key === 'trackLine' ? 'trackLineWidth' : null;
     // An outline needs a width to show; the Normal look holds it.
     if (v && width && !look[width]) { if (at === 'normal') next[width] = 1; else look[width] = 1; }

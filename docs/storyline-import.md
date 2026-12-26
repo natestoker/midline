@@ -51,7 +51,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Rectangles, rounded rectangles, ovals, triangles and other preset shapes | Shape blocks with fill and outline; the words typed into a shape stay in the shape, with their own font, size, color, alignment, margins and direction |
 | Lines | Line shapes |
 | Buttons | Button blocks |
-| Markers | The marker icon and its label. Links in the label's title or text open a page, an email or a slide |
+| Markers | The marker icon and its label, its colors, and whether it opens on click or hover. Links in the label's title or text open a page, an email or a slide |
 | Groups | The objects inside, ungrouped. A trigger aimed at the group acts on all of them |
 | Layers | Layers, hidden to start, with Hide other slide layers, Prevent clicking on the base layer (Midline's block base), When revisiting and Allow seeking |
 | Slide "When revisiting" | The slide's revisit setting: reset, resume or automatically decide |
@@ -59,7 +59,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Object start time and duration | Timeline bars |
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
 | Text animated By Paragraph | Each paragraph comes in at its own time (`timing.paragraphs`, in seconds after the object starts) |
-| Slider states | The slider's colors in each state, its own named states too (`look.states`) |
+| Slider states | The slider's colors and pictures in each state, its own named states too (`look.states`) |
 | A shape or picture converted to a dial | A dial that turns that shape, words and all, or that picture (`knobShape`, `knobImage`) |
 | States: Hover, Down, Visited, Selected, Disabled | State styles (fill, outline, text colour) |
 | Theme colors and theme fonts (the master's `clrLst` and `fonts major minor`) | The project theme. Scheme colors (`<schemeClr val="accent1" />`, `accent1,07` on text) stay theme references (`theme:accent1`, `theme:dk1/2`), with the picker variant (`grad` 6 to 10, or the `,06` to `,10` suffix) as the tint or shade row. `+major` / `+minor` become Heading font / Body font. A master whose theme differs from the course theme has its colors and fonts written out as fixed values |
@@ -254,9 +254,18 @@ Written:
   the slide's `propBag` (after `trans`) holds one `prop` for each object, with
   the key `TabOrderShape_<slide id><object id>` (part ids without their `R`)
   and its place, from 0, in `val int`. A slide copied from a template can carry
-  the template's entries; they name another slide and are left alone. Midline
-  has one order per slide, so an order set inside a layer isn't written, and
-  the report names the slide.
+  the template's entries; they name another slide and are left alone. An
+  object on a layer has the layer's id first, `TabOrderShape_<layer id><slide
+  id><object id>`, in the same count. That form comes from entries left over
+  in real courses and hasn't been opened in Storyline yet.
+- Markers, as Storyline's own `marker` with its icon, colors, label size and
+  place, hover setting, title and text. Only the plus and "i" icons have a
+  known name (`picto` `Default`, `Information1`); the others are saved as the
+  plus and reported. A label at the top right is saved at the top.
+- Questions locked together in a bank draw (`bankSld link`). Any value but
+  `none` is read as locked to the question above. Storyline's word for it
+  isn't known, so a lock that is new to the file is reported unless another
+  question in the same draw has one to copy.
 - Random numbers, both ways: a number variable that starts at random
   (`var isRandom randomMin randomMax`) and a trigger that sets one
   (`other useRandom`). Whole numbers, both ends included.

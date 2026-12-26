@@ -132,5 +132,21 @@ eq('an empty group already turns off the bank-wide draw count', bankWant(bank({ 
 const warnTitles = runChecks(mk([bank({ groups: [{ id: 'g', name: 'Empty', slideIds: [], draw: 1 }, { id: 'h', name: 'Small', slideIds: ['q1'], draw: 3 }] })]), 'web').map((c) => c.title);
 eq('checks: an empty group and an over-drawn group are flagged', [warnTitles.some((t) => t.includes('"Empty"') && t.includes('no slides')), warnTitles.some((t) => t.includes('"Small"') && t.includes('draws 3'))], [true, true]);
 
+// Linked slides: each stays right after the slide above it in the bank.
+const linked = (over: any = {}) => bank({ linked: ['q2', 'q3', 'q5'], shuffle: true, draw: 0, ...over });
+const after = (d: string[], a: string, b: string) => d.indexOf(b) === d.indexOf(a) + 1;
+let linkOk = true;
+const linkDraws = new Set<string>();
+for (let i = 0; i < 60; i++) {
+  const d = order(new Runtime(mk([linked()]))).slice(1, -1);
+  if (d.length !== 6 || !after(d, 'q1', 'q2') || !after(d, 'q2', 'q3') || !after(d, 'q4', 'q5')) { linkOk = false; eq('linked slides stay together', d, 'q1 q2 q3 and q4 q5 together'); break; }
+  linkDraws.add(d.join(','));
+}
+if (linkOk) eq('linked slides stay together, wherever the shuffle puts them', linkDraws.size > 2, true);
+const partial = new Set<string>();
+for (let i = 0; i < 60; i++) partial.add(order(new Runtime(mk([linked({ draw: 3 })]))).slice(1, -1).join(','));
+eq('a draw of three takes whole sets', [...partial].every((d) => d.split(',').length === 3 && (d === 'q1,q2,q3' || (d.includes('q4,q5') && d.includes('q6')))), true);
+eq('a draw smaller than every set takes its first slides', order(new Runtime(mk([bank({ slideIds: ['q1', 'q2', 'q3'], linked: ['q2', 'q3'], draw: 2 })]))).filter((id) => /^q[1-3]$/.test(id)), ['q1', 'q2']);
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

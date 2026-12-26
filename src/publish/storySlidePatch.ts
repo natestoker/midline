@@ -806,7 +806,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   // Storyline does when an object is deleted.
   for (const g of gone) out = out.split(`<g>${g}</g>`).join('').split(`="${g}"`).join(`="${ZERO}"`);
   // An object that was added or deleted changes the list as well.
-  const onSlide = (s: Slide) => flatBlocks(s.layers[0].blocks).map((b) => b.id).sort();
+  const onSlide = (s: Slide) => s.layers.flatMap((l) => flatBlocks(l.blocks)).map((b) => b.id).sort();
   if (!same(before.focusOrder, after.focusOrder) || (after.focusOrder?.length && !same(onSlide(before), onSlide(after)))) {
     out = writeTabOrder(out, after.focusOrder?.length ? tabOrderOf(stripMarks(fresh), partId) : undefined, partId) ?? no('it has no place for a focus order');
   }

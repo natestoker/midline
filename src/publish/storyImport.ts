@@ -74,6 +74,7 @@ let asBefore213 = false;
 let asBefore214 = false;
 let asBefore216 = false;
 let asBefore217 = false;
+let asBefore218 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -2139,7 +2140,7 @@ async function importShapes(
         // the track (checked in Storyline's published player).
         const sl = made[made.length - 1].props as SliderProps;
         sl.bare = true;
-        const { look, thumbImageG, trackImageG, perState } = sliderLookOf(shape, theme);
+        const { look, thumbImageG, trackImageG, perState, pictures } = sliderLookOf(shape, theme);
         // A picture fill on the slider paints its thumb with that picture;
         // one on its track paints the track, stretched to it.
         const thumbImage = await mediaDataUrl(ctx, thumbImageG);
@@ -2147,6 +2148,14 @@ async function importShapes(
         if (look || thumbImage || trackImage) sl.look = { ...(look ?? {}), ...(thumbImage ? { thumbImage } : {}), ...(trackImage ? { trackImage } : {}) };
         const lost = [thumbImageG && !thumbImage ? 'thumb' : '', trackImageG && !trackImage ? 'track' : ''].filter(Boolean);
         if (lost.length) ctx.note(slideName, `"${name ?? 'Slider'}": its ${lost.join(' and ')} picture was not found in the file; it came in with plain colors`);
+        // Pictures that only one state has ('' = that state shows its color).
+        for (const pic of pictures) {
+          const image = pic.g ? await mediaDataUrl(ctx, pic.g) : '';
+          if (image === undefined || image === null) { ctx.note(slideName, `"${name ?? 'Slider'}": a picture for one of its states was not found in the file`); continue; }
+          const whole = (sl.look = { ...(sl.look ?? {}) });
+          if (pic.state === 'hover' || pic.state === 'disabled') whole[pic.state] = { ...whole[pic.state], [pic.part]: image };
+          else whole.states = { ...whole.states, [pic.state]: { ...whole.states?.[pic.state], [pic.part]: image } };
+        }
         if (perState) ctx.note(slideName, `"${name ?? 'Slider'}": ${asBefore210 ? 'its looks for its own states were not kept; it keeps its normal, hover and disabled looks' : 'a picture used in only one of its states was not kept'}`);
       }
     } else if (tag === 'marker') {
@@ -2162,16 +2171,18 @@ async function importShapes(
       if (['ttlShp', 'descShp'].some((t) => [...(linksAt(t)?.values() ?? [])].includes(null))) ctx.note(slideName, 'a link in the words of a marker that opens neither a page, an email nor a slide shows as plain text. It stays in the Storyline file unless the marker is edited');
       const links = labelLinks(title?.html, desc?.html);
       const bgEl = kid(mp, 'contentBg');
-      const pos = mp?.getAttribute('pos') ?? 'auto';
+      // "rb" is to the right and down. A place with no Midline word is automatic.
+      const posWord = mp?.getAttribute('pos') ?? 'auto';
+      const pos = !asBefore218 && posWord === 'rb' ? 'br' : posWord;
       const lblH = num(mp, 'lblH', 0);
       const props: MarkerProps = {
         title: plainOf(title?.html),
         body: plainOf(desc?.html),
-        icon: icon ? 'image' : 'plus',
+        icon: icon ? 'image' : !asBefore218 && /^Information/.test(mp?.getAttribute('picto') ?? '') ? 'info' : 'plus',
         ...(icon ? { iconSrc: icon } : {}),
         color: paint.fill ?? theme.colors.accent1,
-        iconColor: '#ffffff',
-        openOn: 'click',
+        iconColor: (!asBefore218 && colorOf(kid(kid(kid(shape, 'bG'), 'defaultFont'), 'clr'), theme)) || '#ffffff',
+        openOn: !asBefore218 && mp?.getAttribute('shwHvr') === 'true' ? 'hover' : 'click',
         labelPos: (['tl', 'tr', 'bl', 'br'].includes(pos) ? pos : 'auto') as MarkerLabelPos,
         labelW: Math.max(120, num(mp, 'lblW', 320)),
         ...(lblH > 0 ? { labelH: lblH } : {}),
@@ -2964,10 +2975,11 @@ function tableOf(shape: Element): Element | undefined {
   return kids(shape, 'table').find((t) => kid(t, 'rows'));
 }
 
+interface StatePicture { state: string; part: 'thumbImage' | 'trackImage'; g: string }
 // A slider's thumb and track colors: from the slider itself when it sets
 // them, else from its Normal state's inner slider. Says too when a picture
 // fill was dropped and when its states have looks of their own.
-function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackImageG?: string; perState: boolean } {
+function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look']; thumbImageG?: string; trackImageG?: string; perState: boolean; pictures: StatePicture[] } {
   const explicit = (bG: Element | null | undefined) => Boolean(bG && (kid(bG, 'solidFill') || kid(bG, 'noFill') || kid(bG, 'gradFill') || kid(bG, 'picFill')));
   const states = kids(kid(shape, 'stateLst'), 'state');
   const innerOf = (st?: Element) => (st ? st.getElementsByTagName('slider')[0] : undefined);
@@ -2989,6 +3001,19 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
     return l;
   };
   const look: NonNullable<SliderProps['look']> = lookOf(src);
+  // The pictures that differ from Normal's, state by state, with the color a
+  // state shows in place of Normal's picture.
+  const pictures: StatePicture[] = [];
+  const base = [thumbImageG, trackImageG];
+  const picturesOf = (el: Element, state: string, diff: SliderLook) => {
+    if (asBefore218) return;
+    ([['thumbImage', 'thumb', kid(el, 'bG'), base[0]], ['trackImage', 'track', kid(kid(el, 'track'), 'bg'), base[1]]] as const).forEach(([part, color, bg, normalG]) => {
+      const paint = paintFrom(bg, theme);
+      if (paint.fillImageG ? paint.fillImageG === normalG : !(normalG && paint.fill)) return;
+      if (!paint.fillImageG) diff[color] = paint.fill ?? undefined;
+      if (!pictures.some((x) => x.state === state && x.part === part)) pictures.push({ state, part, g: paint.fillImageG ?? '' });
+    });
+  };
   // Hover and Disabled: only what differs from Normal (colors; the outline
   // widths stay the Normal ones, since the thumb keeps its size).
   if (src !== shape) {
@@ -2997,11 +3022,12 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
       if (!el) continue;
       const l = lookOf(el), diff: SliderLook = {};
       for (const k of ['thumb', 'thumbLine', 'track', 'trackLine'] as const) if (l[k] && l[k] !== look[k]) diff[k] = l[k];
+      picturesOf(el, key, diff);
       if (Object.keys(diff).length) look[key] = diff;
     }
   }
   // Its other states the same way (Down, Selected, Visited and the author's
-  // own). A picture of its own in a state is not kept.
+  // own).
   const others: Record<string, SliderLook> = {};
   let perState = false;
   if (src !== shape && !asBefore210) for (const s of states) {
@@ -3010,13 +3036,15 @@ function sliderLookOf(shape: Element, theme: Theme): { look?: SliderProps['look'
     if (!key || !el || ['normal', 'hidden', 'hover', 'disabled'].includes(key)) continue;
     const pics = [thumbImageG, trackImageG];
     const l = lookOf(el), diff: SliderLook = {};
-    if (pics[0] !== thumbImageG || pics[1] !== trackImageG) { [thumbImageG, trackImageG] = pics; perState = true; }
+    if (pics[0] !== thumbImageG || pics[1] !== trackImageG) { [thumbImageG, trackImageG] = pics; perState = asBefore218; }
     for (const k of ['thumb', 'thumbLine', 'track', 'trackLine'] as const) if (l[k] && l[k] !== look[k]) diff[k] = l[k];
+    if (!others[key]) picturesOf(el, key, diff);
     if (Object.keys(diff).length && !others[key]) others[key] = diff;
   }
   if (Object.keys(others).length) look.states = others;
   if (asBefore210) perState = src !== shape && states.some((s) => !['Normal', 'Hover', 'Disabled'].includes(s.getAttribute('name') ?? '') && innerOf(s));
-  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackImageG, perState };
+  if (!asBefore218) [thumbImageG, trackImageG] = base;
+  return { look: Object.keys(look).length ? look : undefined, thumbImageG, trackImageG, perState, pictures };
 }
 
 const CLOUD_CALLOUT_D = 'M862.069946,9.601044C1065.610962,9.600998 1234.497803,87.556923 1248.813477,188.116791L1248.813477,188.116791L1238.665283,199.495834C1357.342773,208.74826 1441.165283,274.514771 1425.887939,346.389404 1413.308838,405.569946 1336.383057,452.158661 1238.665771,459.7771L1238.665771,459.7771L1246.481812,466.30307C1225.048462,509.821198 1104.996826,540.730042 970.259705,537.420044L970.259705,537.420044L945.249146,557.74115C905.510864,599.694946 824.824402,611.102295 765.030945,583.220154 731.624084,567.642273 710.337585,542.115906 707.349854,514.049927L707.349854,514.049927L645.871948,511.993164C556.081055,513.183594 474.590332,497.671753 447.265137,474.188141L447.265137,474.188141L296.47934,470.452057C132.738434,470.452087 9.2E-05,405.973999 -3.1E-05,326.436218 -0.000122,263.01004 85.423462,207.050674 210.367157,188.628616L210.367157,188.628616L181.03569,194.707092C162.515533,149.554916 226.756516,106.017967 324.521759,97.464615 381.670074,92.464745 440.529449,100.514374 482.568817,119.079185L482.568817,119.079185L533.40863,99.763786C604.278503,43.670349 728.467712,9.601089 862.069885,9.601044';
@@ -3165,7 +3193,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3179,10 +3207,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore214 = asBefore213 || !!opts.asBefore214;
   asBefore216 = asBefore214 || !!opts.asBefore216;
   asBefore217 = asBefore216 || !!opts.asBefore217;
+  asBefore218 = asBefore217 || !!opts.asBefore218;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : 217 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : 218 as const }), ...sourceOf };
   return result;
 }
 
@@ -3337,7 +3366,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       used.set(bank.g, pool);
       const out1 = at.size - pool.length;
       if (out1) warnings.push(`${out1} question${out1 === 1 ? '' : 's'} in the bank "${bank.name}" never show${out1 === 1 ? 's' : ''}, so ${out1 === 1 ? 'it was' : 'they were'} left out; ${out1 === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
-      if (draw.linked) warnings.push(`In the bank "${bank.name}" some questions are locked to the one above. Midline mixes them freely; the lock stays in the Storyline file.`);
+      if (asBefore218 && draw.linked.size) warnings.push(`In the bank "${bank.name}" some questions are locked to the one above. Midline mixes them freely; the lock stays in the Storyline file.`);
       for (const g of pool) out.push({ path: at.get(g)!, scene: o.scene, sceneG: o.sceneG, draw });
     }
     for (const b of bankEls) if (b.paths.length && !used.has(b.g)) warnings.push(`The question bank "${b.name}" is not used on any slide, so its ${b.paths.length} question${b.paths.length === 1 ? '' : 's'} did not come in; ${b.paths.length === 1 ? 'it stays' : 'they stay'} in the Storyline file.`);
@@ -3404,7 +3433,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
 
   const bankName = (d: DrawSlide) => bankEls.find((b) => b.g === d.bankG)!.name;
-  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid, asBefore217 ? undefined : drawPool(d, members.map((m) => m.g))) }));
+  const banks = [...drawSlides].map(([d, members]) => ({ d, bank: bankOf(d, bankName(d), members, uid, asBefore217 ? undefined : drawPool(d, members.map((m) => m.g)), !asBefore218) }));
   for (const { d, slide } of agains) {
     const first = banks.find((b) => b.d.bankG === d.bankG)!;
     const members = drawSlides.get(first.d)!;
@@ -3763,11 +3792,11 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       const id = /Path$/.test(e.localName) ? ctx.blocksByG.get(e.getAttribute('shapeG') ?? '')?.[0] : undefined;
       if (id && !maps.paths.has(id)) maps.paths.set(id, e.getAttribute('g') ?? '');
     }
-    const order = asBefore216 ? new Map<string, number>() : readTabOrder(el, partId);
+    const order = asBefore216 ? new Map<string, number>() : readTabOrder(el, partId, !asBefore218);
     if (order.size) {
       // An object that came in as a group goes by the first of its parts.
       const place = (b: Block): number => Math.min(order.get(modelId(maps.blocks.get(b.id) ?? '') ?? '') ?? Infinity, ...((b.props as { blocks?: Block[] }).blocks ?? []).map(place));
-      const placed = (slide.layers[0]?.blocks ?? []).map((b) => ({ id: b.id, at: place(b) })).filter((x) => x.at < Infinity);
+      const placed = (asBefore218 ? slide.layers.slice(0, 1) : slide.layers).flatMap((l) => l.blocks).map((b) => ({ id: b.id, at: place(b) })).filter((x) => x.at < Infinity);
       if (placed.length) slide.focusOrder = placed.sort((a, b) => a.at - b.at).map((x) => x.id);
     }
   }

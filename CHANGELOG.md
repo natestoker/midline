@@ -5064,3 +5064,13 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Second draws open from a Storyline file and save back.** Midline used to show only the first. A question that only one of the draws can give keeps that setting.
 - **Links in a marker's words.** Pick words in a marker's title or text and link them to a web page, an email address or a slide. They open from Storyline and save back.
 - A project opened with an earlier version still saves over its original the same way. To see its second draws and marker links, open the .story file again.
+
+# 0.2.218-alpha
+
+- **Midline's markers save as Storyline's own markers.** They used to become a round button with a layer behind it. The icon, colors, label, links and hover setting go with them. Storyline's names for the question, pin and star icons aren't known yet, so those save as the plus and the report says so.
+- **The focus order inside a layer** opens from Storyline and saves back.
+- **Slides in a question bank can stay together.** The chain beside a slide in Course settings > Question banks keeps it right after the one above it, wherever the shuffle puts them. Locks set in Storyline open this way and are kept. A new lock can't be written to a Storyline file yet, and the report says so.
+- **A slider can have a different picture in each state,** such as a thumb that changes on hover. They open from Storyline, play and save back.
+- **A state you named yourself can have its own glow,** in Effects > States.
+- Markers now open with the icon, colors and hover setting they have in Storyline.
+- A project opened with an earlier version still saves over its original the same way. To see these settings from its file, open the .story file again.

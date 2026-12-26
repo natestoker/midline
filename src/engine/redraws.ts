@@ -119,6 +119,7 @@ export function expandDraws(project: Project): Project {
     banks.push({
       id: stub.id, name: stub.name, slideIds: copies.map((s) => s.id), draw: again.draw, shuffle: again.shuffle,
       ...(again.locked ? { locked: own(again.locked) } : {}),
+      ...(again.linked ? { linked: own(again.linked) } : {}),
       ...(again.groups ? { groups: again.groups.map((g) => ({ ...g, slideIds: own(g.slideIds) })) } : {})
     });
     copiesOf.set(stub.id, copies.map((s) => s.id));

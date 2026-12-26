@@ -163,6 +163,23 @@ export function StatesSection({ block, onUpdate }: {
           </div>
         );
       })}
+      {/* The author's own states: their look comes from the course they were
+          made in, and their glow can be set here. */}
+      {Object.entries(block.customStates ?? {}).map(([name, st]) => {
+        const glow = glowIn(block, st);
+        const setGlow = (g: StateStyle['glow']) => onUpdate((b) => { b.customStates = { ...b.customStates, [name]: { ...st, glow: g } }; });
+        return (
+          <div key={`custom:${name}`} className="state-row">
+            <strong>{name}</strong> <span className="hint-inline">your own state, set by a trigger</span>
+            <CheckboxInput
+              label={`Glow when ${name}`}
+              checked={Boolean(glow)}
+              onChange={(v) => setGlow(v ? (block.glow ? undefined : { ...DEFAULT_GLOW }) : block.glow ? null : undefined)}
+            />
+            {glow && <GlowFields glow={glow} onChange={setGlow} />}
+          </div>
+        );
+      })}
       <details className="hint-details">
         <summary>How states work</summary>
         <p className="hint">

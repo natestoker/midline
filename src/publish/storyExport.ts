@@ -38,6 +38,7 @@ import { encodeMp3 } from '../editor/audioBake';
 import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
+import { MARKER_TPL } from './storyMarkerTemplate';
 import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
@@ -293,6 +294,10 @@ function paintBg(fill: string | null, line: string | null, lineW: number, effect
     : LINE_STYLE_NONE;
   return `<bG>${fillXml}${lineXml}${style}${GRAD_NONE}${effectsXml(effects, state)}</bG>`;
 }
+
+// A picture used as a fill (a slider's thumb or track, a marker's circle), as
+// Storyline keeps it: its assetG is a picture in the story's media.
+const pictureFill = (g: string) => `<picFill tile="false" assetG="${g}"><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFill>`;
 
 // ---------- text ----------
 interface Run { text: string; bold: boolean; italic: boolean; underline: boolean; strike: boolean; sup: boolean; color: string; size: number; font: string; spacing?: number; link?: { to: string; id: string } }
@@ -2709,46 +2714,50 @@ async function labeledGraphicXml(ctx: Ctx, b: Block, zStart: number, totalMs: nu
   return { shapes, count: z - zStart, layers, added: markers.length };
 }
 
-// A marker: Storyline's own marker object has no confirmed XML here, so it
-// is saved the way Midline used to import one: a round button that shows a
-// layer holding the label, and the label hides it again when clicked.
-function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, layerId: number, ownTrigs: string): { shape: string; layer: string } {
+// A marker as Storyline's own (MARKER_TPL), on the base layer or any other.
+// Only values seen in real files are written, because an unknown one can make
+// Storyline refuse the whole file: the label sits above, below or to a side
+// that has a known word, and an icon without one becomes the plus sign.
+const MARKER_PICTO: Partial<Record<MarkerProps['icon'], string>> = { plus: 'Default', info: 'Information1' };
+async function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
   const p = b.props as unknown as MarkerProps;
-  const k = scaleOf(ctx);
-  const px = (v: number) => Math.round(v * k);
-  const g = ctx.blockG.get(b.id) ?? guid();
-  const lg = guid();
-  const glyph: Record<string, string> = { plus: '+', info: 'i', question: '?', pin: '\u2022', star: '\u2605', dot: '\u2022', image: '' };
-  const fill = hex6(p.color, '1F6FEB');
-  const open = trigXml(g, { event: p.openOn === 'hover' ? 'OnMouseHover' : 'OnClick', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` });
-  const shape = boxShape(ctx, { tag: 'roundRect', g, name: b.name || `Marker: ${p.title}`.slice(0, 60), z, x: b.x, y: b.y, w: b.w, h: b.h, totalMs, fill, line: 'FFFFFF', lineW: Math.max(2, px(2)), radius: 0.5,
-    text: { value: glyph[p.icon] ?? '+', size: Math.round(b.h * 0.55), color: hex6(p.iconColor, 'FFFFFF'), bold: true, align: 'center', pad: 0 }, trigs: open + ownTrigs });
-  // The label beside the marker, on the side its position setting names,
-  // kept on the slide.
-  const lw = Math.min(ctx.w - 16, Math.round(p.labelW ?? 280));
-  const titleH = p.title ? px(30) : 0;
-  const size = Math.round(p.fontSize ?? 15);
-  const lh = Math.min(ctx.h - 16, Math.round(p.labelH ?? Math.max(80, titleH + px(24) + textHeight(xa(p.body || ' '), lw - px(28), size, DEFAULT_FONT, false))));
-  const right = p.labelPos === 'tr' || p.labelPos === 'br' || (p.labelPos === 'auto' && b.x + b.w / 2 <= ctx.w / 2);
+  const picG = p.icon === 'image' && p.iconSrc ? await mediaFor(ctx, p.iconSrc, `${b.name || 'Marker'} icon`) : null;
+  if (p.icon === 'image' && p.iconSrc && !picG) warn(ctx, 'a marker picture could not be read and was left out');
+  if (p.icon !== 'image' && !MARKER_PICTO[p.icon]) warn(ctx, 'some marker icons were saved as a plus sign: Storyline\'s name for them is not known. Pick the icon again in Storyline on the Marker Format tab');
+  const right = p.labelPos === 'tr' || p.labelPos === 'br';
   const down = p.labelPos === 'br' || p.labelPos === 'bl' || (p.labelPos === 'auto' && b.y + b.h / 2 <= ctx.h / 2);
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, gap = 10;
-  const x = Math.round(Math.max(8, Math.min(ctx.w - lw - 8, right ? cx + gap : cx - gap - lw)));
-  const y = Math.round(Math.max(8, Math.min(ctx.h - lh - 8, down ? cy + gap : cy - gap - lh)));
-  const panelG = guid();
-  const close = (sg: string) => trigXml(sg, { event: 'OnClick', action: 'hideSubSlide', sub: 'spec', layer: `showG="${lg}" hideG="${lg}" ` });
-  const pad = px(14);
-  const textColor = hex6(p.labelText, '1C211D');
-  const titleG = guid(), bodyG = guid();
-  // Words with a link in them don't also hide the label when clicked; the
-  // panel around them still does.
+  const pos = p.labelPos === 'auto' ? (down ? 'bc' : 'tc') : p.labelPos === 'tr' ? 'tc' : right ? 'rb' : p.labelPos;
+  if (p.labelPos === 'tr') warn(ctx, 'a marker label set to open up and to the right was saved to open straight up; Storyline\'s name for that place is not known');
+  // The label is as tall as its words unless the author sized it.
+  const size = p.fontSize ?? 15;
+  const lw = Math.round(p.labelW ?? 280);
+  const lh = Math.round(p.labelH ?? Math.max(40, (p.title ? size * 1.6 : 0) + 24 + (p.body ? textHeight(xa(p.body), lw - 28, size, DEFAULT_FONT, false) : 0)));
   const words = linkedParts(p.title, p.body, p.links);
-  const closes = (sg: string, parts: TextPart[]) => (parts.some((x) => x.to) ? '' : close(sg));
-  const card =
-    boxShape(ctx, { tag: 'roundRect', g: panelG, name: 'Label', z: 0, x, y, w: lw, h: lh, totalMs, fill: hex6(p.labelFill, 'FFFFFF'), line: hex6(p.labelBorder, '333333'), lineW: 1, radius: 0.04, trigs: close(panelG) }) +
-    (p.title ? boxShape(ctx, { tag: 'textBox', g: titleG, name: 'Label title', z: 1, x: x + pad, y: y + px(8), w: lw - pad * 2, h: titleH, totalMs, fill: null, line: null, lineW: 0, text: { value: p.title, size: Math.round(size * 1.07), color: textColor, bold: true, align: 'left', pad: 0, parts: words.title }, trigs: closes(titleG, words.title) }) : '') +
-    boxShape(ctx, { tag: 'textBox', g: bodyG, name: 'Label text', z: 2, x: x + pad, y: y + px(8) + titleH, w: lw - pad * 2, h: Math.max(px(20), lh - titleH - px(16)), totalMs, fill: null, line: null, lineW: 0, grow: true, text: { value: p.body, size, color: textColor, bold: false, align: 'left', pad: 0, parts: words.body }, trigs: closes(bodyG, words.body) });
-  const layer = layerXml(ctx, { g: lg, id: layerId, name: `${p.title || 'Marker'} label`.slice(0, 60), shapes: `<shapeLst>${card}</shapeLst>`, trigs: '', modal: false, pause: false, ms: totalMs });
-  return { shape, layer };
+  const color = hex6(p.labelText, '1C211D');
+  const part = (parts: TextPart[], value: string, bold: boolean) => {
+    const g = guid();
+    const paras = htmlToParas(parts.map((x) => { const t = xa(x.text).replace(/\n/g, '<br/>'); return x.to ? `<a href="${xa(x.to)}" style="color: inherit;">${t}</a>` : t; }).join(''), { color, size, font: DEFAULT_FONT, align: 'left', bold });
+    const links = linkXml(paras, g);
+    return { g, doc: value ? xa(documentXml(paras)) : '', plain: xa(value), trigs: links.trigs ? `<trigLst>${links.trigs}</trigLst>` : '<trigLst />', links: links.list };
+  };
+  const title = part(words.title, p.title, true), body = part(words.body, p.body, false);
+  const alt = b.accLabel?.trim();
+  const marks: Record<string, string> = {
+    HEAD: `${head(b, ctx.blockG.get(b.id) ?? guid(), z, '98311', 'Marker')} autoFit="def" shdw="none" wrap="none" scrollOverflow="none" rtl="false" defHorzAlign="l" horzAlign="not" vertAlign="not" textDir="not"`,
+    TM: tmCtx('txtTmCtx', b, totalMs),
+    TRIGS: trigs ? `<trigLst>${trigs}</trigLst>` : '<trigLst />',
+    FILL: picG ? pictureFill(picG) : `<solidFill><clr><srgbClr val="${hex6(p.color, '1F6FEB')}" /></clr></solidFill>`,
+    ICONCLR: hex6(p.iconColor, 'FFFFFF'),
+    LOC: `${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}`,
+    ALT: alt ? `<alt>${xa(alt)}</alt>` : '',
+    POS: pos, HOVER: String(p.openOn === 'hover'), LW: String(lw), LH: String(lh), PICTO: MARKER_PICTO[p.icon] ?? 'Default',
+    LFILL: hex6(p.labelFill, 'FFFFFF'), LLINE: hex6(p.labelBorder, '333333'), LTEXT: color,
+    TITLE: title.doc, TTLG: title.g, TTLPLAIN: title.plain, TTLTRIGS: title.trigs, TTLLINKS: title.links,
+    DESC: body.doc, DESCG: body.g, DESCPLAIN: body.plain, DESCTRIGS: body.trigs, DESCLINKS: body.links
+  };
+  return MARKER_TPL
+    .replace(/ (g|verG|ansG)="([0-9a-f-]{36})"/g, (_m, k: string, old: string) => ` ${k}="${old === ZERO ? ZERO : guid()}"`)
+    .replace(/@@(\w+?)@@/g, (_m, k: string) => (k === 'BAG' ? propBag() : marks[k]));
 }
 
 // Flashcards: one shape per card. The front is its Normal state and the back
@@ -2967,15 +2976,12 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
   const clear = (c: string | undefined) => /^(transparent|none)$/i.test((c ?? '').trim());
   const lineXml = (c: string | undefined, fallback: string) => clear(c) ? '<noLine />' : `<solidLine><clr><srgbClr val="${hex6(c, fallback)}" />${c ? '' : '<alpha val="49803" />'}</clr></solidLine>`;
   const fillXml = (c: string | undefined, fallback: string) => clear(c) ? '<noFill />' : `<solidFill><clr><srgbClr val="${hex6(c, fallback)}" /></clr></solidFill>`;
-  // A picture on the thumb or track is a picture fill, as Storyline keeps it
-  // (its assetG is a picture in the story's media, like any picture's).
-  const picFill = (g: string) => `<picFill tile="false" assetG="${g}"><offset /><tile /><sourceRect l="0" t="0" r="0" b="0" /><pic><brightness /><contrast /><recolor><clr /></recolor><blend><clr /></blend></pic></picFill>`;
   const thumbG = look.thumbImage ? await mediaFor(ctx, look.thumbImage, `${b.name || 'Slider'} thumb`) : null;
   const trackG = look.trackImage ? await mediaFor(ctx, look.trackImage, `${b.name || 'Slider'} track`) : null;
   if ((look.thumbImage && !thumbG) || (look.trackImage && !trackG)) warn(ctx, 'a slider picture could not be read and was left out');
-  const thumb = `${thumbG ? picFill(thumbG) : fillXml(look.thumb, 'FFFFFF')}${lineXml(look.thumbLine, '000000')}`;
+  const thumb = `${thumbG ? pictureFill(thumbG) : fillXml(look.thumb, 'FFFFFF')}${lineXml(look.thumbLine, '000000')}`;
   const track = trackG
-    ? `${picFill(trackG)}${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`
+    ? `${pictureFill(trackG)}${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`
     : look.track
     ? `${fillXml(look.track, 'BABABA')}${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`
     : `<gradFill type="lin" style="def" rot="none" angle="90"><centerPt x="0.5" y="0.5" /><fillRect l="0" t="0" r="0" b="0" /><stops><stop ${gv()} pos="0"><clr><srgbClr val="ACACAC" /></clr></stop><stop ${gv()} pos="20"><clr><srgbClr val="B1B1B1" /></clr></stop><stop ${gv()} pos="100"><clr><srgbClr val="BABABA" /></clr></stop></stops></gradFill>${look.trackLine ? lineXml(look.trackLine, '000000') : '<solidLine><clr><srgbClr val="000000" /><alpha val="40000" /></clr></solidLine>'}`;
@@ -2997,9 +3003,18 @@ async function sliderXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
   // Storyline keeps it and where opening a file reads it back). The template
   // has a Hover state; a Disabled one is a copy of it under that name, as
   // Storyline writes it (dp_t1.story: same parts, inner slider state 40967).
+  const statePics = new Map<string, string>();
+  for (const l of [look.hover, look.disabled, ...Object.values(look.states ?? {})]) for (const src of [l?.thumbImage, l?.trackImage]) {
+    if (!src || statePics.has(src)) continue;
+    const picG = await mediaFor(ctx, src, `${b.name || 'Slider'} state`);
+    if (picG) statePics.set(src, picG); else warn(ctx, 'a slider picture could not be read and was left out');
+  }
+  // A picture, a color, or the Normal color where a state drops its picture.
+  const fillOf = (image: string | undefined, color: string | undefined, normal: string | undefined, fallback: string) =>
+    image && statePics.has(image) ? pictureFill(statePics.get(image)!) : color ? fillXml(color, fallback) : image === '' ? fillXml(normal, fallback) : '';
   const paints = (l: NonNullable<SliderProps["look"]>["hover"]) => ({
-    thumb: `${l?.thumb ? fillXml(l.thumb, 'FFFFFF') : ''}${l?.thumbLine ? lineXml(l.thumbLine, '000000') : ''}`,
-    track: `${l?.track ? fillXml(l.track, 'BABABA') : ''}${l?.trackLine ? lineXml(l.trackLine, '000000') : ''}`
+    thumb: `${fillOf(l?.thumbImage, l?.thumb, look.thumb, 'FFFFFF')}${l?.thumbLine ? lineXml(l.thumbLine, '000000') : ''}`,
+    track: `${fillOf(l?.trackImage, l?.track, look.track, 'BABABA')}${l?.trackLine ? lineXml(l.trackLine, '000000') : ''}`
   });
   const paintState = (state: string, pt: { thumb: string; track: string }) => {
     let out = state;
@@ -3293,14 +3308,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       out += tb.shapes; z += tb.count;
       return;
     }
-    if (b.type === 'marker' && asQuestion) {
-      const m = markerXml(ctx, b, z++, totalMs, asQuestion.firstLayerId + ctx.addedLayers, blockTrigs.get(b.id) ?? '');
-      out += m.shape;
-      ctx.extraLayers += m.layer;
-      ctx.addedLayers += 1;
-      warn(ctx, 'markers were saved as a round button that shows a layer with the label; Storyline marker objects are not written yet');
-      return;
-    }
+    if (b.type === 'marker') { out += await markerXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? ''); return; }
     if (b.type === 'labeledGraphic' && asQuestion) {
       const lgx = await labeledGraphicXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
       out += lgx.shapes; z += lgx.count;
@@ -3521,8 +3529,6 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   ctx.shapeGs = slide.focusOrder?.length ? new Map() : undefined;
   const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g, slide }, slide.background);
   const inside = (bs: Block[]): string[] => bs.flatMap((b) => [...(ctx.shapeGs?.get(b.id) ?? []), ...(b.type === 'group' ? inside((b.props as { blocks?: Block[] }).blocks ?? []) : [])]);
-  const tabOrder = ctx.shapeGs && inside(focusSorted(slide.layers[0].blocks, slide.focusOrder));
-  ctx.shapeGs = undefined;
   const question = ctx.question as { layers: string } | null;
   if (slide.question && !ctx.slideIntrG.has(slide.id)) {
     warn(ctx, slide.question.kind === 'shortcutKey' || slide.question.kind === 'hotspot'
@@ -3554,6 +3560,9 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const fbTrig = fbName === 'Correct' ? trigXml(lg, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP_OWN@@" boolVal="True"` }) : '';
     layers += `<${fbTag} g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"${fbAttrs}><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt || fbTrig ? `<trigLst>${lt ?? ''}${fbTrig}</trigLst>` : '<trigLst />'}<localizedName />${transXml(ctx, layer.transition, layer.transitionSeconds ?? LAYER_SECONDS)}<thumbProv g="${guid()}" sz="30" /></${fbTag}>`;
   }
+  // A layer the order says nothing about has none of its own.
+  const tabOrder = ctx.shapeGs && slide.layers.filter((l, i) => i === 0 || l.blocks.some((b) => slide.focusOrder!.includes(b.id))).flatMap((l) => inside(focusSorted(l.blocks, slide.focusOrder)));
+  ctx.shapeGs = undefined;
   const bg = SLIDE_BG;
   const kind = slide.transition ?? ctx.project.slideTransition;
   const trans = transXml(ctx, kind, (slide.transition && slide.transitionSeconds) ?? transitionPace(kind ?? 'none'));
@@ -3701,8 +3710,6 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   }
   project.variables.forEach((v) => ctx.varG.set(v.id, keep?.variables.get(v.id) ?? guid()));
   sets.notes.forEach((m) => warn(ctx, m));
-  // How a layer keeps its own focus order has not been seen in a file yet.
-  for (const s of project.slides) if (s.focusOrder?.length && (!keep || keep.only.has(s.id)) && s.layers.slice(1).some((l) => focusSorted(l.blocks, s.focusOrder).some((b, i) => b !== l.blocks[i]))) warn(ctx, `"${s.name}": the custom focus order inside its layers was not saved (set it again in Storyline with Focus Order)`);
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
   fontScale = 960 / ctx.w;
