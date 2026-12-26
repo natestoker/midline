@@ -12,13 +12,14 @@
 // Everything else in the file (masters, player, question banks, menu,
 // translations, publish settings) stays as Storyline wrote it, whether or not
 // Midline has a name for it.
-import { BACKGROUND_OFF, hasBackground, writeBackground } from './storyBackground';
+import { tabOrderOf, writeTabOrder } from './storyFocus';
+import { BACKGROUND_OFF, hasBackground, playlistG, writeBackground } from './storyBackground';
 import { randomRange } from '../shared/randomVariable';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
 import { sceneGroups } from '../engine/scenes';
-import { audioAssets, pictureAsset, buildStory, drawTriggers, randomAttrs, withClickToPlay, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
+import { audioAssets, pictureAsset, buildStory, drawTriggers, randomAttrs, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
@@ -78,8 +79,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   // Reading a file never sets a course transition, so one that is set was
   // picked here: it goes on every slide without its own.
   const everywhere = course.slideTransition && course.slideTransition !== 'none' ? course.slideTransition : undefined;
-  const given: Project = everywhere ? { ...course, slides: course.slides.map((s) => (s.transition || s.master ? s : { ...s, transition: everywhere })) } : course;
-  const src = given.storySource;
+  const authored: Project = everywhere ? { ...course, slides: course.slides.map((s) => (s.transition || s.master ? s : { ...s, transition: everywhere })) } : course;
+  const src = authored.storySource;
   if (!src) throw new Error('This course was not opened from a Storyline file.');
   const zip = await JSZip.loadAsync(await original.arrayBuffer());
   const parts = new Parts(zip);
@@ -88,8 +89,6 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (!story || !storyRels) throw new Error('The original is not a Storyline file.');
 
   const known = new Map(src.slides.map((s) => [s.id, s]));
-  // Only slides that are written anyway get the trigger that starts a video.
-  const authored = withClickToPlay(given, new Set(given.slides.filter((s) => !s.master && known.get(s.id)?.print !== slidePrint(s)).map((s) => s.id)));
   const slides = authored.slides.filter((s) => !s.master);
   const changed = slides.filter((s) => known.has(s.id) && known.get(s.id)!.print !== slidePrint(s));
   const added = slides.filter((s) => !known.has(s.id));
@@ -111,12 +110,16 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   for (const r of readRels(storyRels)) if (r.type === 'slide') slidePart.set(r.id, r.target.replace(/^\//, ''));
   const pathOf = (g: string) => slidePart.get(partId(g)) ?? '';
 
+  // The background audio's playlist, which triggers name.
+  const musicG = playlistG(story) ?? (authored.backgroundAudio?.tracks.length && !authored.backgroundAudio.off ? guid() : undefined);
+
   const newText = new Map<string, string>(); // slide part -> its new XML, marks and all sorted out
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214 }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216 }) : null;
     const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.flatMap((d) => d.members.map((id) => [id, d.g]))));
+    keep.musicG = musicG;
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
     kept = built.result.kept;
@@ -141,7 +144,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
         report.patched++;
         for (const o of r.rewritten) warnings.push(`${s.name}: "${o}" was written new; the other objects on the slide are as Storyline saved them`);
       } catch (err) {
-        xml = rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s);
+        xml = focusOrderOf(rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s), stripMarks(fresh), was ?? null, s);
         assertXml(xml, `"${s.name}"`);
         warnings.push(...new Set(keep.held.get(s.id) ?? []));
         report.rebuilt.push({ slide: s.name, why: err instanceof Error ? err.message : 'it could not be edited in place' });
@@ -341,7 +344,7 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
       story = added.story;
       for (const [id, g] of assets) if (added.same.has(g)) assets.set(id, added.same.get(g)!.g);
       // Ids from an older Midline say nothing about the file's own tracks.
-      story = writeBackground(story, music, (t) => assets.get(t.id), guid);
+      story = writeBackground(story, music, (t) => assets.get(t.id), guid, musicG);
     }
   }
 
@@ -460,6 +463,12 @@ function layoutsIn(xml: string, l: Layouts): string {
     e.attrs(s, { layoutG: s.name !== 'sld' ? l.layer : attrOf(xml, s, 'layoutType') === 'Quiz Questions' ? l.question : l.blank });
   });
   return e.apply();
+}
+
+// Puts the slide's focus order in, or takes it out when it was turned off here.
+function focusOrderOf(xml: string, fresh: string, was: Slide | null, now: Slide): string {
+  if (!now.focusOrder?.length && !was?.focusOrder?.length) return xml;
+  return writeTabOrder(xml, now.focusOrder?.length ? tabOrderOf(fresh, partId) : undefined, partId) ?? xml;
 }
 
 // An edited slide that can't be patched: its objects, triggers and layers

@@ -1,6 +1,6 @@
 // Custom focus order per slide: Tab and the page order follow it in the
 // player while the stacking stays the same; the Slide inspector sets it;
-// Save as Storyline reports it was not saved.
+// Save as Storyline keeps it (story-focus-media covers the file itself).
 import { check, eq, finish, launch, editorPage, playerPage, axeViolations, factory } from './harness.mjs';
 
 const browser = await launch();
@@ -69,7 +69,7 @@ await ed.getByRole('button', { name: /^File/ }).click();
 const [download] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await download.path();
 await ed.waitForSelector('.story-report');
-check('Save as Storyline says the focus order was not saved', (await ed.locator('.story-report').textContent()).includes('the custom focus order was not saved'));
+check('Save as Storyline has nothing to say about the focus order', !/focus order/i.test(await ed.locator('.story-report').textContent()));
 
 await browser.close();
 finish();

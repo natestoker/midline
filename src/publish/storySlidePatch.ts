@@ -12,6 +12,8 @@
 // storyMerge.ts then rebuilds the slide.
 import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeProps, Slide, StateStyle, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
+import { flatBlocks, partId } from './storyExport';
+import { tabOrderOf, writeTabOrder } from './storyFocus';
 import { easyQuestionChange, patchQuestion } from './storyDrag';
 import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
@@ -803,6 +805,11 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   // Whatever still names an object that is gone names nothing, which is what
   // Storyline does when an object is deleted.
   for (const g of gone) out = out.split(`<g>${g}</g>`).join('').split(`="${g}"`).join(`="${ZERO}"`);
+  // An object that was added or deleted changes the list as well.
+  const onSlide = (s: Slide) => flatBlocks(s.layers[0].blocks).map((b) => b.id).sort();
+  if (!same(before.focusOrder, after.focusOrder) || (after.focusOrder?.length && !same(onSlide(before), onSlide(after)))) {
+    out = writeTabOrder(out, after.focusOrder?.length ? tabOrderOf(stripMarks(fresh), partId) : undefined, partId) ?? no('it has no place for a focus order');
+  }
   return { xml: out, rewritten };
 }
 

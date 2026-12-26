@@ -1698,8 +1698,9 @@ export interface StorySource {
   // links in text, 205 shuffled answers, every drag option and question banks,
   // 206 the attempts of a question made in Form view, 208 random numbers and
   // how a video starts and sounds, 213 links to slides, glows, soft edges and
-  // reflections, 214 glows on text and on single states.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214;
+  // reflections, 214 glows on text and on single states, 216 the focus order,
+  // triggers on the background audio and how low a reflection sits.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

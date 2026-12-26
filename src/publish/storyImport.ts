@@ -13,6 +13,7 @@ import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, Slide
   DropSnap, Layer, Project, Quiz, Slide, SlideBackground, SlideDragOptions, StateStyle, StorySource, StyledState, ThemeColors, Trigger, Variable, VariableValue, LineEnd } from '../schema/types';
 import { createLayer, uid, withSeededIds } from '../schema/factory';
 import { partId } from './storyExport';
+import { readTabOrder } from './storyFocus';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { menuTitle, playerTitle, readPlayer } from './storyPlayer';
 import { readGlossary, readLogo } from './storyPlayerParts';
@@ -71,6 +72,7 @@ let asBefore210 = false;
 let asBefore211 = false;
 let asBefore213 = false;
 let asBefore214 = false;
+let asBefore216 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -378,12 +380,15 @@ function effectsOf(shape: Element, theme: Theme): Pick<Block, 'glow' | 'softEdge
   const flat = hasNoOutline(shape);
   const glow = glowOf(part('glow'), theme), soft = flat ? undefined : on(part('softEdge')), mirror = flat ? undefined : on(part('reflection'));
   const px = (el: Element) => Number((Math.max(0, num(el, 'spread', 0)) * fontScale).toFixed(1));
+  // tight, half or full, then 5 or 10 when it sits that much lower.
   const kind = mirror?.getAttribute('type') ?? '';
+  const look = REFLECTION_PRESETS[/half/i.test(kind) ? 1 : /full/i.test(kind) ? 2 : 0].spec;
+  const gap = asBefore216 ? 0 : Number(/\d+$/.exec(kind)?.[0] ?? 0);
   const bevel = flat ? undefined : kid(part('frmt3d'), 'bevel');
   return {
     ...(glow ? { glow } : {}),
     ...(soft && px(soft) ? { softEdge: px(soft) } : {}),
-    ...(mirror ? { reflection: { ...REFLECTION_PRESETS[/half/i.test(kind) ? 1 : /full/i.test(kind) ? 2 : 0].spec } } : {}),
+    ...(mirror ? { reflection: { ...look, distance: Number((look.distance + gap * fontScale).toFixed(1)) } } : {}),
     ...(kids(bevel).some((s) => num(s, 'w', 0) > 0 && num(s, 'h', 0) > 0) ? { bevel: true } : {})
   };
 }
@@ -614,13 +619,13 @@ interface OwnQuestion {
   correctLayerG: string; incorrectLayerG: string; tryLayerG: string;
   attempts?: number; points?: number; noFeedback?: boolean; shuffle?: boolean;
 }
-// Drag & Drop Options. The words for "stack offset" have not been seen in a
-// file; every other one has (tile, cntr, rand, free, any, correct).
+// Drag & Drop Options. The words are tile, cntr, rand, off (stack offset) and
+// free, and any or correct for when an item goes back.
 function dragOptionsOf(intr: Element): SlideDragOptions | undefined {
   const o = kid(intr, 'dragDrop');
   if (!o) return undefined;
   const loc = (o.getAttribute('snapLoc') ?? '').toLowerCase();
-  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') || (loc === 'cntr' && !asBefore205) ? 'center' : loc.includes('rand') ? 'stackRandom' : loc === 'free' && !asBefore205 ? 'free' : undefined;
+  const snap: DropSnap | undefined = o.getAttribute('snapTarget') === 'false' ? 'free' : loc.includes('tile') ? 'tile' : loc.includes('cent') || (loc === 'cntr' && !asBefore205) ? 'center' : loc.includes('rand') ? 'stackRandom' : loc === 'free' && !asBefore205 ? 'free' : loc === 'off' && !asBefore216 ? 'stackOffset' : undefined;
   const back = o.getAttribute('returnStart') === 'false' ? 'never' as const : /^cor/i.test(o.getAttribute('returnMode') ?? '') ? 'correct' as const : undefined;
   const d: SlideDragOptions = {
     ...(snap ? { snap } : {}), ...(back ? { returnTo: back } : {}),
@@ -657,6 +662,7 @@ function questionPoints(ctx: Ctx, props: Element | undefined): { points?: number
 interface Ctx {
   splitWords: boolean; // see readStory
   asBefore201: boolean; // see StorySource.since
+  musicG?: string;      // the background audio's playlist
   picks: Map<string, PickQuestion>;    // interaction g -> question
   pickSlides: Map<string, PickQuestion>; // slide id -> the pick question made its own Slide.question
   inputs: Map<string, Block>;          // text entry and slider blocks by id, for their triggers
@@ -2667,6 +2673,7 @@ function convertTrigger(
       const verb = action === 'playMedia' ? 'play' : action === 'pauseMedia' ? 'pause' : 'stop';
       const el = kid(data, sub === 'video' ? 'video' : 'audio');
       const ids = targets(el?.getAttribute(`${verb}G`));
+      if (!asBefore216 && ctx.musicG && el?.getAttribute(`${verb}G`) === ctx.musicG) { actions = [{ type: 'backgroundAudio', op: verb }]; break; }
       const type = verb === 'play' ? 'playAudio' : verb === 'pause' ? 'pauseAudio' : 'stopMedia';
       if (ids.length) actions = ids.map((blockId) => ({ type, blockId }) as Action);
       else if (verb === 'stop' && !el?.getAttribute('stopG') && ctx.currentSlide) {
@@ -3138,9 +3145,8 @@ function readTransition(owner: Element, to: { transition?: string; transitionSec
   } else ctx.note(slideName, `the "${fx.localName}" transition was not recognized. It stays as it is in the Storyline file`);
 }
 
-// How a video starts and sounds. play is "auto" or "trig" in every course seen
-// so far; the word for "When clicked" is not known, so any other word is read as
-// that. vol is 50 in all of them, which is taken as full volume.
+// How a video starts and sounds. play is "auto", "trig" or "clk" (when
+// clicked). vol is 50 in every course seen so far, which is taken as full volume.
 function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'muted' | 'volume' | 'pauseOnClick'> {
   const play = video.getAttribute('play') ?? 'auto';
   if (asBefore208) return { autoplay: play !== 'click' };
@@ -3154,7 +3160,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3166,10 +3172,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore211 = asBefore210 || !!opts.asBefore211;
   asBefore213 = asBefore211 || !!opts.asBefore213;
   asBefore214 = asBefore213 || !!opts.asBefore214;
+  asBefore216 = asBefore214 || !!opts.asBefore216;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : 214 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : 216 as const }), ...sourceOf };
   return result;
 }
 
@@ -3273,6 +3280,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
 
   const background = asBefore208 ? undefined : await readBackground(story, (g) => mediaDataUrl(ctx, g),
     (g) => (mediaEls.find((m) => m.getAttribute('g') === g)?.getAttribute('displayName') ?? '').replace(/\.[^.]+$/, ''), (msg) => warnings.push(msg));
+  if (background) ctx.musicG = story.getElementsByTagName('bgPlaylist')[0]?.getAttribute('g') ?? undefined;
 
   // Slide order: scenes in story.xml hold relationship ids; the rels file maps them to parts.
   const relsText = await readText(zip, 'story/_rels/story.xml.rels');
@@ -3702,7 +3710,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   collapseMidlineToggles(slides, variables);
   collapseMidlineTextTests(slides, variables);
 
-  for (const { el } of pending) {
+  for (const { el, slide } of pending) {
     // Plain objects first: a group that did not become a Midline group lists
     // its members' blocks, which belong to the members.
     const shapes = [el, ...kids(kid(el, 'sldLayerLst'))].flatMap((o) => kids(kid(o, 'shapeLst')));
@@ -3714,6 +3722,13 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     for (const e of shapes) {
       const id = /Path$/.test(e.localName) ? ctx.blocksByG.get(e.getAttribute('shapeG') ?? '')?.[0] : undefined;
       if (id && !maps.paths.has(id)) maps.paths.set(id, e.getAttribute('g') ?? '');
+    }
+    const order = asBefore216 ? new Map<string, number>() : readTabOrder(el, partId);
+    if (order.size) {
+      // An object that came in as a group goes by the first of its parts.
+      const place = (b: Block): number => Math.min(order.get(modelId(maps.blocks.get(b.id) ?? '') ?? '') ?? Infinity, ...((b.props as { blocks?: Block[] }).blocks ?? []).map(place));
+      const placed = (slide.layers[0]?.blocks ?? []).map((b) => ({ id: b.id, at: place(b) })).filter((x) => x.at < Infinity);
+      if (placed.length) slide.focusOrder = placed.sort((a, b) => a.at - b.at).map((x) => x.id);
     }
   }
   for (const [g, id] of ctx.layerByG) maps.layers.set(id, g);

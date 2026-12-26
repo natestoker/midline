@@ -200,10 +200,9 @@ with a language menu in the player. Still to do: captions (VTT), glossary
 entries and player labels in the exported file, and writing the other
 languages into a .story file, which needs a sample from Storyline.
 
-**Background audio triggers and focus order in .story files.** Background
-audio saves into any .story file (0.2.212), but triggers that play, pause or
-stop it aren't written. A slide's custom focus order isn't written at all.
-Both need a small sample from Storyline.
+**Focus order inside layers.** A slide's focus order saves into a .story file
+since 0.2.216. Midline has one order per slide, so an order set in one of its
+layers isn't written.
 
 **Sections in the Slides panel** (Storyline scenes, kept as a grouping on
 import), with slide counts and durations on the thumbnails.

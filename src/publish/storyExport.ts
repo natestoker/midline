@@ -7,7 +7,10 @@ import { linkAddress, slideLink } from '../shared/links';
 import { REFLECTION_PRESETS, glowIn } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
-import type { SlideTransition } from '../schema/types';
+import { writeTabOrder } from './storyFocus';
+import { attrOf, readSpans } from './xmlSpans';
+import { focusSorted } from '../shared/focusOrder';
+import type { ReflectionSpec, SlideTransition } from '../schema/types';
 import { joinWords, wordsIn } from './storyJoinWords';
 import { wordsShare } from '../shared/shapeText';
 import { toStoryKey } from './storyKeys';
@@ -81,6 +84,7 @@ export interface StoryKeep {
   builtIns: Map<string, string>;  // name -> g
   quizzes: Map<string, QuizIds>;  // result slide id -> its quiz
   jumps: Map<string, string>;     // question in a bank -> its draw slide, which jumps go to
+  musicG?: string;                // the background audio's playlist
   mainQuiz?: QuizIds;             // the quiz other slides' score conditions read
   asWas: Set<string>;             // ids of triggers nobody changed, and of slides whose question is as it was: the file's own copy stays
   held: Map<string, string[]>;    // slide id -> warnings about those, for a slide that ends up written new
@@ -235,9 +239,26 @@ const alphaOf = (c: unknown): number => {
   const m = /rgba\(\s*\d+[,\s]+\d+[,\s]+\d+[,\s/]+([\d.]+)\s*\)/i.exec(String(c ?? ''));
   return m ? Math.max(0, Math.min(1, Number(m[1]))) : 1;
 };
-// Storyline's soft edges, by the name it gives each size. Only these three
-// have been seen in real files.
-const SOFT_EDGES = [3, 7, 13];
+// Storyline's soft edges, by the name it gives each size.
+const SOFT_EDGES = [1, 3, 7, 13, 33, 67];
+// Its reflections: tight, half and full, each touching the object, 5 lower or
+// 10 lower. Its word for tight, 10 lower is unknown: it called a file
+// with "tigh10" corrupt, so the next closest is written instead. "tigh5" is how Storyline spells it.
+const REFLECTIONS = [
+  { word: 'tight', preset: 0, gap: 0, seen: true }, { word: 'tigh5', preset: 0, gap: 5, seen: true }, { word: 'tigh10', preset: 0, gap: 10, seen: false },
+  { word: 'half', preset: 1, gap: 0, seen: true }, { word: 'half5', preset: 1, gap: 5, seen: true }, { word: 'half10', preset: 1, gap: 10, seen: true },
+  { word: 'full', preset: 2, gap: 0, seen: true }, { word: 'full5', preset: 2, gap: 5, seen: true }, { word: 'full10', preset: 2, gap: 10, seen: true }
+];
+// `off`: how far the word is from what the author set.
+function reflectionWord(r: ReflectionSpec): { word: string; exact: boolean } {
+  const scored = REFLECTIONS.map((x) => {
+    const p = REFLECTION_PRESETS[x.preset].spec;
+    const gap = Math.abs((r.distance - p.distance) * fontScale - x.gap);
+    return { ...x, gapOff: gap, off: Math.abs(r.size - p.size) * 40 + gap, sameLook: r.size === p.size && r.opacity === p.opacity && (r.direction ?? 'below') === 'below' };
+  });
+  const best = scored.filter((x) => x.seen).reduce((a, x) => (x.off < a.off ? x : a));
+  return { word: best.word, exact: best.sameLook && best.gapOff < 0.1 };
+}
 type Effects = Pick<Block, 'shadow' | 'glow' | 'softEdge' | 'reflection'>;
 let otherEffects = { softEdge: 0, reflection: 0, flat: 0 }; // effects saved as the nearest one, or not at all
 // `state` is the look of the state a copy is for. What a copy leaves out is as
@@ -251,7 +272,7 @@ function effectsXml(b: Effects | undefined, state?: StateStyle): string {
   return shdw
     + (glow ? `<glow type="cstm" spread="${n(glow.size * fontScale)}"><clr><srgbClr val="${hex6(glow.color, '000000')}" />${glow.opacity < 1 ? `<alpha val="${Math.round(Math.max(0, glow.opacity) * 100000)}" />` : ''}</clr></glow>` : '<glow type="none" spread="0"><clr /></glow>')
     + (soft ? `<softEdge type="soft${soft}" spread="${soft}" />` : '<softEdge type="none" spread="0" />')
-    + `<reflection type="${reflection ? 'tight' : 'none'}" />`;
+    + `<reflection type="${reflection ? reflectionWord(reflection).word : 'none'}" />`;
 }
 // What the report says about them, counted once for each object.
 function countEffects(b: Block): void {
@@ -260,8 +281,7 @@ function countEffects(b: Block): void {
   if (b.type === 'text' && !b.softEdge && !b.reflection) return;
   if (!['shape', 'button', 'image'].includes(b.type)) { otherEffects.flat++; return; }
   if (b.softEdge && !SOFT_EDGES.some((s) => Math.abs(s - b.softEdge! * fontScale) < 0.1)) otherEffects.softEdge++;
-  const tight = REFLECTION_PRESETS[0].spec, r = b.reflection;
-  if (r && (['opacity', 'size', 'distance'].some((k) => r[k as 'size'] !== tight[k as 'size']) || (r.direction ?? 'below') !== 'below')) otherEffects.reflection++;
+  if (b.reflection && !reflectionWord(b.reflection).exact) otherEffects.reflection++;
 }
 function paintBg(fill: string | null, line: string | null, lineW: number, effects?: Effects, fillAlpha = 1, state?: StateStyle): string {
   const fillXml = fill ? `<solidFill><clr><srgbClr val="${fill}" />${fillAlpha < 1 ? `<alpha val="${Math.round(fillAlpha * 100000)}" />` : ''}</clr></solidFill>` : '<noFill />';
@@ -573,12 +593,14 @@ interface Ctx {
   extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
   textTests?: number;                  // MidlineTest variables made for text conditions
   numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
+  musicG?: string;             // the background audio's playlist, in a new file
   onResultSlide: boolean;      // the slide being written holds the results block
   needsScore: boolean;   // something shows the score, so a Score variable is kept
   scoreG: string;        // that variable's id
   questionCount: number;
   hotspotAreas: Map<string, string>; // hotspot block id -> its shape, for the slide's hotspot question
   groupKids: Map<string, string[]>; // a group's id -> the blocks written in its place
+  shapeGs?: Map<string, string[]>;  // block id -> the objects written for it, on a slide with its own focus order
   slideIntrG: Map<string, string>;  // slide id -> the id of its freeform question object (Slide.question)
   jumps?: Map<string, string>;      // question in a bank -> its draw slide, which jumps go to
   currentSlideId: string;           // the slide whose triggers are being written
@@ -1045,39 +1067,18 @@ async function videoFor(ctx: Ctx, src: string, name: string, captions: string | 
 }
 
 // How a video starts, its volume and whether it is heard, as the file has them
-// (see videoPlay in storyImport.ts). There is no known word for a video that
-// starts when clicked, and a wrong one makes Storyline call the file corrupt, so
-// that is saved as "by a trigger" with a click trigger (withClickToPlay).
+// (see videoPlay in storyImport.ts). The words are Storyline's own; any other
+// makes it call the file corrupt.
 // `quiet`: an autoplaying video with no Muted setting counts as muted, which it
 // does unless it came from a Storyline file before Midline read that setting.
 export function videoPlayAttrs(b: Block, quiet = true): { play: string; vol: string; mute: string; pauseOnClick: string } {
   const p = b.props as VideoProps;
   return {
-    play: videoStart(b) === 'auto' ? 'auto' : 'trig',
+    play: ({ auto: 'auto', trigger: 'trig', click: 'clk' } as const)[videoStart(b)],
     vol: String(Math.round(videoEdits(p).gain * 50)),
     mute: (quiet || p.muted !== undefined) && videoMuted(p) ? 'true' : 'false',
     pauseOnClick: p.pauseOnClick ? 'true' : 'false'
   };
-}
-
-// Adds the trigger that plays a click-to-start video with no controls, on the
-// slides asked for, unless the author has one already.
-export function withClickToPlay(project: Project, only?: Set<string>): Project {
-  let touched = false;
-  const slides = project.slides.map((s) => {
-    if (only && !only.has(s.id)) return s;
-    const more: Trigger[] = [];
-    for (const b of s.layers.flatMap((l) => flatBlocks(l.blocks))) {
-      const p = b.props as VideoProps;
-      if (b.type !== 'video' || !p.src || p.controls || videoEmbed(p.src) || videoStart(b) !== 'click' || !(p.startOn || p.pauseOnClick)) continue;
-      if (s.triggers.some((t) => t.event === 'onClick' && t.sourceBlockId === b.id && t.actions.some((a) => a.type === 'playAudio' && (a.blockId === b.id || a.blockId === 'self')))) continue;
-      more.push({ id: `${b.id}_play`, event: 'onClick', sourceBlockId: b.id, conditions: [], actions: [{ type: 'playAudio', blockId: b.id }] });
-    }
-    if (!more.length) return s;
-    touched = true;
-    return { ...s, triggers: [...s.triggers, ...more] };
-  });
-  return touched ? { ...project, slides } : project;
 }
 
 function videoXml(ctx: Ctx, b: Block, v: VideoAsset, z: number, trigs = ''): string {
@@ -1783,7 +1784,12 @@ function actionParts(ctx: Ctx, a: Action, sourceBlockId: string | undefined): Pa
       return { action: 'executeJavaScript', js: 'window.print();' };
     // Storyline's own Print slide (action="PrintSlide", from a course made in Storyline).
     case 'printSlide': return { action: 'PrintSlide', sub: 'me' };
-    case 'backgroundAudio': return `${a.op} the background audio`;
+    case 'backgroundAudio': {
+      // Named like any other audio, by the playlist's g. Pause is from a course
+      // made in Storyline; play and stop follow the same form as other audio.
+      const g = ctx.keep ? ctx.keep.musicG : ctx.musicG;
+      return g ? { action: `${a.op}Media`, sub: 'audio', media: `<video /><audio ${a.op}G="${g}" />` } : `${a.op} the background audio, which is not in the Storyline file,`;
+    }
     case 'playMotion': {
       const id = self(a.blockId);
       const path = ctx.pathG.get(id);
@@ -2908,7 +2914,7 @@ function layerXml(ctx: Ctx, o: { g: string; id: number; name: string; shapes: st
 }
 
 // ---------- slides ----------
-function flatBlocks(blocks: Block[]): Block[] {
+export function flatBlocks(blocks: Block[]): Block[] {
   // Groups are written as their children, moved to slide coordinates.
   return blocks.flatMap((b) => b.type === 'group'
     ? flatBlocks(((b.props as { blocks?: Block[] }).blocks ?? []).map((c) => ({ ...c, x: b.x + c.x, y: b.y + c.y, timing: c.timing ?? b.timing, ...(c.motion ?? b.motion ? { motion: c.motion ?? b.motion } : {}) })))
@@ -3363,11 +3369,13 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   for (const b of blocks) {
     for (const gi of plan.starts.get(b.id) ?? []) {
       out += marked(gi.block.id, groupXml(ctx, gi.block, z, totalMs, blockTrigs.get(gi.block.id) ?? '', gi.kids));
+      ctx.shapeGs?.set(gi.block.id, [ctx.blockG.get(gi.block.id)!]);
       stack.push({ z: z + 1, group: gi.block }); z = 0;
     }
     const before = out;
     out = '';
     await one(b);
+    ctx.shapeGs?.set(b.id, readSpans(out).kids.map((s) => attrOf(out, s, 'g') ?? ''));
     out = before + marked(b.id, heard(b, out));
     for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
       const top = stack.pop();
@@ -3502,7 +3510,11 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const slideTrigs = sorted.slideTrigs + autoMoves;
   autoLayerMoves.forEach((x, id) => layerTrigs.set(id, (layerTrigs.get(id) ?? '') + x));
   ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false;
+  ctx.shapeGs = slide.focusOrder?.length ? new Map() : undefined;
   const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g, slide }, slide.background);
+  const inside = (bs: Block[]): string[] => bs.flatMap((b) => [...(ctx.shapeGs?.get(b.id) ?? []), ...(b.type === 'group' ? inside((b.props as { blocks?: Block[] }).blocks ?? []) : [])]);
+  const tabOrder = ctx.shapeGs && inside(focusSorted(slide.layers[0].blocks, slide.focusOrder));
+  ctx.shapeGs = undefined;
   const question = ctx.question as { layers: string } | null;
   if (slide.question && !ctx.slideIntrG.has(slide.id)) {
     warn(ctx, slide.question.kind === 'shortcutKey' || slide.question.kind === 'hotspot'
@@ -3542,7 +3554,8 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   // Storyline's read-only value isn't confirmed yet, so it goes out as shown.
   const gesture = slide.nav?.gestures === false ? 'false' : 'true';
   const seekOut = slide.nav?.seek === 'hide' ? 'false' : 'true';
-  return `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName />${trans}${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="${playerSubmit ? 'true' : 'false'}" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
+  const xml = `<?xml version="1.0" encoding="utf-8" standalone="yes"?><sld g="${g}" verG="${guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${xa(slide.name)}" role="" resetMode="${slide.revisit === 'auto' ? 'auto' : slide.revisit === 'resume' ? 'n' : 'y'}" layoutG="${question ? QUESTION_LAYOUT_G : layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="${question ? 'Quiz Questions' : ctx.isResultSlide ? 'Quiz Review' : 'Content'}" hideToc="${slide.lightbox ? 'true' : 'false'}" advMode="${slide.timeline?.autoAdvance ? 'auto' : 'user'}" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true"><tmProps ${gv()} cur="0" min="${totalMs}" visible="true" hideAll="false">${markersXml}</tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${bg}</bg>${base}<trigLst>${nav}${slideTrigs}${ctx.resultTrigs}${ctx.showOnStart.map((lg) => trigXml(g, { event: 'OnStart', action: 'showSubSlide', sub: 'spec', layer: `showG="${lg}" ` })).join('')}</trigLst><localizedName />${trans}${noteXml(slide.notes)}<navData prev="${slide.nav?.back === 'hide' ? 'false' : 'true'}" prevGesture="${gesture}" next="${slide.nav?.next === 'hide' ? 'false' : 'true'}" nextGesture="${gesture}" submit="${playerSubmit ? 'true' : 'false'}" default="true" menu="${slide.nav?.menu === false ? 'false' : 'true'}" res="true" glos="false" notes="${ctx.project.player?.notes && slide.nav?.notes !== false ? 'true' : 'false'}" seek="${seekOut}" replay="false" play="true" search="false" ltBxClse="true" />${layers || question || ctx.extraLayers ? `<sldLayerLst nextIdx="0">${layers}${ctx.extraLayers}${question?.layers ?? ''}</sldLayerLst>` : ''}<thumb g="${guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${guid()}"><rect l="0" t="0" r="0" b="0" /></panRect></sld>`;
+  return tabOrder ? writeTabOrder(xml, tabOrder, partId) ?? xml : xml;
 }
 
 const BOM = '\uFEFF';
@@ -3630,7 +3643,7 @@ export function withButtonStates(project: Project): Project {
 }
 
 export async function exportStory(authored: Project): Promise<StoryExportResult> {
-  const { zip, result } = await buildStory(withClickToPlay(authored));
+  const { zip, result } = await buildStory(authored);
   return { blob: await storyBlob(zip), ...result };
 }
 export const storyBlob = (zip: JSZip): Promise<Blob> => zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/octet-stream' });
@@ -3653,6 +3666,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     keep, project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
     slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
   };
+  ctx.musicG = !keep && project.backgroundAudio?.tracks.length && !project.backgroundAudio.off ? guid() : undefined;
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');
   for (const s of project.slides) {
     ctx.slideG.set(s.id, keep?.slides.get(s.id) ?? guid());
@@ -3661,7 +3675,6 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
     if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
     if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as ordinary questions; make them survey questions again in Storyline');
-    if (s.question?.kind === 'dragDrop' && savesAsQuestion(s) && (s.question.drag?.snap ?? 'stackOffset') === 'stackOffset' && !keep?.asWas.has(s.id)) warn(ctx, 'dropped items that stack "each a little lower" were saved as Stack random; for the neater stack, pick Stack offset in Storyline under Drag & Drop Options');
     if (s.answerShuffle?.on && !keep) warn(ctx, `slide "${s.name}": its answers are checked by triggers, so Shuffle answers was not saved; turn it on again in Storyline`);
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
@@ -3680,8 +3693,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   }
   project.variables.forEach((v) => ctx.varG.set(v.id, keep?.variables.get(v.id) ?? guid()));
   sets.notes.forEach((m) => warn(ctx, m));
-  // Storyline's Focus Order has no confirmed XML form yet.
-  for (const s of project.slides) if (s.focusOrder?.length) warn(ctx, `"${s.name}": the custom focus order was not saved (set it again in Storyline with Focus Order)`);
+  // How a layer keeps its own focus order has not been seen in a file yet.
+  for (const s of project.slides) if (s.focusOrder?.length && (!keep || keep.only.has(s.id)) && s.layers.slice(1).some((l) => focusSorted(l.blocks, s.focusOrder).some((b, i) => b !== l.blocks[i]))) warn(ctx, `"${s.name}": the custom focus order inside its layers was not saved (set it again in Storyline with Focus Order)`);
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
   fontScale = 960 / ctx.w;
@@ -3747,8 +3760,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   mathCount = 0;
   if (badLinks) warn(ctx, `${badLinks} link${badLinks === 1 ? '' : 's'} in text ${badLinks === 1 ? 'does' : 'do'} not lead to a web page, an email address or a slide, so ${badLinks === 1 ? 'it was' : 'they were'} saved as underlined words`);
   if (flatLinks) warn(ctx, `${flatLinks} link${flatLinks === 1 ? '' : 's'} inside a question, table or panel ${flatLinks === 1 ? 'was' : 'were'} saved as underlined words; add ${flatLinks === 1 ? 'it' : 'them'} again in Storyline with Insert > Hyperlink`);
-  if (otherEffects.softEdge) warn(ctx, `${otherEffects.softEdge} object${otherEffects.softEdge === 1 ? '' : 's'} had soft edges of a size that Storyline files don't use, so the nearest of Storyline's three sizes was saved`);
-  if (otherEffects.reflection) warn(ctx, `${otherEffects.reflection} reflection${otherEffects.reflection === 1 ? ' was' : 's were'} saved as Storyline's Tight reflection, the one form Midline knows`);
+  if (otherEffects.softEdge) warn(ctx, `${otherEffects.softEdge} object${otherEffects.softEdge === 1 ? '' : 's'} had soft edges of a size that Storyline doesn't have, so the nearest of its six sizes was saved`);
+  if (otherEffects.reflection) warn(ctx, `${otherEffects.reflection} reflection${otherEffects.reflection === 1 ? ' was' : 's were'} saved as the nearest of Storyline's own reflections`);
   if (otherEffects.flat) warn(ctx, `a glow, soft edges or a reflection on ${otherEffects.flat} object${otherEffects.flat === 1 ? '' : 's'} was left out: only shapes, buttons and pictures keep ${otherEffects.flat === 1 ? 'it' : 'them'} in Storyline (text keeps a glow)`);
   badLinks = flatLinks = 0;
   const keepScore = ctx.needsScore && !project.variables.some((v) => v.name === 'Score');
@@ -3947,7 +3960,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   story = story.replace(/(<toc [^>]*>)<entryLst>.*?<\/entryLst>(<deleted \/><\/toc>)/, `$1<entryLst>${tocScenes}</entryLst>$2`);
   if (folded) story = writeBanks(story, folded, new Set(), partId, xa, guid);
   story = story.replace(/<prop id="15"><sz w="\d+" h="\d+" \/><\/prop>/, `<prop id="15"><sz w="${ctx.w}" h="${ctx.h}" /></prop>`);
-  if (musicAssets.size) story = writeBackground(story, music, (t) => musicAssets.get(t.id)?.g, guid);
+  if (musicAssets.size) story = writeBackground(story, music, (t) => musicAssets.get(t.id)?.g, guid, ctx.musicG);
   put('story/story.xml', BOM + story);
 
   // Relationships and content types.
