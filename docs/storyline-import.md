@@ -17,6 +17,10 @@ File > Save as Storyline writes into the file the course was opened from
   changes the narrowest thing that covers the edit: position, words, fill,
   timing, one trigger. An object with no narrower form is written new, and the
   others on the slide stay as they were.
+- **Questions:** an answer whose object is deleted comes off the question's
+  own list, and the right answer is one value on it. A Form view question's
+  title and answers move and stretch with it. Taking an answer or area off a
+  hotspot question still writes the slide new.
 - **Past that** (an answer added to a question, objects regrouped): the
   slide's objects, layers and triggers are written new, inside the slide and
   layout the file already has. The save report names these slides and why.
