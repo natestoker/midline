@@ -1746,8 +1746,9 @@ export interface StorySource {
   // triggers on the background audio and how low a reflection sits, 217 links
   // in a marker's words and further draws from one question bank, 218 the focus
   // order of layers, how a marker opens, slides locked together in a bank and
-  // a slider's pictures for single states.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218;
+  // a slider's pictures for single states, 225 the master's artwork where the
+  // layout lets it through and slides that hide their layout's artwork.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218 | 225;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

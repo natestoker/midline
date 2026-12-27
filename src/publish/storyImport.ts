@@ -77,6 +77,7 @@ let asBefore214 = false;
 let asBefore216 = false;
 let asBefore217 = false;
 let asBefore218 = false;
+let asBefore225 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -89,6 +90,7 @@ export interface StoryMaps {
   triggers: Map<string, string>;  // trigger id -> trig g
   paths: Map<string, string>;     // block id -> its motion path's g
   inherited: Set<string>;         // blocks copied from the slide's layout and master
+  tints: Set<string>;             // of those, the color a feedback layer's layout puts over the slide
 }
 export interface StoryImportResult {
   project: Project;
@@ -3198,7 +3200,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3213,10 +3215,11 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore216 = asBefore214 || !!opts.asBefore216;
   asBefore217 = asBefore216 || !!opts.asBefore217;
   asBefore218 = asBefore217 || !!opts.asBefore218;
+  asBefore225 = asBefore218 || !!opts.asBefore225;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : 218 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : 225 as const }), ...sourceOf };
   return result;
 }
 
@@ -3480,7 +3483,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
   ctx.sceneOrder = scenes.map((x) => x.id);
 
-  const maps: StoryMaps = { blocks: new Map(), layers: new Map(), triggers: new Map(), paths: new Map(), inherited: new Set() };
+  const maps: StoryMaps = { blocks: new Map(), layers: new Map(), triggers: new Map(), paths: new Map(), inherited: new Set(), tints: new Set() };
   const varG = new Map(variables.map((v) => [v.id, [...ctx.varByG].find(([, x]) => x === v)?.[0] ?? '']));
   const sourceScenes: SourceParts['scenes'] = [...ctx.sceneByG].map(([g, id]) => ({ id, g, name: scenes.find((x) => x.id === id)?.name ?? '' }));
 
@@ -3497,13 +3500,22 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     const inherited: Block[] = [];
     const inheritFrom = async (owner: Element | undefined) => {
       if (!owner) return;
-      const res = await importShapes(kid(owner, 'shapeLst'), ctx, slideTheme, slide.name);
+      // Stretched to the slide when it was drawn for another size.
+      const list = kid(owner, 'shapeLst');
+      const res = await importShapes(asBefore225 ? list : shapesFor(list, slide.width, slide.height), ctx, slideTheme, slide.name);
       res.blocks.forEach((b) => { b.locked = true; b.timing = undefined; });
       inherited.push(...res.blocks);
       res.blocks.forEach((b) => maps.inherited.add(b.id));
     };
-    if (layout?.el.getAttribute('showMasterSp') === 'true') await inheritFrom(layout.master?.el);
-    await inheritFrom(layout?.el);
+    // showMasterSp="true" is Storyline's "Hide background graphics", on a layout
+    // (hides the master's objects) and on a slide (hides the layout's too). Read
+    // off the slide thumbnails of 16 courses: master pictures show on the
+    // layouts that say "false" and on none that say "true".
+    const hides = (x: Element | undefined) => x?.getAttribute('showMasterSp') === 'true';
+    if (asBefore225 || !hides(el)) {
+      if (hides(layout?.el) === asBefore225) await inheritFrom(layout?.master?.el);
+      await inheritFrom(layout?.el);
+    }
     readTransition(el, slide, ctx, slide.name);
     ctx.captions = null;
     if (layout && !ctx.asBefore201) fillPlaceholders(kid(el, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
@@ -3526,7 +3538,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
       const bg = kid(lay, 'bg');
       const tint = backgroundOf(['solidFill', 'gradFill', 'noFill'].some((k) => kid(bg, k)) ? bg : kid(from.el, 'bg'), look);
       if (tint?.type === 'color') out.push({ id: uid('blk'), type: 'shape', name: 'Feedback background', x: 0, y: 0, w: on.width, h: on.height, props: { kind: 'rectangle', fill: tint.color, borderColor: 'transparent', borderWidth: 0, cornerRadius: 0 } } as Block);
-      const owners = [...(from.el.getAttribute('showMasterSp') === 'true' ? [] : [from.master.el]), from.el];
+      for (const b of out) maps.tints.add(b.id);
+      const owners = !asBefore225 && hides(lay) ? [] : [...(hides(from.el) ? [] : [from.master.el]), from.el];
       for (const owner of owners) out.push(...(await importShapes(shapesFor(kid(owner, 'shapeLst'), on.width, on.height), ctx, look, on.name)).blocks);
       for (const b of out) { b.locked = true; b.timing = undefined; maps.inherited.add(b.id); }
       return out;
