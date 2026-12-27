@@ -41,6 +41,7 @@ import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
 import { MARKER_TPL } from './storyMarkerTemplate';
+import { LIKERT_ANSWER, LIKERT_INTR, LIKERT_KEY_NAME, LIKERT_LABEL, LIKERT_SCALE, LIKERT_SPARE_LABEL, LIKERT_STATEMENT } from './storyLikertTemplate';
 import { createBlock, defaultProps, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { panoramaPage, panoramaStill } from '../blocks/panorama/shared';
 import { bridgeNames, bridgeScript, dataUrl, pageBridge } from './storyBridge';
@@ -2602,6 +2603,83 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
   return { shapes, count: z - zStart, layers, added: tryG === ZERO ? 2 : 3 };
 }
 
+// The most points a Storyline Likert scale can have: it keeps ten labels.
+const LIKERT_POINTS = 10;
+
+// Whether a Likert block can be Storyline's own Likert question. A slide holds
+// one question, and one that is scored goes before a survey.
+function likertAsQuestion(ctx: Ctx, b: Block, slide?: Slide): boolean {
+  const { statements, scale } = b.props as unknown as LikertProps;
+  if (ctx.question || ctx.isResultSlide || !slide || slide.lightbox || slideHasQuestion(slide)) return false;
+  if (flatBlocks(slide.layers[0]?.blocks ?? []).some((x) => x.type === 'results')) return false;
+  return statements.length > 0 && scale.length > 1 && scale.length <= LIKERT_POINTS;
+}
+
+// Storyline heads the columns of a Likert scale with numbers and keeps the
+// words as tooltips, which a touch screen never shows. This line spells them out.
+const likertKey = (scale: string[]) => scale.map((s, i) => `${i + 1} = ${s}`).join('   ');
+
+function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
+  const { question, statements, scale } = b.props as unknown as LikertProps;
+  const k = scaleOf(ctx);
+  const px = (v: number) => Math.round(v * k);
+  const pad = px(28), gap = px(14);
+  const left = b.x + pad, innerW = b.w - pad * 2;
+  const accent = accentForText(ctx);
+  const intrG = guid(), scaleG = guid(), titleG = guid();
+  let z = zStart;
+  let y = b.y + pad;
+  const wordy = scale.some((s, i) => s.trim() !== String(i + 1));
+  const box = (g: string, name: string, value: string, size: number, bold: boolean, lines: number) => {
+    const h = Math.max(Math.round(size * 1.4 * lines) + px(12), Math.ceil(textHeight(xa(value), innerW, size, DEFAULT_FONT, bold) * 1.12) + px(12));
+    const xml = boxShape(ctx, { tag: 'textBox', g, name, z: z++, x: left, y, w: innerW, h, totalMs, fill: null, line: null, lineW: 0, grow: true, text: { value, size, color: '1C211D', bold, align: 'left', pad: 0 } });
+    y += h;
+    return xml;
+  };
+  let shapes = box(titleG, 'Question', question, px(24), true, 1);
+  if (wordy) shapes += box(guid(), LIKERT_KEY_NAME, likertKey(scale), px(15), false, 1);
+  y += gap;
+
+  // The columns end a little short of the rows' right edge, as Storyline has them.
+  const inset = px(18);
+  const colW = Math.min(px(64), Math.floor((innerW * 0.55 - inset) / scale.length));
+  const colsLeft = left + innerW - inset - colW * scale.length;
+  const headH = px(32);
+  const submitH = px(56);
+  const rowsTop = y + headH;
+  const space = Math.max(px(40), b.y + b.h - pad - submitH - gap - rowsTop);
+  const textW = colsLeft - left;
+  const rows = stackRows(statements.map((s) => s.text), textW, px(18), px(10), Math.min(px(44), Math.floor(space / statements.length)), space, 0);
+  const rowsH = rows.heights.reduce((a, h) => a + h, 0);
+
+  const fill = (tpl: string, o: Record<string, string | number>) =>
+    tpl.replace(/@@(\w+)@@/g, (_m, key: string) => (key === 'NEW' ? guid() : key === 'W' ? String(ctx.w) : key === 'H' ? String(ctx.h) : key === 'DUR' ? String(totalMs) : String(o[key])));
+  const loc = (x: number, top: number, w: number, h: number) => `l="${n(x)}" t="${n(top)}" r="${n(x + w)}" b="${n(top + h)}"`;
+  const words = (s: string) => plainDoc(s, px(12), '4B4B4B', false, 'left');
+
+  const rowG = statements.map(() => guid());
+  const labelG = Array.from({ length: LIKERT_POINTS }, () => guid());
+  const list = (gs: string[]) => gs.map((g) => `<g>${g}</g>`).join('');
+  // Rows are listed and stacked from the last statement to the first.
+  shapes += fill(LIKERT_INTR, { G: intrG, SCALE: scaleG, Z: z++, TITLE: titleG, ROWS: list([...rowG].reverse()), LOC: loc(left, rowsTop, innerW, rowsH), BOUNDS: `l="10" t="5" r="${n(innerW - 10)}" b="${n(rowsH - 5)}"` });
+  shapes += fill(LIKERT_SCALE, { G: scaleG, OWNER: intrG, Z: z++, LABELS: list(labelG), LOC: loc(colsLeft, y, colW * scale.length, headH), ANSWERS: scale.map((s) => fill(LIKERT_ANSWER, { TEXT: xa(words(s)) })).join('') });
+  labelG.forEach((g, i) => {
+    const at = { G: g, SCALE: scaleG, ID: i + 1, Z: i };
+    shapes += i < scale.length
+      ? fill(LIKERT_LABEL, { ...at, IDX: i, TIP: xa(words(scale[i])), LOC: loc(colsLeft + i * colW, y, colW, headH), TEXT: xa(plainDoc(String(i + 1), px(15), '1C211D', false, 'center')), PLAIN: i + 1, BOUNDS: `l="0" t="5" r="${n(colW)}" b="${n(headH - 5)}"` })
+      : fill(LIKERT_SPARE_LABEL, { ...at, LOC: loc(colsLeft - colW, y, colW, headH) });
+  });
+  let top = rowsTop;
+  statements.forEach((s, i) => {
+    const h = rows.heights[i];
+    shapes += fill(LIKERT_STATEMENT, { G: rowG[i], OWNER: intrG, ID: LIKERT_POINTS + 1 + i, Z: statements.length - 1 - i, LOC: loc(left, top, innerW, h), RIGHT: Math.round(innerW - textW), BOUNDS: `l="10" t="5" r="${n(textW)}" b="${n(h - 5)}"`, TEXT: xa(plainDoc(s.text, rows.size, '1C211D', false, 'left')), PLAIN: xa(s.text) });
+    top += h;
+  });
+  const submitG = guid();
+  shapes += boxShape(ctx, { tag: 'roundRect', g: submitG, name: 'Submit', z: z++, x: left, y: Math.max(top + gap, b.y + b.h - pad - submitH), w: px(190), h: submitH, totalMs, fill: accent, line: null, lineW: 0, radius: 0.5, text: { value: 'Submit', size: px(20), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(submitG, { name: 'SubmitInteraction', group: 'next', event: 'OnClick', action: 'submitInteraction', submitG: intrG, cue: '0' }) });
+  return { shapes, count: z - zStart };
+}
+
 // A text-entry field. Storyline gives it a built-in trigger that copies what
 // is typed into a text variable when the field loses focus.
 function entryFieldXml(ctx: Ctx, o: { trigs?: string; g: string; varG: string; name: string; z: number; x: number; y: number; w: number; h: number; totalMs: number; placeholder: string; size: number; numeric?: boolean; padX: number; padY: number; padR?: number; padB?: number; lineW: number; multi?: boolean; fill?: string | null; line?: string | null; color?: string; font?: string }): string {
@@ -3339,12 +3417,20 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       return;
     }
     if (b.type === 'likert') {
-      // Storyline's own survey grid is not written yet, so it goes in as a
-      // table that looks the part: the statements down, the scale across.
+      if (likertAsQuestion(ctx, b, asQuestion?.slide)) {
+        const lk = likertXml(ctx, b, z, totalMs);
+        out += lk.shapes; z += lk.count;
+        ctx.question = { layers: '' };
+        ctx.questionSlides.push(asQuestion!.slideG);
+        if (String((b.props as unknown as LikertProps).message ?? '').trim()) warn(ctx, 'the message after a Likert survey was left out: Storyline goes on to the next slide once the learner submits');
+        return;
+      }
+      // Without a question object to hold it, it goes in as a table that looks
+      // the part: the statements down, the scale across.
       const { question, statements, scale } = b.props as unknown as LikertProps;
       const row = (first: string, rest: string[]) => [{ text: first }, ...rest.map((text) => ({ text, align: 'center' as const }))];
       const props = { ...defaultProps('table'), rows: [row(question, scale), ...statements.map((st) => row(st.text, scale.map(() => '\u25CB')))], cols: [Math.max(2, scale.length * 0.7), ...scale.map(() => 1)], fontSize: 14, cellPad: 6 };
-      warn(ctx, 'a Likert survey was saved as a table that shows its words but can\'t be answered; add a Likert Scale survey question in Storyline to collect answers');
+      warn(ctx, 'a Likert survey was saved as a table that shows its words but can\'t be answered: Storyline allows one question per slide and a scale of 2 to 10 points');
       const grid = nativeTableXml(ctx, { ...b, type: 'table', props } as unknown as Block, z, totalMs);
       out += grid.shapes; z += grid.count;
       return;

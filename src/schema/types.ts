@@ -1750,8 +1750,9 @@ export interface StorySource {
   // a slider's pictures for single states, 225 the master's artwork where the
   // layout lets it through and slides that hide their layout's artwork, 226 the
   // icon and label place of a marker, Which Word and Likert surveys, and
-  // Storyline's own 360-degree pictures, and type sized by the slide's height.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218 | 225 | 226;
+  // Storyline's own 360-degree pictures, and type sized by the slide's height, 227 the words of a
+  // Likert scale.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218 | 225 | 226 | 227;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes

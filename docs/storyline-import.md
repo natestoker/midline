@@ -295,7 +295,10 @@ Written:
 - Next at the end of a scene, in a new file: Storyline's `next` stops there, so it
   is written as a jump (`spec`) to the first slide of the next scene.
 - Alt text on pictures, shapes and buttons (`alt`, right after `propBag`).
-- A Likert survey, as a table that shows its words but can't be answered.
+- A Likert scale, as Storyline's own `likertIntr` with its `likertScale`,
+  ten `likertScaleLabel`s (the spare ones blank) and a `likertStatement` for
+  each row, worth no points. On a slide with a scored question or a result
+  slide, or with more than 10 points, it is a table that can't be answered.
 - Random numbers, both ways: a number variable that starts at random
   (`var isRandom randomMin randomMax`) and a trigger that sets one
   (`other useRandom`). Whole numbers, both ends included.
