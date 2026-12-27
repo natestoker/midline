@@ -5130,3 +5130,8 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Likert surveys and essay questions** from Storyline come in as a Likert scale and an open answer. Before, a Likert survey was lost. Save as Storyline writes a Likert scale as a table that shows its words but can't be answered.
 - **Text on 4:3 slides is its real size.** Storyline sizes type by the slide's height, and Midline went by the width. Type on a 720 by 540 slide came in a quarter too small, and a new 4:3 course was saved with type a third too big. 16:9 slides were right all along. Open the .story file again to see it. Courses you already opened keep the sizes they have.
 - **The tight reflection with the biggest gap** is saved as Storyline's own.
+
+# 0.2.227-alpha
+
+- **Likert scales can be answered in Storyline.** Save as Storyline writes a Likert scale as Storyline's own Likert question, worth no points, with a Submit button. Before, it was a table nobody could click. Storyline heads the columns with numbers, so a line under the question says what each number means. After Submit, Storyline goes on to the next slide, so the message Midline shows there is left out and the save report says so. A Likert scale on the same slide as a scored question, or with more than 10 points, is still saved as a table.
+- **The words of a Storyline Likert scale come in.** Midline read the numbers above the columns and lost what they stood for. Open the file again to see it. Courses you already opened keep what they have.

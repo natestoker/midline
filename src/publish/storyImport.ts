@@ -2,6 +2,7 @@ import { readBackground } from './storyBackground';
 import { isBridgeScript } from './storyBridge';
 import { fromStoryKey, plainStoryKey } from './storyKeys';
 import { panoramaPins, type PinJump } from './story360';
+import { LIKERT_KEY_NAME, likertKey } from './storyLikertTemplate';
 import { isQuizFile, quizToStory } from './quizFile';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
@@ -81,6 +82,7 @@ let asBefore217 = false;
 let asBefore218 = false;
 let asBefore225 = false;
 let asBefore226 = false;
+let asBefore227 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1589,9 +1591,15 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     const likert = all.filter((e) => e.localName.startsWith('likert') && (e !== intr || asBefore226));
     if (tag === 'likertIntr' && !asBefore226) {
       const words = (name: string, order: (a: Element, b: Element) => number) => likert.filter((e) => e.localName === name).sort(order).map(wordsOf).filter(Boolean);
-      const statements = words('likertStatement', byTop), scale = words('likertScaleLabel', (a, b) => locOf(a).x - locOf(b).x);
+      const statements = words('likertStatement', byTop);
+      // The column labels are only numbers. What each stands for is in the scale.
+      const points = asBefore227 ? [] : kids(kid(likert.find((e) => e.localName === 'likertScale'), 'scaleLst'), 'answer').map(wordsOf);
+      const scale = points.length > 1 && points.every(Boolean) ? points : words('likertScaleLabel', (a, b) => locOf(a).x - locOf(b).x);
       if (statements.length && scale.length > 1) {
         eat(...likert, title);
+        // The line Midline adds to spell out the numbers.
+        const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+        if (!asBefore227) eat(...all.filter((e) => e.getAttribute('typeName') === LIKERT_KEY_NAME && flat(wordsOf(e)) === flat(likertKey(scale))));
         return { ...make('likert', unionBox([intr, title]), { question, statements: statements.map((text) => ({ id: uid('st'), text })), scale }, 'Likert survey'), layers: [] };
       }
     }
@@ -3253,7 +3261,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean; asBefore226?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean; asBefore226?: boolean; asBefore227?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3270,11 +3278,12 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore218 = asBefore217 || !!opts.asBefore218;
   asBefore225 = asBefore218 || !!opts.asBefore225;
   asBefore226 = asBefore225 || !!opts.asBefore226;
+  asBefore227 = asBefore226 || !!opts.asBefore227;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
   // A .quiz can't be saved over: it is saved as a new Storyline file.
-  if (globalThis.crypto?.subtle && !result.quizmaker) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : opts.asBefore226 ? 225 as const : 226 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle && !result.quizmaker) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : opts.asBefore226 ? 225 as const : opts.asBefore227 ? 226 as const : 227 as const }), ...sourceOf };
   return result;
 }
 
