@@ -53,5 +53,6 @@ export function joinPickOne(slide: Slide, blockId: string): void {
   const every = flat(slide.layers.flatMap((l) => l.blocks));
   const sets = new Set(q.choices.filter((c) => c.blockId !== blockId).flatMap((c) => every.find((b) => b.id === c.blockId)?.buttonSet ?? []));
   const b = every.find((x) => x.id === blockId);
-  if (b && !b.buttonSet && sets.size === 1) b.buttonSet = [...sets][0];
+  // "Radio buttons" is the set a radio button is in when it has none of its own.
+  if (b && (!b.buttonSet || b.buttonSet === 'Radio buttons') && sets.size === 1) b.buttonSet = [...sets][0];
 }

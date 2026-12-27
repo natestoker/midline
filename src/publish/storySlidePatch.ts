@@ -499,7 +499,9 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (k in EFFECTS && affected.length) continue;
     if ((k === 'stateStyles' || k === 'customStates') && relit.size) continue;
     if (k === 'props.text' && typed.length) continue;
-    if (k === 'buttonSet' && !/^(radio|checkBox)$/.test(tag)) { set = to.buttonSet?.trim() ?? ''; continue; }
+    // A radio button is always in a set: with none of its own, the slide's
+    // shared one (as storyExport.ts writes it).
+    if (k === 'buttonSet') { set = to.buttonSet?.trim() || (tag === 'radio' ? 'Radio buttons' : ''); continue; }
     no(`its ${k.replace('props.', '')} changed`);
   }
   if (set) root.grpId = esc(set);

@@ -25,6 +25,7 @@ const course = {
     own('pick', 'Pick', [box('p1', 'One', 80, 60), box('p2', 'Two', 80, 160), box('p3', 'Three', 80, 260), box('p4', 'Beside', 600, 100, '#884400')], { kind: 'pickOne', choices: [{ blockId: 'p1', correct: true }, { blockId: 'p2' }, { blockId: 'p3' }] }),
     own('drag', 'Drag', [box('t1', 'Left bin', 80, 380, '#334455'), box('t2', 'Right bin', 500, 380, '#554433'), box('d1', 'Item one', 80, 60), box('d2', 'Item two', 300, 60), box('d3', 'Item three', 520, 60)], { kind: 'dragDrop', choices: [{ blockId: 'd1', targetId: 't1' }, { blockId: 'd2', targetId: 't2' }] }),
     own('spot', 'Spot', [area('h1', 'North', 60), area('h2', 'East', 260), area('h3', 'South', 460)], { kind: 'hotspot', choices: [{ blockId: 'h1', correct: true }, { blockId: 'h2' }, { blockId: 'h3' }] }),
+    own('rad', 'Radios', ['Red', 'Green', 'Blue', 'Spare'].map((n, i) => ({ ...label(`r${i}`, n, 80, 60 + i * 80), ...(i < 3 ? { buttonSet: 'Pick One' } : {}), props: { label: n, variant: 'outline', fontSize: 16, control: 'radio' } })), { kind: 'pickOne', choices: [{ blockId: 'r0', correct: true }, { blockId: 'r1' }, { blockId: 'r2' }] }),
     own('twin', 'Twin', ['A', 'B'].flatMap((q, i) => [0, 1].flatMap((n) => [label(`${q}l${n}`, `${q} label ${n}`, 40 + i * 460, 120 + n * 100), label(`${q}c${n}`, `${q} combo ${n}`, 240 + i * 460, 120 + n * 100)])), { kind: 'pickOne', choices: [{ blockId: 'Al0', correct: true }] })
   ]
 };
@@ -124,6 +125,21 @@ eq('and changes only its slide', differ(four.parts, fewer.parts), [k('Pick')]);
 }
 p = await open(fewer.bytes);
 eq('it opens again with three', S('Pick').question.choices.length, 3);
+
+// ---------- radio buttons as answers ----------
+p = await open(file);
+const setIn = (x, n) => at(/^<[^>]*>/.exec(elements(x, named(x, n))[0])[0], 'grpId');
+eq('radio buttons come in as the answers', [S('Radios').question.choices.length, B('Radios', 'Green').props.control], [3, 'radio']);
+await tick('Radios', 'Green', 'Green is a choice');
+await tick('Radios', 'Spare', 'Spare is a choice');
+const radios = await save();
+check('ticking and unticking radio buttons rebuilds nothing', kept(radios), radios.report);
+eq('and changes only their slide', differ(start.parts, radios.parts), [k('Radios')]);
+{
+  const x = radios.parts[k('Radios')];
+  eq('the question lists the ones ticked', answersIn(x).map((y) => y.shape), ['Red', 'Blue', 'Spare'].map((n) => named(x, n)));
+  eq('each is in the set it should be', ['Red', 'Green', 'Blue', 'Spare'].map((n) => setIn(x, n)), ['Pick One', 'Radio buttons', 'Pick One', 'Pick One']);
+}
 
 // ---------- a new object as an answer ----------
 p = await open(file);

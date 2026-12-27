@@ -5106,7 +5106,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.224-alpha
 
 - **More question edits keep Storyline's own slide.** Adding an answer, taking one off the question while its object stays, changing where a drag item belongs, and adding, removing or moving the areas of a hotspot question now change only that part of the Storyline file. Before, Midline wrote the whole slide new. Resizing an ordinary object whose words Storyline marks as horizontal no longer writes that object new either.
-- **An object you take off a Pick One question** no longer clears the other answers when it is clicked, and a new answer joins the set the others form.
+- **An object you take off a Pick One question** no longer clears the other answers when it is clicked, and a new answer joins the set the others form. Radio buttons used as answers work the same way.
 - **The order of drag items** in a Storyline file now follows the question after you add or remove one.
 - **Moving a hotspot area** now moves both copies Storyline keeps of it. Before, only the one on the slide moved.
 - **Changes to a layout's artwork are reported.** Artwork a slide takes from its Storyline layout has no object on the slide, so moving, changing or deleting it, or making it an answer, isn't saved. The save report now says so. Before, the change was dropped without a word.
