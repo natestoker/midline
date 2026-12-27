@@ -66,7 +66,7 @@ const course = {
 await set(course);
 const made = await save();
 check('the report has nothing to say about focus order, video or background audio', !/focus order|video|background audio|soft edges/i.test(report), report);
-check('one reflection is not a kind Midline has seen in a file', /1 reflection was saved as/.test(report), report);
+check('every reflection here is one Storyline has', !/reflection/.test(report), report);
 const first = await partsOf(made);
 const pathOf = (parts, name) => Object.keys(parts).find((p) => /^story\/slides\/slide\w*\.xml$/.test(p) && new RegExp(`<sld [^>]* name="${name}"`).test(parts[p]));
 const [order, looks] = [pathOf(first, 'Order'), pathOf(first, 'Looks')];
@@ -78,7 +78,7 @@ const audio = [...first[order].matchAll(/<data [^>]*action="(\w+Media)" actSubTy
 eq('the triggers name the background audio', audio, [['playMedia', ['playG', list]], ['pauseMedia', ['pauseG', list]], ['stopMedia', ['stopG', list]]]);
 eq('the video starts when clicked', /<video [^>]*? play="(\w+)"/.exec(first[looks])[1], 'clk');
 eq('every size of soft edge is kept', [...new Set([...first[looks].matchAll(/<softEdge type="soft(\d+)"/g)].map((m) => +m[1]))], [1, 3, 7, 13, 33, 67]);
-eq('reflections: an unseen word is never written', [...new Set([...first[looks].matchAll(/<reflection type="(\w+)"/g)].map((m) => m[1]))].sort(), ['none', 'tigh5', 'tight']);
+eq('reflections are written with the words seen in real files', [...new Set([...first[looks].matchAll(/<reflection type="(\w+)"/g)].map((m) => m[1]))].sort(), ['none', 'tigh5', 'tight', 'tight10']);
 
 // ---- opened again ----
 const opened = await open(made);
@@ -127,7 +127,7 @@ await set(fewer);
 const fifth = await partsOf(await save());
 eq('a deleted one leaves no entry', entries(fifth[order]), ['0', '1']);
 
-eq('a project says which version read its file', opened.storySource.since, 225);
+eq('a project says which version read its file', opened.storySource.since, 226);
 eq('no errors', errors, []);
 await browser.close();
 finish();

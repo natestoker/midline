@@ -21,7 +21,7 @@ import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBank
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
 import { sceneGroups } from '../engine/scenes';
-import { audioAssets, pictureAsset, buildStory, drawTriggers, randomAttrs, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
+import { audioAssets, pictureAsset, buildStory, drawTriggers, PANORAMA_AS_WEB, randomAttrs, partId, storyBlob, themeMasterXml, type QuizIds, type StoryExportResult, type StoryKeep, type StoryOriginalReport } from './storyExport';
 import { importStory, type StoryImportResult } from './storyImport';
 import { fingerprint, slidePrint, variablePrint } from './storyPrint';
 import { patchSlide } from './storySlidePatch';
@@ -70,6 +70,7 @@ const relTag = (r: { type: string; target: string; id: string }) => `<Relationsh
 const NO_RELS = '<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
 const addRels = (xml: string, rels: string[]) => (rels.length ? (xml || NO_RELS).replace(/<Relationships([^>]*?)\s*\/>/, '<Relationships$1></Relationships>').replace('</Relationships>', `${rels.join('')}</Relationships>`) : xml);
 const relsPathOf = (part: string) => part.replace(/([^/]+)$/, '_rels/$1.rels');
+const slideHasPanorama = (s: Slide) => JSON.stringify(s.layers).includes('"type":"panorama"'); // in a group too
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
 function assertXml(xml: string, what: string): void {
@@ -119,11 +120,13 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216, asBefore217: (src.since ?? 0) < 217, asBefore218: (src.since ?? 0) < 218, asBefore225: (src.since ?? 0) < 225 }) : null;
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216, asBefore217: (src.since ?? 0) < 217, asBefore218: (src.since ?? 0) < 218, asBefore225: (src.since ?? 0) < 225, asBefore226: (src.since ?? 0) < 226 }) : null;
     const { keep, project, ownArt } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.filter((d) => !d.again).flatMap((d) => d.members.map((id) => [id, d.g]))));
     keep.musicG = musicG;
     const built = await buildStory(project, keep);
-    warnings.push(...built.result.warnings);
+    // Said below, if one really was: a moved 360-degree picture stays Storyline's own.
+    warnings.push(...built.result.warnings.filter((w) => w !== PANORAMA_AS_WEB));
+    let panoramaAsWeb = built.result.warnings.includes(PANORAMA_AS_WEB) && added.some((s) => slideHasPanorama(s));
     kept = built.result.kept;
     const out = new Parts(built.zip);
     const usedLayouts = await layoutsOf(parts, storyRels);
@@ -159,8 +162,10 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
         warnings.push(...new Set(keep.held.get(s.id) ?? []));
         report.rebuilt.push({ slide: s.name, why: err instanceof Error ? err.message : 'it could not be edited in place' });
       }
+      if (slideHasPanorama(s) && xml.split('<web ').length > mine.split('<web ').length) panoramaAsWeb = true;
       pending.push({ slide: s, path, xml, from });
     }
+    if (panoramaAsWeb) warnings.push(PANORAMA_AS_WEB);
     const taken = new Set(Object.keys(zip.files).filter((p) => p.startsWith('story/slides/')).map((p) => fileName(p).toLowerCase()));
     let k = src.slides.length + 1;
     for (const s of added) {

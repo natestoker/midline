@@ -63,7 +63,7 @@ export function MarkerRuntime({ block, runtime }: RuntimeRendererProps) {
         onClick={() => show(!open)}
         onFocus={hover ? () => show(true) : undefined}
       >
-        {p.icon !== 'image' && <MarkerGlyph icon={p.icon} />}
+        {p.icon !== 'image' && <MarkerGlyph icon={p.icon} number={p.iconNumber} />}
       </button>
       {open && (
         <div

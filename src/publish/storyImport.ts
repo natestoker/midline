@@ -1,12 +1,14 @@
 import { readBackground } from './storyBackground';
 import { isBridgeScript } from './storyBridge';
 import { fromStoryKey, plainStoryKey } from './storyKeys';
+import { panoramaPins, type PinJump } from './story360';
+import { isQuizFile, quizToStory } from './quizFile';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
 import { builtInDef } from '../engine/builtins';
 import { bulletCss, bulletFromStory } from '../shared/bullets';
 import JSZip from 'jszip';
-import type { ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
+import type { PanoramaProps, ImageProps, PictureLook, ShapeProps, TextProps, SliderProps, SliderLook, CodeProps, VideoProps,
   TableCell,
   MarkerProps, MarkerLabelPos, WordLink,
   ResourceItem, StateDecor, PathNode, ShapeKind, ButtonProps, GlowSpec, ShadowSpec,
@@ -78,6 +80,7 @@ let asBefore216 = false;
 let asBefore217 = false;
 let asBefore218 = false;
 let asBefore225 = false;
+let asBefore226 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -96,6 +99,7 @@ export interface StoryImportResult {
   project: Project;
   warnings: string[];
   maps: StoryMaps;
+  quizmaker?: boolean; // opened from Quizmaker's .quiz
 }
 
 // ---------- small XML helpers ----------
@@ -703,6 +707,7 @@ interface Ctx {
   dragShapes: Set<string>; // drag items of those: never folded into a group
   hotspotByIntr: Map<string, HotspotQuestion>; // hotspot question g -> it, for its Submit
   resultBlocks: { block: Block; okG: string; failG: string }[];
+  pinJumps: PinJump[];                 // pins on 360-degree pictures that lead to a slide
   groupIds: Set<string>; // Storyline groups that came in as Midline groups
   defaultPoints: number; // quizMgr defaults points: the course's points per question // result objects, their layers named once the slide's layers exist
   scoreVars: Map<string, 'score' | 'pass'>; // Storyline's quiz variables
@@ -1329,8 +1334,16 @@ function drawnBoxOf(shape: Element): { x: number; y: number; w: number; h: numbe
 // pick) carry their answers as data, so they come across as Midline's own
 // quiz blocks. The Storyline shapes that drew them are dropped in favour of
 // the block.
-const PICK_FORMS: Record<string, boolean> = { trueFalseIntr: false, multiChoiceIntr: false, whichWordIntr: false, multiRespIntr: true };
-const SURVEY_FORMS = new Set(['pickOneIntr', 'pickManyIntr', 'likertIntr', 'rankingDrapDropIntr']);
+const PICK_FORMS: Record<string, boolean> = { trueFalseIntr: false, multiChoiceIntr: false, whichWordIntr: false, wordBankIntr: false, multiRespIntr: true };
+const SURVEY_FORMS = new Set(['pickOneIntr', 'pickManyIntr', 'likertIntr', 'rankingDrapDropIntr', 'rankingDropDownIntr', 'whichWordIntr']);
+
+// Storyline's name for a marker's icon as Midline's.
+const pictoIcon = (picto: string): MarkerProps['icon'] => (
+  picto === 'Default' ? 'none' : /^Information/.test(picto) ? 'info' : /^Question/.test(picto) ? 'question' : /^Pin/.test(picto) ? 'pin' : /^Star/.test(picto) ? 'star' : /^Number([1-9]|10)$/.test(picto) ? 'number' : 'plus'
+);
+
+// The object that holds a question. Quizmaker's essay is the one without Intr.
+const isQuestion = (el: Element) => el.localName.endsWith('Intr') || (!asBefore226 && el.localName === 'essay');
 
 interface NativeQuestion { block: Block | null; consumed: Set<string>; layers: string[] }
 
@@ -1409,7 +1422,11 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
   const shuffle = !asBefore205 && props?.getAttribute('shuffle') === 'true';
   const onlyQuestion = !ctx.asBefore201 && all.filter((e) => e.localName.endsWith('Intr')).length === 1;
 
-  if (tag in PICK_FORMS) {
+  // Which Word is the survey twin of Word Bank: no word is right, and there is
+  // no feedback to show.
+  const marks = children.map((e) => kid(e, 'scoreData')?.getAttribute('correct')).filter(Boolean);
+  const whichWordSurvey = tag === 'whichWordIntr' && !asBefore226 && marks.length > 0 && !marks.includes('true');
+  if (tag in PICK_FORMS && !whichWordSurvey && (tag !== 'wordBankIntr' || !asBefore226)) {
     const shapes = children.filter((e) => ['radio', 'checkBox', 'wordBankItem'].includes(e.localName)).sort(byTop);
     if (shapes.length < 2) return null;
     const choices = shapes.map((e, i) => ({ id: uid('c'), text: wordsOf(e) || (tag === 'trueFalseIntr' ? ['True', 'False'][i] ?? `Choice ${i + 1}` : `Choice ${i + 1}`) }));
@@ -1420,7 +1437,7 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     eat(...shapes, title, byG(intr.getAttribute('dropSpotG')));
     // A word bank becomes a fill-in-the-blank with a word bank: the right
     // word plus the other words, dragged into the blank.
-    if (tag === 'whichWordIntr' && right.length) {
+    if ((tag === 'whichWordIntr' || tag === 'wordBankIntr') && right.length) {
       const word = choices.find((c) => c.id === right[0])!.text;
       return make('fillBlank', unionBox([intr, title]), { question, correctAnswers: [word], wordBank: choices.filter((c) => c.id !== right[0]).map((c) => c.text), fontSize: 18, ...graded() }, 'Word bank');
     }
@@ -1456,15 +1473,15 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
   }
 
   // Survey fill-ins: short answer, how many (a number) and essay. Any answer
-  // is accepted. (essayIntr is the expected tag name; not yet seen in a file.)
-  if (['shortAnswerIntr', 'howManyIntr', 'essayIntr'].includes(tag)) {
+  // is accepted. (Quizmaker calls an essay <essay>.)
+  if (['shortAnswerIntr', 'howManyIntr', 'essayIntr', 'essay'].includes(tag)) {
     const entry = byG(intr.getAttribute('textEntryG')) ?? all.find((e) => e.localName === 'intrTextEntryBox' || e.localName === 'textEntry');
     eat(entry, title);
     const size = Math.round(Math.max(14, Math.min(28, (entry ? locOf(entry).h : 40) * 0.45)));
     const box = unionBox([intr, title]);
-    const kind = tag === 'essayIntr' ? { essay: true } : tag === 'howManyIntr' ? { numeric: { op: 'gte' as const, a: 0 } } : {};
+    const kind = tag.startsWith('essay') ? { essay: true } : tag === 'howManyIntr' ? { numeric: { op: 'gte' as const, a: 0 } } : {};
     return make('fillBlank', box, { question, correctAnswers: [], fontSize: size, survey: true, ...kind, ...fb(), feedbackCorrect: 'Thanks, your answer was recorded.' },
-      tag === 'essayIntr' ? 'Essay' : tag === 'howManyIntr' ? 'How many' : 'Short answer');
+      tag.startsWith('essay') ? 'Essay' : tag === 'howManyIntr' ? 'How many' : 'Short answer');
   }
 
   if (['textEntryIntr', 'freeTextEntryIntr', 'numericIntr'].includes(tag)) {
@@ -1566,13 +1583,31 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
     return { block: null, consumed, layers: [] };
   }
 
-  if (SURVEY_FORMS.has(tag)) {
+  if (SURVEY_FORMS.has(tag) && (tag !== 'rankingDropDownIntr' || !asBefore226)) {
+    if (tag === 'whichWordIntr') eat(byG(intr.getAttribute('dropSpotG')));
     // Ungraded: keep the wording visible instead of inventing a right answer.
-    const likert = all.filter((e) => e.localName.startsWith('likert'));
+    const likert = all.filter((e) => e.localName.startsWith('likert') && (e !== intr || asBefore226));
+    if (tag === 'likertIntr' && !asBefore226) {
+      const words = (name: string, order: (a: Element, b: Element) => number) => likert.filter((e) => e.localName === name).sort(order).map(wordsOf).filter(Boolean);
+      const statements = words('likertStatement', byTop), scale = words('likertScaleLabel', (a, b) => locOf(a).x - locOf(b).x);
+      if (statements.length && scale.length > 1) {
+        eat(...likert, title);
+        return { ...make('likert', unionBox([intr, title]), { question, statements: statements.map((text) => ({ id: uid('st'), text })), scale }, 'Likert survey'), layers: [] };
+      }
+    }
     const shapes = (tag === 'likertIntr' ? likert.filter((e) => e.localName === 'likertStatement') : children.filter((e) => kid(e, 'loc'))).sort(byTop);
     if (tag === 'likertIntr') eat(...likert);
     const lines = shapes.map(wordsOf).filter(Boolean);
     if (!lines.length) return null;
+    if (tag !== 'likertIntr' && !asBefore226 && lines.length > 1) {
+      // Midline has these surveys itself: a choice question, and an order.
+      eat(...shapes, title);
+      const asked = { question, survey: true, feedbackCorrect: 'Thanks, your answer was recorded.', feedbackIncorrect: '' };
+      const box = unionBox([intr, title]);
+      return tag.startsWith('ranking')
+        ? make('sequence', box, { ...asked, items: lines.map((text) => ({ id: uid('s'), text })), ...(tag === 'rankingDropDownIntr' ? { layout: 'dropdown' } : {}) }, 'Ranking survey')
+        : make('multipleChoice', box, { ...asked, choices: lines.map((text) => ({ id: uid('c'), text })), correctChoiceIds: [], allowMultiple: tag === 'pickManyIntr', ...(shuffle ? { shuffle } : {}) }, 'Survey question');
+    }
     ctx.note(slideName, 'a survey question (no right answer) was kept as a list of its choices');
     eat(...shapes);
     return { ...make('text', locOf(intr), { html: `<ul>${lines.map((l) => `<li>${escText(l)}</li>`).join('')}</ul>`, fontSize: 20, align: 'left' }, 'Survey choices'), layers: [] };
@@ -1684,7 +1719,7 @@ async function importShapes(
   const natives = new Map<string, NativeQuestion>();
   const replaced = new Set<string>();
   for (const el of everything) {
-    if (!el.localName.endsWith('Intr') || el.localName.startsWith('freePick')) continue;
+    if (!isQuestion(el) || el.localName.startsWith('freePick')) continue;
     const n = nativeQuestion(el, everything, ctx, slideName);
     if (!n) continue;
     natives.set(el.getAttribute('g') ?? '', n);
@@ -2178,15 +2213,18 @@ async function importShapes(
       const bgEl = kid(mp, 'contentBg');
       // "rb" is to the right and down. A place with no Midline word is automatic.
       const posWord = mp?.getAttribute('pos') ?? 'auto';
+      const picto = mp?.getAttribute('picto') ?? '';
       const pos = !asBefore218 && posWord === 'rb' ? 'br' : posWord;
       const lblH = num(mp, 'lblH', 0);
       const props: MarkerProps = {
         title: plainOf(title?.html),
         body: plainOf(desc?.html),
-        icon: icon ? 'image' : !asBefore218 && /^Information/.test(mp?.getAttribute('picto') ?? '') ? 'info' : 'plus',
+        icon: icon ? 'image' : !asBefore226 ? pictoIcon(picto) : !asBefore218 && /^Information/.test(picto) ? 'info' : 'plus',
+        ...(!icon && !asBefore226 && pictoIcon(picto) === 'number' ? { iconNumber: Number(/\d+/.exec(picto)![0]) } : {}),
         ...(icon ? { iconSrc: icon } : {}),
         color: paint.fill ?? theme.colors.accent1,
-        iconColor: (!asBefore218 && colorOf(kid(kid(kid(shape, 'bG'), 'defaultFont'), 'clr'), theme)) || '#ffffff',
+        // Storyline paints the icon in the object's text color, black without one.
+        iconColor: asBefore226 ? (!asBefore218 && colorOf(kid(kid(kid(shape, 'bG'), 'defaultFont'), 'clr'), theme)) || '#ffffff' : colorOf(kid(kid(shape, 'bG'), 'foreClr'), theme) ?? theme.colors.dk1 ?? '#000000',
         openOn: !asBefore218 && mp?.getAttribute('shwHvr') === 'true' ? 'hover' : 'click',
         labelPos: (['tl', 'tr', 'bl', 'br'].includes(pos) ? pos : 'auto') as MarkerLabelPos,
         labelW: Math.max(120, num(mp, 'lblW', 320)),
@@ -2198,6 +2236,21 @@ async function importShapes(
         ...(links.length ? { links } : {})
       };
       made.push({ id: uid('blk'), type: 'marker', ...box, ...common, ...(alt ? { accLabel: alt } : {}), props } as Block);
+    } else if (tag === 'threesixtyimage' && !asBefore226) {
+      // Storyline's own 360-degree picture: panoG is the whole picture, assetG
+      // the flat view its editor shows. Its markers and hotspots become pins.
+      const src = await mediaDataUrl(ctx, shape.getAttribute('panoG'));
+      if (src) {
+        const { pins, jumps, other, hotspots, color, textColor } = panoramaPins(shape, () => uid('pin'));
+        ctx.pinJumps.push(...jumps);
+        if (hotspots) ctx.note(slideName, 'a hotspot drawn on a 360-degree picture shows as a pin at its center');
+        if (other) ctx.note(slideName, 'a trigger or media on a marker of a 360-degree picture did not come in; it stays in the Storyline file');
+        const props: PanoramaProps = {
+          src, alt: alt ?? '', startView: { yaw: num(shape, 'initialLon') - 90, pitch: num(shape, 'initialLat'), fov: 75 }, pins,
+          allowZoom: true, autoRotate: false, showControls: true, pinColor: color ?? theme.colors.accent1, pinText: textColor ?? '#ffffff'
+        };
+        made.push({ id: uid('blk'), type: 'panorama', ...box, ...common, name: name ?? '360-degree picture', props } as Block);
+      }
     } else if (tag === 'web') {
       // A web object: an address, or a folder Storyline packed into the file
       // as a zip (the asset). Comes in as a code block that is a web object.
@@ -3200,7 +3253,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean; asBefore226?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3216,10 +3269,12 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore217 = asBefore216 || !!opts.asBefore217;
   asBefore218 = asBefore217 || !!opts.asBefore218;
   asBefore225 = asBefore218 || !!opts.asBefore225;
+  asBefore226 = asBefore225 || !!opts.asBefore226;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
-  if (globalThis.crypto?.subtle) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : 225 as const }), ...sourceOf };
+  // A .quiz can't be saved over: it is saved as a new Storyline file.
+  if (globalThis.crypto?.subtle && !result.quizmaker) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : opts.asBefore226 ? 225 as const : 226 as const }), ...sourceOf };
   return result;
 }
 
@@ -3228,17 +3283,21 @@ type SourceParts = Omit<StorySource, 'hash' | 'fileName' | 'seed'>;
 // Midline did before 0.2.200, to compare with a course opened back then.
 async function readStory(file: Uint8Array, fileName: string, splitWords: boolean, asBefore201: boolean): Promise<StoryImportResult & { sourceOf: SourceParts }> {
   const zip = await JSZip.loadAsync(file);
-  const storyText = await readText(zip, 'story/story.xml');
+  let storyText = await readText(zip, 'story/story.xml');
   if (!storyText) throw new Error('This does not look like a Storyline file (story/story.xml is missing).');
+  // Quizmaker's files are rearranged into Storyline's form first.
+  const quizmaker = isQuizFile(storyText);
+  if (quizmaker) storyText = await quizToStory(zip, storyText);
   const story = parseXml(storyText).documentElement;
   const warnings: string[] = [];
   // No course seen so far has a second language in it, so its form is unknown.
   const tongues = [...story.getElementsByTagName('lang')].filter((l) => l.parentElement?.tagName === 'languages').length;
   if (tongues > 1) warnings.push(`This course has ${tongues} languages in Storyline. Midline shows the original one; the others stay in the Storyline file.`);
+  if (quizmaker) warnings.push('This is a Quizmaker file. Save as Storyline makes a new .story from it; Midline can\'t save a .quiz.');
   const perSlide = new Map<string, Map<string, number>>();
   const ctx: Ctx = {
     splitWords, asBefore201, zip, warnings, fileSlots: new Map(), fonts: new Set(), mediaByAsset: new Map(), voiceScripts: new Map(), dataUrls: new Map(), motionPaths: new Map(), currentSlide: null,
-    picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), drawn: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
+    pinJumps: [], picks: new Map(), pickSlides: new Map(), inputs: new Map(), slideByG: new Map(), drawn: new Map(), layerByG: new Map(), blocksByG: new Map(), varByG: new Map(), captions: null, nativeIntr: new Set(), ownQuestions: new Map(), layoutButtons: [], dragShapes: new Set(), firstQuestionSlide: null, deadShapes: new Set(), droppedLayers: new Set(), hasResults: false, hotspotQuestions: [], hotspotByIntr: new Map(), resultBlocks: [], groupIds: new Set(), defaultPoints: num(kid(Array.from(story.getElementsByTagName('quizMgr'))[0], 'defaults'), 'points', 10), scoreVars: new Map(), quizOfVar: new Map(), quizPass: new Map(), passScore: null,
     note: (slide, msg) => {
       const m = perSlide.get(slide) ?? new Map<string, number>();
       m.set(msg, (m.get(msg) ?? 0) + 1);
@@ -3252,7 +3311,8 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     if (num(sz, 'w') > 0 && num(sz, 'h') > 0) { width = Math.round(num(sz, 'w')); height = Math.round(num(sz, 'h')); break; }
   }
 
-  fontScale = width / 960;
+  // Up to 0.2.225 the width counted, which made type on a 4:3 slide a quarter too small.
+  fontScale = asBefore226 ? width / 960 : height / 540;
   blockScale = Math.max(1, Math.min(2.5, Math.round((width / 960) * 4) / 4));
 
   // Variables: only the author's own. Built-ins (Player., Project. ...) stay behind.
@@ -3521,7 +3581,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     if (layout && !ctx.asBefore201) fillPlaceholders(kid(el, 'shapeLst'), layout.el, layout.master?.el, slide.width, slide.height);
     const main = await importShapes(kid(el, 'shapeLst'), ctx, slideTheme, slide.name);
     const slideCaptions = ctx.captions as string | null;
-    if (!ctx.firstQuestionSlide && kids(kid(el, 'shapeLst')).some((x) => x.localName.endsWith('Intr') && x.localName !== 'rsltsIntr')) ctx.firstQuestionSlide = slide.id;
+    if (!ctx.firstQuestionSlide && kids(kid(el, 'shapeLst')).some((x) => isQuestion(x) && x.localName !== 'rsltsIntr')) ctx.firstQuestionSlide = slide.id;
     base.blocks = [...inherited, ...main.blocks];
     const startHidden = [...main.hidden];
     main.shapeTriggers.forEach((t) => triggers.push({ owner: { kind: 'shape', g: t.owner }, el: t.el }));
@@ -3824,6 +3884,23 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
   }
   for (const [g, id] of ctx.layerByG) maps.layers.set(id, g);
   const passingScore = ctx.passScore ?? undefined;
+  // Pins on 360-degree pictures that lead to a slide, now that all are here.
+  for (const { pin, to } of ctx.pinJumps) {
+    const at = slides.findIndex((s) => slideBlocksDeep(s).some((b) => b.type === 'panorama' && (b.props as PanoramaProps).pins.includes(pin)));
+    const goal = typeof to === 'object' ? ctx.slideByG.get(to.g) : slides[at + (to === 'next' ? 1 : -1)]?.id;
+    if (goal) pin.slideId = goal;
+    else warnings.push('A marker on a 360-degree picture leads to a slide that is not in the course, so it opens its label instead.');
+  }
+  // Quizmaker leaves its slides without a name, so each takes its question's.
+  if (quizmaker) {
+    for (const s of slides) {
+      if (s.name !== 'Untitled slide') continue;
+      const blocks = s.layers[0].blocks;
+      const asked = (blocks.map((b) => (b.props as { question?: string }).question).find(Boolean) ?? blocks.map((b) => (b.type === 'text' ? (b.props as TextProps).html.replace(/<[^>]*>/g, ' ') : '')).find((t) => t.trim()) ?? '').replace(/\s+/g, ' ').trim();
+      if (blocks.some((b) => b.type === 'results')) s.name = 'Results';
+      else if (asked) s.name = asked.length > 60 ? `${asked.slice(0, 57).trimEnd()}...` : asked;
+    }
+  }
   readMenu(story, ctx.slideByG, slides);
   const playerXml = (await zip.file('story/playerProps.xml')?.async('string'))?.replace(/^\uFEFF+/, '');
   const player = playerXml ? readPlayer(playerXml, asBefore211) : undefined;
@@ -3836,7 +3913,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     player.glossaryTab = false;
     warnings.push(`The glossary has ${glossary.terms.length} term${glossary.terms.length === 1 ? '' : 's'}, but its tab is turned off in the Storyline player, so learners won't see it here either; turn it on in Course settings, Glossary`);
   }
-  const title = (playerXml && playerTitle(playerXml)) || fileName.replace(/\.story$/i, '');
+  const title = (playerXml && playerTitle(playerXml)) || fileName.replace(/\.(story|quiz)$/i, '');
   const courseTheme = {
     accent: (theme.colors.accent1 ?? '#4F81BD').toLowerCase(),
     colors: Object.fromEntries(THEME_SLOTS.map((k) => [k, (theme.colors[k] ?? STORYLINE_THEME_COLORS[k]).toUpperCase()])) as ThemeColors,
@@ -3855,6 +3932,7 @@ async function readStory(file: Uint8Array, fileName: string, splitWords: boolean
     ...(player ? { player: structuredClone({ ...player, logo: undefined }), title, logo: logo ? fingerprint(logo) : '', glossary: fingerprint(glossary.terms) } : {})
   };
   return {
+    ...(quizmaker ? { quizmaker } : {}),
     sourceOf,
     maps,
     project: {

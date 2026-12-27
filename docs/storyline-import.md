@@ -149,7 +149,11 @@ shows the feedback text from its Correct and Incorrect layers.
 | Freeform Drag and Drop | The slide's own question, on its own objects |
 | Hotspot, freeform Hotspot | The hotspots, each showing the Correct or Incorrect layer when clicked |
 | Short Answer, Essay, How Many | A plain text field (no right answer) |
-| Pick One, Pick Many, Likert, Ranking (survey) | The choices as a list (no right answer) |
+| Pick One, Pick Many, Which Word (survey) | A multiple choice survey question (not scored) |
+| Ranking (survey) | A sequence question set to survey (not scored) |
+| Likert (survey) | A Likert scale block |
+| Essay | An open answer that isn't scored |
+| 360-degree image | A 360-degree picture. Its markers become pins, and a drawn hotspot a pin at its center. Moving or resizing it keeps Storyline's own object; changing the picture or its pins saves it as a web object |
 
 Where drop slots all carry the same prompt ("Drop here") and are named by a
 label beside them, the label names the slot. A Submit button that belonged to
@@ -216,6 +220,14 @@ for multiple choice, pick one, pick many and drag and drop.
 - Custom states (anything other than the built-in six) and motion paths.
 - Gradients beyond two stops and bevels.
 
+## Quizmaker files
+
+File > Open also reads Quizmaker's `.quiz`, the same kind of package
+(`src/publish/quizFile.ts`). A quiz that asks every question in order comes in
+as plain slides. A random or partial draw comes in as a question bank with its
+locks. The result slide is the one the quiz uses, graded or survey. Midline
+can't save a `.quiz`: Save as Storyline makes a new `.story` from it.
+
 ## Saving back to .story
 
 **Merged table cells.** The cell that covers others has `rowSpan` and
@@ -273,13 +285,17 @@ Written:
   id><object id>`, in the same count. That form comes from entries left over
   in real courses and hasn't been opened in Storyline yet.
 - Markers, as Storyline's own `marker` with its icon, colors, label size and
-  place, hover setting, title and text. Only the plus and "i" icons have a
-  known name (`picto` `Default`, `Information1`); the others are saved as the
-  plus and reported. A label at the top right is saved at the top.
-- Questions locked together in a bank draw (`bankSld link`). Any value but
-  `none` is read as locked to the question above. Storyline's word for it
-  isn't known, so a lock that is new to the file is reported unless another
-  question in the same draw has one to copy.
+  place, hover setting, title and text. The icon is `picto`: `Plus`,
+  `Information1`, `QuestionMark1`, `Pin1`, `Star2`, `Number1` to `Number10`,
+  or `Default` for a plain circle. Midline's dot is saved as the plain circle.
+- Questions locked together in a bank draw (`bankSld link`): `blw` is tied to
+  the question below, `abv` to the one above, `above, below` to both, `none`
+  to neither. `abv` on the first question keeps it at the top of the draw and
+  `blw` on the last keeps it at the bottom.
+- Next at the end of a scene, in a new file: Storyline's `next` stops there, so it
+  is written as a jump (`spec`) to the first slide of the next scene.
+- Alt text on pictures, shapes and buttons (`alt`, right after `propBag`).
+- A Likert survey, as a table that shows its words but can't be answered.
 - Random numbers, both ways: a number variable that starts at random
   (`var isRandom randomMin randomMax`) and a trigger that sets one
   (`other useRandom`). Whole numbers, both ends included.
@@ -370,8 +386,8 @@ Written:
   Storyline's nine reflections are tight, half and full, each touching the
   object, 5 below it or 10 below it: `tight`, `tigh5` (its own spelling),
   `half`, `full5` and `full10` have been seen in a file, and Storyline opened
-  test files with `half5`, `half10` and `full`. Its word for tight, 10 below is
-  unknown (`tigh10`, `tight10` and `tig10` make the file corrupt), so `tigh5` is saved instead.
+  test files with `half5`, `half10` and `full`. Tight, 10 below is `tight10`,
+  read from a file made in Storyline (`tigh10` and `tig10` make the file corrupt).
 - See-through fills, letter spacing, paragraph spacing, list
   indents and line spacing.
 - Cue points (timeline markers) and straight motion paths (a line path next
@@ -471,9 +487,9 @@ becomes a text readout ("Slide 3 of 6", or the variable it follows). Sizes
 scale with the slide, so a 1920-wide project gets proportionally larger text
 and outlines.
 
-**Font sizes.** Storyline defines a point size on a 960-wide slide and scales
-it with the slide, so 14pt on a 1920-wide slide is twice as large as on a
-960-wide one. Saving divides by that factor and opening multiplies by it, so
+**Font sizes.** Storyline defines a point size on a 540-high slide and scales
+it with the slide's height, so 14pt on a 1920 x 1080 slide is twice as large
+as on a 960 x 540 one, and just as large on a 720 x 540 one. Saving divides by that factor and opening multiplies by it, so
 text keeps its real size both ways.
 
 **Autofit.** A shape whose text fits the box as drawn keeps a fixed size

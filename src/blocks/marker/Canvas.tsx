@@ -10,7 +10,7 @@ export function MarkerCanvas({ block }: CanvasRendererProps) {
         className="mk-icon"
         style={{ background: p.icon === 'image' && p.iconSrc ? `center / cover no-repeat url("${p.iconSrc}")` : p.color, color: p.iconColor }}
       >
-        {p.icon !== 'image' && <MarkerGlyph icon={p.icon} />}
+        {p.icon !== 'image' && <MarkerGlyph icon={p.icon} number={p.iconNumber} />}
       </span>
     </div>
   );

@@ -88,13 +88,14 @@ eq('a new order in the layer changes one slide', differ(first, await partsOf(aga
 eq('and comes back', order(await open(again)), ['Two', 'One', 'Left', 'Right']);
 
 // ---- questions locked together ----
-// The word for a lock is unknown, so any word but "none" stands for one here.
+// Each question names the neighbors it is locked to: "blw" and "abv", or
+// "above, below" in the middle of a chain.
 const zip = await JSZip.loadAsync(made);
 const drawPart = Object.keys(first).find((k) => k.startsWith('story/slides/slide') && /<bankSld [^>]*bankG=/.test(first[k]));
 const spots = [...first[drawPart].matchAll(/link="none"/g)].map((m) => m.index);
 eq('four questions, none locked', spots.length, 4);
-const put = (s, i) => `${s.slice(0, i)}link="sample"${s.slice(i + 'link="none"'.length)}`;
-zip.file(drawPart, put(first[drawPart], spots[1]));
+const withLinks = (words) => { let i = 0; return first[drawPart].replace(/link="none"/g, () => `link="${words[i++]}"`); };
+zip.file(drawPart, withLinks(['blw', 'abv', 'none', 'none']));
 const lockedBytes = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 const lockedParts = await partsOf(lockedBytes);
 const locked = await open(lockedBytes);
@@ -102,18 +103,27 @@ const names = (p, ids) => (ids ?? []).map((id) => p.slides.find((s) => s.id === 
 eq('the lock opens', names(locked, locked.banks[0].linked), ['Q2']);
 check('with nothing to warn about', !/locked to the one above/.test(report), report);
 eq('and is left as it was', differ(lockedParts, await partsOf(await save())), []);
-const links = (parts) => [...parts[drawPart].matchAll(/link="(\w+)"/g)].map((m) => m[1]);
+const links = (parts) => [...parts[drawPart].matchAll(/link="([^"]+)"/g)].map((m) => m[1]);
 const both = structuredClone(locked);
 both.banks[0].linked = [both.banks[0].slideIds[1], both.banks[0].slideIds[3]];
 await set(both);
-eq('a second lock takes the word of the first', links(await partsOf(await save())), ['none', 'sample', 'none', 'sample']);
+eq('a second lock is written', links(await partsOf(await save())), ['blw', 'abv', 'blw', 'abv']);
+const chain = structuredClone(locked);
+chain.banks[0].linked = chain.banks[0].slideIds.slice(1, 3);
+await set(chain);
+const chained = await save();
+eq('and so is a chain of three', links(await partsOf(chained)), ['blw', 'above, below', 'abv', 'none']);
+const chainBack = await open(chained);
+eq('which opens again', names(chainBack, chainBack.banks[0].linked), ['Q2', 'Q3']);
+await open(lockedBytes);
 const none = structuredClone(locked);
 none.banks[0].linked = undefined;
 await set(none);
 eq('and a lock can be taken off', links(await partsOf(await save())), ['none', 'none', 'none', 'none']);
 await set({ ...course, banks: [{ ...course.banks[0], linked: ['Q3'] }] });
-await save();
-check('a lock in a new file is reported', /saved unlocked/.test(report), report);
+const fresh = await partsOf(await save());
+check('a lock in a new file needs no warning', !/unlocked/.test(report), report);
+eq('and is saved', links({ [drawPart]: fresh[Object.keys(fresh).find((k) => k.startsWith('story/slides/slide') && /<bankSld [^>]*bankG=/.test(fresh[k]))] }), ['none', 'blw', 'abv', 'none']);
 
 // ---- the chain button, and a named state's glow ----
 await set(course);

@@ -205,7 +205,7 @@ Other ways out: **Publish to video** (an MP4 or WebM of the course playing),
 
 - **File > Import PPTX:** slides, text with its fonts and colors, pictures,
   shapes, animations and links.
-- **File > Open Storyline (.story):** slides, layers, states, triggers,
+- **File > Open Storyline (.story, .quiz):** slides, layers, states, triggers,
   variables, timing, masters and quizzes. A report lists anything that did
   not convert. See [storyline-import.md](storyline-import.md).
 - **File > Import questions:** Excel or CSV. See

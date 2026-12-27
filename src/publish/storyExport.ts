@@ -4,6 +4,7 @@ import { videoMuted, videoStart } from '../blocks/video/playback';
 import { picksItself } from './storyPicks';
 import { LAYER_SECONDS, TRANSITION_OPTIONS, transitionPace } from '../shared/transitions';
 import { linkAddress, linkedParts, slideLink, type TextPart } from '../shared/links';
+import { labelSide } from '../blocks/marker/glyph';
 import { REFLECTION_PRESETS, glowIn } from '../shared/shadow';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, writeBanks } from './storyBanks';
 import { dragDropAttrs } from './storyDrag';
@@ -23,7 +24,7 @@ import { describeTrigger } from '../engine/describeTrigger';
 import { resolveMasters } from '../engine/masters';
 import JSZip from 'jszip';
 import { cursorDataUrl } from '../blocks/cursor/glyph';
-import type { ImageProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, PanoramaProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
+import type { ImageProps, LikertProps, PictureLook, SliderProps, VideoProps, CursorProps, TableProps, PathNode, StateDecor, SlideBackground, Action, AnimSpec, Block, Model3dProps, PanoramaProps, BlockTiming, ButtonProps, CodeProps, GroupProps, MarkerProps, MotionPath, ShapeKind, Condition, MultipleChoiceProps, Layer, Project, ShadowSpec, ShapeProps, Slide, SlideQuestion, StateStyle, Trigger, Variable } from '../schema/types';
 import { STORY_SHELL_BASE64 } from './storyShell';
 import { menuEntryName, readPlayer, writePlayer } from './storyPlayer';
 import { writeGlossary, writeLogo } from './storyPlayerParts';
@@ -40,7 +41,7 @@ import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
 import { MARKER_TPL } from './storyMarkerTemplate';
-import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
+import { createBlock, defaultProps, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { panoramaPage, panoramaStill } from '../blocks/panorama/shared';
 import { bridgeNames, bridgeScript, dataUrl, pageBridge } from './storyBridge';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
@@ -97,10 +98,11 @@ export interface BuiltStory { zip: JSZip; slideFiles: Map<string, string>; resul
 
 const ZERO = '00000000-0000-0000-0000-000000000000';
 const PX_TO_PT = 3 / 4;
-// Storyline scales font sizes with the slide: a point size is defined on a
-// 960-wide slide, so on a 1920-wide one the same number renders twice as big.
-// Measured in real files (10.5pt fills a 28px line on a 1920 slide). Set once
-// per export.
+// Storyline scales font sizes with the slide's height: a point size is defined
+// on a 540-high slide, so on a 1080-high one the same number renders twice as
+// big. Measured in real files (10.5pt fills a 28px line at 1920 x 1080, and
+// Arial at 13.5pt a 21px line at 960 x 540 and a 23px one at 960 x 600). Set
+// once per export.
 let fontScale = 1;
 const fontPt = (px: number) => px * PX_TO_PT * fontScale;
 const BIG = '3.40282347E+38';
@@ -243,13 +245,13 @@ const alphaOf = (c: unknown): number => {
   const m = /rgba\(\s*\d+[,\s]+\d+[,\s]+\d+[,\s/]+([\d.]+)\s*\)/i.exec(String(c ?? ''));
   return m ? Math.max(0, Math.min(1, Number(m[1]))) : 1;
 };
+export const PANORAMA_AS_WEB = '360-degree pictures were saved as web objects: they run in the published course, not in Storyline\'s slide preview';
 // Storyline's soft edges, by the name it gives each size.
 const SOFT_EDGES = [1, 3, 7, 13, 33, 67];
 // Its reflections: tight, half and full, each touching the object, 5 lower or
-// 10 lower. Its word for tight, 10 lower is unknown: it called a file
-// with "tigh10" corrupt, so the next closest is written instead. "tigh5" is how Storyline spells it.
+// 10 lower. "tigh5" next to "tight10" is how Storyline spells them.
 const REFLECTIONS = [
-  { word: 'tight', preset: 0, gap: 0, seen: true }, { word: 'tigh5', preset: 0, gap: 5, seen: true }, { word: 'tigh10', preset: 0, gap: 10, seen: false },
+  { word: 'tight', preset: 0, gap: 0, seen: true }, { word: 'tigh5', preset: 0, gap: 5, seen: true }, { word: 'tight10', preset: 0, gap: 10, seen: true },
   { word: 'half', preset: 1, gap: 0, seen: true }, { word: 'half5', preset: 1, gap: 5, seen: true }, { word: 'half10', preset: 1, gap: 10, seen: true },
   { word: 'full', preset: 2, gap: 0, seen: true }, { word: 'full5', preset: 2, gap: 5, seen: true }, { word: 'full10', preset: 2, gap: 10, seen: true }
 ];
@@ -1403,7 +1405,12 @@ const heard = (b: Block, xml: string) => (b.aria === 'exclude' ? xml.replace(/ a
 // A picture with no alt text and a shape with no words are decorative: the
 // player already hides them from screen readers, so the file says the same.
 async function shapeXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
-  const xml = await shapeXmlRaw(ctx, b, z, totalMs, trigs);
+  const raw = await shapeXmlRaw(ctx, b, z, totalMs, trigs);
+  // Alt text goes after the object's own propBag, the last one: its states'
+  // copies come earlier.
+  const alt = (b.accLabel ?? (b.type === 'image' ? (b.props as ImageProps).alt : ''))?.trim();
+  const at = raw.lastIndexOf('</propBag>') + '</propBag>'.length;
+  const xml = alt && raw.includes('</propBag>') && !raw.startsWith('<alt>', at) ? `${raw.slice(0, at)}<alt>${xa(alt)}</alt>${raw.slice(at)}` : raw;
   if ((b.type === 'image' || b.type === 'shape') && accessibilityFor(b).hidden) return xml.replace('acc="true"', 'acc="false"');
   return xml;
 }
@@ -2329,8 +2336,8 @@ function stateXml(ctx: Ctx, name: string, inner: BoxOpts): string {
   return `<state ${gv()} timeManagerVisibilityLocked="false" typeName="" id="0" state="0" showMasterSp="false" name="${name}" role="" resetMode="auto" layoutG="${STATE_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" defG="${innerG}"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg>${GRAD_NONE.replace(BIG, '3.4028235E+38')}</bg><shapeLst>${boxShape(ctx, { ...inner, g: innerG, x: 0, y: 0, z: 0, states: undefined, trigs: undefined, initState: '' })}</shapeLst><trigLst /><trans /><text></text><shapeSz w="0" h="0" /></state>`;
 }
 
-function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 'Incorrect' | 'Try Again'; message: string; totalMs: number }): string {
-  const ok = o.label === 'Correct', again = o.label === 'Try Again';
+function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 'Incorrect' | 'Try Again'; message: string; totalMs: number; survey?: boolean }): string {
+  const ok = o.survey || o.label === 'Correct', again = o.label === 'Try Again';
   const k = scaleOf(ctx);
   const px = (v: number) => Math.round(v * k);
   const w = Math.min(ctx.w - px(80), px(640)), h = px(300);
@@ -2338,10 +2345,10 @@ function feedbackLayer(ctx: Ctx, o: { g: string; id: number; label: 'Correct' | 
   const btnG = guid();
   const shapes =
     boxShape(ctx, { tag: 'roundRect', g: guid(), name: 'Feedback panel', z: 0, x, y, w, h, totalMs: o.totalMs, fill: ok ? 'E6F6EE' : 'FDECEA', line: ok ? '0E9F66' : 'D6453D', lineW: Math.max(2, px(2)), radius: 0.06 }) +
-    boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Feedback title', z: 1, x: x + px(36), y: y + px(30), w: w - px(72), h: px(60), totalMs: o.totalMs, fill: null, line: null, lineW: 0, text: { value: ok ? 'Correct' : 'Not quite', size: px(30), color: ok ? '0B6B45' : 'A3231F', bold: true, align: 'left', pad: 0 } }) +
+    boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Feedback title', z: 1, x: x + px(36), y: y + px(24), w: w - px(72), h: px(72), totalMs: o.totalMs, fill: null, line: null, lineW: 0, text: { value: o.survey ? 'Thank you' : ok ? 'Correct' : 'Not quite', size: px(30), color: ok ? '0B6B45' : 'A3231F', bold: true, align: 'left', pad: 0 } }) +
     boxShape(ctx, { tag: 'textBox', g: guid(), name: 'Feedback text', z: 2, x: x + px(36), y: y + px(98), w: w - px(72), h: px(104), totalMs: o.totalMs, fill: null, line: null, lineW: 0, text: { value: o.message, size: px(20), color: '1C211D', bold: false, align: 'left', pad: 0 } }) +
     boxShape(ctx, { tag: 'roundRect', g: btnG, name: again ? 'Try again' : 'Continue', z: 3, x: x + px(36), y: y + h - px(88), w: px(190), h: px(56), totalMs: o.totalMs, fill: ok ? '0B6B45' : 'A3231F', line: null, lineW: 0, radius: 0.5, text: { value: again ? 'Try again' : 'Continue', size: px(19), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(btnG, again ? { event: 'OnClick', action: 'hideSubSlide', sub: 'spec', layer: `showG="${o.g}" hideG="${o.g}" ` } : { event: 'OnClick', action: 'jumpToSlide', sub: 'next' }) });
-  return `<feedBackLayer g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${o.id}" state="0" showMasterSp="false" name="" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="false" pause="false" stop="true" hideEnd="false" top="true" seek="n" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}" seekInheritable="n" choiceG="${ZERO}" defaultName="${o.label}"><tmProps ${gv()} cur="0" min="${o.totalMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg><shapeLst>${shapes}</shapeLst>${ok ? `<trigLst>${trigXml(o.g, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP@@" boolVal="True"` })}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></feedBackLayer>`;
+  return `<feedBackLayer g="${o.g}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${o.id}" state="0" showMasterSp="false" name="" role="" resetMode="auto" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="false" pause="false" stop="true" hideEnd="false" top="true" seek="n" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}" seekInheritable="n" choiceG="${ZERO}" defaultName="${o.label}"><tmProps ${gv()} cur="0" min="${o.totalMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg><shapeLst>${shapes}</shapeLst>${ok && !o.survey ? `<trigLst>${trigXml(o.g, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP@@" boolVal="True"` })}</trigLst>` : '<trigLst />'}<localizedName /><trans /><thumbProv g="${guid()}" sz="30" /></feedBackLayer>`;
 }
 
 // The course accent, darkened until white text reads on it.
@@ -2513,14 +2520,14 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
         stateXml(ctx, 'Hover', { ...base, fill: 'F1F8F4', line: accent, text: { ...label, color: '1C211D' } }) +
         stateXml(ctx, 'Selected', { ...base, fill: accent, line: accent, text: { ...label, color: 'FFFFFF', bold: true } });
       shapes += boxShape(ctx, { ...base, z: z++, fill: 'FFFFFF', line: 'C3CCC5', states, initState: 'Normal', grpId: p.allowMultiple ? undefined : 'Pick One' });
-      choiceXml.push(choice(cg, ZERO, right.includes(c.id)));
+      choiceXml.push(choice(cg, ZERO, !!p.survey || right.includes(c.id)));
     });
   } else if (b.type === 'fillBlank') {
     // A text-entry field under the question. Storyline stores what is typed
     // in a text variable and compares it with the accepted answers.
     template = FREE_TEXT_INTR;
     const answers = ((p.correctAnswers ?? []) as string[]).map((a) => String(a).trim()).filter(Boolean);
-    if (!answers.length) warn(ctx, 'a fill-in question has no accepted answers; add them in Storyline');
+    if (!answers.length && !p.survey) warn(ctx, 'a fill-in question has no accepted answers; add them in Storyline');
     const fieldG = guid(), varG = guid();
     const fieldH = px(64), padX = px(18), padY = px(10);
     const fx = b.x + pad, fy = top, fw = Math.min(innerW, px(560));
@@ -2581,13 +2588,16 @@ function questionXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstL
     .replace(/ (g|verG)="[0-9a-f-]{36}"/g, (_m, key) => ` ${key}="${guid()}"`)
     .replace('@@G@@', intrG).replace('@@ANS@@', guid()).replace('@@INC@@', incG).replace('@@COR@@', corG).replace('@@ZERO@@', tryG).replace('@@INTRG@@', guid())
     .replace(/@@W@@/g, String(ctx.w)).replace(/@@H@@/g, String(ctx.h)).replace('@@ATTEMPTS@@', ATTEMPTS_OUT(max))
-    .replace('corPts="10"', `corPts="${coursePoints(ctx)}"`)
+    .replace('corPts="10"', `corPts="${p.survey ? 0 : coursePoints(ctx)}"`)
     .replace(' shuffle="false" attempts=', ` shuffle="${b.type === 'multipleChoice' && p.shuffle ? 'true' : 'false'}" attempts=`)
     .replace(/zOrder="\d+"/, `zOrder="${z++}"`)
     .replace('@@CHOICES@@', choiceXml.join('')).replace('@@ORDER@@', order.join(''));
+  // A survey is worth no points and thanks the learner whatever the answer.
+  const survey = !!p.survey;
+  const thanks = String(p.feedbackCorrect || 'Thanks, your answer was recorded.');
   const layers =
-    feedbackLayer(ctx, { g: corG, id: firstLayerId, label: 'Correct', message: String(p.feedbackCorrect || 'That is right.'), totalMs }) +
-    feedbackLayer(ctx, { g: incG, id: firstLayerId + 1, label: 'Incorrect', message: String(p.feedbackIncorrect || 'That is not right.'), totalMs }) +
+    feedbackLayer(ctx, { g: corG, id: firstLayerId, label: 'Correct', message: survey ? thanks : String(p.feedbackCorrect || 'That is right.'), totalMs, survey }) +
+    feedbackLayer(ctx, { g: incG, id: firstLayerId + 1, label: 'Incorrect', message: survey ? thanks : String(p.feedbackIncorrect || 'That is not right.'), totalMs, survey }) +
     (tryG === ZERO ? '' : feedbackLayer(ctx, { g: tryG, id: firstLayerId + 2, label: 'Try Again', message: 'That is not right. Have another go.', totalMs }));
   return { shapes, count: z - zStart, layers, added: tryG === ZERO ? 2 : 3 };
 }
@@ -2738,16 +2748,17 @@ async function labeledGraphicXml(ctx: Ctx, b: Block, zStart: number, totalMs: nu
 // Only values seen in real files are written, because an unknown one can make
 // Storyline refuse the whole file: the label sits above, below or to a side
 // that has a known word, and an icon without one becomes the plus sign.
-const MARKER_PICTO: Partial<Record<MarkerProps['icon'], string>> = { plus: 'Default', info: 'Information1' };
+const MARKER_PICTO: Partial<Record<MarkerProps['icon'], string>> = { plus: 'Plus', info: 'Information1', question: 'QuestionMark1', pin: 'Pin1', star: 'Star2', dot: 'Default', none: 'Default' };
+const pictoOf = (p: MarkerProps) => (p.icon === 'number' ? `Number${Math.max(1, Math.min(10, Math.round(p.iconNumber ?? 1)))}` : MARKER_PICTO[p.icon] ?? 'Default');
 async function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string): Promise<string> {
   const p = b.props as unknown as MarkerProps;
   const picG = p.icon === 'image' && p.iconSrc ? await mediaFor(ctx, p.iconSrc, `${b.name || 'Marker'} icon`) : null;
   if (p.icon === 'image' && p.iconSrc && !picG) warn(ctx, 'a marker picture could not be read and was left out');
-  if (p.icon !== 'image' && !MARKER_PICTO[p.icon]) warn(ctx, 'some marker icons were saved as a plus sign: Storyline\'s name for them is not known. Pick the icon again in Storyline on the Marker Format tab');
-  const right = p.labelPos === 'tr' || p.labelPos === 'br';
-  const down = p.labelPos === 'br' || p.labelPos === 'bl' || (p.labelPos === 'auto' && b.y + b.h / 2 <= ctx.h / 2);
-  const pos = p.labelPos === 'auto' ? (down ? 'bc' : 'tc') : p.labelPos === 'tr' ? 'tc' : right ? 'rb' : p.labelPos;
-  if (p.labelPos === 'tr') warn(ctx, 'a marker label set to open up and to the right was saved to open straight up; Storyline\'s name for that place is not known');
+  if (p.icon === 'dot') warn(ctx, 'a marker with a dot was saved as a plain circle, Storyline\'s marker with no icon');
+  // "auto" is the corner Midline opens it in: Storyline centers a label under
+  // the marker otherwise, which runs off the slide near an edge.
+  const { right, down } = labelSide(p.labelPos, b.x, b.y, b.w, b.h, ctx.w, ctx.h);
+  const pos = right && down ? 'rb' : right ? 'tr' : down ? 'bl' : 'tl';
   // The label is as tall as its words unless the author sized it.
   const size = p.fontSize ?? 15;
   const lw = Math.round(p.labelW ?? 280);
@@ -2770,7 +2781,7 @@ async function markerXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: 
     ICONCLR: hex6(p.iconColor, 'FFFFFF'),
     LOC: `${locXml(ctx, b)}${animXml(splitAnimations(b.timing).native)}`,
     ALT: alt ? `<alt>${xa(alt)}</alt>` : '',
-    POS: pos, HOVER: String(p.openOn === 'hover'), LW: String(lw), LH: String(lh), PICTO: MARKER_PICTO[p.icon] ?? 'Default',
+    POS: pos, HOVER: String(p.openOn === 'hover'), LW: String(lw), LH: String(lh), PICTO: pictoOf(p),
     LFILL: hex6(p.labelFill, 'FFFFFF'), LLINE: hex6(p.labelBorder, '333333'), LTEXT: color,
     TITLE: title.doc, TTLG: title.g, TTLPLAIN: title.plain, TTLTRIGS: title.trigs, TTLLINKS: title.links,
     DESC: body.doc, DESCG: body.g, DESCPLAIN: body.plain, DESCTRIGS: body.trigs, DESCLINKS: body.links
@@ -3270,7 +3281,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
       const q = questionXml(ctx, b, z, totalMs, asQuestion.firstLayerId + ctx.addedLayers);
       out += q.shapes; z += q.count;
       ctx.question = { layers: q.layers };
-      ctx.questionCount++;
+      if (!(b.props as { survey?: boolean }).survey) ctx.questionCount++;
       ctx.questionSlides.push(asQuestion.slideG);
       ctx.addedLayers += q.added;
       return;
@@ -3293,7 +3304,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'panorama') {
       const wx = await webObjectXml(ctx, b, z, totalMs);
-      if (wx) { out += wx; z++; warn(ctx, '360-degree pictures were saved as web objects: they run in the published course, not in Storyline\'s slide preview'); return; }
+      if (wx) { out += wx; z++; warn(ctx, PANORAMA_AS_WEB); return; }
     }
     if (b.type === 'button' && (b.props as ButtonProps).control) {
       out += controlXml(ctx, b, z++, totalMs, blockTrigs.get(b.id) ?? '');
@@ -3325,6 +3336,17 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'zoomRegion') {
       warn(ctx, 'zoom regions were left out: Storyline\'s XML for them is not known yet');
+      return;
+    }
+    if (b.type === 'likert') {
+      // Storyline's own survey grid is not written yet, so it goes in as a
+      // table that looks the part: the statements down, the scale across.
+      const { question, statements, scale } = b.props as unknown as LikertProps;
+      const row = (first: string, rest: string[]) => [{ text: first }, ...rest.map((text) => ({ text, align: 'center' as const }))];
+      const props = { ...defaultProps('table'), rows: [row(question, scale), ...statements.map((st) => row(st.text, scale.map(() => '\u25CB')))], cols: [Math.max(2, scale.length * 0.7), ...scale.map(() => 1)], fontSize: 14, cellPad: 6 };
+      warn(ctx, 'a Likert survey was saved as a table that shows its words but can\'t be answered; add a Likert Scale survey question in Storyline to collect answers');
+      const grid = nativeTableXml(ctx, { ...b, type: 'table', props } as unknown as Block, z, totalMs);
+      out += grid.shapes; z += grid.count;
       return;
     }
     if (b.type === 'table') {
@@ -3716,7 +3738,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
     // Scoring and feedback by choice have no known Storyline XML yet.
     const mcs = s.layers.flatMap((l) => flatBlocks(l.blocks)).filter((b) => b.type === 'multipleChoice').map((b) => b.props as MultipleChoiceProps);
     if (s.question?.scoreByChoice || mcs.some((p) => p.scoreByChoice)) warn(ctx, 'scoring by choice was not saved (the question is scored right or wrong); set it again in Storyline');
-    if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as ordinary questions; make them survey questions again in Storyline');
+    if (s.layers.some((l) => flatBlocks(l.blocks).some((b) => (b.props as { survey?: boolean }).survey))) warn(ctx, 'survey questions were saved as questions worth no points that thank the learner for any answer; rebuild them with Storyline\'s own survey questions to see them in its survey reports');
     if (s.answerShuffle?.on && !keep) warn(ctx, `slide "${s.name}": its answers are checked by triggers, so Shuffle answers was not saved; turn it on again in Storyline`);
     if (s.question?.choices.some((c) => c.feedbackLayerId) || mcs.some((p) => p.choiceFeedback && Object.keys(p.choiceFeedback).length)) warn(ctx, 'feedback by choice was not saved; add it again in Storyline');
     for (const l of s.layers) {
@@ -3737,7 +3759,8 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   sets.notes.forEach((m) => warn(ctx, m));
   ctx.builtInG = new Map(Array.from((await read('story/story.xml')).matchAll(/<var g="([^"]+)"[^>]* name="([^"]+)"[^>]* type="builtIn"/g)).map((m) => [m[2], m[1]]));
   keep?.builtIns.forEach((g, name) => ctx.builtInG!.set(name, g));
-  fontScale = 960 / ctx.w;
+  // A course read by an older version holds sizes worked out from the width.
+  fontScale = keep && (project.storySource?.since ?? 0) < 226 ? 960 / ctx.w : 540 / ctx.h;
   linkedSlide = (id) => (ctx.slideG.has(id) ? jumpG(ctx, id) : undefined);
   otherEffects = { softEdge: 0, reflection: 0, flat: 0 };
   // A slide that nobody changed stays as it was in the file.
@@ -3808,7 +3831,16 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // Whole numbers only, shared out so a full set of right answers is 100.
   const count = Math.max(1, ctx.questionCount);
   let asked = 0;
-  for (const [name, xml] of slideXmls) {
+  // Storyline's "next slide" stops at the end of a scene, and Midline's goes on
+  // to the next one, so there it is written as a jump to that scene's first
+  // slide. A file that is saved over keeps its own triggers.
+  const course = folded?.project ?? project;
+  const gOf = (s: Slide) => folded?.ids.get(s.id) ?? ctx.slideG.get(s.id)!;
+  const afterScene = new Map<string, string>();
+  if (!keep) exportSceneGroups(course).forEach((g, i, all) => { if (g.slides.length && all[i + 1]?.slides.length) afterScene.set(gOf(g.slides[g.slides.length - 1]), gOf(all[i + 1].slides[0])); });
+  for (const [name, made] of slideXmls) {
+    const onward = afterScene.get(/<(?:sld|bankSld) g="([^"]+)"/.exec(made)?.[1] ?? '');
+    const xml = onward ? made.replace(/(action="jumpToSlide" actSubType=")next("[^>]*><keyPress [^>]*\/><slide )(?=showNav=)/g, `$1spec$2jumpG="${onward}" `) : made;
     const has = xml.includes('@@SCORE_STEP@@') || xml.includes('@@SCORE_STEP_OWN@@');
     const step = String(Math.floor(100 / count) + (has && asked < 100 % count ? 1 : 0));
     if (has) asked++;
@@ -3989,8 +4021,6 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   // each further Midline scene gets its own scene, toc entry and summary row.
   const shellScene = /<scene g="([^"]+)"[^>]* name="([^"]*)"/.exec(story);
   const shellSceneG = shellScene?.[1] ?? guid();
-  const course = folded?.project ?? project;
-  const gOf = (s: Slide) => folded?.ids.get(s.id) ?? ctx.slideG.get(s.id)!;
   const groups = exportSceneGroups(course).map((g, i) => ({ ...g, g: i === 0 ? shellSceneG : guid(), name: g.name ?? shellScene?.[2] ?? 'Scene 1' }));
   const sceneXml = groups.map((g) => `<scene g="${g.g}" verG="${guid()}" name="${xa(g.name)}" desc="" primaryId="${ZERO}" sceneType="scene" collapse="false"><sldIdLst>${g.slides.map((sl) => `<sldId>${partId(gOf(sl))}</sldId>`).join('')}</sldIdLst><localizedName /></scene>`).join('');
   story = story.replace(/<sceneLst>.*?<\/sceneLst>/, `<sceneLst>${sceneXml}</sceneLst>`);
