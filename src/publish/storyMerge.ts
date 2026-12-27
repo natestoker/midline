@@ -16,6 +16,7 @@ import { tabOrderOf, writeTabOrder } from './storyFocus';
 import { updateGuides } from './storyGuides';
 import { BACKGROUND_OFF, hasBackground, playlistG, writeBackground } from './storyBackground';
 import { randomRange } from '../shared/randomVariable';
+import { blockDisplayName } from '../shared/blockName';
 import { drawEntryXml, drawSlideXml, foldBanks, isDrawStub, patchDraw, writeBanks, type FoldedBanks } from './storyBanks';
 import JSZip from 'jszip';
 import type { Block, Project, Slide, StorySource } from '../schema/types';
@@ -143,6 +144,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
         assertXml(r.xml, `"${s.name}"`);
         xml = r.xml;
         report.patched++;
+        const kept = layoutArtChanged(was!, s, again!.maps.inherited);
+        if (kept.length) warnings.push(`${s.name}: ${kept.map((n) => `"${n}"`).join(', ')} came from the slide's layout, and what you changed on it is not in the saved file. Change it on the layout in Storyline`);
         for (const o of r.rewritten) warnings.push(`${s.name}: "${o}" was written new; the other objects on the slide are as Storyline saved them`);
       } catch (err) {
         xml = focusOrderOf(rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s), stripMarks(fresh), was ?? null, s);
@@ -370,6 +373,17 @@ const themeCore = (t: NonNullable<Project['theme']>) => ({ accent: t.accent, col
 
 function withoutInherited(slide: Slide, inherited: Set<string>): Slide {
   return { ...slide, layers: slide.layers.map((l) => (l.blocks.some((b) => inherited.has(b.id)) ? { ...l, blocks: l.blocks.filter((b) => !inherited.has(b.id)) } : l)) };
+}
+
+// The artwork from a slide's layout that the author moved, changed, deleted or
+// made an answer. The slide's own part of the file has no object for it, so an
+// edit in place cannot hold the change.
+function layoutArtChanged(was: Slide, now: Slide, inherited: Set<string>): string[] {
+  const own = (s: Slide) => new Map(s.layers.flatMap((l) => l.blocks).filter((b) => inherited.has(b.id)).map((b) => [b.id, b]));
+  const print = (b: Block | undefined) => { if (!b) return ''; const { locked: _l, editorHidden: _h, ...rest } = b; return fingerprint(rest); };
+  const answers = (s: Slide) => new Set((s.question?.choices ?? []).flatMap((c) => [c.blockId, c.targetId]));
+  const a = own(was), b = own(now), before = answers(was), after = answers(now);
+  return [...a].filter(([id, x]) => print(x) !== print(b.get(id)) || before.has(id) !== after.has(id)).map(([, x]) => blockDisplayName(x));
 }
 
 // The ids the file already has, and the project as it should be written:

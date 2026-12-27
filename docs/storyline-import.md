@@ -17,11 +17,14 @@ File > Save as Storyline writes into the file the course was opened from
   changes the narrowest thing that covers the edit: position, words, fill,
   timing, one trigger. An object with no narrower form is written new, and the
   others on the slide stay as they were.
-- **Questions:** an answer whose object is deleted comes off the question's
-  own list, and the right answer is one value on it. A Form view question's
-  title and answers move and stretch with it. Taking an answer or area off a
-  hotspot question still writes the slide new.
-- **Past that** (an answer added to a question, objects regrouped): the
+- **Questions:** adding an answer, taking one off, marking another one right
+  or giving a drag item another target changes only that entry in the
+  question's own list. A new answer also gets a Selected state if it has none
+  and, in a Pick One question, the button set its answers share. A hotspot
+  question keeps a second copy of each area, which is made the same as the one
+  on the slide again. A Form view question's title and answers move and
+  stretch with it.
+- **Past that** (another type of question, objects regrouped): the
   slide's objects, layers and triggers are written new, inside the slide and
   layout the file already has. The save report names these slides and why.
 - **Added, deleted and reordered slides** change the scene list, the menu, the
