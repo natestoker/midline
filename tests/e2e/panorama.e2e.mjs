@@ -1,6 +1,7 @@
 // 360-degree picture: Insert > Image, the viewer in the player (drag, arrow
 // keys, zoom, pins, popup, done variable, a pin that goes to a slide),
 // placing a pin in the Inspect tab, and the web object in a Storyline file.
+import { pathToFileURL } from 'node:url';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -152,7 +153,9 @@ const report = await page.locator('.story-report').innerText();
 check('the report names the pin that was left out', /pin that goes to another slide/.test(report));
 let web = null;
 for (const e of Object.values(zip.files)) if (/\.bin$/.test(e.name)) { try { const z = await JSZip.loadAsync(await e.async('uint8array')); if (z.file('index.html')) web = z; } catch { /* another kind of file */ } }
-check('with a page and its picture inside', !!web && !!web.file('picture.png'), web ? Object.keys(web.files).join() : 'none');
+eq('one page with its picture inside', web ? Object.keys(web.files) : [], ['index.html']);
+const answers = /js="(\/\/ Midline web object: [^"]*)"/.exec(slide)?.[1];
+check('a trigger answers it when the course is opened from a folder', !!answers);
 for (const e of Object.values(web.files)) if (!e.dir) { const to = join(dir, 'web', e.name); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, await e.async('uint8array')); }
 // Run the page the way Storyline does: in a frame of a page with GetPlayer.
 const host = await browser.newPage({ viewport: { width: 900, height: 500 } });
@@ -174,6 +177,49 @@ await inner.locator('[data-pin-id="b"]').focus();
 await host.waitForTimeout(650);
 await host.keyboard.press('Enter');
 eq('opening every pin tells Storyline', await host.evaluate(() => Object.values(vars)), [true]);
+// From a folder the browser cuts the page off from its files and the player.
+writeFileSync(join(dir, 'course.html'), `<script>var log=[];function GetPlayer(){return{SetVar:function(k,v){log.push([k,v])},GetVar:function(){}}}</script><iframe src="web/index.html" style="width:800px;height:400px;border:0"></iframe>`);
+const js = await page.evaluate((t) => new DOMParser().parseFromString(`<a js="${t}"/>`, 'text/xml').documentElement.getAttribute('js'), answers);
+const folder = await browser.newPage({ viewport: { width: 900, height: 500 } });
+folder.on('pageerror', (e) => errors.push(`from a folder: ${e}`));
+await folder.goto(pathToFileURL(join(dir, 'course.html')).href);
+const cut = folder.frameLocator('iframe');
+await cut.locator('.pano-stage canvas').waitFor();
+eq('from a folder the picture shows', await cut.locator('.pano-msg').count(), 0);
+await cut.locator('[data-pin-id="a"]').click();
+await cut.locator('.pano-close').click();
+await cut.locator('[data-pin-id="b"]').focus();
+await folder.waitForTimeout(650);
+await folder.keyboard.press('Enter');
+eq('a slide whose trigger has not run yet hears nothing', await folder.evaluate(() => log), []);
+await folder.evaluate(js);
+await folder.waitForFunction(() => log.length > 0);
+await folder.waitForTimeout(700);
+eq('then the trigger tells Storyline, once', (await folder.evaluate(() => log)).map((x) => x[1]), [true]);
+
+// A picture that can't be read leaves its pins where they belong, and working.
+writeFileSync(join(dir, 'web', 'index.html'), readFileSync(join(dir, 'web', 'index.html'), 'utf8').replace(/data:image\/png;base64,[^"]*/, 'missing.png'));
+await folder.reload();
+await cut.locator('.pano-msg', { hasText: 'could not be shown' }).waitFor();
+check('a pin is not left in the corner', (await cut.locator('[data-pin-id="a"]').evaluate((b) => b.offsetLeft)) > 40);
+await cut.locator('[data-pin-id="a"]').click();
+check('and it still opens', await cut.locator('.pano-pop').isVisible());
+
+// A second picture put on the opened file's slide shares the one trigger.
+await page.locator('.story-report .btn-accent').click();
+await page.locator('input[aria-label="Storyline file"]').setInputFiles(join(dir, 'out.story'));
+await page.waitForSelector('.story-report');
+await page.locator('.story-report .btn-accent').click();
+await page.evaluate((b) => { const st = window.__forgeStore.getState(), p = structuredClone(st.project); p.slides[0].layers[0].blocks.push({ ...b, id: 'second' }); st.setProject(p); }, pano({ pins }));
+await page.waitForTimeout(200);
+await page.getByRole('button', { name: /^File/ }).click();
+const [over] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+await page.waitForSelector('.story-report');
+await over.saveAs(join(dir, 'over.story'));
+const both = await (await JSZip.loadAsync(readFileSync(join(dir, 'over.story')))).file('story/slides/slide.xml').async('string');
+const serves = [...both.matchAll(/js="\/\/ Midline web object: [^"]*"/g)].map((m) => m[0]);
+check('saved over the file: one trigger for both pictures', serves.length === 1 && /pano_second_done/.test(serves[0]) && serves[0].match(/pano_\w+_done/g).length === 2, `${serves.length} ${serves.join().slice(0, 400)}`);
+
 eq('no page errors', errors, []);
 await browser.close();
 finish();

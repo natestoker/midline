@@ -175,6 +175,22 @@ function stepSlide(s: SimStep, i: number, mode: SimMode, size: { width: number; 
   return slide;
 }
 
+// Where a simulation ends when the course has nothing after it: the last step
+// goes to the next slide, and that would do nothing.
+export function simulationEnd(size: { width: number; height: number }): Slide {
+  const { width: W, height: H } = size;
+  const k = H / 720;
+  const slide = createSlide('Simulation finished');
+  slide.width = W;
+  slide.height = H;
+  slide.background = { type: 'color', color: DARK };
+  slide.layers[0].blocks.push(
+    block('shape', 'Panel', [W / 2 - 280 * k, H / 2 - 90 * k, 560 * k, 180 * k], { fill: PAPER, borderColor: PAPER, borderWidth: 0, cornerRadius: Math.round(12 * k) }),
+    block('text', 'Finished', [W / 2 - 250 * k, H / 2 - 60 * k, 500 * k, 120 * k], { html: '<p>That was the last step.</p>', fontSize: Math.round(28 * k), align: 'center', valign: 'center', color: DARK, fontFamily: THEME_BODY_FONT, autofit: 'shrink' })
+  );
+  return slide;
+}
+
 // The step in plain words, whatever task the author wrote for it.
 function answer(s: SimStep): string {
   if (needsBox(s.action) && s.action !== 'type' && !s.target?.trim()) return 'That was not the right place.';

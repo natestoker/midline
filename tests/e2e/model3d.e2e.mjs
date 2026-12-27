@@ -263,7 +263,7 @@ async function coverage(page, selector) {
   check('a web object zip for each 3D model (one on the slide, one on the layer)', bins.length === 2, bins.join());
   const inner = await JSZip.loadAsync(await zip.file(bins[0]).async('uint8array'));
   const names = Object.keys(inner.files).sort();
-  eq('the zip holds the page, the model and the 3D engine', names, ['index.html', 'model.glb', 'three-engine.js']);
+  eq('the zip holds the page with the model in it, and the 3D engine', names, ['index.html', 'three-engine.js']);
   const cmdVar = `m3d_${modelId}_cmd`;
   check('the done and command variables exist in the file', new RegExp(`name="m3d_${modelId}_done" dataType="bool"`).test(story) && new RegExp(`name="${cmdVar}" dataType="text"`).test(story));
   const hsVar = `m3d_${modelId}_hotspot`;
@@ -369,6 +369,24 @@ async function coverage(page, selector) {
   await frame.locator('.pin').nth(0).click({ force: true });
   await frame.locator('.pin').nth(0).click({ force: true });
   check('clicking an open pin again closes its card, as in Midline', await frame.locator('#pop').evaluate((el) => el.hidden));
+  // Opened from a folder: the page can't reach the player, so the slide's trigger passes values on.
+  const js = await host.evaluate((t) => new DOMParser().parseFromString(`<a js="${t}"/>`, 'text/xml').documentElement.getAttribute('js'), /js="(\/\/ Midline web object: [^"]*)"/.exec(slides)?.[1] ?? '');
+  const { pathToFileURL } = await import('node:url');
+  await host.goto(pathToFileURL(join(dir, 'host.html')).href);
+  await host.evaluate(js);
+  await frame.locator('.pin').first().waitFor({ timeout: 10000 });
+  await host.waitForTimeout(600);
+  check('from a folder the model shows', (await frame.locator('#msg').count()) === 0);
+  await frame.locator('.pin').nth(0).click({ force: true });
+  await frame.locator('.pin').nth(1).click({ force: true });
+  await host.waitForFunction((n) => window.vars[n] === true, `m3d_${modelId}_done`);
+  eq('and every value arrives once, in order', (await host.evaluate(() => window.sets)).filter(([n]) => n.endsWith('_hotspot')).map(([, v]) => v), ['', 'h1', '', 'h2']);
+  const before = await frame.locator('.pin').first().boundingBox();
+  await host.evaluate((n) => { window.vars[n] = 'view:Top'; window.sets = []; }, cmdVar);
+  await host.waitForTimeout(1500);
+  const moved = await frame.locator('.pin').first().boundingBox();
+  check('a command reaches the model', Math.abs(moved.y - before.y) > 25, JSON.stringify({ before, moved }));
+  eq('and is run and emptied once', await host.evaluate(() => window.sets.map(([, v]) => v)), ['']);
   check('no errors in the web object page', errors.length === 0, errors.join('; '));
   await host.screenshot({ path: join(tmpdir(), 'm3d-webobject.png') });
   await host.context().close();

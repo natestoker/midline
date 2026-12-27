@@ -42,6 +42,7 @@ import { DIAL_TPL } from './storyDialTemplate';
 import { MARKER_TPL } from './storyMarkerTemplate';
 import { createBlock, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { panoramaPage, panoramaStill } from '../blocks/panorama/shared';
+import { bridgeNames, bridgeScript, dataUrl, pageBridge } from './storyBridge';
 import { DRAG_DROP_INTR, FREE_TEXT_CHOICE, FREE_TEXT_INTR, HOTSPOT_INTR, PICK_MANY_INTR, PICK_ONE_INTR, RESULTS_INTR, TEXT_ENTRY_FIELD, VIDEO_OBJECT, WEB_OBJECT } from './storyQuizTemplates';
 import { mailtoHref } from '../engine/mailto';
 import { model3dCmdVariableName, model3dCommand, model3dHotspotVariableName, model3dPage } from './storyModel3d';
@@ -597,6 +598,7 @@ interface Ctx {
   questionSlides: string[];     // slide ids (ours) that hold a question, in order
   resultTrigs: string;          // result-slide triggers for the slide being written
   isResultSlide: boolean;
+  bridgeVars: Set<string>; // variables this slide's web objects use
   extraVars: { g: string; name: string; dataType?: 'text' | 'num' | 'bool'; val?: string; emptyIfZero?: boolean }[];
   textTests?: number;                  // MidlineTest variables made for text conditions
   numericVarIds: Set<string>; // number variables a numeric entry field writes to // text variables that text-entry fields write to
@@ -876,9 +878,6 @@ function pictureAssetXml(m: { g: string; name: string; bytes: Uint8Array; hash: 
 // Blocks with no Storyline object of their own (code, slider, timer) are
 // saved as a web object: a zipped index.html shown in a frame. The page
 // reaches Storyline's variables through the player in its parent window.
-const SL_BRIDGE = `
-var sl = { get: function (n) { try { return parent.GetPlayer().GetVar(n); } catch (e) { return undefined; } },
-           set: function (n, v) { try { parent.GetPlayer().SetVar(n, v); } catch (e) {} } };`;
 const safeVar = (name: string) => name.replace(/[^A-Za-z0-9_]/g, '_');
 // A widget can only set a Storyline variable that exists in the file.
 function ensureVar(ctx: Ctx, name: string, dataType: 'num' | 'bool' | 'text', val: string): string | undefined {
@@ -891,7 +890,7 @@ function ensureVar(ctx: Ctx, name: string, dataType: 'num' | 'bool' | 'text', va
   return g;
 }
 
-// A 3D model's web object: the page, the model file and the 3D engine.
+// A 3D model's web object: the page with the model inside, and the 3D engine.
 async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null> {
   const p = b.props as Model3dProps;
   const threeEngineJs = (await window.__midlineEngineSource?.()) ?? '';
@@ -899,7 +898,6 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
   let bytes: Uint8Array;
   try { bytes = new Uint8Array(await (await fetch(p.src)).arrayBuffer()); } catch { return null; }
   const ext = p.format ?? (p.fileName?.split('.').pop()?.toLowerCase() as Model3dProps['format']) ?? 'glb';
-  const file = `model.${ext}`;
   const doneVar = safeVar(model3dDoneVariableName(b.id));
   const cmdVar = safeVar(model3dCmdVariableName(b.id));
   if (p.hotspots.length) ensureVar(ctx, model3dDoneVariableName(b.id), 'bool', 'False');
@@ -912,9 +910,9 @@ async function model3dFiles(ctx: Ctx, b: Block): Promise<{ label: string; files:
     const engine = getEngine();
     if (engine) thumb = (await engine.renderPoster({ src: p.src, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background }, p.startView, Math.max(40, b.w), Math.max(30, b.h))).url;
   } catch { /* the labelled box will do */ }
-  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, file, doneVar, cmdVar, ctx.extraVars.some((v) => v.name === hsVar) || ctx.project.slides.some((s) => s.triggers.some((t) => t.sourceBlockId === b.id && t.hotspotId)) ? hsVar : ''), [file]: bytes, 'three-engine.js': threeEngineJs } };
+  return { label: '3D model', thumb, files: { 'index.html': model3dPage({ ...p, format: ext }, dataUrl(bytes, 'application/octet-stream'), doneVar, cmdVar, ctx.extraVars.some((v) => v.name === hsVar) || ctx.project.slides.some((s) => s.triggers.some((t) => t.sourceBlockId === b.id && t.hotspotId)) ? hsVar : ''), 'three-engine.js': threeEngineJs } };
 }
-// A 360-degree picture's web object: the page with the viewer, and the picture.
+// A 360-degree picture's web object: a page with the viewer and the picture.
 async function panoramaFiles(ctx: Ctx, b: Block): Promise<{ label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null> {
   const p = b.props as PanoramaProps;
   if (!p.src) return null;
@@ -930,18 +928,17 @@ async function panoramaFiles(ctx: Ctx, b: Block): Promise<{ label: string; files
   if (p.pins.length) ensureVar(ctx, panoramaDoneVariableName(b.id), 'bool', 'False');
   if (p.pins.some((x) => x.slideId)) warn(ctx, 'a pin that goes to another slide was left out of a 360-degree picture; the web object it becomes cannot change slides');
   const thumb = await panoramaStill(p, b.w, b.h);
-  const file = `picture.${kind}`;
-  return { label: '360-degree picture', ...(thumb ? { thumb } : {}), files: { 'index.html': panoramaPage({ ...p, alt: b.accLabel || p.alt }, file, doneVar), [file]: bytes } };
+  return { label: '360-degree picture', ...(thumb ? { thumb } : {}), files: { 'index.html': panoramaPage({ ...p, alt: b.accLabel || p.alt }, dataUrl(bytes, `image/${kind === 'jpg' ? 'jpeg' : kind}`), pageBridge([doneVar]), doneVar) } };
 }
-const pageShell = (body: string, css: string, js: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${SL_BRIDGE}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+const pageShell = (body: string, css: string, js: string, vars: string[]) =>
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#1c211d;background:transparent}${css}</style></head><body>${body}<script>${pageBridge(vars)}\n${js.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
 
 function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null {
   const p = b.props as unknown as Record<string, unknown>;
   if (b.type === 'code') {
     // The block's own code, with a small stand-in for Midline's forge object.
     const forge = `var forge = { getVariable: sl.get, setVariable: sl.set, get: sl.get, set: sl.set, complete: function () {}, goToSlide: function () {}, onVariableChange: function () {} };`;
-    return { label: 'Code block', html: pageShell(String(p.html ?? ''), String(p.css ?? ''), `${forge}\ntry { (function () { ${String(p.js ?? '')}\n})(); } catch (e) { console.error(e); }`) };
+    return { label: 'Code block', html: pageShell(String(p.html ?? ''), String(p.css ?? ''), `${forge}\ntry { (function () { ${String(p.js ?? '')}\n})(); } catch (e) { console.error(e); }`, ['*']) };
   }
   if (b.type === 'slider') {
     const min = Number(p.min ?? 0), max = Number(p.max ?? 100), step = Number(p.step ?? 1) || 1, start = Number(p.defaultValue ?? min);
@@ -971,7 +968,7 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
       html: pageShell(
         `<div class="w">${bare ? '' : `<label for="r">${esc(String(p.label ?? ''))}</label>`}<div class="row"><input id="r" type="range" min="${min}" max="${max}" step="${step}" value="${start}"${bare ? ` aria-label="${esc(b.name || 'Slider').replace(/"/g, '&quot;')}"` : ''}>${p.showValue === false || bare ? '' : `<output id="o">${start}</output>`}</div></div>`,
         `.w{box-sizing:border-box;height:100%;padding:${bare ? '0' : '8px 12px'};display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:16px}.row{display:flex;align-items:center;gap:12px}input{flex:1;accent-color:#1b7f4b}output{min-width:3ch;font-weight:700;text-align:right}${lookCss}`,
-        `var r = document.getElementById('r'), o = document.getElementById('o');\nfunction push() { var v = Number(r.value); if (o) o.textContent = v; sl.set(${JSON.stringify(name)}, v); }\nr.addEventListener('input', push); push();`)
+        `var r = document.getElementById('r'), o = document.getElementById('o');\nfunction push() { var v = Number(r.value); if (o) o.textContent = v; sl.set(${JSON.stringify(name)}, v); }\nr.addEventListener('input', push); push();`, [name])
     };
   }
   if (b.type === 'timer') {
@@ -984,7 +981,7 @@ function widgetHtml(ctx: Ctx, b: Block): { html: string; label: string } | null 
       html: pageShell(
         `<div class="t" id="t" role="timer" aria-live="off"></div>`,
         `.t{height:100%;display:flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:${Math.max(14, Number(p.fontSize ?? 32))}px;color:${/^#[0-9a-f]{3,8}$/i.test(String(p.color ?? '')) ? String(p.color) : '#1c211d'}}`,
-        `var el = document.getElementById('t'), down = ${down}, total = ${secs}, t0 = Date.now(), done = false;\nfunction fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }\nfunction tick() { var e = (Date.now() - t0) / 1000; var s = down ? total - e : e; el.textContent = fmt(s);\n  if (down && s <= 0 && !done) { done = true; sl.set(${JSON.stringify(name)}, true); return; }\n  setTimeout(tick, 250); }\ntick();`)
+        `var el = document.getElementById('t'), down = ${down}, total = ${secs}, t0 = Date.now(), done = false;\nfunction fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }\nfunction tick() { var e = (Date.now() - t0) / 1000; var s = down ? total - e : e; el.textContent = fmt(s);\n  if (down && s <= 0 && !done) { done = true; sl.set(${JSON.stringify(name)}, true); return; }\n  setTimeout(tick, 250); }\ntick();`, [name])
     };
   }
   return null;
@@ -1008,6 +1005,8 @@ function webBlockFiles(b: Block): { label: string; files: Record<string, string 
 async function webObjectXml(ctx: Ctx, b: Block, z: number, totalMs: number): Promise<string | null> {
   const w: { label: string; files: Record<string, string | Uint8Array>; thumb?: string } | null = (b.type === 'model3d' ? await model3dFiles(ctx, b) : b.type === 'panorama' ? await panoramaFiles(ctx, b) : null) ?? webBlockFiles(b) ?? (() => { const one = widgetHtml(ctx, b); return one ? { label: one.label, files: { 'index.html': one.html } as Record<string, string | Uint8Array> } : null; })();
   if (!w) return null;
+  const page = w.files['index.html'];
+  for (const v of bridgeNames(typeof page === 'string' ? page : new TextDecoder().decode(page)) ?? []) ctx.bridgeVars.add(v);
   const inner = new JSZip();
   for (const [path, data] of Object.entries(w.files)) inner.file(path, data);
   const bytes = await inner.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
@@ -3548,9 +3547,9 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
   const sorted = sortTriggers(ctx, slide);
   const { layerTrigs, blockTrigs, customNext, customBack } = sorted;
   autoBlockMoves.forEach((x, id) => blockTrigs.set(id, (blockTrigs.get(id) ?? '') + x));
-  const slideTrigs = sorted.slideTrigs + autoMoves;
+  let slideTrigs = sorted.slideTrigs + autoMoves;
   autoLayerMoves.forEach((x, id) => layerTrigs.set(id, (layerTrigs.get(id) ?? '') + x));
-  ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false;
+  ctx.question = null; ctx.extraLayers = ''; ctx.addedLayers = 0; ctx.showOnStart = []; ctx.resultTrigs = ''; ctx.isResultSlide = false; ctx.bridgeVars = new Set();
   ctx.shapeGs = slide.focusOrder?.length ? new Map() : undefined;
   const base = await shapeList(ctx, slide.layers[0], totalMs, blockTrigs, { firstLayerId: slide.layers.length, slideG: g, slide }, slide.background);
   const inside = (bs: Block[]): string[] => bs.flatMap((b) => [...(ctx.shapeGs?.get(b.id) ?? []), ...(b.type === 'group' ? inside((b.props as { blocks?: Block[] }).blocks ?? []) : [])]);
@@ -3585,6 +3584,7 @@ async function slideXml(ctx: Ctx, slide: Slide, layoutG: string): Promise<string
     const fbTrig = fbName === 'Correct' ? trigXml(lg, { event: 'OnStart', action: 'adjustVar', sub: 'next', other: `varG="${ctx.scoreG}" op="add" varVal1="" useVar="false" dblVal="@@SCORE_STEP_OWN@@" boolVal="True"` }) : '';
     layers += `<${fbTag} g="${lg}" verG="${guid()}" timeManagerVisibilityLocked="false" typeName="" id="${i + 1}" state="0" showMasterSp="false" name="${xa(layer.name)}" role="" resetMode="${layer.revisit === 'resume' ? 'n' : 'y'}" layoutG="${LAYER_LAYOUT_G}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" modal="${layer.modal || layer.blockBase ? 'true' : 'false'}" pause="${layer.pauseBase ? 'true' : 'false'}" stop="true" hideEnd="false" top="${layer.hideOthers ? 'true' : 'false'}" seek="${layer.allowSeek === false ? 'n' : layer.allowSeek ? 'y' : 'auto'}" presentAs="Layer" labeledBy="${ZERO}" describedBy="${ZERO}"${fbAttrs}><tmProps ${gv()} cur="0" min="${lMs}" visible="false" hideAll="false"><markers nextId="0" /></tmProps><tmCtxLst version="1"><tmCtx ${gv()} start="0" dur="0" min="250" max="0" hasMax="false" alwysShw="false" untilEnd="false" assetStart="0" name="" /></tmCtxLst><sz w="0" h="0" /><bg>${SLIDE_BG}</bg>${shapes}${lt || fbTrig ? `<trigLst>${lt ?? ''}${fbTrig}</trigLst>` : '<trigLst />'}<localizedName />${transXml(ctx, layer.transition, layer.transitionSeconds ?? LAYER_SECONDS)}<thumbProv g="${guid()}" sz="30" /></${fbTag}>`;
   }
+  if (ctx.bridgeVars.size) slideTrigs += trigXml(g, { name: 'Connect web objects to variables', event: 'OnStart', action: 'executeJavaScript', js: bridgeScript([...ctx.bridgeVars]) });
   // A layer the order says nothing about has none of its own.
   const tabOrder = ctx.shapeGs && slide.layers.filter((l, i) => i === 0 || l.blocks.some((b) => slide.focusOrder!.includes(b.id))).flatMap((l) => inside(focusSorted(l.blocks, slide.focusOrder)));
   ctx.shapeGs = undefined;
@@ -3706,7 +3706,7 @@ export async function buildStory(authored: Project, keep?: StoryKeep): Promise<B
   const first = project.slides[0];
   const ctx: Ctx = {
     keep, project, w: first?.width ?? 1280, h: first?.height ?? 720, warnings: new Map(), kept: new Map(),
-    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
+    slideG: new Map(), slideIntrG: new Map(), currentSlideId: '', layerG: new Map(), blockG: new Map(), varG: new Map(), media: new Map(), slideMedia: new Set(), audio: new Map(), blockAudio: new Map(), videos: new Map(), blockVideo: new Map(), webVideos: new Map(), webObjects: [], looseFiles: new Map(), slideRelIds: new Map(), groupKids: new Map(), cueNum: new Map(), pathG: new Map(), emphG: new Map(), question: null, extraLayers: '', addedLayers: 0, showOnStart: [], quiz: null, hasResults: false, questionSlides: [], resultTrigs: '', isResultSlide: false, bridgeVars: new Set(), extraVars: [], numericVarIds: new Set(), onResultSlide: false, needsScore: false, scoreG: guid(), questionCount: 0, hotspotAreas: new Map()
   };
   ctx.musicG = !keep && project.backgroundAudio?.tracks.length && !project.backgroundAudio.off ? guid() : undefined;
   if (input !== authored && authored.slides.some((x) => !x.master && (x.masterId || x.layers.some((l) => l.masterId)))) warn(ctx, 'slide masters were not saved as Storyline masters; each slide carries its own copy of its master\'s objects');

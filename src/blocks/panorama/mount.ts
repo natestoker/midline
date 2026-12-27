@@ -98,6 +98,7 @@ export function mountPanorama(root: HTMLElement, c: PanoramaConfig, hooks: Panor
   const canvas = el('canvas', '');
   const gl = (canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }) as WebGLRenderingContext | null);
   let ready = false;
+  let lost = false; // the picture didn't load: the pins still open
   let flat: HTMLImageElement | null = null;
   let uView: WebGLUniformLocation | null = null;
   let uSpan: WebGLUniformLocation | null = null;
@@ -151,7 +152,7 @@ export function mountPanorama(root: HTMLElement, c: PanoramaConfig, hooks: Panor
     draw();
     hooks.onReady?.();
   };
-  const fail = () => { msg.textContent = (c.alt ? c.alt + '. ' : '') + 'The 360-degree picture could not be shown.'; if (!msg.parentNode) box.appendChild(msg); };
+  const fail = () => { msg.textContent = (c.alt ? c.alt + '. ' : '') + 'The 360-degree picture could not be shown.'; box.insertBefore(msg, pinLayer); lost = ready = true; spinning = false; draw(); };
 
   const spans = () => {
     const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
@@ -204,7 +205,7 @@ export function mountPanorama(root: HTMLElement, c: PanoramaConfig, hooks: Panor
   };
   const draw = () => {
     if (!ready || gone) return;
-    if (gl && !flat) {
+    if (gl && !flat && !lost) {
       // Sharp at the size it is really shown, whatever the stage is scaled to.
       const shown = canvas.getBoundingClientRect();
       const k = Math.min(2, doc.defaultView?.devicePixelRatio || 1);
@@ -354,7 +355,7 @@ export function mountPanorama(root: HTMLElement, c: PanoramaConfig, hooks: Panor
   return {
     view: () => ({ ...view }),
     look: (v) => { hold(); set(v); },
-    still: () => { draw(); try { return gl && ready ? canvas.toDataURL('image/jpeg', 0.85) : ''; } catch { return ''; } },
+    still: () => { draw(); try { return gl && ready && !lost ? canvas.toDataURL('image/jpeg', 0.85) : ''; } catch { return ''; } },
     destroy: () => {
       gone = true;
       if (frame) cancelAnimationFrame(frame);

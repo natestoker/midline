@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
-import { LOOK_H, LOOK_W, MAX_STEPS, SIM_MODES, ScreenWatcher, buildSimulation, instruction, stepProblem, type SimAction, type SimMode, type SimStep } from '../shared/simulation';
+import { LOOK_H, LOOK_W, MAX_STEPS, SIM_MODES, ScreenWatcher, buildSimulation, instruction, simulationEnd, stepProblem, type SimAction, type SimMode, type SimStep } from '../shared/simulation';
 import { uid } from '../schema/factory';
 import { explainRecordError } from './screenRecord';
 import { CheckboxInput } from './fields';
@@ -127,6 +127,7 @@ function Inner() {
     const after = slide.master ? real[real.length - 1] : slide;
     const made = SIM_MODES.filter((m) => modes.includes(m.id)).map((m) => buildSimulation(steps, m.id, { width: after.width, height: after.height }));
     const slides = made.flatMap((m) => m.slides);
+    if (after.id === real[real.length - 1].id) slides.push(simulationEnd(after));
     useProjectStore.getState().mutate((p) => {
       p.slides.splice(p.slides.findIndex((s) => s.id === after.id) + 1, 0, ...slides);
       p.variables.push(...made.flatMap((m) => m.variables));

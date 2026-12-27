@@ -10,6 +10,7 @@
 // object from the fresh copy. Objects Midline has no equivalent for are never
 // touched. A change that can't be placed safely throws CannotPatch, and
 // storyMerge.ts then rebuilds the slide.
+import { BRIDGE_MARK } from './storyBridge';
 import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeProps, Slide, StateStyle, Trigger } from '../schema/types';
 import type { StoryMaps } from './storyImport';
 import { flatBlocks, partId } from './storyExport';
@@ -856,6 +857,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   let out = patchQuestion(e.apply(), before, after, fresh, gone, maps.blocks) ?? no('the slide\'s question changed');
 
   out = patchTriggers(out, before, after, freshTrigs, maps, gone);
+  out = patchBridge(out, fresh);
   // Whatever still names an object that is gone names nothing, which is what
   // Storyline does when an object is deleted.
   for (const g of gone) out = out.split(`<g>${g}</g>`).join('').split(`="${g}"`).join(`="${ZERO}"`);
@@ -881,6 +883,28 @@ function stripTriggers(xml: string): string {
   const e = new Edits(xml);
   const links = t.kids.filter((k) => k.name === 'hlinkTrig').map((k) => textOf(xml, k)).join('');
   e.replace(t, links ? `<trigLst>${links}</trigLst>` : '<trigLst />');
+  return e.apply();
+}
+
+// The trigger that serves the slide's web objects is Midline's own: it comes
+// from the fresh copy when an object that needs it was added.
+function patchBridge(xml: string, fresh: string): string {
+  const mine = (text: string) => {
+    const root = readSpans(text).kids[0];
+    const list = kidOf(root, 'trigLst');
+    const trig = list?.kids.find((k) => textOf(text, k).includes(` js="${BRIDGE_MARK}`));
+    return { list, trig };
+  };
+  const theirs = mine(fresh);
+  if (!theirs.trig) return xml;
+  const add = textOf(fresh, theirs.trig);
+  const jsOf = (t: string) => /\sjs="([^"]*)"/.exec(t)?.[1];
+  const { list, trig } = mine(xml);
+  if (!list || (trig && jsOf(textOf(xml, trig)) === jsOf(add))) return xml;
+  const e = new Edits(xml);
+  if (trig) e.replace(trig, add);
+  else if (list.end === list.openEnd) e.replace(list, `<trigLst>${add}</trigLst>`);
+  else e.insert(list.closeStart, add);
   return e.apply();
 }
 

@@ -76,7 +76,7 @@ await dialog.getByLabel(/^Test it/).click();
 await makeBtn.click();
 await dialog.waitFor({ state: 'hidden' });
 const made = await project();
-eq('nine slides after the first', made.slides.map((s) => s.name), ['One', ...['Show it', 'Try it', 'Test it'].flatMap((m) => [1, 2, 3].map((n) => `${m}: step ${n}`))]);
+eq('nine slides after the first, and one to end on', made.slides.map((s) => s.name), ['One', ...['Show it', 'Try it', 'Test it'].flatMap((m) => [1, 2, 3].map((n) => `${m}: step ${n}`)), 'Simulation finished']);
 const box = made.slides[1].layers[0].blocks.find((b) => b.name === 'Highlight' || b.name === 'Pointer');
 check('the pointer is there', !!box);
 await ed.evaluate(() => window.__forgeStore.getState().undo());
