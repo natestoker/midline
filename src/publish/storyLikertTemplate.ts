@@ -11,3 +11,7 @@ export const LIKERT_STATEMENT = "<likertStatement g=\"@@G@@\" verG=\"@@NEW@@\" t
 
 // The text box Midline adds to say what each number of the scale stands for.
 export const LIKERT_KEY_NAME = 'Scale key';
+
+// What it says. Storyline heads the columns with numbers and keeps the words
+// as tooltips, which a touch screen never shows.
+export const likertKey = (scale: string[]) => scale.map((s, i) => `${i + 1} = ${s}`).join('   ');

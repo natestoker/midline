@@ -41,7 +41,7 @@ import { SLIDER_TPL } from './storySliderTemplate';
 import { CHECKBOX_TPL, RADIO_TPL } from './storyControlTemplates';
 import { DIAL_TPL } from './storyDialTemplate';
 import { MARKER_TPL } from './storyMarkerTemplate';
-import { LIKERT_ANSWER, LIKERT_INTR, LIKERT_KEY_NAME, LIKERT_LABEL, LIKERT_SCALE, LIKERT_SPARE_LABEL, LIKERT_STATEMENT } from './storyLikertTemplate';
+import { LIKERT_ANSWER, LIKERT_INTR, LIKERT_KEY_NAME, LIKERT_LABEL, LIKERT_SCALE, LIKERT_SPARE_LABEL, LIKERT_STATEMENT, likertKey } from './storyLikertTemplate';
 import { createBlock, defaultProps, createSlide, defaultPlayerSettings, uid, model3dDoneVariableName, panoramaDoneVariableName, sliderVariableName, textEntryVariableName, timerDoneVariableName } from '../schema/factory';
 import { panoramaPage, panoramaStill } from '../blocks/panorama/shared';
 import { bridgeNames, bridgeScript, dataUrl, pageBridge } from './storyBridge';
@@ -2614,10 +2614,6 @@ function likertAsQuestion(ctx: Ctx, b: Block, slide?: Slide): boolean {
   if (flatBlocks(slide.layers[0]?.blocks ?? []).some((x) => x.type === 'results')) return false;
   return statements.length > 0 && scale.length > 1 && scale.length <= LIKERT_POINTS;
 }
-
-// Storyline heads the columns of a Likert scale with numbers and keeps the
-// words as tooltips, which a touch screen never shows. This line spells them out.
-const likertKey = (scale: string[]) => scale.map((s, i) => `${i + 1} = ${s}`).join('   ');
 
 function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
   const { question, statements, scale } = b.props as unknown as LikertProps;

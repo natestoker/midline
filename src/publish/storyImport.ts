@@ -2,7 +2,7 @@ import { readBackground } from './storyBackground';
 import { isBridgeScript } from './storyBridge';
 import { fromStoryKey, plainStoryKey } from './storyKeys';
 import { panoramaPins, type PinJump } from './story360';
-import { LIKERT_KEY_NAME } from './storyLikertTemplate';
+import { LIKERT_KEY_NAME, likertKey } from './storyLikertTemplate';
 import { isQuizFile, quizToStory } from './quizFile';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
@@ -1598,7 +1598,8 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
       if (statements.length && scale.length > 1) {
         eat(...likert, title);
         // The line Midline adds to spell out the numbers.
-        if (!asBefore227) eat(...all.filter((e) => e.getAttribute('typeName') === LIKERT_KEY_NAME));
+        const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+        if (!asBefore227) eat(...all.filter((e) => e.getAttribute('typeName') === LIKERT_KEY_NAME && flat(wordsOf(e)) === flat(likertKey(scale))));
         return { ...make('likert', unionBox([intr, title]), { question, statements: statements.map((text) => ({ id: uid('st'), text })), scale }, 'Likert survey'), layers: [] };
       }
     }

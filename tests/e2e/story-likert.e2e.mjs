@@ -49,6 +49,7 @@ await set(course(
   slide('Seven', likert({ scale: ['1', '2', '3', '4', '5', '6', '7'], message: 'Thanks!' })),
   slide('Both', { ...mc, h: 300 }, likert()),
   slide('Eleven', likert({ scale: Array.from({ length: 11 }, (_, i) => String(i)) })),
+  slide('Own', likert(), { ...f.createBlock('text', 80, 490), name: 'Scale key', w: 300, h: 40 }),
   slide('End', f.createBlock('text', 80, 80))
 ));
 const first = await save(process.env.LIKERT_OUT);
@@ -86,6 +87,7 @@ const at = (p, name) => p.slides.find((s) => s.name === name);
 const lk = at(back, 'Survey').layers[0].blocks.filter((b) => b.type === 'likert');
 eq('it comes back as one Likert scale', lk.map((b) => [b.props.question, b.props.statements.map((s) => s.text), b.props.scale]), [['How much do you agree & why?', ['The course was easy to follow.', 'I can use what I learned at work.', 'I "liked" it <a lot>.'], SCALE]]);
 eq('with nothing left beside it', at(back, 'Survey').layers[0].blocks.map((b) => b.type), ['likert']);
+eq('an object of your own with the same name stays', at(back, 'Own').layers[0].blocks.map((b) => b.type).sort(), ['likert', 'text']);
 eq('the version it was opened with is kept', back.storySource.since, 227);
 
 // ---------- changed and saved over ----------
