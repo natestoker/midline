@@ -1,4 +1,4 @@
-import { LOOK_H, LOOK_W, ScreenWatcher, buildSimulation, instruction, stepProblem, type SimStep } from '../src/shared/simulation';
+import { LOOK_H, LOOK_W, ScreenWatcher, buildSimulation, instruction, simulationEnd, stepProblem, type SimStep } from '../src/shared/simulation';
 import type { Slide } from '../src/schema/types';
 let fails = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -26,6 +26,9 @@ eq('the screen keeps its shape, centered', [shot.x, shot.y, shot.w, shot.h], [64
 const words = view.slides[0].layers[0].blocks.find((b) => b.name === 'Instruction')!;
 eq('words go to the top when the spot is low', words.y < 100, true);
 eq('words are safe HTML', JSON.stringify(view.slides[3]).includes('Look &lt;here&gt;'), true);
+
+const end = simulationEnd(size);
+eq('the ending fills the slide size and leads nowhere', [end.width, end.height, names(end), actions(end)], [1280, 720, ['Panel', 'Finished'], []]);
 
 const tryIt = buildSimulation(all, 'try', size);
 eq('try: a click', actions(tryIt.slides[0]), ['onClick: showLayer', 'onClick: nextSlide']);

@@ -173,9 +173,11 @@ export function drawSlideXml(d: Draw, ids: Map<string, string>, o: DrawParts): {
   const gv = () => `g="${o.guid()}" verG="${o.guid()}"`;
   const rect = '<cropRect l="0" t="0" r="0" b="0" />';
   const list = d.members.map((id) => question(ids.get(id)!, ask.always.has(id), never(d, id), o.guid)).join('');
+  // The count is written out when some are never shown: "all" (-1) may count
+  // those too, toward the most points the quiz can give.
   return {
     notes: d.bank.linked?.length ? [...ask.notes, NO_LINK_WORD(d.bank.name)] : ask.notes,
-    xml: `<?xml version="1.0" encoding="utf-8" standalone="yes"?><bankSld g="${d.g}" verG="${o.guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${o.xa(drawName(d))}" role="" resetMode="auto" layoutG="${o.layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="Content" hideToc="false" advMode="user" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true" bankG="${d.bankG}" incCnt="${ask.want < shown(d).length ? ask.want : -1}" rnd="${ask.random}" sync="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg /><shapeLst /><trigLst>${o.triggers}</trigLst><localizedName /><trans /><note /><szCalc mode="scale" fillA="tl" v="2">${rect}<currSz w="${o.width}" h="${o.height}" /><lastSz w="${o.width}" h="${o.height}" /></szCalc><thumb g="${o.guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${o.guid()}"><rect l="0" t="0" r="0" b="0" /></panRect><questionLst>${list}</questionLst><excLst /></bankSld>`
+    xml: `<?xml version="1.0" encoding="utf-8" standalone="yes"?><bankSld g="${d.g}" verG="${o.guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${o.xa(drawName(d))}" role="" resetMode="auto" layoutG="${o.layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="Content" hideToc="false" advMode="user" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true" bankG="${d.bankG}" incCnt="${ask.want < d.members.length ? ask.want : -1}" rnd="${ask.random}" sync="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg /><shapeLst /><trigLst>${o.triggers}</trigLst><localizedName /><trans /><note /><szCalc mode="scale" fillA="tl" v="2">${rect}<currSz w="${o.width}" h="${o.height}" /><lastSz w="${o.width}" h="${o.height}" /></szCalc><thumb g="${o.guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${o.guid()}"><rect l="0" t="0" r="0" b="0" /></panRect><questionLst>${list}</questionLst><excLst /></bankSld>`
   };
 }
 
@@ -192,7 +194,7 @@ export function patchDraw(xml: string, d: Draw, ids: Map<string, string>, known:
   const by = new Map(list.kids.map((k) => [attrOf(xml, k, 'sldG') ?? '', k]));
   const mine = new Set(d.members.map((id) => ids.get(id)!));
   const others = list.kids.filter((k) => { const g = attrOf(xml, k, 'sldG') ?? ''; return !mine.has(g) && !known.has(g); });
-  e.attrs(root, { incCnt: ask.want < shown(d).length || others.length ? String(ask.want) : '-1', rnd: String(ask.random), ...(d.again ? { name: xa(d.again) } : {}) });
+  e.attrs(root, { incCnt: ask.want < d.members.length || others.length ? String(ask.want) : '-1', rnd: String(ask.random), ...(d.again ? { name: xa(d.again) } : {}) });
   const locks = new Set(d.bank.linked ?? []);
   const wordOf = (k: Span | undefined) => (k && attrOf(xml, k, 'link')) || 'none';
   const word = list.kids.map(wordOf).find((w) => w !== 'none');

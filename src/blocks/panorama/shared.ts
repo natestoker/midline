@@ -42,18 +42,20 @@ const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 
 // The page a 360-degree picture becomes in a Storyline file: the same viewer,
 // in a web object. It sets pano_<id>_done once every pin was opened.
-export function panoramaPage(p: PanoramaProps, file: string, doneVar: string): string {
-  const config = panoramaConfig(p, { src: file, pins: p.pins.filter((x) => !x.slideId).map(({ id, yaw, pitch, title, body }) => ({ id, yaw, pitch, title, body })) });
+// `bridge` is the script that gives it sl.set (publish/storyBridge.ts).
+export function panoramaPage(p: PanoramaProps, src: string, bridge: string, doneVar: string): string {
+  const config = panoramaConfig(p, { src, pins: p.pins.filter((x) => !x.slideId).map(({ id, yaw, pitch, title, body }) => ({ id, yaw, pitch, title, body })) });
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.alt || '360-degree picture')}</title>
 <style>html,body{margin:0;height:100%;overflow:hidden}#root{position:absolute;inset:0}${PANORAMA_CSS}</style></head><body><div id="root"></div>
 <script>
+${bridge}
 var mount = ${mountPanorama.toString().replace(/<\/script/gi, '<\\/script')};
 var C = ${js(config)};
 C.reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 mount(document.getElementById('root'), C, { onSeen: function (id, seen) {
   if (seen.length < C.pins.length) return;
-  try { parent.GetPlayer().SetVar(${js(doneVar)}, true); } catch (e) {}
+  sl.set(${js(doneVar)}, true);
 } });
 </script></body></html>`;
 }

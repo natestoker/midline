@@ -5095,3 +5095,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.222-alpha
 
 - **More question edits keep Storyline's own slide.** Deleting an answer, choosing a different right answer, and moving or resizing a question or a results block now change only that part of the Storyline file. Before, the first two and any resize made Midline write the whole slide new. Moving a question built in Storyline's Form view now moves its title and answers too; only its outline moved before.
+
+# 0.2.223-alpha
+
+- **360-degree pictures and 3D models in Storyline files now show when the course is opened from a folder.** A browser won't let a page opened that way read the files next to it or use the course's variables, so the picture was missing and its pins didn't work. The picture or model is now inside its page. Each slide that has one also gets a small trigger, "Connect web objects to variables", which passes values on. It covers timers, code blocks and other web objects that Midline makes too, and Midline leaves it out when it opens the file again.
+- **If a 360-degree picture can't load,** its pins stay where they belong and still open.
+- **Screen simulations have an ending.** When nothing comes after the simulation, a last slide says it is finished. Before, the last click tried to go to a next slide that wasn't there.
+- **Question draws that leave some questions out** save the number of questions they give. Before, the Storyline file said "all", which may have counted the left-out questions in the score.

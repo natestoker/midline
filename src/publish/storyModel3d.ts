@@ -1,8 +1,8 @@
 // A 3D model saved to Storyline. Storyline has no 3D object, so the model
-// goes in a web object: index.html, the model file, and three-engine.js (the
+// goes in a web object: index.html with the model in it, and three-engine.js (the
 // same engine Midline's player uses). The page draws the model, its hotspot
 // pins and popups, the reset and play buttons, and the keyboard keys, and it
-// talks to Storyline through the player in its parent window:
+// talks to Storyline through its variables (storyBridge.ts):
 //
 // - m3d_<id>_done (true/false) turns true once every hotspot was opened.
 // - m3d_<id>_cmd (text) is a command box. Set it from any trigger and the
@@ -14,6 +14,7 @@
 import { pinClass, pinVars, viewedMarks } from '../blocks/model3d/pinLook';
 import { placedHotspots } from '../blocks/model3d/shared';
 import type { Action, Model3dProps } from '../schema/types';
+import { pageBridge } from './storyBridge';
 
 export const model3dCmdVariableName = (blockId: string) => `m3d_${blockId}_cmd`;
 // The id of the hotspot last clicked, for Storyline triggers on hotspot clicks.
@@ -40,9 +41,9 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // JSON that is safe inside a <script> element.
 const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 
-export function model3dPage(p: Model3dProps, modelFile: string, doneVar: string, cmdVar: string, hsVar = ''): string {
+export function model3dPage(p: Model3dProps, modelUrl: string, doneVar: string, cmdVar: string, hsVar = ''): string {
   const config = {
-    look: { src: modelFile, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background },
+    look: { src: modelUrl, format: p.format, color: p.color, lighting: p.lighting, exposure: p.exposure, background: p.background },
     startView: p.startView,
     views: p.views,
     allowOrbit: p.allowOrbit,
@@ -109,10 +110,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,
 <script>
 (function () {
   var C = ${js(config)};
-  var player = null;
-  try { player = parent.GetPlayer(); } catch (e) {}
-  function setVar(n, v) { try { if (player) player.SetVar(n, v); } catch (e) {} }
-  function getVar(n) { try { return player ? player.GetVar(n) : undefined; } catch (e) { return undefined; } }
+  ${pageBridge([doneVar, cmdVar, ...(hsVar ? [hsVar] : [])])}
+  var setVar = sl.set, getVar = sl.get;
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var msg = document.getElementById('msg');
   var engine = window.__midlineThree;

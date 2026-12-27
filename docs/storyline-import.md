@@ -447,8 +447,8 @@ Other blocks:
 | Video | A Storyline video with a poster frame and captions. MP4 only; other formats stay an outlined box |
 | Text that comes in by paragraph | Storyline's By Paragraph animation, with each paragraph's start. An effect Storyline has no form for becomes a fade, and the report says so |
 | Slider and dial | Storyline's own slider or dial. A dial made from a shape or picture is that shape or picture, converted to a dial |
-| Timer, code | A web object: a small page in a frame. A countdown writes its "done" flag to a Storyline variable. These run in the published course, not in Storyline's slide preview |
-| 360-degree picture | A web object with the same viewer and its picture. Opening every pin sets a Storyline variable. A pin that goes to a slide is left out, and the report says so. Storyline's own 360 images don't open here yet: no sample file has shown how they are stored |
+| Timer, code | A web object: a small page in a frame. A countdown writes its "done" flag to a Storyline variable. These run in the published course, not in Storyline's slide preview. When the course is opened from a folder, the browser keeps the page from Storyline's variables, so the slide gets an Execute JavaScript trigger, "Connect web objects to variables", that passes them on (`src/publish/storyBridge.ts`). Midline drops that trigger on opening the file and writes it again on saving |
+| 360-degree picture | A web object: one page with the same viewer and the picture inside it. Opening every pin sets a Storyline variable. A pin that goes to a slide is left out, and the report says so. Storyline's own 360 images don't open here yet: no sample file has shown how they are stored |
 | Code block showing a folder or an address | A Storyline web object: the folder's files, or a small page that frames the address |
 | Equations in text | Plain text `\(LaTeX\)` or `\[LaTeX\]`, flagged in the report (Storyline's own equation editor is not written) |
 

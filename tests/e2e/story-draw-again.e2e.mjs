@@ -86,6 +86,7 @@ check('to the new count', /incCnt="1"/.test(count.parts[draws[1][0]]));
 
 const never = await edit('p.banks[0].never = [p.banks[0].slideIds[0]]; p.slides[6].drawAgain = { ...p.slides[6].drawAgain, draw: 0, never: [p.banks[0].slideIds[3]] };');
 eq('questions one draw never gives', drawOf(never.parts).map(([, x]) => flags(x, 'exc')), [[true, false, false, false], [false, false, false, true]]);
+eq('and the count leaves those out', drawOf(never.parts).map(([, x]) => /incCnt="(-?\d+)"/.exec(x)[1]), ['2', '3']);
 const split = await open(never.bytes);
 eq('and that comes back', [split.p.slides.map((s) => s.name), split.p.banks[0].never, split.p.slides[6].drawAgain.never], [titles, [split.p.slides[1].id], [split.p.slides[4].id]]);
 eq('unedited, that file is left alone too', differ(never.parts, (await save()).parts), []);

@@ -1,4 +1,5 @@
 import { readBackground } from './storyBackground';
+import { isBridgeScript } from './storyBridge';
 import { fromStoryKey, plainStoryKey } from './storyKeys';
 import { bankOf, bankPrint, drawPool, readDraw, type DrawSlide } from './storyBanks';
 import { contrast } from '../shared/accent';
@@ -2661,6 +2662,8 @@ function convertTrigger(
     }
     case 'executeJavaScript': case 'executeJavascript': case 'ExecuteJavascript': {
       const js = other?.getAttribute('js') ?? '';
+      // Written again with the web objects it serves.
+      if (isBridgeScript(js)) return [];
       // Midline runs Storyline's JavaScript API (GetPlayer, getVar, object
       // and so on) and gives each object its Storyline id, so the script comes
       // in as it is.
