@@ -26,16 +26,29 @@ export interface DrawSlide {
   always: Set<string>; // question slides every learner gets
   never: Set<string>;  // left out of the draw
   linked: Set<string>; // questions that stay below the one above them
+  top?: string;        // the question locked to the top of the draw
+  bottom?: string;     // and to the bottom
 }
+
+// Storyline's words for a lock (read from a file made in Storyline, Dec 2026):
+// "blw" is tied to the question below, "abv" to the one above, and the middle
+// of a chain is "above, below". On the first question "abv" locks it to the
+// top of the draw, and on the last "blw" locks it to the bottom.
+const ABOVE = /abv|above/, BELOW = /blw|below/;
+const linkWord = (above: boolean, below: boolean) => (above && below ? 'above, below' : above ? 'abv' : below ? 'blw' : 'none');
 
 export function readDraw(el: Element): DrawSlide {
   const list = Array.from(el.children).find((k) => k.localName === 'questionLst');
   const items = Array.from(list?.children ?? []);
+  const linkOf = (i: Element | undefined) => i?.getAttribute('link') ?? '';
+  const gOf = (i: Element | undefined) => i?.getAttribute('sldG') ?? '';
+  const last = items[items.length - 1];
   const named = (attr: string) => new Set(items.filter((i) => i.getAttribute(attr) === 'true').map((i) => i.getAttribute('sldG') ?? ''));
   return {
     g: el.getAttribute('g') ?? '', name: el.getAttribute('name') || 'Draw from question bank', bankG: el.getAttribute('bankG') ?? '',
     count: Number(el.getAttribute('incCnt') ?? -1) || -1, random: el.getAttribute('rnd') !== 'false',
-    always: named('inc'), never: named('exc'), linked: new Set(items.filter((i) => (i.getAttribute('link') ?? 'none') !== 'none').map((i) => i.getAttribute('sldG') ?? ''))
+    always: named('inc'), never: named('exc'), linked: new Set(items.filter((x, i) => i > 0 && (ABOVE.test(linkOf(x)) || BELOW.test(linkOf(items[i - 1])))).map(gOf)),
+    ...(ABOVE.test(linkOf(items[0])) ? { top: gOf(items[0]) } : {}), ...(BELOW.test(linkOf(last)) ? { bottom: gOf(last) } : {})
   };
 }
 
@@ -58,6 +71,10 @@ export function bankOf(d: DrawSlide, name: string, all: { id: string; g: string 
   if (members.length < all.length) bank.never = all.filter((m) => !members.includes(m)).map((m) => m.id);
   const linked = links ? members.filter((m, i) => i > 0 && d.linked.has(m.g)).map((m) => m.id) : [];
   if (linked.length) bank.linked = linked;
+  // Locked to an end: the question keeps its place while the rest are mixed.
+  // Midline has that only when the whole bank shows.
+  const ends = links && d.random && !partial ? members.filter((m, i) => (i === 0 && d.top === m.g) || (i === members.length - 1 && d.bottom === m.g)).map((m) => m.id) : [];
+  if (ends.length) bank.locked = ends;
   // Questions that always show stand outside a group that holds the rest.
   if (partial && always.length && free.length) bank.groups = [{ id: uid('grp'), name: 'Drawn at random', slideIds: free.map((m) => m.id), draw: Math.max(1, d.count - always.length) }];
   return bank;
@@ -147,7 +164,9 @@ function askOf(d: Draw): { want: number; always: Set<string>; random: boolean; n
   const notes: string[] = [];
   const want = bankWant(bank, members);
   const always = new Set((bank.locked ?? []).filter((id) => members.includes(id)));
-  if (always.size && bank.shuffle) notes.push(`the bank "${bank.name}" keeps some slides in place; in Storyline they always show, but at a random place`);
+  // The first and the last question can hold their place in Storyline too.
+  const whole = want >= members.length;
+  if (bank.shuffle && [...always].some((id) => !whole || (id !== members[0] && id !== members[members.length - 1]))) notes.push(`the bank "${bank.name}" keeps some slides in place; in Storyline they always show, but at a random place`);
   const groups = (bank.groups ?? []).filter((g) => g.slideIds.length);
   if (groups.length) {
     const partial = groups.filter((g) => g.draw > 0 && g.draw < g.slideIds.filter((id) => members.includes(id)).length);
@@ -161,9 +180,16 @@ function askOf(d: Draw): { want: number; always: Set<string>; random: boolean; n
   return { want, always: want < members.length ? always : new Set(), random, notes };
 }
 
-// The word Storyline writes for a lock is only known from a file that has one,
-// so a new lock is saved with the word of another in the same draw, or not.
-const NO_LINK_WORD = (bank: string) => `the slides locked together in the bank "${bank}" were saved unlocked, because Storyline's word for that lock is not known; lock them again on the draw slide in Storyline`;
+// Each question's lock, in the draw's order.
+function linkWords(d: Draw, ends: { top?: boolean; bottom?: boolean } = {}): Map<string, string> {
+  const ids = shown(d), last = ids.length - 1;
+  const tied = new Set(d.bank.linked ?? []);
+  const held = new Set(d.bank.shuffle && bankWant(d.bank, ids) >= ids.length ? d.bank.locked ?? [] : []);
+  return new Map(ids.map((id, i) => [id, linkWord(
+    i > 0 ? tied.has(id) : held.has(id) || !!ends.top,
+    i < last ? tied.has(ids[i + 1]) : i > 0 && (held.has(id) || !!ends.bottom)
+  )]));
+}
 const question = (g: string, inc: boolean, exc: boolean, guid: () => string, link = 'none') => `<bankSld g="${guid()}" verG="${guid()}" sldG="${g}" inc="${inc}" exc="${exc}" link="${link}" />`;
 const never = (d: Draw, id: string) => !!d.bank.never?.includes(id);
 
@@ -172,11 +198,12 @@ export function drawSlideXml(d: Draw, ids: Map<string, string>, o: DrawParts): {
   const ask = askOf(d);
   const gv = () => `g="${o.guid()}" verG="${o.guid()}"`;
   const rect = '<cropRect l="0" t="0" r="0" b="0" />';
-  const list = d.members.map((id) => question(ids.get(id)!, ask.always.has(id), never(d, id), o.guid)).join('');
+  const links = linkWords(d);
+  const list = d.members.map((id) => question(ids.get(id)!, ask.always.has(id), never(d, id), o.guid, links.get(id))).join('');
   // The count is written out when some are never shown: "all" (-1) may count
   // those too, toward the most points the quiz can give.
   return {
-    notes: d.bank.linked?.length ? [...ask.notes, NO_LINK_WORD(d.bank.name)] : ask.notes,
+    notes: ask.notes,
     xml: `<?xml version="1.0" encoding="utf-8" standalone="yes"?><bankSld g="${d.g}" verG="${o.guid()}" timeManagerVisibilityLocked="true" typeName="" id="0" state="0" showMasterSp="false" name="${o.xa(drawName(d))}" role="" resetMode="auto" layoutG="${o.layoutG}" stateG="${ZERO}" showPlay="false" clrScheme="def" isDrawingThemeUpgraded="true" assetG="${ZERO}" backVis="trans" layoutType="Content" hideToc="false" advMode="user" linkType="none" showInReview="true" includeInSlideCounts="true" zoomTransDur="1000" useNextTrans="true" bankG="${d.bankG}" incCnt="${ask.want < d.members.length ? ask.want : -1}" rnd="${ask.random}" sync="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><sz w="0" h="0" /><bg /><shapeLst /><trigLst>${o.triggers}</trigLst><localizedName /><trans /><note /><szCalc mode="scale" fillA="tl" v="2">${rect}<currSz w="${o.width}" h="${o.height}" /><lastSz w="${o.width}" h="${o.height}" /></szCalc><thumb g="${o.guid()}" sz="300" /><localizedNote /><panTime ${gv()} timeManagerVisibilityLocked="false" typeName="" hide="false" lock="false"><tmProps ${gv()} cur="0" min="5000" visible="true" hideAll="false" /><tmCtxLst version="0" /></panTime><panRect g="${o.guid()}"><rect l="0" t="0" r="0" b="0" /></panRect><questionLst>${list}</questionLst><excLst /></bankSld>`
   };
 }
@@ -195,13 +222,16 @@ export function patchDraw(xml: string, d: Draw, ids: Map<string, string>, known:
   const mine = new Set(d.members.map((id) => ids.get(id)!));
   const others = list.kids.filter((k) => { const g = attrOf(xml, k, 'sldG') ?? ''; return !mine.has(g) && !known.has(g); });
   e.attrs(root, { incCnt: ask.want < d.members.length || others.length ? String(ask.want) : '-1', rnd: String(ask.random), ...(d.again ? { name: xa(d.again) } : {}) });
-  const locks = new Set(d.bank.linked ?? []);
-  const wordOf = (k: Span | undefined) => (k && attrOf(xml, k, 'link')) || 'none';
-  const word = list.kids.map(wordOf).find((w) => w !== 'none');
-  const linkOf = (id: string, k?: Span) => (!locks.has(id) ? 'none' : wordOf(k) !== 'none' ? wordOf(k) : word ?? 'none');
+  // A question locked to an end of a draw that shows only some of the bank has
+  // no place in Midline, so that lock stays as the file has it.
+  const partial = ask.want < shown(d).length;
+  const holds = (k: Span | undefined, id: string | undefined, word: RegExp) => partial && !!k && !!id && attrOf(xml, k, 'sldG') === ids.get(id) && word.test(attrOf(xml, k, 'link') ?? '');
+  const mineShown = shown(d);
+  const links = linkWords(d, { top: holds(list.kids[0], mineShown[0], ABOVE), bottom: holds(list.kids[list.kids.length - 1], mineShown[mineShown.length - 1], BELOW) });
+  const linkOf = (id: string) => links.get(id) ?? 'none';
   const set = (k: Span, inc: boolean, exc: boolean, link: string) => { const one = xml.slice(k.start, k.end); return one.replace(/(\slink=")[^"]*"/, `$1${link}"`).replace(/(\sinc=")[^"]*"/, `$1${inc}"`).replace(/(\sexc=")[^"]*"/, `$1${exc}"`); };
-  e.inner(list, d.members.map((id) => { const g = ids.get(id)!, k = by.get(g); return k ? set(k, ask.always.has(id), never(d, id), linkOf(id, k)) : question(g, ask.always.has(id), never(d, id), guid, linkOf(id)); }).join('') + others.map((k) => xml.slice(k.start, k.end)).join(''));
-  return { xml: e.apply(), notes: locks.size && !word ? [...ask.notes, NO_LINK_WORD(d.bank.name)] : ask.notes };
+  e.inner(list, d.members.map((id) => { const g = ids.get(id)!, k = by.get(g); return k ? set(k, ask.always.has(id), never(d, id), linkOf(id)) : question(g, ask.always.has(id), never(d, id), guid, linkOf(id)); }).join('') + others.map((k) => xml.slice(k.start, k.end)).join(''));
+  return { xml: e.apply(), notes: ask.notes };
 }
 
 // The banks in story.xml: which questions each holds, new ones added, and the

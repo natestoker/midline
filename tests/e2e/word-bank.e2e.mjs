@@ -2,7 +2,7 @@
 // blank. Player (mouse, keyboard, drag), the properties, and a Storyline
 // Word Bank question coming in.
 import { createRequire } from 'node:module';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { check, eq, finish, launch, editorPage, playerPage, axeViolations } from './harness.mjs';
@@ -79,6 +79,30 @@ await ed.waitForSelector('.story-report');
 await ed.locator('.story-report .btn-accent').click();
 const imported = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.find((b) => b.type === 'fillBlank')?.props ?? null);
 eq('a Storyline Word Bank comes in as a word bank blank', imported && { q: imported.question, right: imported.correctAnswers, bank: imported.wordBank }, { q: 'The capital of France is ___.', right: ['Paris'], bank: ['Lyon', 'Nice'] });
+
+// Storyline's surveys: the same slide with other question objects.
+const survey = async (tag, kid) => {
+  zip.file('story/slides/slide.xml', slide.replaceAll('whichWordIntr', tag).replaceAll('wordBankItem', kid).replace(/(<plain>\w+<\/plain>)(<\/\w+>)/g, tag === 'whichWordIntr' ? '$1<scoreData correct="false" />$2' : '$1$2'));
+  await ed.locator('input[aria-label="Storyline file"]').setInputFiles({ name: 'Survey.story', mimeType: 'application/octet-stream', buffer: await zip.generateAsync({ type: 'nodebuffer' }) });
+  await ed.waitForSelector('.story-report');
+  await ed.locator('.story-report .btn-accent').click();
+  const bs = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.map((b) => ({ type: b.type, p: b.props })));
+  const q = bs.find((b) => b.p.survey);
+  return q && [bs.length, q.type, q.p.question, (q.p.choices ?? q.p.items).map((c) => c.text), !!q.p.allowMultiple];
+};
+const cities = ['Paris', 'Lyon', 'Nice'], asked = 'The capital of France is ___.';
+eq('a pick one survey can be answered', await survey('pickOneIntr', 'radio'), [1, 'multipleChoice', asked, cities, false]);
+eq('a which word survey too', await survey('whichWordIntr', 'wordBankItem'), [1, 'multipleChoice', asked, cities, false]);
+eq('a ranking is put in order', await survey('rankingDrapDropIntr', 'rankingItem'), [1, 'sequence', asked, cities, false]);
+eq('a pick many survey takes several answers', await survey('pickManyIntr', 'checkBox'), [1, 'multipleChoice', asked, cities, true]);
+
+// Saved in a new file, a survey is worth no points and any answer is thanked.
+await ed.evaluate(() => { const { project, setProject } = window.__forgeStore.getState(); setProject({ ...project, storySource: undefined }); });
+await ed.getByRole('button', { name: /^File/ }).click();
+const [dl] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+const saved = await (await JSZip.loadAsync(readFileSync(await dl.path()))).file('story/slides/slide.xml').async('string');
+eq('no points, and every choice is right', [/ corPts="(\d+)"/.exec(saved)[1], [...saved.matchAll(/<scoringData correct="(\w+)"/g)].map((m) => m[1])], ['0', ['true', 'true', 'true']]);
+check('both feedback layers say thanks', saved.split('Thanks, your answer was recorded.').length > 2 && !/Not quite/.test(saved) && !/adjustVar/.test(saved));
 
 await browser.close();
 finish();

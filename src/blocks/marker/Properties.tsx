@@ -7,7 +7,7 @@ import { CheckboxInput, ColorInput, Field, ImagePicker, NumberInput, SelectInput
 
 const ICONS: { value: MarkerIcon; label: string }[] = [
   { value: 'plus', label: 'Plus' }, { value: 'info', label: 'Info' }, { value: 'question', label: 'Question mark' },
-  { value: 'pin', label: 'Pin' }, { value: 'star', label: 'Star' }, { value: 'dot', label: 'Dot' }, { value: 'image', label: 'Picture' }
+  { value: 'pin', label: 'Pin' }, { value: 'star', label: 'Star' }, { value: 'dot', label: 'Dot' }, { value: 'number', label: 'Number' }, { value: 'none', label: 'No icon' }, { value: 'image', label: 'Picture' }
 ];
 const POSITIONS: { value: MarkerLabelPos; label: string }[] = [
   { value: 'auto', label: 'Automatic (side with more room)' }, { value: 'tr', label: 'Above, to the right' },
@@ -71,6 +71,11 @@ export function MarkerProperties({ block, onUpdateProps }: PropertiesRendererPro
       <Field label="Icon">
         <SelectInput ariaLabel="Icon" value={p.icon} options={ICONS} onChange={(v) => set((m) => { m.icon = v as MarkerIcon; })} />
       </Field>
+      {p.icon === 'number' && (
+        <Field label="Number (1 to 10)">
+          <NumberInput ariaLabel="Marker number" value={p.iconNumber ?? 1} min={1} max={10} onChange={(v) => set((m) => { m.iconNumber = Math.max(1, Math.min(10, Math.round(v || 1))); })} />
+        </Field>
+      )}
       {p.icon === 'image' && (
         <Field label="Icon picture">
           <ImagePicker src={p.iconSrc ?? ''} onChange={(v) => set((m) => { m.iconSrc = v; })} />

@@ -272,7 +272,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 <Lucide name="file-text" size={15} /> Import questions (Excel or CSV)
               </button>
               <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
-                <Lucide name="upload" size={15} /> Open Storyline (.story)
+                <Lucide name="upload" size={15} /> Open Storyline (.story, .quiz)
               </button>
               <button className="menu-item" onClick={() => { close(); void saveStory(); }}>
                 <Lucide name="package" size={15} /> Save as Storyline (.story)
@@ -356,7 +356,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         <input
           ref={storyRef}
           type="file"
-          accept=".story"
+          accept=".story,.quiz"
           aria-label="Storyline file"
           style={{ display: 'none' }}
           onChange={async (e) => {

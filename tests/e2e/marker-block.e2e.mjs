@@ -89,7 +89,8 @@ await ed.locator('.story-report .btn-accent').click();
 const out = await JSZip.loadAsync(readFileSync(await dl.path()));
 const sx = await out.file('story/slides/slide.xml').async('string');
 check('the marker is a Storyline marker, with no layer', /<marker [^>]*typeName="m1"/.test(sx) && !sx.includes('<sldLayer g=') && !sx.includes('@@'));
-check('its settings are written', /<markerProps pos="bc" [^>]*shwHvr="false"[^>]*picto="Default">/.test(sx), /<markerProps[^>]*>/.exec(sx)?.[0]);
+check('its settings are written', /<markerProps pos="rb" [^>]*shwHvr="false"[^>]*picto="Plus">/.test(sx), /<markerProps[^>]*>/.exec(sx)?.[0]);
+check('its icon color is where Storyline reads it', /<foreClr><srgbClr val="FFFFFF" \/><\/foreClr>/.test(sx));
 check('its words are written', /<title>[^<]*Valve[^<]*<\/title><desc>[^<]*Turn it clockwise to close\.[^<]*<\/desc>/.test(sx));
 
 // Opened again: the same marker. One opens on hover, has the info icon, its
@@ -112,6 +113,30 @@ check('its words are written', /<title>[^<]*Valve[^<]*<\/title><desc>[^<]*Turn i
   eq('both markers come back, each on its layer', back.map((l) => l.map((p) => [p.title, p.body, p.icon, p.openOn])), [[['Valve', 'Turn it clockwise to close.', 'plus', 'click']], [['Pump', 'Opens on hover.', 'info', 'hover']]]);
   const p = back[1][0], low = (c) => c.toLowerCase();
   eq('with its look', [low(p.color), low(p.iconColor), low(p.labelFill), low(p.labelBorder), low(p.labelText), p.labelPos, p.labelW, p.labelH, Math.round(p.fontSize)], ['#cc2255', '#112233', '#ffffee', '#444444', '#202020', 'br', 300, 120, 16]);
+}
+
+// Every icon Storyline has a name for, a number, a plain circle, and a label
+// that opens up and to the right.
+{
+  const base = project.slides[0].layers[0];
+  const looks = [{ icon: 'question' }, { icon: 'pin' }, { icon: 'star' }, { icon: 'none' }, { icon: 'number', iconNumber: 7 }, { icon: 'number', iconNumber: 10, labelPos: 'tr' }];
+  const all = { ...project, slides: [{ ...project.slides[0], layers: [{ ...base, blocks: looks.map((x, i) => mk(`k${i}`, 60 + i * 120, 200, { title: `Label ${i}`, body: '', ...x })) }] }] };
+  await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), all);
+  await ed.waitForTimeout(200);
+  eq('a numbered marker shows its number', await ed.locator('.stage [data-block-id="k4"] svg text').textContent(), '7');
+  await ed.getByRole('button', { name: /^File/ }).click();
+  const [d] = await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
+  await ed.waitForSelector('.story-report');
+  check('no icon needs a warning', !/marker/i.test(await ed.locator('.story-report').innerText()));
+  await ed.locator('.story-report .btn-accent').click();
+  const xml = await (await JSZip.loadAsync(readFileSync(await d.path()))).file('story/slides/slide.xml').async('string');
+  eq('the icons are written', [...xml.matchAll(/picto="(\w+)"/g)].map((m) => m[1]), ['QuestionMark1', 'Pin1', 'Star2', 'Default', 'Number7', 'Number10']);
+  await ed.locator('input[aria-label="Storyline file"]').setInputFiles(await d.path());
+  await ed.waitForSelector('.story-report');
+  await ed.locator('.story-report .btn-accent').click();
+  const back = await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[0].blocks.filter((b) => b.type === 'marker').map((b) => b.props));
+  eq('and come back', back.map((p) => [p.icon, p.iconNumber ?? 0]), looks.map((x) => [x.icon, x.iconNumber ?? 0]));
+  eq('with the label up and to the right', back[5].labelPos, 'tr');
 }
 
 // ---- Open Storyline: a marker object comes in as a marker block ----------------------

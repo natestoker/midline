@@ -5117,3 +5117,16 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Artwork from a slide master shows on the right slides.** Midline read Storyline's "Hide background graphics" the wrong way round on ordinary slides: it left out master artwork that Storyline shows and showed artwork that Storyline hides. Open the .story file again to see it. Courses you already opened keep what they have.
 - **Layout artwork drawn for another slide size** now fits the slide. Before, it could land off the edge.
 - **A new group added to a slide from a Storyline file** is saved with the objects in it. Before, the group was saved empty.
+
+# 0.2.226-alpha
+
+- **Quizmaker files open.** File > Open takes a .quiz now. Its questions, feedback, locked questions, random draws and result slide come in, and each slide is named after its question. Midline can't save a .quiz, so Save as Storyline makes a new .story file from it.
+- **Storyline's own 360-degree pictures open** as a 360-degree picture with their markers as pins. A hotspot drawn on one becomes a pin at its center. Moving or resizing the picture keeps Storyline's object as it is. Changing the picture or its pins saves it as a web object.
+- **Marker icons are saved.** The question mark, pin and star now keep their icon in Storyline, and a label that opens up and to the right stays there. Markers can also show a number from 1 to 10, or no icon at all. The icon keeps its color, which Storyline showed as black before, and an automatic label opens toward the middle of the slide and no longer runs off its edge.
+- **Locked questions are saved.** Questions locked together in a bank draw, and ones held first or last, are written with Storyline's own words. Before, a new lock was only reported.
+- **Alt text on pictures, shapes and buttons is saved** in a new Storyline file or on a new object. Before, only changes to alt text already in the file were saved.
+- **Next goes on to the next scene** in a new Storyline file. Storyline's own "next slide" stops at the end of a scene, so a course with several scenes got stuck there. The last slide of a scene now jumps to the first slide of the next one.
+- **Survey questions from Storyline can be answered.** Pick one, pick many, which word and ranking surveys used to come in as a list of words. Save as Storyline writes a survey as a question worth no points that thanks the learner for any answer.
+- **Likert surveys and essay questions** from Storyline come in as a Likert scale and an open answer. Before, a Likert survey was lost. Save as Storyline writes a Likert scale as a table that shows its words but can't be answered.
+- **Text on 4:3 slides is its real size.** Storyline sizes type by the slide's height, and Midline went by the width. Type on a 720 by 540 slide came in a quarter too small, and a new 4:3 course was saved with type a third too big. 16:9 slides were right all along. Open the .story file again to see it. Courses you already opened keep the sizes they have.
+- **The tight reflection with the biggest gap** is saved as Storyline's own.

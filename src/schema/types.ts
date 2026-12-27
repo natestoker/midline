@@ -400,13 +400,14 @@ export interface TableProps {
 // A marker, as in Storyline: a small round icon that opens a label (title
 // and text) beside it, on click or on hover. The block's box is the icon;
 // the label floats outside it. Opening it sets mk_{blockId}_done.
-export type MarkerIcon = 'plus' | 'info' | 'question' | 'pin' | 'star' | 'dot' | 'image';
+export type MarkerIcon = 'plus' | 'info' | 'question' | 'pin' | 'star' | 'dot' | 'number' | 'none' | 'image';
 export type MarkerLabelPos = 'auto' | 'tr' | 'tl' | 'br' | 'bl';
 export interface MarkerProps {
   title: string;
   body: string;
   icon: MarkerIcon;
   iconSrc?: string;        // icon 'image': a picture fills the circle
+  iconNumber?: number;     // icon 'number': 1 to 10
   color: string;           // the circle
   iconColor: string;       // the glyph on it
   openOn: 'click' | 'hover';
@@ -1747,8 +1748,10 @@ export interface StorySource {
   // in a marker's words and further draws from one question bank, 218 the focus
   // order of layers, how a marker opens, slides locked together in a bank and
   // a slider's pictures for single states, 225 the master's artwork where the
-  // layout lets it through and slides that hide their layout's artwork.
-  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218 | 225;
+  // layout lets it through and slides that hide their layout's artwork, 226 the
+  // icon and label place of a marker, Which Word and Likert surveys, and
+  // Storyline's own 360-degree pictures, and type sized by the slide's height.
+  since?: 201 | 202 | 203 | 205 | 206 | 208 | 210 | 211 | 213 | 214 | 216 | 217 | 218 | 225 | 226;
   slides: { id: string; g: string; print: string }[]; // in story order
   variables: { id: string; g: string; print: string }[];
   scenes: { id: string | null; g: string; name: string }[]; // id null: the one scene of a course without scenes
