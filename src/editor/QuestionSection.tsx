@@ -8,6 +8,7 @@ import { QUESTION_KINDS, keyLabel, isAnswerKey, questionOf, questionProblems } f
 import { CheckboxInput, Field, NumberInput, SelectInput, TextArea } from './fields';
 import { Section } from './Section';
 import { addFeedbackLayers } from '../engine/feedbackLayers';
+import { joinPickOne, leavePickOne } from '../publish/storyPicks';
 import { useUiStore } from '../state/uiStore';
 
 const ATTEMPT_OPTIONS = [
@@ -77,7 +78,8 @@ export function QuestionSection({ slide }: { slide: Slide }) {
   const pick = q?.kind === 'pickOne' || q?.kind === 'pickMany' || q?.kind === 'hotspot';
   const areas = q?.kind === 'hotspot';
   const choiceOf = (id: string) => q?.choices.find((c) => c.blockId === id);
-  const toggleChoice = (id: string, on: boolean) => edit((x) => {
+  const toggleChoice = (id: string, on: boolean) => edit((x, s) => {
+    if (!on) leavePickOne(s, id);
     x.choices = x.choices.filter((c) => c.blockId !== id);
     if (on) {
       x.choices.push({ blockId: id });
@@ -86,6 +88,7 @@ export function QuestionSection({ slide }: { slide: Slide }) {
       x.choices.sort((a, b) => order.indexOf(a.blockId) - order.indexOf(b.blockId));
       // An object can't be both dragged and dropped on.
       for (const c of x.choices) if (c.targetId === id) delete c.targetId;
+      joinPickOne(s, id);
     }
   });
   const setCorrect = (id: string, on: boolean) => edit((x) => {
@@ -100,9 +103,9 @@ export function QuestionSection({ slide }: { slide: Slide }) {
     if (targetId) c.targetId = targetId; else delete c.targetId;
   });
   const picked = selectedIds(selection).filter((id) => base.some((b) => b.id === id));
-  const useSelected = () => edit((x) => {
+  const useSelected = () => edit((x, s) => {
     const order = base.map((b) => b.id);
-    for (const id of picked) if (!x.choices.some((c) => c.blockId === id)) x.choices.push({ blockId: id });
+    for (const id of picked) if (!x.choices.some((c) => c.blockId === id)) { x.choices.push({ blockId: id }); joinPickOne(s, id); }
     x.choices.sort((a, b) => order.indexOf(a.blockId) - order.indexOf(b.blockId));
   });
   const addFeedback = () => mutate((p) => {

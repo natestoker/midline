@@ -15,7 +15,7 @@ import type { Block, ImageProps, Layer, MultipleChoiceProps, PictureLook, ShapeP
 import type { StoryMaps } from './storyImport';
 import { flatBlocks, partId } from './storyExport';
 import { tabOrderOf, writeTabOrder } from './storyFocus';
-import { easyQuestionChange, patchQuestion } from './storyDrag';
+import { easyQuestionChange, matchAreas, patchQuestion } from './storyDrag';
 import { picksItself } from './storyPicks';
 import { fingerprint, withoutEditorState } from './storyPrint';
 import { Edits, attrOf, innerOf, kidOf, readSpans, textOf, walkSpans, withAttr, type Span } from './xmlSpans';
@@ -60,6 +60,8 @@ const PAINT = new Set(['props.fill', 'props.noFill', 'props.borderColor', 'props
 // Effects, and the part of an object's paint each one is.
 const EFFECTS: Record<string, string> = { shadow: 'shdw', glow: 'glow', softEdge: 'softEdge', reflection: 'reflection' };
 const NO_EFFECT: Record<string, string> = { glow: '<glow type="none" spread="0"><clr /></glow>', softEdge: '<softEdge type="none" spread="0" />', reflection: '<reflection type="none" />' };
+// Words that run across are "not" turned, or "horz".
+const sideways = (textDir: string | undefined) => !!textDir && textDir !== 'not' && textDir !== 'horz';
 // Tags whose drawing simply fills their box, so the box alone can change.
 const RESIZABLE = new Set(['pic', 'svgimage', 'char', 'textBox', 'feedbackTextBox', 'rect', 'roundRect', 'ellipse', 'oval', 'btn', 'feedBackBtn', 'video', 'web', 'clkAreaRect', 'clkAreaOval', 'group', 'textEntry', 'triangle', 'rtTriangle', 'diamond']);
 
@@ -183,7 +185,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     const resized = Math.abs(dw) > 0.001 || Math.abs(dh) > 0.001;
     if (resized && !RESIZABLE.has(tag)) no('a resized drawing');
     const textDir = attrOf(xml, el, 'textDir');
-    if (resized && textDir && textDir !== 'not') no('resized sideways text');
+    if (resized && sideways(textDir)) no('resized sideways text');
     const loc = kidOf(el, 'loc') ?? no('it has no position');
     // A placeholder that never moved is drawn where its layout has it, and its
     // own <loc> can be somewhere else. Once moved it needs a place of its own,
@@ -206,7 +208,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
   }
   if (all.has('rotation')) {
     const textDir = attrOf(xml, el, 'textDir');
-    if (textDir && textDir !== 'not') no('turned sideways text');
+    if (sideways(textDir)) no('turned sideways text');
     if (tag === 'group' || el.name.includes('line')) no('a turned group or line');
     const r = pairs[0].to.rotation;
     root.rot = r ? f(((r % 360) + 360) % 360) : '-1';
@@ -487,6 +489,7 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     for (const k of all) for (const name of PLAYBACK[k] ?? []) root[name] = attrOf(fresh!, fel, name) ?? 'false';
   }
 
+  let set: string | undefined; // the button set it is in now, '' for none
   for (const { diff, to } of fields) for (const k of diff) {
     if (playing && k in PLAYBACK) continue;
     if ((picture && PICTURE.has(k)) || (toned && k === 'props.look')) continue;
@@ -496,10 +499,13 @@ function patchElement(xml: string, blocks: { from: Block; to: Block }[], fresh: 
     if (k in EFFECTS && affected.length) continue;
     if ((k === 'stateStyles' || k === 'customStates') && relit.size) continue;
     if (k === 'props.text' && typed.length) continue;
+    if (k === 'buttonSet' && !/^(radio|checkBox)$/.test(tag)) { set = to.buttonSet?.trim() ?? ''; continue; }
     no(`its ${k.replace('props.', '')} changed`);
   }
+  if (set) root.grpId = esc(set);
   if (Object.keys(root).length) e.attrs(el, root);
-  return e.apply();
+  const out = e.apply();
+  return set === '' ? out.replace(/^(<[^>]*?) grpId="[^"]*"/, '$1') : out;
 }
 
 // An object taken whole from the fresh copy. Its triggers stay the file's
@@ -533,16 +539,25 @@ function takeFresh(xml: string, fresh: string): string {
 
 const stripMarks = (xml: string) => xml.replace(/<!--\/?mt[^>]*-->/g, '').replace(/(<trig) mt="[^"]*"/g, '$1');
 
+// Where an object sits on the slide.
+function boxOf(xml: string): { l: number; t: number; w: number; h: number } | null {
+  const loc = kidOf(readSpans(xml).kids[0], 'loc');
+  if (!loc) return null;
+  const [l, t, r, b] = ['l', 't', 'r', 'b'].map((k) => numAttr(xml, loc, k));
+  return { l: Math.min(l, r), t: Math.min(t, b), w: Math.abs(r - l), h: Math.abs(b - t) };
+}
+// Is the middle of one object inside another?
+function middleIn(xml: string, outer: string): boolean {
+  const a = boxOf(xml), b = boxOf(outer);
+  if (!a || !b) return false;
+  const x = a.l + a.w / 2, y = a.t + a.h / 2;
+  return x >= b.l && x <= b.l + b.w && y >= b.t && y <= b.t + b.h;
+}
+
 // Moves and stretches the objects of one question. The block is drawn over the
 // question area and its title (`area`), and can be taller than they are, to fit
 // its rows: once it is resized, they take the size the author gave it.
 function stretchQuestion(parts: { xml: string }[], area: { xml: string }[], from: Block, to: Block): void {
-  const boxOf = (xml: string) => {
-    const loc = kidOf(readSpans(xml).kids[0], 'loc');
-    if (!loc) return null;
-    const [l, t, r, b] = ['l', 't', 'r', 'b'].map((k) => numAttr(xml, loc, k));
-    return { l: Math.min(l, r), t: Math.min(t, b), w: Math.abs(r - l), h: Math.abs(b - t) };
-  };
   const boxes = area.map((p) => boxOf(p.xml)).filter((b): b is NonNullable<typeof b> => !!b && b.w > 0 && b.h > 0);
   const tall = boxes.length ? Math.max(...boxes.map((b) => b.t + b.h)) - Math.min(...boxes.map((b) => b.t)) : from.h;
   const sx = to.w / from.w, sy = Math.abs(to.h - from.h) < 0.001 ? 1 : to.h / Math.min(tall, from.h);
@@ -591,7 +606,9 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
   for (const [id, g] of maps.blocks) { const one = freshBlocks.get(firstOf.get(g)!); if (one && !freshBlocks.has(id)) freshBlocks.set(id, one); }
   const freshDoc = readSpans(fresh);
   const freshTrigs = new Map<string, { owner: string; xml: string }[]>();
+  const freshCopies = new Set<Span>();
   walkSpans(freshDoc, (s) => {
+    if (isAreaCopy(s, freshCopies)) return;
     const list = kidOf(s, 'trigLst');
     for (const t of list?.kids ?? []) {
       const id = attrOf(fresh, t, 'mt');
@@ -611,6 +628,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const doc = readSpans(list);
     const items = doc.kids.map((s) => ({ g: attrOf(list, s, 'g') ?? '', parent: attrOf(list, s, 'parentG') ?? '', shape: attrOf(list, s, 'shapeG') ?? '', z: numAttr(list, s, 'zOrder'), tag: s.name, xml: textOf(list, s) }));
     const byG = new Map(items.map((it) => [it.g, it]));
+    const fileXml = new Map(items.map((it) => [it.g, it.xml]));
     const was = placed(a.blocks), now = placed(b.blocks);
     const wasBy = new Map(was.map((p) => [p.block.id, p])), nowBy = new Map(now.map((p) => [p.block.id, p]));
     const gOf = (id: string) => maps.blocks.get(id);
@@ -624,10 +642,9 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     }
     for (const [id, p] of nowBy) if (wasBy.has(id) && wasBy.get(id)!.parent !== p.parent) no('objects were grouped or ungrouped');
     // What the slide's question names. An answer in its own list can go: it is
-    // taken off that list too (patchQuestion). A hotspot keeps a copy of each
-    // area there, so its answers stay.
+    // taken off that list too (patchQuestion).
     const questionRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => it.xml).join('');
-    const heldRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => (/hotspot/i.test(it.tag) ? it.xml : it.xml.replace(/<intrFreeChoice [\s\S]*?<\/intrFreeChoice>|<order>[\s\S]*?<\/order>/g, ''))).join('');
+    const heldRefs = items.filter((it) => /Intr$/.test(it.tag)).map((it) => it.xml.replace(/hotspot/i.test(it.tag) ? /<choices>[\s\S]*?<\/choices>/g : /<intrFreeChoice [\s\S]*?<\/intrFreeChoice>|<order>[\s\S]*?<\/order>/g, '')).join('');
 
     const drop = new Set<string>();
     const take = (g: string) => {
@@ -652,10 +669,13 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
         const theirs = new Set([it]);
         for (const x of items) if (!units.has(x.g) && !/Intr$/.test(x.tag) && it.xml.includes(x.g)) theirs.add(x);
         // A dropdown can stand on its own in the file, with nothing to say
-        // which question it is part of.
-        const loose = items.filter((x) => /^combo/.test(x.tag) && !theirs.has(x) && x.parent !== it.g);
-        if (loose.length && items.filter((x) => /Intr$/.test(x.tag) && x.tag !== 'rsltsIntr').length > 1) no('a question with dropdowns shares its slide with another one');
-        for (const x of loose) theirs.add(x);
+        // which question it is part of but where it sits.
+        const asked = items.filter((x) => /Intr$/.test(x.tag) && x.tag !== 'rsltsIntr');
+        for (const x of items.filter((y) => /^combo/.test(y.tag) && !units.has(y.g) && !asked.some((q) => q.g === y.parent))) {
+          const over = asked.length > 1 ? asked.filter((q) => middleIn(fileXml.get(x.g)!, fileXml.get(q.g)!)) : asked;
+          if (over.length !== 1) no('a dropdown could be part of two questions');
+          if (over[0] === it) theirs.add(x);
+        }
         for (let n = 0; n !== theirs.size;) { n = theirs.size; for (const x of items) if (!units.has(x.g) && [...theirs].some((p) => p.g === x.parent)) theirs.add(x); }
         const title = attrOf(it.xml, kidOf(readSpans(it.xml).kids[0], 'intrProps') ?? readSpans(it.xml).kids[0], 'titleBoxG');
         stretchQuestion([...theirs], [it, ...items.filter((x) => x.g === title)], pairs[0].from, pairs[0].to);
@@ -854,13 +874,14 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const t = kidOf(sld, 'tmProps');
     if (t) e.attrs(t, { min: String(Math.round(after.timeline.duration * 1000)) });
   }
-  let out = patchQuestion(e.apply(), before, after, fresh, gone, maps.blocks) ?? no('the slide\'s question changed');
+  let out = patchQuestion(e.apply(), before, after, fresh, gone, new Map([...maps.blocks, ...newG])) ?? no('the slide\'s question changed');
 
   out = patchTriggers(out, before, after, freshTrigs, maps, gone);
   out = patchBridge(out, fresh);
   // Whatever still names an object that is gone names nothing, which is what
   // Storyline does when an object is deleted.
   for (const g of gone) out = out.split(`<g>${g}</g>`).join('').split(`="${g}"`).join(`="${ZERO}"`);
+  out = matchAreas(xml, out) ?? no('a hotspot area and its copy in the question do not match');
   // An object that was added or deleted changes the list as well.
   const onSlide = (s: Slide) => s.layers.flatMap((l) => flatBlocks(l.blocks)).map((b) => b.id).sort();
   if (!same(before.focusOrder, after.focusOrder) || (after.focusOrder?.length && !same(onSlide(before), onSlide(after)))) {
@@ -908,6 +929,14 @@ function patchBridge(xml: string, fresh: string): string {
   return e.apply();
 }
 
+// A hotspot question holds a copy of each of its areas, triggers and all. The
+// area on the slide is the one to edit. `copies` collects what is in such a
+// list as the walk goes down.
+function isAreaCopy(s: Span, copies: Set<Span>): boolean {
+  if (/hotspotIntr$/i.test(s.name)) walkSpans(kidOf(s, 'choices') ?? { ...s, kids: [] }, (k) => { copies.add(k); });
+  return copies.has(s);
+}
+
 function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<string, { owner: string; xml: string }[]>, maps: StoryMaps, gone: Set<string>): string {
   const cueTime = (s: Slide, t: Trigger) => (t.cueId ? s.timeline?.cues?.find((c) => c.id === t.cueId)?.time : undefined);
   const live = new Set(after.layers.flatMap((l) => placed(l.blocks).map((p) => p.block.id)));
@@ -929,7 +958,9 @@ function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<stri
   const doc = readSpans(xml);
   const lists = new Map<string, { owner: Span; list: Span | undefined }>();
   const trigs = new Map<string, Span>();
+  const copies = new Set<Span>();
   walkSpans(doc, (s) => {
+    if (isAreaCopy(s, copies)) return;
     const g = attrOf(xml, s, 'g');
     const list = kidOf(s, 'trigLst');
     if (!g || !list || lists.has(g)) return;
@@ -968,14 +999,14 @@ function patchTriggers(xml: string, before: Slide, after: Slide, fresh: Map<stri
   const tail = new Map<string, string>();
   for (const id of removed) { if (gonePair.has(id) || (!maps.triggers.get(id) && picksItself(before, was.get(id)!))) continue; const s = source(id); if (s) e.replace(s, ''); }
   for (const t of changed) {
-    if (gonePair.has(t.id)) continue;
+    if (gonePair.has(t.id) || (!maps.triggers.get(t.id) && picksItself(before, was.get(t.id)!) && picksItself(after, t))) continue;
     const s = source(t.id);
     const pieces = written(t);
     const home = s && [...lists].find(([, v]) => v.list?.kids.includes(s))?.[0];
     if (s && pieces.every((p) => p.owner === home)) e.replace(s, pieces.map((p, i) => (i === 0 ? withAttr(p.xml.slice(0, p.xml.indexOf('>') + 1), 'g', attrOf(xml, s, 'g')!) + p.xml.slice(p.xml.indexOf('>') + 1) : p.xml)).join(''));
     else { if (s) e.replace(s, ''); pieces.forEach((p) => tail.set(p.owner, (tail.get(p.owner) ?? '') + p.xml)); }
   }
-  for (const t of added) for (const p of written(t)) tail.set(p.owner, (tail.get(p.owner) ?? '') + p.xml);
+  for (const t of added) if (!picksItself(after, t)) for (const p of written(t)) tail.set(p.owner, (tail.get(p.owner) ?? '') + p.xml);
   for (const [g, x] of tail) {
     if (gone.has(g)) continue;
     const at = lists.get(g);
