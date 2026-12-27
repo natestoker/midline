@@ -79,7 +79,11 @@ check('a scale of numbers needs no such line', !slideNamed(first.parts, 'Seven')
 eq('a slide with a scored question keeps that one', [attr(slideNamed(first.parts, 'Both'), 'freePickOneIntr', 'g').length, attr(slideNamed(first.parts, 'Both'), 'likertIntr', 'g').length], [1, 0]);
 eq('Storyline has no scale of eleven', attr(slideNamed(first.parts, 'Eleven'), 'likertIntr', 'g').length, 0);
 check('the report names the tables', /Likert survey was saved as a table/.test(report));
-check('and the message it could not keep', /message after a Likert survey/.test(report));
+const seven = slideNamed(first.parts, 'Seven');
+const thanksG = attr(seven, 'feedBackLayer', 'g');
+eq('a message is a thank you panel the question names', [thanksG.length, attr(seven, 'intrProps', 'thankFbG'), attr(seven, 'intrProps', 'feedbk')], [1, thanksG, ['intr']]);
+check('and says the message', seven.includes('Thanks!'));
+eq('no message, no panel', [attr(xml, 'feedBackLayer', 'g'), attr(xml, 'intrProps', 'feedbk')], [[], ['none']]);
 
 // ---------- opened again ----------
 const back = await open(first.bytes, 'survey.story');
@@ -87,8 +91,9 @@ const at = (p, name) => p.slides.find((s) => s.name === name);
 const lk = at(back, 'Survey').layers[0].blocks.filter((b) => b.type === 'likert');
 eq('it comes back as one Likert scale', lk.map((b) => [b.props.question, b.props.statements.map((s) => s.text), b.props.scale]), [['How much do you agree & why?', ['The course was easy to follow.', 'I can use what I learned at work.', 'I "liked" it <a lot>.'], SCALE]]);
 eq('with nothing left beside it', at(back, 'Survey').layers[0].blocks.map((b) => b.type), ['likert']);
+eq('the message comes back in the block, with no layer left over', [at(back, 'Seven').layers.length, at(back, 'Seven').layers[0].blocks.map((b) => b.props.message)], [1, ['Thanks!']]);
 eq('an object of your own with the same name stays', at(back, 'Own').layers[0].blocks.map((b) => b.type).sort(), ['likert', 'text']);
-eq('the version it was opened with is kept', back.storySource.since, 227);
+eq('the version it was opened with is kept', back.storySource.since, 228);
 
 // ---------- changed and saved over ----------
 const before = slideNamed(first.parts, 'Seven');
