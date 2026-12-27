@@ -24,6 +24,13 @@ File > Save as Storyline writes into the file the course was opened from
   question keeps a second copy of each area, which is made the same as the one
   on the slide again. A Form view question's title and answers move and
   stretch with it.
+- **Artwork from the slide's layout** has no object on the slide. Moving,
+  changing, deleting or restacking it, making it an answer or giving it a
+  trigger writes that slide (or feedback layer) its own copy of all the
+  layout's and master's artwork and turns on `showMasterSp="true"` there. The
+  slide keeps its layout, and the layout and the other slides stay as they
+  were. The save report names the slide. The color a feedback layer's layout
+  puts over the slide can't be changed this way, and the report says so.
 - **Past that** (another type of question, objects regrouped): the
   slide's objects, layers and triggers are written new, inside the slide and
   layout the file already has. The save report names these slides and why.
@@ -62,7 +69,7 @@ still open with a text block on top: open paths and ones filled with a picture.
 | Groups | The objects inside, ungrouped. A trigger aimed at the group acts on all of them |
 | Layers | Layers, hidden to start, with Hide other slide layers, Prevent clicking on the base layer (Midline's block base), When revisiting and Allow seeking |
 | Slide "When revisiting" | The slide's revisit setting: reset, resume or automatically decide |
-| Master and layout artwork, backgrounds | Locked blocks under the slide's own objects; slide background |
+| Master and layout artwork, backgrounds | Locked blocks under the slide's own objects, stretched to the slide when drawn for another size (`sldSz`); slide background. `showMasterSp="true"` is Storyline's Hide background graphics: on a layout it leaves out the master's artwork, on a slide the layout's too |
 | Object start time and duration | Timeline bars |
 | Entrance and exit animations | The nearest animation (fade, fly, float, wipe, grow, zoom, spin, bounce, swivel) |
 | Text animated By Paragraph | Each paragraph comes in at its own time (`timing.paragraphs`, in seconds after the object starts) |

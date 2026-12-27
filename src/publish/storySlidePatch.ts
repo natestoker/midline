@@ -746,6 +746,8 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
     const fresh1 = added.filter((p) => p.parent === null);
     if (reordered || fresh1.length) {
       const list1 = topIds(now);
+      // Everything inside a new group, at any depth: `now` holds groups emptied.
+      const within = (id: string): string[] => now.filter((x) => x.parent === id).flatMap((x) => [x.block.id, ...within(x.block.id)]);
       const moveTo = <T extends { g: string }>(seq: T[]): T[] => {
         if (!reordered) return seq;
         const want = kept1.map((g) => seq.find((x) => x.g === g)!);
@@ -762,7 +764,7 @@ export function patchSlide({ xml, before, after, fresh, maps }: PatchInput): Pat
       for (const p of fresh1) {
         const b = p.block;
         if (COMPOUND.has(b.type) || b.motion || b.audio) no(`a new "${b.name ?? b.type}" needs layers or paths of its own`);
-        const pieces = [b.id, ...(isGroup(b) ? placed([b]).slice(1).map((x) => x.block.id) : [])].map((id) => stripMarks(freshBlocks.get(id) ?? no(`"${b.name ?? b.type}" has no Storyline object`)));
+        const pieces = [b.id, ...within(b.id)].map((id) => stripMarks(freshBlocks.get(id) ?? no(`"${b.name ?? b.type}" has no Storyline object`)));
         const made = pieces.map((x) => ({ g: attrOf(x, readSpans(x).kids[0], 'g') ?? '', parent: '', shape: '', z: 0, tag: '', xml: stripTriggers(x) }));
         const head = made[0];
         const i = list1.indexOf(b.id);

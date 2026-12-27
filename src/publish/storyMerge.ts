@@ -119,8 +119,8 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
   if (changed.length || added.length) {
     // Read the file again, with the ids it had the first time, to know which
     // block was which object.
-    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216, asBefore217: (src.since ?? 0) < 217, asBefore218: (src.since ?? 0) < 218 }) : null;
-    const { keep, project } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.filter((d) => !d.again).flatMap((d) => d.members.map((id) => [id, d.g]))));
+    const again = changed.length ? await importStory(original, src.fileName, src.seed, { splitWords: src.words !== 'inside', asBefore201: !src.since, asBefore202: (src.since ?? 0) < 202, asBefore203: (src.since ?? 0) < 203, asBefore205: (src.since ?? 0) < 205, asBefore206: (src.since ?? 0) < 206, asBefore208: (src.since ?? 0) < 208, asBefore210: (src.since ?? 0) < 210, asBefore211: (src.since ?? 0) < 211, asBefore213: (src.since ?? 0) < 213, asBefore214: (src.since ?? 0) < 214, asBefore216: (src.since ?? 0) < 216, asBefore217: (src.since ?? 0) < 217, asBefore218: (src.since ?? 0) < 218, asBefore225: (src.since ?? 0) < 225 }) : null;
+    const { keep, project, ownArt } = keepFor(authored, src, story, again, new Set([...changed, ...added].map((s) => s.id)), varIds, slideIds, new Map(folded.draws.filter((d) => !d.again).flatMap((d) => d.members.map((id) => [id, d.g]))));
     keep.musicG = musicG;
     const built = await buildStory(project, keep);
     warnings.push(...built.result.warnings);
@@ -140,15 +140,21 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
       let xml: string;
       try {
         if (!matches) throw new Error('this version of Midline reads the file differently from the one that opened it');
-        const r = patchSlide({ xml: mine, before: withoutInherited(was!, again!.maps.inherited), after: withoutInherited(s, again!.maps.inherited), fresh, maps: again!.maps });
-        assertXml(r.xml, `"${s.name}"`);
-        xml = r.xml;
+        const { inherited, tints } = again!.maps;
+        // Artwork from the layout that was changed: that slide or layer gets
+        // its own copy of all of it and hides the layout's.
+        const own = layoutArtChanged(was!, s, inherited, tints);
+        const r = patchSlide({ xml: mine, before: withoutInherited(was!, inherited), after: withoutInherited(s, inherited, own.layers, tints), fresh, maps: again!.maps });
+        xml = own.layers.size ? hideLayoutArt(r.xml, new Set([...own.layers].map((id) => (id === s.layers[0].id ? known.get(s.id)!.g : again!.maps.layers.get(id) ?? '')))) : r.xml;
+        assertXml(xml, `"${s.name}"`);
         report.patched++;
-        const kept = layoutArtChanged(was!, s, again!.maps.inherited);
-        if (kept.length) warnings.push(`${s.name}: ${kept.map((n) => `"${n}"`).join(', ')} came from the slide's layout, and what you changed on it is not in the saved file. Change it on the layout in Storyline`);
+        if (own.names.length) warnings.push(`${s.name}: you changed ${own.names.map((n) => `"${n}"`).join(', ')} from the slide's layout, so this slide now has its own copy of the layout's artwork. The layout and your other slides are as they were`);
+        if (own.tints) warnings.push(`${s.name}: the color a feedback layer puts over the slide comes from its layout, and what you changed on it is not in the saved file. Change it on the layout in Storyline`);
         for (const o of r.rewritten) warnings.push(`${s.name}: "${o}" was written new; the other objects on the slide are as Storyline saved them`);
       } catch (err) {
         xml = focusOrderOf(rebuildSlide(mine, stripMarks(fresh), usedLayouts, was ?? null, s), stripMarks(fresh), was ?? null, s);
+        // Its own copies of the layout's artwork were written with it.
+        if (ownArt.has(s.id)) xml = hideLayoutArt(xml, null);
         assertXml(xml, `"${s.name}"`);
         warnings.push(...new Set(keep.held.get(s.id) ?? []));
         report.rebuilt.push({ slide: s.name, why: err instanceof Error ? err.message : 'it could not be edited in place' });
@@ -371,24 +377,58 @@ export async function saveOverStory(course: Project, original: Blob): Promise<St
 
 const themeCore = (t: NonNullable<Project['theme']>) => ({ accent: t.accent, colors: t.colors, fonts: t.fonts });
 
-function withoutInherited(slide: Slide, inherited: Set<string>): Slide {
-  return { ...slide, layers: slide.layers.map((l) => (l.blocks.some((b) => inherited.has(b.id)) ? { ...l, blocks: l.blocks.filter((b) => !inherited.has(b.id)) } : l)) };
+// `own` names the layers that keep their copies, all but the tints.
+function withoutInherited(slide: Slide, inherited: Set<string>, own: Set<string> = new Set(), tints: Set<string> = new Set()): Slide {
+  return { ...slide, layers: slide.layers.map((l) => {
+    const out = own.has(l.id) ? tints : inherited;
+    return l.blocks.some((b) => out.has(b.id)) ? { ...l, blocks: l.blocks.filter((b) => !out.has(b.id)) } : l;
+  }) };
 }
 
-// The artwork from a slide's layout that the author moved, changed, deleted or
-// made an answer. The slide's own part of the file has no object for it, so an
-// edit in place cannot hold the change.
-function layoutArtChanged(was: Slide, now: Slide, inherited: Set<string>): string[] {
-  const own = (s: Slide) => new Map(s.layers.flatMap((l) => l.blocks).filter((b) => inherited.has(b.id)).map((b) => [b.id, b]));
-  const print = (b: Block | undefined) => { if (!b) return ''; const { locked: _l, editorHidden: _h, ...rest } = b; return fingerprint(rest); };
+// The artwork from a slide's layout that the author moved, changed, deleted,
+// restacked, made an answer or gave a trigger, and the layers it is on. The
+// slide's own part of the file has no object for it.
+function layoutArtChanged(was: Slide, now: Slide, inherited: Set<string>, tints: Set<string> = new Set()): { layers: Set<string>; names: string[]; tints: boolean } {
+  const print = (b: Block) => { const { locked: _l, editorHidden: _h, ...rest } = b; return fingerprint(rest); };
   const answers = (s: Slide) => new Set((s.question?.choices ?? []).flatMap((c) => [c.blockId, c.targetId]));
-  const a = own(was), b = own(now), before = answers(was), after = answers(now);
-  return [...a].filter(([id, x]) => print(x) !== print(b.get(id)) || before.has(id) !== after.has(id)).map(([, x]) => blockDisplayName(x));
+  const before = answers(was), after = answers(now);
+  const oldTriggers = new Set(was.triggers.map((t) => fingerprint(t)));
+  const newTriggers = JSON.stringify(now.triggers.filter((t) => !oldTriggers.has(fingerprint(t))));
+  const out = { layers: new Set<string>(), names: [] as string[], tints: false };
+  for (const l of was.layers) {
+    const art = l.blocks.filter((b) => inherited.has(b.id));
+    const on = now.layers.find((x) => x.id === l.id);
+    if (!art.length || !on) continue;
+    const left = new Map(on.blocks.map((b) => [b.id, b]));
+    const touched = (b: Block) => !left.has(b.id) || print(b) !== print(left.get(b.id)!) || before.has(b.id) !== after.has(b.id) || newTriggers.includes(b.id);
+    const changed = art.filter(touched);
+    // The layout's artwork always sits under the slide's own objects.
+    const order = on.blocks.filter((b) => inherited.has(b.id)).map((b) => b.id);
+    const moved = on.blocks.slice(0, order.length).some((b, i) => b.id !== order[i]) || (!changed.length && order.some((id, i) => id !== art[i]?.id));
+    if (changed.some((b) => tints.has(b.id))) out.tints = true;
+    const list = changed.filter((b) => !tints.has(b.id));
+    if (!list.length && !moved) continue;
+    out.layers.add(l.id);
+    out.names.push(...(list.length ? list : art.filter((b) => !tints.has(b.id))).map((b) => blockDisplayName(b)));
+  }
+  return out;
+}
+
+// Turns on "Hide background graphics" for the slide and the layers named, or
+// for all of them that take artwork from a layout.
+function hideLayoutArt(xml: string, only: Set<string> | null): string {
+  const e = new Edits(xml);
+  walkSpans(readSpans(xml), (s) => {
+    if (s.name !== 'sld' && s.name !== 'bankSld' && s.name !== 'feedBackLayer') return;
+    if (only && !only.has(attrOf(xml, s, 'g') ?? '')) return;
+    e.attrs(s, { showMasterSp: 'true' });
+  });
+  return e.apply();
 }
 
 // The ids the file already has, and the project as it should be written:
 // artwork a slide takes from its layout is not written on the slide again.
-function keepFor(authored: Project, src: StorySource, story: string, again: StoryImportResult | null, only: Set<string>, variables: Map<string, string>, slides: Map<string, string>, jumps: Map<string, string>): { keep: StoryKeep; project: Project } {
+function keepFor(authored: Project, src: StorySource, story: string, again: StoryImportResult | null, only: Set<string>, variables: Map<string, string>, slides: Map<string, string>, jumps: Map<string, string>): { keep: StoryKeep; project: Project; ownArt: Set<string> } {
   const quizzes = new Map<string, QuizIds>();
   let mainQuiz: QuizIds | undefined;
   const slideOf = new Map(src.slides.map((s) => [s.g, s.id]));
@@ -410,14 +450,20 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
   }
   // Copies of a layout's artwork are left out while they are as they came;
   // an author who changed one gets the slide's own copy written.
+  const ownArt = new Set<string>(), newTint = new Set<string>();
   const inheritedOk = (s: Slide): boolean => {
     const was = again?.project.slides.find((x) => x.id === s.id);
     if (!was || !again) return false;
-    const list = (x: Slide) => x.layers.flatMap((l) => l.blocks).filter((b) => again.maps.inherited.has(b.id)).map((b) => { const { locked: _l, editorHidden: _h, ...rest } = b as Block; return rest; });
-    return fingerprint(list(was)) === fingerprint(list(s)) && fingerprint(was.background) === fingerprint(s.background);
+    const art = layoutArtChanged(was, s, again.maps.inherited, again.maps.tints);
+    const ok = !art.layers.size && !art.tints && fingerprint(was.background) === fingerprint(s.background);
+    if (!ok) ownArt.add(s.id);
+    if (art.tints) newTint.add(s.id);
+    return ok;
   };
   const project: Project = { ...authored, slides: authored.slides.map((s) => {
-    if (!only.has(s.id) || !again || !inheritedOk(s)) return s;
+    if (!only.has(s.id) || !again) return s;
+    // A feedback layer's tint stays the layout's unless it was changed.
+    if (!inheritedOk(s)) return newTint.has(s.id) ? s : withoutInherited(s, again.maps.tints);
     const { background: _bg, ...rest } = withoutInherited(s, again.maps.inherited);
     return rest as Slide;
   }) };
@@ -434,7 +480,7 @@ function keepFor(authored: Project, src: StorySource, story: string, again: Stor
     })),
     held: new Map()
   };
-  return { keep, project };
+  return { keep, project, ownArt };
 }
 
 // ---------- layouts ----------
@@ -443,7 +489,7 @@ interface Layouts { all: Set<string>; blank: string; question: string; layer: st
 // new slide, the Question one, and the one layers in this file use.
 async function layoutsOf(parts: Parts, storyRels: string): Promise<Layouts> {
   const all = new Set<string>();
-  let blank = '', question = '', feedback = '', any = '';
+  let blank = '', question = '', feedback = '', any = '', bare = false;
   for (const master of Object.keys(parts.zip.files).filter((p) => /^story\/slideMasters\/[^/]+\.xml$/.test(p)).sort()) {
     const m = await parts.read(master);
     const forFeedback = /<master [^>]*\srole="Feedback"/i.test(m) || /<master [^>]*\sname="Feedback/i.test(m);
@@ -457,7 +503,8 @@ async function layoutsOf(parts: Parts, storyRels: string): Promise<Layouts> {
       any ||= g;
       const empty = !/<shapeLst>/.test(t);
       if (empty && forFeedback) feedback ||= g;
-      if (empty && !forFeedback && (!blank || at('showMasterSp') === 'false')) blank = blank && at('showMasterSp') !== 'false' ? blank : blank || g;
+      // One that hides the master's artwork, where there is one.
+      if (empty && !forFeedback && (!blank || (!bare && at('showMasterSp') === 'true'))) { blank = g; bare = at('showMasterSp') === 'true'; }
       if (at('name') === 'Question' && !forFeedback) question ||= g;
     }
   }

@@ -5110,3 +5110,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **The order of drag items** in a Storyline file now follows the question after you add or remove one.
 - **Moving a hotspot area** now moves both copies Storyline keeps of it. Before, only the one on the slide moved.
 - **Changes to a layout's artwork are reported.** Artwork a slide takes from its Storyline layout has no object on the slide, so moving, changing or deleting it, or making it an answer, isn't saved. The save report now says so. Before, the change was dropped without a word.
+
+# 0.2.225-alpha
+
+- **Changes to a layout's artwork are saved in a Storyline file.** Move, change, delete or restack a logo or footer that comes from a slide's layout, or give it a trigger, and that slide gets its own copy of the layout's artwork. The layout and your other slides stay as they were, and the save report names the slide. The color a feedback layer's layout puts over the slide still can't be changed from Midline, and the report says so.
+- **Artwork from a slide master shows on the right slides.** Midline read Storyline's "Hide background graphics" the wrong way round on ordinary slides: it left out master artwork that Storyline shows and showed artwork that Storyline hides. Open the .story file again to see it. Courses you already opened keep what they have.
+- **Layout artwork drawn for another slide size** now fits the slide. Before, it could land off the edge.
+- **A new group added to a slide from a Storyline file** is saved with the objects in it. Before, the group was saved empty.

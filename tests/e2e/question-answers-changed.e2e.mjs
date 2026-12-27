@@ -232,11 +232,11 @@ if (twins.length === 2) {
   check('artwork on the layout shows on the slide', !!theirs, S('Pick').layers[0].blocks.map((b) => b.name));
   await edit((q) => { q.slides.find((x) => x.name === 'Pick').layers[0].blocks.find((b) => b.name === 'One').x += 20; });
   const quiet = await save();
-  check('editing the slide\'s own object says nothing about the layout', !/came from the slide's layout/.test(quiet.report), quiet.report);
+  check('editing the slide\'s own object says nothing about the layout', !/slide's layout/.test(quiet.report), quiet.report);
   p = await open(withArt);
   await edit((q) => { q.slides.find((x) => x.name === 'Pick').layers[0].blocks.find((b) => b.name === 'Layout art').x += 20; });
   const told = await save();
-  check('moving the layout\'s artwork is reported', /"Layout art" came from the slide's layout/.test(told.report), told.report);
+  check('moving the layout\'s artwork is reported', /you changed "Layout art" from the slide's layout/.test(told.report), told.report);
 }
 
 eq('no errors on the page', errors, []);
