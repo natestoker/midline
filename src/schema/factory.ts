@@ -2,7 +2,7 @@ import type {
   FillBlankProps, MultipleChoiceProps, SliderProps,
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
-import { PHISHING_ICONS } from './demos/icons';
+import { HOOKED_EMAIL } from './demos/icons';
 
 // While a seed is set, ids come out as seed + a counter, so the same work done
 // twice gives the same ids. Opening a Storyline file uses it: the file can be
@@ -492,20 +492,15 @@ export function createDemoProject(): Project {
   anim(s1Sub, 'fade', 0.9);
 
   // An email on a hook: the whole course in one picture.
-  const credit = 'Fluent Emoji by Microsoft, MIT License';
-  const s1Email = blk('image', 'Email', 850, 330, 260, 260);
-  s1Email.props = { src: PHISHING_ICONS.envelope, fit: 'contain', alt: 'An email', credit };
-  anim(s1Email, 'rise', 1.2, 0.8, 'power3.out');
+  const s1Email = blk('image', 'Email on a hook', 820, -20, 375, 550);
+  s1Email.props = { src: HOOKED_EMAIL, fit: 'contain', alt: 'An email hanging from a fishhook', credit: 'Fluent Emoji by Microsoft, MIT License' };
+  anim(s1Email, 'drop', 1.2, 0.8, 'power2.out');
   s1Email.emphasis = 'float';
-
-  const s1Hook = blk('image', 'Fishing pole', 860, 90, 290, 290);
-  s1Hook.props = { src: PHISHING_ICONS.hook, fit: 'contain', alt: 'A fishing pole', credit };
-  anim(s1Hook, 'drop', 1.5, 0.8, 'power2.out');
 
   const s1Start = blk('button', 'Start button', 80, 420, 240, 58);
   s1Start.props = { label: 'Start the course', variant: 'solid', fontSize: 18 };
   anim(s1Start, 'slide', 1.8, 0.6);
-  s1.layers[0].blocks.push(s1Title, s1Sub, s1Email, s1Hook, s1Start);
+  s1.layers[0].blocks.push(s1Title, s1Sub, s1Email, s1Start);
 
   // ---- Slide 2 · Spot the red flags (hotspots, layers, variables) ----
   const s2 = createSlide('Spot the red flags');

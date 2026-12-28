@@ -5195,7 +5195,7 @@ Two things Nathan saw when the new designs were opened in real Storyline.
 
 # 0.2.236-alpha
 
-- **The phishing demo lost the circle and the hexagon on its title slide.** They were decoration that meant nothing. An email under a fishing pole is there now, and the dashes and arrows are gone from its text.
+- **The phishing demo lost the circle and the hexagon on its title slide.** They were decoration that meant nothing. An email on a fishhook is there now, and the dashes and arrows are gone from its text.
 - **Four new sample courses.** Fire Extinguisher Basics has a 3D model with pins and camera views. The Overbooked Hotel is a branching story with three endings. Allergies on the Menu draws three quiz questions out of six. Your First Expense Report is software training you watch, try and then do alone. Each uses a different look from Change design.
 - **Picture cards for all six samples on the Welcome window.** File > Sample courses opens the same window, and Ctrl+K finds each course by name.
 - Screen simulation: the box learners type in now has a name for screen readers.
