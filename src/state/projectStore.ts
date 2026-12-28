@@ -106,7 +106,8 @@ interface ProjectStore {
   addSlideFromTemplate: (templateId: string) => void;
   // A ready-made slide (shared/slideTemplates.ts), after the selected one.
   addReadyMadeSlide: (id: string) => void;
-  applyDesign: (slide: Slide) => void; // a slide laid out again by Change design
+  applyDesign: (slide: Slide, fonts?: string[]) => void; // a slide laid out again by Change design
+  applyLook: (made: Pick<Project, 'slides' | 'theme' | 'fonts'>) => void; // every slide in a design look
   deleteTemplate: (templateId: string) => void;
   deleteSlide: (slideId: string) => void;
   moveSlide: (slideId: string, dir: -1 | 1) => void;
@@ -419,8 +420,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
   },
 
-  applyDesign: (made) => {
+  applyLook: (made) => get().mutate((p) => { Object.assign(p, structuredClone(made)); }),
+
+  applyDesign: (made, fonts) => {
     get().mutate((p) => {
+      if (fonts?.length) p.fonts = [...new Set([...(p.fonts ?? []), ...fonts])];
       const at = p.slides.findIndex((s) => s.id === made.id);
       if (at < 0) return;
       p.slides[at] = structuredClone(made);

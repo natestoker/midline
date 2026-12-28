@@ -3,7 +3,11 @@ import { createBlock, uid } from '../schema/factory';
 import { contrast, parseHex } from './accent';
 import { htmlHasContent, textPropsOf } from './shapeText';
 import { THEME_BODY_FONT, THEME_HEADING_FONT, resolveThemeRefs, themeRef } from './theme';
-import type { Project } from '../schema/types';
+import type { Layer, Project, Trigger } from '../schema/types';
+import { artFor, type DesignStyle } from './slideLooks';
+import { drawPictures } from './slidePictures';
+import { drawIdea } from './slideIdeas';
+import { drawInteraction, plainSlide, usedElsewhere } from './slideInteractions';
 
 // Change design: lays out the words, pictures and buttons already on a slide
 // in another way. The idea is ScormCraft's (github.com/jasonsutter87/scormcraft,
@@ -18,7 +22,10 @@ import type { Project } from '../schema/types';
 // Every text, picture and button keeps its id, its words and its triggers.
 // Plain shapes are decoration and are drawn again.
 
-export interface DesignInfo { id: string; name: string; family: 'title' | 'content' }
+export type DesignFamily = 'title' | 'content' | 'picture' | 'idea' | 'interactive';
+// points: how many it needs at least (absent = none). most: how many it has
+// room for. about: a line under the name in the gallery.
+export interface DesignInfo { id: string; name: string; family: DesignFamily; points?: number; most?: number; about?: string }
 export const SLIDE_DESIGNS: readonly DesignInfo[] = [
   { id: 'split', name: 'Split', family: 'title' },
   { id: 'centered', name: 'Centered', family: 'title' },
@@ -28,20 +35,47 @@ export const SLIDE_DESIGNS: readonly DesignInfo[] = [
   { id: 'dark', name: 'Dark panel', family: 'title' },
   { id: 'strip', name: 'Bottom strip', family: 'title' },
   { id: 'editorial', name: 'Editorial', family: 'title' },
-  { id: 'numbers', name: 'Numbered grid', family: 'content' },
-  { id: 'cards', name: 'Cards', family: 'content' },
-  { id: 'list', name: 'Numbered list', family: 'content' },
-  { id: 'checklist', name: 'Checklist', family: 'content' },
-  { id: 'bento', name: 'Mixed tiles', family: 'content' },
-  { id: 'feature', name: 'One big, rest small', family: 'content' },
-  { id: 'steps', name: 'Steps', family: 'content' },
-  { id: 'bands', name: 'Full-width bands', family: 'content' }
+  { id: 'numbers', name: 'Numbered grid', family: 'content', points: 2 },
+  { id: 'cards', name: 'Cards', family: 'content', points: 2 },
+  { id: 'list', name: 'Numbered list', family: 'content', points: 2 },
+  { id: 'checklist', name: 'Checklist', family: 'content', points: 2 },
+  { id: 'bento', name: 'Mixed tiles', family: 'content', points: 2 },
+  { id: 'feature', name: 'One big, rest small', family: 'content', points: 2 },
+  { id: 'steps', name: 'Steps', family: 'content', points: 2 },
+  { id: 'bands', name: 'Full-width bands', family: 'content', points: 2 },
+  { id: 'photo-full', name: 'Full-slide photo', family: 'picture' },
+  { id: 'photo-half', name: 'Half photo', family: 'picture' },
+  { id: 'photo-round', name: 'Round photo', family: 'picture' },
+  { id: 'photo-strip', name: 'Photo strip', family: 'picture' },
+  { id: 'collage', name: 'Collage', family: 'picture' },
+  { id: 'photo-cards', name: 'Photo cards', family: 'picture', points: 2, most: 8 },
+  { id: 'polaroids', name: 'Instant photos', family: 'picture', points: 2, most: 6 },
+  { id: 'zigzag', name: 'Side to side', family: 'picture', points: 2, most: 4 },
+  { id: 'poster', name: 'Poster', family: 'idea' },
+  { id: 'notebook', name: 'Notebook', family: 'idea' },
+  { id: 'sticky', name: 'Sticky notes', family: 'idea', points: 2 },
+  { id: 'road', name: 'Winding road', family: 'idea', points: 3, most: 6 },
+  { id: 'stairs', name: 'Stairs', family: 'idea', points: 2, most: 6 },
+  { id: 'hub', name: 'Hub and spokes', family: 'idea', points: 2, most: 8 },
+  { id: 'chat', name: 'Chat messages', family: 'idea', points: 2, most: 7 },
+  { id: 'comic', name: 'Comic page', family: 'idea', points: 2, most: 6 },
+  { id: 'iceberg', name: 'Iceberg', family: 'idea', points: 2, most: 7, about: 'The first point is the tip' },
+  { id: 'versus', name: 'Face-off', family: 'idea', points: 2, most: 2, about: 'For two points' },
+  { id: 'reveal', name: 'Click to reveal', family: 'interactive', points: 2, most: 9, about: 'Each card opens to show its words' },
+  { id: 'topics', name: 'Topics and a panel', family: 'interactive', points: 2, most: 7, about: 'Pick a topic, read it beside the list' },
+  { id: 'stepper', name: 'One at a time', family: 'interactive', points: 2, most: 9, about: 'Next and Back buttons on the slide' },
+  { id: 'flip', name: 'Flip cards', family: 'interactive', points: 2, most: 9, about: 'Heading in front, words on the back' },
+  { id: 'accordion', name: 'Accordion', family: 'interactive', points: 2, most: 8, about: 'Headings that open and close' },
+  { id: 'pins', name: 'Points on a picture', family: 'interactive', points: 2, most: 9, about: 'Numbered pins that open a card' },
+  { id: 'match', name: 'Match them up', family: 'interactive', points: 2, most: 6, about: 'A question: headings and their words' },
+  { id: 'order', name: 'Put in order', family: 'interactive', points: 3, most: 8, about: 'A question: your order is the right one' }
 ];
 
 // How tall these words are at this width, in px.
 export type Measure = (html: string, props: TextProps, width: number) => number;
 
-interface Item { mark?: Block; title?: Block; body: Block[] }
+// pics: the pictures that belong to this point.
+export interface Item { mark?: Block; title?: Block; body: Block[]; pics?: Block[] }
 export interface SlideContent {
   eyebrow?: Block; title?: Block; lead?: Block; extras: Block[];
   items: Item[]; media: Block[]; buttons: Block[]; footer?: Block;
@@ -53,16 +87,16 @@ export interface SlideContent {
 const HEADING_EM: Record<string, number> = { h1: 2, h2: 1.6, h3: 1.3, h4: 1.1, h5: 1, h6: 0.85 };
 const headingOf = (html: string) => /^\s*<(h[1-6])\b/i.exec(html)?.[1].toLowerCase();
 const emOf = (html: string) => HEADING_EM[headingOf(html) ?? ''] ?? 1;
-const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z#0-9]+;/gi, 'x').replace(/\s+/g, ' ').trim();
-const wordsOf = (b: Block) => plain(textPropsOf(b)?.html ?? '');
+export const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&[a-z#0-9]+;/gi, 'x').replace(/\s+/g, ' ').trim();
+export const wordsOf = (b: Block) => plain(textPropsOf(b)?.html ?? '');
 const sizeOf = (b: Block) => { const t = textPropsOf(b)!; return t.fontSize * emOf(t.html); };
-const isBold = (b: Block) => {
+export const isBold = (b: Block) => {
   const t = textPropsOf(b)!;
   return !!headingOf(t.html) || !!t.bold || (t.fontWeight ?? 400) >= 600 || /^\s*(<(p|div|span)\b[^>]*>\s*)*<(strong|b)\b[^>]*>[^<]*<\/(strong|b)>\s*(<\/(p|div|span)>\s*)*$/i.test(t.html);
 };
 
 // What else on the slide names an object: triggers, the player buttons.
-function namesOnSlide(slide: Slide): (b: Block) => boolean {
+export function namesOnSlide(slide: Slide): (b: Block) => boolean {
   const text = JSON.stringify([slide.triggers, slide.nav ?? null, slide.layers.map((l) => ({ ...l, blocks: null }))]);
   return (b) => text.includes(b.id) || (!!b.storyId && text.includes(b.storyId));
 }
@@ -72,7 +106,7 @@ const label = (b: Block) => (b.name ? `"${b.name}"` : `a ${b.type}`);
 
 // Groups that only hold things together come apart; the objects keep their
 // place, and the time the group came in.
-function ungrouped(blocks: Block[], named: (b: Block) => boolean): Block[] {
+export function ungrouped(blocks: Block[], named: (b: Block) => boolean): Block[] {
   return blocks.flatMap((b) => {
     if (b.type !== 'group') return [b];
     const g = b.props as GroupProps;
@@ -82,10 +116,14 @@ function ungrouped(blocks: Block[], named: (b: Block) => boolean): Block[] {
 }
 
 // Why this slide can't be laid out again; null when it can.
-export function whyNoDesign(slide: Slide): string | null {
-  if (slide.master) return 'This is a master. Pick one of your slides to change its design.';
-  if (slide.question) return 'This slide is a question, and its answers need to stay where they are.';
-  if (slide.layers[0]?.locked) return 'The base layer is locked. Unlock it to change the design.';
+export function whyNoDesign(own: Slide, project?: Project): string | null {
+  if (own.master) return 'This is a master. Pick one of your slides to change its design.';
+  if (own.question) return 'This slide is a question, and its answers need to stay where they are.';
+  if (own.layers[0]?.locked) return 'The base layer is locked. Unlock it to change the design.';
+  if (own.drawAgain) return 'This slide stands for questions drawn from a bank.';
+  const used = project && usedElsewhere(own, project);
+  if (used) return `A trigger waits for ${label(used)} to be finished, so it needs to stay as it is.`;
+  const { slide, items } = plainSlide(own);
   const named = namesOnSlide(slide);
   const blocks = ungrouped(slide.layers[0]?.blocks ?? [], named);
   for (const b of blocks) {
@@ -93,17 +131,19 @@ export function whyNoDesign(slide: Slide): string | null {
     if (b.drag) return `Learners can drag ${label(b)}, so objects need to stay where they are.`;
     if (b.type === 'group') return `The group ${label(b)} scrolls, moves or has a trigger. Ungroup it to change the design.`;
     if (b.type === 'shape' && !textPropsOf(b) && named(b)) return `A trigger uses the shape ${label(b)}, so it needs to stay where it is.`;
-    if (!['text', 'image', 'video', 'button', 'shape', 'audio', 'model3d', 'panorama'].includes(b.type)) return `Change design works on slides made of text, pictures and buttons. This one has ${label(b)} on it.`;
+    if (!['text', 'image', 'video', 'button', 'shape', 'audio', 'model3d', 'panorama'].includes(b.type)) return `Change design works on slides made of text, pictures, buttons and simple interactions. This one has ${label(b)} on it.`;
   }
-  if (!blocks.some((b) => htmlHasContent(textPropsOf(b)?.html ?? ''))) return 'There are no words on this slide yet.';
+  if (!items.length && !blocks.some((b) => htmlHasContent(textPropsOf(b)?.html ?? ''))) return 'There are no words on this slide yet.';
   return null;
 }
 
 // What a design adds of its own: panels, lines, numbers.
-const DRAWN = /^(decor|item-\d+-number)$/;
-const ROLE = /^item-(\d+)-(mark|title|body)$/;
+export const DRAWN = /^(decor|art|item-\d+-number)$/;
+const ROLE = /^item-(\d+)-(mark|title|body|media)$/;
 
-export function readSlide(slide: Slide, opts: { splitLists?: boolean } = {}): SlideContent {
+export function readSlide(own: Slide, opts: { splitLists?: boolean } = {}): SlideContent {
+  // Tabs, flip cards, words behind a click: points like any others.
+  const { slide, items: opened, media: shown, buttons: inside, lead } = plainSlide(own);
   const named = namesOnSlide(slide);
   const c: SlideContent = { extras: [], items: [], media: [], buttons: [], kept: [] };
   const s = Math.min(slide.width / 1280, slide.height / 720);
@@ -111,6 +151,8 @@ export function readSlide(slide: Slide, opts: { splitLists?: boolean } = {}): Sl
   for (const b of ungrouped(slide.layers[0].blocks, named)) {
     const t = textPropsOf(b);
     if (DRAWN.test(b.role ?? '') && !named(b)) continue;
+    // A picture spot nobody filled.
+    if (b.role === 'slot' && b.type === 'image' && !(b.props as ImageProps).src && !named(b)) continue;
     if (b.type === 'button' || (b.type === 'shape' && t && slide.triggers.some((x) => x.sourceBlockId === b.id))) c.buttons.push(b);
     else if (t) { if (htmlHasContent(t.html) || named(b)) texts.push(b); }
     else if (b.type === 'audio') c.kept.push(b);
@@ -118,10 +160,14 @@ export function readSlide(slide: Slide, opts: { splitLists?: boolean } = {}): Sl
   }
   const byPlace = (a: Block, b: Block) => (Math.abs(a.y - b.y) > 12 * s ? a.y - b.y : a.x - b.x);
   c.buttons.sort(byPlace);
+  c.buttons.push(...inside);
   c.media.sort(byPlace);
+  c.media.push(...shown);
   // A design made this slide and it hasn't been rebuilt since.
-  if (texts.some((b) => b.role === 'title') && texts.filter((b) => b.role).length * 2 >= texts.length) readRoles(texts, c);
+  if ((texts.some((b) => b.role === 'title') || opened.length) && texts.some((b) => b.role) && texts.filter((b) => b.role).length * 2 >= texts.length) readRoles(texts, c);
   else readLook(texts.sort(byPlace), slide, s, c);
+  if (lead) { if (c.lead) c.extras.push(lead); else c.lead = lead; }
+  c.items.push(...opened);
   if (!c.items.length && opts.splitLists !== false) splitList(c, named);
   // One small picture for each point is its icon.
   const icons = c.media.filter((m) => m.type === 'image' && Math.max(m.w, m.h) <= 140 * s);
@@ -135,6 +181,13 @@ export function readSlide(slide: Slide, opts: { splitLists?: boolean } = {}): Sl
     }
     c.media = c.media.filter((m) => !icons.includes(m));
   }
+  // A design put a picture with this point.
+  c.media = c.media.filter((m) => {
+    const n = /^item-(\d+)-media$/.exec(m.role ?? '')?.[1];
+    const it = n ? c.items[Number(n) - 1] : undefined;
+    if (it) it.pics = [...(it.pics ?? []), m];
+    return !it;
+  });
   return c;
 }
 
@@ -216,18 +269,21 @@ function splitList(c: SlideContent, named: (b: Block) => boolean): void {
   if (c.lead === b) c.lead = c.extras.shift(); else c.extras = c.extras.filter((x) => x !== b);
 }
 
-export const suggestedFamily = (slide: Slide): DesignInfo['family'] => (readSlide(slide).items.length >= 2 ? 'content' : 'title');
+export const suggestedFamily = (slide: Slide): DesignFamily => {
+  const c = readSlide(slide);
+  return c.items.length >= 2 ? 'content' : c.media.some((m) => m.type === 'image') ? 'picture' : 'title';
+};
 
 // ---------------------------------------------------------------- colors
 
-const DARK = themeRef('dk1');
-const PAPER = themeRef('lt1');
-const ACCENT = themeRef('accent1');
-const PALE = themeRef('lt2');
-const DEEP = themeRef('dk2');
+export const DARK = themeRef('dk1');
+export const PAPER = themeRef('lt1');
+export const ACCENT = themeRef('accent1');
+export const PALE = themeRef('lt2');
+export const DEEP = themeRef('dk2');
 
 // What sits on a fill: the words, and the accent where it can still be read.
-interface Tone { fill: string; ink: string; accent: string; big: string; onBig: string }
+export interface Tone { fill: string; ink: string; accent: string; big: string; onBig: string }
 
 function tones(theme: Project['theme']): (fill: string) => Tone {
   const hex = (c: string) => parseHex(resolveThemeRefs({ c }, theme).c) ?? [0, 0, 0];
@@ -242,11 +298,19 @@ function tones(theme: Project['theme']): (fill: string) => Tone {
 
 // ---------------------------------------------------------------- layout
 
+// A picture as it was before a design cropped it to fill a place.
+export function uncropped(b: Block): Block {
+  if (!b.uncropped || b.type !== 'image') return b;
+  const { uncropped: was, ...rest } = b;
+  const { clipKind: _c, ...p } = b.props as ImageProps;
+  return { ...rest, rotation: undefined, w: was.w, h: was.h, props: { ...p, fit: was.fit, ...(was.clipKind ? { clipKind: was.clipKind } : {}) } };
+}
+
 // A piece of a layout: how tall it is at a width, and how to put it there.
 // k is the type scale of the region it is in.
-interface Node { h(w: number, k: number): number; put(x: number, y: number, w: number, h: number, k: number): void; grow?: boolean }
+export interface Node { h(w: number, k: number): number; put(x: number, y: number, w: number, h: number, k: number): void; grow?: boolean }
 
-interface Style { size: number; color: string; bold?: boolean; heading?: boolean; center?: boolean; middle?: boolean; line?: number }
+export interface Style { size: number; color: string; bold?: boolean; heading?: boolean; center?: boolean; middle?: boolean; line?: number }
 
 const MIN_TYPE = 15; // on a 1280 slide
 
@@ -257,10 +321,21 @@ export const cleanHtml = (html: string): string =>
     return kept ? ` style="${kept}"` : '';
   }).replace(/\s(color|size|face)="[^"]*"(?=[^<>]*>)/gi, (m, _a, at: number, all: string) => (/<font\b[^<>]*$/i.test(all.slice(0, at)) ? '' : m));
 
-class Page {
+export class Page {
   out: Block[] = [];
   smallest = 1;
-  constructor(private measure: Measure, private theme: Project['theme']) {}
+  layers: Layer[] = [];
+  triggers: Trigger[] = [];
+  constructor(private measure: Measure, private theme: Project['theme'], readonly style?: DesignStyle) {}
+
+  // What `draw` puts down goes on this layer instead of the slide.
+  onLayer(layer: Layer, draw: () => void): void {
+    const base = this.out;
+    this.out = layer.blocks;
+    draw();
+    this.out = base;
+    this.layers.push(layer);
+  }
 
   private styled(b: Block, st: Style, k: number): TextProps {
     const t = textPropsOf(b)!;
@@ -294,17 +369,23 @@ class Page {
   }
 
   // Decoration comes in with the words it belongs to.
-  shape(x: number, y: number, w: number, h: number, fill: string, more: { kind?: ShapeKind; radius?: number; like?: Block; text?: string; ink?: string; size?: number; role?: string } = {}): void {
+  shape(x: number, y: number, w: number, h: number, fill: string, more: { kind?: ShapeKind; radius?: number; like?: Block; text?: string; ink?: string; size?: number; role?: string; panel?: boolean; props?: Partial<ShapeProps>; look?: Partial<Block> } = {}): void {
     const b = createBlock('shape', x, y);
     const { paragraphs: _p, ...timing } = more.like?.timing ?? { start: 0 };
+    // A look draws its panels its own way: rounder, outlined, with a shadow.
+    const st = more.panel ? this.style : undefined;
+    const radius = st?.radius ?? more.radius ?? 0;
     this.out.push({
       ...b, name: more.text ? 'Number' : 'Panel', role: more.role ?? 'decor', w, h, aria: 'exclude',
       ...(more.like?.timing ? { timing } : {}),
       props: {
-        ...(b.props as ShapeProps), kind: more.kind ?? 'rectangle', fill, borderColor: fill, borderWidth: 0, cornerRadius: more.radius ?? 0,
+        ...(b.props as ShapeProps), kind: more.kind ?? (radius ? 'roundedRectangle' : 'rectangle'), fill, borderColor: st?.border?.color ?? fill, borderWidth: st?.border?.width ?? 0, cornerRadius: radius,
         ...(fill === 'transparent' ? { noFill: true } : {}),
-        ...(more.text ? { text: { html: `<p>${more.text}</p>`, fontSize: more.size ?? 22, align: 'center' as const, valign: 'center' as const, color: more.ink, fontWeight: 700, fontFamily: THEME_HEADING_FONT, lineHeight: 1, inset: { top: 0, right: 0, bottom: 0, left: 0 } } } : {})
-      }
+        ...(more.text ? { text: { html: `<p>${more.text}</p>`, fontSize: more.size ?? 22, align: 'center' as const, valign: 'center' as const, color: more.ink, fontWeight: 700, fontFamily: THEME_HEADING_FONT, lineHeight: 1, inset: { top: 0, right: 0, bottom: 0, left: 0 } } } : {}),
+        ...more.props
+      },
+      ...(st?.shadow ? { shadow: { ...st.shadow } } : {}), ...(st?.glow ? { glow: { ...st.glow } } : {}),
+      ...more.look
     });
   }
 
@@ -367,12 +448,12 @@ class Page {
     };
   }
 
-  box(child: Node, fill: string, pad: number, more: { radius?: number; like?: Block; bar?: string; middle?: boolean } = {}): Node {
+  box(child: Node, fill: string, pad: number, more: { radius?: number; like?: Block; bar?: string; middle?: boolean; look?: Partial<Block> } = {}): Node {
     return {
       grow: child.grow,
       h: (w, k) => child.h(w - pad * 2, k) + pad * 2,
       put: (x, y, w, h, k) => {
-        this.shape(x, y, w, h, fill, { radius: more.radius ?? 12, like: more.like });
+        this.shape(x, y, w, h, fill, { radius: more.radius ?? 12, like: more.like, panel: true, look: more.look });
         if (more.bar) this.shape(x, y, w, 8, more.bar, { like: more.like });
         const ch = child.h(w - pad * 2, k);
         child.put(x + pad, more.middle ? y + (h - ch) / 2 : y + pad, w - pad * 2, h - pad * 2, k);
@@ -395,10 +476,41 @@ class Page {
         list.forEach((b, i) => {
           const cx = x + (i % across) * (cw + gap);
           const cy = y + Math.floor(i / across) * (ch + gap);
-          const r = b.type === 'image' && (b.props as ImageProps).placeholder ? 0 : Math.min(cw / b.w, ch / b.h);
-          const ww = r ? b.w * r : cw, hh = r ? b.h * r : ch;
-          this.out.push({ ...b, role: 'media', x: cx + (cw - ww) / 2, y: cy + (ch - hh) / 2, w: ww, h: hh });
+          const own = uncropped(b);
+          const r = b.type === 'image' && (b.props as ImageProps).placeholder ? 0 : Math.min(cw / own.w, ch / own.h);
+          const ww = r ? own.w * r : cw, hh = r ? own.h * r : ch;
+          this.out.push({ ...own, role: 'media', x: cx + (cw - ww) / 2, y: cy + (ch - hh) / 2, w: ww, h: hh });
         });
+      }
+    };
+  }
+
+  // A picture that fills its place, cropped where it has to be. Its own shape
+  // is kept, so the next design can show all of it again.
+  photo(b: Block, x: number, y: number, w: number, h: number, more: { oval?: boolean; like?: Block; look?: Partial<Block> } = {}): void {
+    const own = uncropped(b);
+    const p = own.props as ImageProps;
+    this.out.push({
+      ...own, role: b.role === 'slot' && !p.src ? 'slot' : b.role ?? 'media', x, y, w, h, ...more.look,
+      ...(more.like?.timing && !b.timing ? { timing: { start: more.like.timing.start } } : {}),
+      uncropped: { w: own.w, h: own.h, fit: p.fit, ...(p.clipKind ? { clipKind: p.clipKind } : {}) },
+      props: { ...p, fit: 'cover', ...(more.oval ? { clipKind: 'ellipse' as const } : {}) }
+    });
+  }
+
+  // Turns what `put` draws a few degrees, around the middle of its box.
+  turned(node: Node, deg: number): Node {
+    return {
+      grow: node.grow, h: node.h,
+      put: (x, y, w, h, k) => {
+        const from = this.out.length;
+        node.put(x, y, w, h, k);
+        const cx = x + w / 2, cy = y + h / 2, a = (deg * Math.PI) / 180;
+        this.out = Object.assign(this.out, this.out.slice(from).reduce<Record<number, Block>>((all, b, i) => {
+          const dx = b.x + b.w / 2 - cx, dy = b.y + b.h / 2 - cy;
+          all[from + i] = { ...b, rotation: deg, x: cx + dx * Math.cos(a) - dy * Math.sin(a) - b.w / 2, y: cy + dx * Math.sin(a) + dy * Math.cos(a) - b.h / 2 };
+          return all;
+        }, {}));
       }
     };
   }
@@ -449,14 +561,20 @@ class Page {
     };
   }
 
-  // Fills a region, at the largest type that fits, up to `most`. at: where the spare
-  // height goes (0 = all of it below).
-  region(node: Node, x: number, y: number, w: number, h: number, at = 0, most = 1.2): void {
-    // A few words get larger type, as long as they leave the slide some air.
+  // The type scale that makes a piece fit a box.
+  fit(node: Node, w: number, h: number, most = 1.2): number {
     let k = most;
     while (k > 1 && node.h(w, k) > h * 0.6) k -= 0.05;
     k = Math.max(k, 1);
     while (k > 0.5 && node.h(w, k) > h) k -= 0.05;
+    return k;
+  }
+
+  // Fills a region, at the largest type that fits, up to `most`. at: where the spare
+  // height goes (0 = all of it below).
+  region(node: Node, x: number, y: number, w: number, h: number, at = 0, most = 1.2): void {
+    // A few words get larger type, as long as they leave the slide some air.
+    const k = this.fit(node, w, h, most);
     if (node.h(w, k) > h + 1) this.smallest = 0;
     else this.smallest = Math.min(this.smallest, k);
     const need = node.h(w, k);
@@ -467,9 +585,11 @@ class Page {
 
 // ---------------------------------------------------------------- designs
 
-const M = 72;
+export const M = 72;
 
-function draw(id: string, c: SlideContent, pg: Page, tone: (fill: string) => Tone): string {
+// The pieces every design is put together from.
+export type Kit = ReturnType<typeof kit>;
+function kit(c: SlideContent, pg: Page, tone: (fill: string) => Tone) {
   const paper = tone(PAPER), accent = tone(ACCENT), pale = tone(PALE), deep = tone(DEEP);
 
   const head = (t: Tone, size: number, o: { center?: boolean; buttons?: boolean; lead?: number; eyebrow?: boolean } = {}): Node => {
@@ -513,6 +633,34 @@ function draw(id: string, c: SlideContent, pg: Page, tone: (fill: string) => Ton
   const bottom = c.footer ? 648 : 720;
   const foot = (t: Tone, x = M, w = 1280 - 2 * M) => { if (c.footer) pg.region(pg.text(c.footer, 'footer', { size: 16, color: t.ink }), x, 664, w, 36); };
 
+  // The heading across the top, buttons and footer below: what is left between
+  // them is for the points. beside: width to leave free next to the heading.
+  const frame = (t: Tone = paper, o: { beside?: number; size?: number; tall?: number; x?: number } = {}): { top: number; end: number } => {
+    const x = o.x ?? M, w = 1280 - M - x - (o.beside ?? 0), tall = o.tall ?? 230;
+    const node = head(t, o.size ?? 42, { buttons: false, lead: 22 });
+    let k = 1;
+    while (k > 0.5 && node.h(w, k) > tall) k -= 0.05;
+    const h = Math.min(tall, node.h(w, k));
+    if (h) pg.region(node, x, 52, w, h + 1, 0, 1);
+    const room = c.buttons.length ? pg.buttons(c.buttons, t).h(w, 1) + 24 : 0;
+    const end = bottom - (c.footer ? 24 : 52) - room;
+    if (c.buttons.length) pg.region(pg.buttons(c.buttons, t), x, end + 24, 1280 - M - x, room);
+    foot(t, x, 1280 - M - x);
+    return { top: h ? 52 + h + 32 : 60, end };
+  };
+  return { frame, paper, accent, pale, deep, tone, head, words, like, mark, number, onlyOwn, list, across, aside, bottom, foot };
+}
+
+function draw(id: string, c: SlideContent, pg: Page, tone: (fill: string) => Tone): string {
+  const kt = kit(c, pg, tone);
+  const family = SLIDE_DESIGNS.find((d) => d.id === id)?.family;
+  if (family === 'picture') return drawPictures(id, c, pg, kt);
+  if (family === 'idea') return drawIdea(id, c, pg, kt);
+  if (family === 'interactive') return drawInteraction(id, c, pg, kt);
+  const { paper, accent, pale, deep, head, words, like, mark, number, onlyOwn, across, aside, bottom, foot } = kt;
+  // These have one place for pictures.
+  c.media.push(...c.items.flatMap((i) => i.pics ?? []));
+
   // ---- title slides
   if (id === 'split' || id === 'reversed' || id === 'dark') {
     const flip = id === 'reversed';
@@ -555,7 +703,7 @@ function draw(id: string, c: SlideContent, pg: Page, tone: (fill: string) => Ton
   }
   if (id === 'card') {
     const side = aside(paper);
-    pg.shape(80, 64, 1120, bottom - 128, PAPER, { radius: 20 });
+    pg.shape(80, 64, 1120, bottom - 128, PAPER, { radius: 20, panel: true });
     pg.region(head(paper, 52), 144, 112, side ? 480 : 992, bottom - 224, 0.5);
     if (side) { pg.shape(660, 128, 3, bottom - 256, PALE); pg.region(side, 700, 112, 436, bottom - 224, 0.5, 1.4); }
     foot(accent, 80, 1120);
@@ -602,18 +750,7 @@ function draw(id: string, c: SlideContent, pg: Page, tone: (fill: string) => Ton
   const full = 1280 - 2 * M;
   const bodyW = media ? 760 : full;
   // The heading takes what it needs, up to a third of the slide.
-  const top = (() => {
-    const node = head(paper, 42, { buttons: false, lead: 22 });
-    let k = 1;
-    while (k > 0.5 && node.h(full, k) > 230) k -= 0.05;
-    const h = Math.min(230, node.h(full, k));
-    pg.region(node, M, 52, full, h + 1, 0, 1);
-    return 52 + h + 32;
-  })();
-  const room = c.buttons.length ? pg.buttons(c.buttons, paper).h(full, 1) + 24 : 0;
-  const end = bottom - (c.footer ? 24 : 52) - room;
-  if (c.buttons.length) pg.region(pg.buttons(c.buttons, paper), M, end + 24, full, room);
-  foot(paper);
+  const { top, end } = kt.frame();
   const bodyH = end - top;
   if (media) pg.region(pg.media(c.media), M + bodyW + 40, top, full - bodyW - 40, bodyH);
   const cols = media ? (n <= 3 ? 1 : 2) : n <= 4 && n !== 4 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 3;
@@ -705,28 +842,51 @@ export interface Designed { slide: Slide; fits: boolean }
 
 // The slide in a design, or null when the design needs points and the slide
 // has none. The slide passed in is not changed.
-export function designSlide(slide: Slide, id: string, theme: Project['theme'], measure: Measure, opts: { splitLists?: boolean } = {}): Designed | null {
+export function designSlide(slide: Slide, id: string, theme: Project['theme'], measure: Measure, opts: { splitLists?: boolean; style?: DesignStyle } = {}): Designed | null {
   const info = SLIDE_DESIGNS.find((d) => d.id === id);
   if (!info || whyNoDesign(slide)) return null;
   const c = readSlide(slide, opts);
+  const plainOne = plainSlide(slide).slide;
+  if (noRoomFor(info, c)) return null;
   // Buttons keep their size, so they go to the 1280 slide and back.
   const s = Math.min(slide.width / 1280, slide.height / 720);
   c.buttons = c.buttons.map((b) => ({ ...b, w: b.w / s, h: b.h / s, props: sizedProps(b, 1 / s) }));
-  if (info.family === 'content' && c.items.length < 2) return null;
-  const pg = new Page(measure, theme);
+  const pg = new Page(measure, theme, opts.style);
   const fill = draw(id, c, pg, tones(theme));
   // Designed at 1280 by 720, then sized to the slide.
   const ox = (slide.width - 1280 * s) / 2, oy = (slide.height - 720 * s) / 2;
   const edge = (v: number, max: number, off: number, size: number) => (v <= 0 ? 0 : v >= max ? size : off + v * s);
-  const blocks = pg.out.map((b) => {
+  const placed = (list: Block[]) => list.map((b): Block => {
+    // Turned objects and ones that hang over the edge keep their shape.
+    if (b.rotation || b.x < 0 || b.y < 0 || b.x + b.w > 1280 || b.y + b.h > 720) {
+      return { ...b, x: Math.round(ox + b.x * s), y: Math.round(oy + b.y * s), w: Math.round(b.w * s), h: Math.round(b.h * s), props: sizedProps(b, s), ...(b.scale || SCALED.has(b.type) ? { scale: (b.scale ?? 1) * s } : {}) };
+    }
     const x = Math.round(edge(b.x, 1280, ox, slide.width)), y = Math.round(edge(b.y, 720, oy, slide.height));
     const right = Math.round(edge(b.x + b.w, 1280, ox, slide.width)), low = Math.round(edge(b.y + b.h, 720, oy, slide.height));
-    return { ...b, x, y, w: right - x, h: low - y, props: sizedProps(b, s) };
+    return { ...b, x, y, w: right - x, h: low - y, props: sizedProps(b, s), ...(SCALED.has(b.type) ? { scale: (b.scale ?? 1) * s } : {}) };
   });
-  const next: Slide = { ...slide, background: { type: 'color', color: fill }, layers: [{ ...slide.layers[0], blocks: [...c.kept, ...blocks] }, ...slide.layers.slice(1)] };
+  const art = artFor(opts.style, slide);
+  const next: Slide = {
+    ...plainOne,
+    background: { type: 'color', color: fill },
+    layers: [{ ...plainOne.layers[0], blocks: [...c.kept, ...(fill === PAPER || fill === PALE ? art : []), ...placed(pg.out)] }, ...plainOne.layers.slice(1), ...pg.layers.map((l) => ({ ...l, blocks: placed(l.blocks) }))],
+    triggers: [...plainOne.triggers, ...pg.triggers]
+  };
   if (slide.focusOrder) {
     const here = new Set(next.layers.flatMap((l) => l.blocks.map((b) => b.id)));
     next.focusOrder = slide.focusOrder.filter((x) => here.has(x));
   }
   return { slide: next, fits: pg.smallest > 0 };
+}
+
+// Blocks whose type is a fixed size: they are zoomed to the slide instead.
+const SCALED = new Set(['flashcards', 'labeledGraphic', 'matching', 'sequence']);
+
+// Why this slide's points don't suit a design; null when they do.
+export function noRoomFor(info: DesignInfo, c: SlideContent): string | null {
+  const n = c.items.length;
+  if (info.points && n < info.points) return `Needs ${info.points} points`;
+  if (info.most && n > info.most) return info.most === 2 ? 'For slides with two points' : `Room for up to ${info.most} points`;
+  if (info.id === 'match' && !c.items.every((i) => i.title && i.body.length)) return 'Every point needs a heading and words';
+  return null;
 }

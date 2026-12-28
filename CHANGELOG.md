@@ -5154,6 +5154,19 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **What it changes and leaves alone:** plain shapes with no words are replaced by the design's own, and colors, fonts and sizes typed into the words give way to the design's. Slides with questions, tabs, hotspots or other interactions can't be changed this way yet, and the window says why.
 - **Phones: light words on a colored panel stay readable.** The phone view leaves plain shapes out, which could leave white words on a white slide. Those words now bring the panel's color with them.
 
+# 0.2.231-alpha
+
+**Change design: pictures, interactions, looks and motion**
+
+- With pictures: eight layouts led by photos (full slide, half, round, strip, collage, cards, instant photos, side to side). The slide's own pictures go in first. A spot with no picture is a placeholder that takes a dropped file, and goes away with the next design if nobody fills it.
+- Interactive: the same points as Click to reveal, Topics and a panel, One at a time, Flip cards, Accordion, Points on a picture, Match them up or Put in order. The first three are ordinary buttons, layers and triggers. A picture for each point goes behind the click with it.
+- And the other way: tabs, flip cards, pins, matching, ordering, statements and words on layers that open with a click are read as points, so a slide can go back to plain words or to another interaction. Layers that do more than show words stay as they are.
+- Ideas: poster, notebook, sticky notes, winding road, stairs, hub and spokes, chat messages, comic page, iceberg and face-off.
+- Eight looks (Comic, Chalkboard, Blueprint, Neon night, Bold shapes, Soft pastel, Newspaper, Swiss poster) set colors, fonts and artwork on one slide or the whole course. Your layout keeps every object in place, so a quiz can wear a look too.
+- Motion sets how things come in, and plays in the previews. Surprise me picks a design, a look and a motion.
+- In a course with translations, designs that move words into cards are not offered.
+- Save as Storyline: headings are saved at the size they are drawn (they came out smaller), a background in a theme color keeps its color, and an empty picture spot is left out.
+
 # 0.2.232-alpha
 
 From running Midline and ScormCraft side by side on the same ten tasks, judged through the five personas in ROADMAP.md and AUDIT.md. These are the places where the other layout was quicker.

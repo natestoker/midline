@@ -12,7 +12,7 @@ export function ImageCanvas({ block, selected }: CanvasRendererProps) {
   const props = pictureInState(base, start?.startsWith('custom:') ? block.customStates?.[start.slice(7)] : start ? block.stateStyles?.[start as StyledState] : undefined);
   if (!props.src) {
     return (
-      <div className="image-placeholder">
+      <div className="image-placeholder" style={props.clipKind === 'ellipse' ? { borderRadius: '50%' } : undefined}>
         <span>{props.placeholder ? 'Picture placeholder' : 'No image yet'}</span>
         <span className="image-placeholder-sub">Double-click or drop an image</span>
       </div>
