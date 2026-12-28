@@ -1024,18 +1024,20 @@ export class Runtime {
     if (isCompact(input)) {
       const saved = this.savedLayout(input);
       // The same questions as last time, before anything is counted.
+      let drawn: (string[] | undefined)[] = [];
       if (input.bk) {
-        const drawn: (string[] | undefined)[] = (this.project.banks ?? []).map((bank) => {
+        drawn = (this.project.banks ?? []).map((bank) => {
           const list = input.bk![saved.banks.indexOf(bank.id)];
           return list?.length ? this.sameDraw(bank, list.map((i) => saved.slides[i] ?? null)) : undefined;
         });
         if (drawn.some(Boolean)) this.rebuildOrder(drawn);
       }
       // With no room for the draw, only the question they were on is known: it
-      // takes a place in the new draw, so they come back inside it.
+      // takes a place in the new draw, so they come back inside it. A draw that
+      // was saved stays as it was, even if a jump had taken them outside it.
       const here = saved.slides[input.si];
       const bi = here && !this.order.includes(here) ? (this.project.banks ?? []).findIndex((b) => b.slideIds.includes(here)) : -1;
-      if (here && this.bankDraw[bi]?.length) this.rebuildOrder(this.bankDraw.map((ids, i) => (i === bi ? [here, ...ids.slice(1)] : ids)));
+      if (here && !drawn[bi] && this.bankDraw[bi]?.length) this.rebuildOrder(this.bankDraw.map((ids, i) => (i === bi ? [here, ...ids.slice(1)] : ids)));
       const answers: Record<string, boolean> = {};
       const attempts: Record<string, number> = {};
       const points: Record<string, number> = {};
