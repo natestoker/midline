@@ -23,6 +23,7 @@ import { PenEditor } from './PenEditor';
 import { CourseSettingsDialog } from './CourseSettingsDialog';
 import { FindReplaceDialog } from './FindReplaceDialog';
 import { ReplaceFontsDialog } from './ReplaceFontsDialog';
+import { ChangeDesignDialog } from './ChangeDesignDialog';
 import { NewSlideDialog } from './NewSlideDialog';
 import { AiMediaDialogs } from './AiMediaDialogs';
 import { SimulationDialog } from './SimulationDialog';
@@ -269,6 +270,7 @@ export function App() {
       <FindReplaceDialog />
       <ReplaceFontsDialog />
       <NewSlideDialog />
+      <ChangeDesignDialog />
       <AiMediaDialogs />
       <SimulationDialog />
       <QuestionSettingsDialog />

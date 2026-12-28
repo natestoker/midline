@@ -8,7 +8,7 @@ import { authoredSlideId, authoredTriggerId, expandDraws } from '../engine/redra
 import { MORPH_EASE, moveFrames, planLayerMorph, planMorph, type MorphPlan } from '../engine/morph';
 import { LAYER_SECONDS, transitionPace } from '../shared/transitions';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
-import { deriveAccent } from '../shared/accent';
+import { contrast, deriveAccent, parseHex } from '../shared/accent';
 import { liveModels } from '../blocks/model3d/shared';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -40,7 +40,7 @@ import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor, takesKeyboard } from './accessibility';
 import { comboOf } from '../shared/keyCombo';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
-import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder } from './phoneLayout';
+import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder, reflowPanel } from './phoneLayout';
 import { blockAccessibleName, blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
@@ -1491,6 +1491,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                       ...(entrance && revealed ? { transitionDelay: `${seen.get(block.id) ?? 0}ms` } : {}),
                       ...(block.type === 'image' || block.type === 'video' ? { aspectRatio: `${block.w} / ${block.h}` } : {}),
                       ...(textPropsOf(block) ? { zoom: reflowFontScale(textPropsOf(block)!.fontSize ?? 16) } : {}),
+                      ...((panel) => (panel ? { background: panel, padding: 12, borderRadius: 8 } : {}))(reflowPanel(block, slide, inkOn)),
                       ...(block.type === 'button' ? { minHeight: 48 } : {}),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
@@ -1874,6 +1875,11 @@ function QuizClock({ runtime, labels, format }: { runtime: Runtime; labels: Labe
     </>
   );
 }
+
+const inkOn = (ink: string, on: string): number => {
+  const a = parseHex(ink), b = parseHex(on);
+  return a && b ? contrast(a, b) : 21;
+};
 
 /* Phone column: a picture that covers the whole slide is left out of the
    column, so paint it behind the column instead. Keeps white text readable. */

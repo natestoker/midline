@@ -73,7 +73,7 @@ export function SlideProperties() {
 
   return (
     <div className="panel-scroll slide-props">
-      <Section id="slide.slide" title="Slide" keywords="name transition lightbox width height size revisit resume reset master layout background" defaultOpen>
+      <Section id="slide.slide" title="Slide" keywords="name design layout transition lightbox width height size revisit resume reset master layout background" defaultOpen>
         <div className="insp-items">
           <div className="insp-grid">
             <Field label="Name">
@@ -82,6 +82,9 @@ export function SlideProperties() {
                 onChange={(v) => mutate((p) => { const s = p.slides.find(sl => sl.id === slide.id); if (s) s.name = v; })}
               />
             </Field>
+            {!slide.master && (
+              <button type="button" className="btn" onClick={() => useUiStore.getState().setTool('changeDesign')}>Change design</button>
+            )}
             {isSymbolSlide(slide) ? (
               <p className="hint" data-master-note>
                 This is a symbol. Its base-layer objects, their states and their triggers show in every copy, and changing them here changes every copy. A copy can have its own words, position and size.

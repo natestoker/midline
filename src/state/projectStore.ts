@@ -3,7 +3,7 @@ import { textPropsOf } from '../shared/shapeText';
 import { isDarkHex, TEXT_ON_DARK } from '../schema/buttonLooks';
 import { resolveColor } from '../shared/theme';
 import { create } from 'zustand';
-import type { Block, BlockType, GroupProps, Project, TextProps, TextStyle } from '../schema/types';
+import type { Block, BlockType, GroupProps, Project, TextProps, TextStyle, Slide } from '../schema/types';
 import {
   blockResultVariable, cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide,
   outerTagOf, reassignBlockIds, setOuterTag, uid
@@ -106,6 +106,7 @@ interface ProjectStore {
   addSlideFromTemplate: (templateId: string) => void;
   // A ready-made slide (shared/slideTemplates.ts), after the selected one.
   addReadyMadeSlide: (id: string) => void;
+  applyDesign: (slide: Slide) => void; // a slide laid out again by Change design
   deleteTemplate: (templateId: string) => void;
   deleteSlide: (slideId: string) => void;
   moveSlide: (slideId: string, dir: -1 | 1) => void;
@@ -416,6 +417,18 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       p.variables.push(...variables);
     });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+  },
+
+  applyDesign: (made) => {
+    get().mutate((p) => {
+      const at = p.slides.findIndex((s) => s.id === made.id);
+      if (at < 0) return;
+      p.slides[at] = structuredClone(made);
+      // The other languages follow the new layout and keep their words.
+      const old = new RegExp(`\\|(@place|(.*\\.)?(fontSize|align))$`);
+      for (const l of p.languages ?? []) for (const k of Object.keys(l.values)) if (k.startsWith(`${made.id}|`) && old.test(k)) delete l.values[k];
+    });
+    get().select({ slideId: made.id, layerId: made.layers[0].id, blockId: null, blockIds: [] });
   },
 
   deleteTemplate: (templateId) =>

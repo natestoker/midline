@@ -1,4 +1,4 @@
-import type { Block, Slide } from '../schema/types';
+import type { Block, ShapeProps, Slide } from '../schema/types';
 import { textPropsOf } from '../shared/shapeText';
 
 // How a slide is shown on a phone held upright.
@@ -78,7 +78,29 @@ export function isPlainNextButton(block: Block, slide: Slide, nextSlideId: strin
 // Reading order for the column: top to bottom, and left to right within a row
 // (blocks whose tops are within 32px count as one row).
 export function reflowOrder(blocks: Block[]): Block[] {
-  return [...blocks].sort((a, b) => (Math.abs(a.y - b.y) > 32 ? a.y - b.y : a.x - b.x));
+  const row = (a: Block, b: Block) => (Math.abs(a.y - b.y) > 32 ? a.y - b.y : a.x - b.x);
+  // A point made by Change design stays in one piece: its number, its heading
+  // and its words, then the next point.
+  const point = (b: Block) => /^item-(\d+)-/.exec(b.role ?? '')?.[1];
+  const first = new Map<string, Block>();
+  for (const b of [...blocks].sort(row)) { const n = point(b); if (n && !first.has(n)) first.set(n, b); }
+  const at = (b: Block) => first.get(point(b) ?? '') ?? b;
+  return [...blocks].sort((a, b) => (at(a) === at(b) ? row(a, b) : row(at(a), at(b))));
+}
+
+// The column leaves decoration out, and with it a panel that made light words
+// readable. The panel's color for the words that need it, else undefined.
+export function reflowPanel(block: Block, slide: Slide, readable: (ink: string, on: string) => number): string | undefined {
+  const text = textPropsOf(block);
+  const bg = slide.background;
+  if (!text?.color || bg?.type !== 'color' || !bg.color) return undefined;
+  if (block.type === 'shape' && !(block.props as ShapeProps).noFill) return undefined;
+  if (readable(text.color, bg.color) >= 3) return undefined;
+  const layer = slide.layers.find((l) => l.blocks.includes(block));
+  const under = (layer?.blocks ?? []).slice(0, layer?.blocks.indexOf(block)).reverse().find((b) =>
+    isDecorative(b, slide) && !(b.props as ShapeProps).noFill && overlapShare(b, block) > 0.9);
+  const fill = under && (under.props as ShapeProps).fill;
+  return fill && readable(text.color, fill) >= 3 ? fill : undefined;
 }
 
 // Text sized for a 1280px slide is too big or too small at phone width: keep
