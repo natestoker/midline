@@ -5146,3 +5146,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 - **Question banks keep a learner's questions** after you republish. If you deleted one they had, they get another in its place.
 - **Progress saved by older versions is kept too.** The first time you open a saved project in this version, Midline notes its slide order and uses that to read older progress. This works when the project still has the slide order you last published, so open it before you move slides around.
 - **Very long courses may not have room for all of this**, because an LMS can limit how much progress is saved. Those learners still come back to the right slide with their score, and the check in Publish tells you when a course is that long.
+
+# 0.2.230-alpha
+
+- **Change design.** See the slide you're on, with its own words, pictures and buttons, in 16 layouts: 8 for title slides and 8 for slides with points, such as cards, steps and a checklist. Click one to use it. Everything keeps its words, triggers and animations, the colors and fonts come from your theme, and one undo puts the old layout back. Open it from the slide in the Slides panel, from the Slide inspector or with Ctrl+K.
+- **A bulleted list becomes separate points** when you pick a design made for points. In a course with translations the list stays in one piece, so its translations stay with it.
+- **What it changes and leaves alone:** plain shapes with no words are replaced by the design's own, and colors, fonts and sizes typed into the words give way to the design's. Slides with questions, tabs, hotspots or other interactions can't be changed this way yet, and the window says why.
+- **Phones: light words on a colored panel stay readable.** The phone view leaves plain shapes out, which could leave white words on a white slide. Those words now bring the panel's color with them.

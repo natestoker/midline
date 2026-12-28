@@ -51,6 +51,7 @@ function buildCommands(): Command[] {
   add('Insert', 'Insert dial', () => { ui.setRibbonTab('insert'); ps.addBlock('slider', makeDial); }, { words: 'dial knob rotate turn slider' });
   add('Slides', 'Add a slide', () => ps.addSlide());
   add('Slides', 'Add a slide from a template', () => ui.setTool('newSlide'), { words: 'ready made layout title section cards steps quote timeline question reveal popup new' });
+  add('Slides', 'Change design of this slide', () => ui.setTool('changeDesign'), { hint: 'The same words in other layouts', words: 'layout redesign restyle arrange cards steps title split' });
   add('Slides', 'Add a slide master', () => ps.addMaster(), { words: 'master layout background logo every slide template' });
   add('Slides', 'Add a feedback master', () => ps.addFeedbackMaster(), { words: 'feedback master correct incorrect try again layer look shared' });
   add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));

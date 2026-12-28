@@ -177,6 +177,8 @@ export function SlidesPanel() {
                   <div className="slide-actions" onClick={(e) => e.stopPropagation()}>
                     <button className="btn btn-ghost btn-icon" title={isSymbolSlide(slide) ? 'Duplicate this symbol' : slide.master ? 'Duplicate this master' : 'Duplicate this slide'} aria-label={isSymbolSlide(slide) ? 'Duplicate this symbol' : slide.master ? 'Duplicate this master' : 'Duplicate this slide'}
                       onClick={() => duplicateSlide(slide.id)}><Lucide name="copy" size={14} /></button>
+                    {!slide.master && <button className="btn btn-ghost btn-icon" title="Change design: the same words in other layouts" aria-label="Change design"
+                      onClick={() => useUiStore.getState().setTool('changeDesign')}><Lucide name="layout-list" size={14} /></button>}
                     {!slide.master && <button className="btn btn-ghost btn-icon" title="Save this slide as a reusable template" aria-label="Save this slide as a template"
                       onClick={() => saveTemplate(slide.id, slide.name)}><Lucide name="panels-top-left" size={14} /></button>}
                     <button className="btn btn-ghost btn-icon btn-danger" title={isSymbolSlide(slide) ? 'Delete symbol (its copies stay as plain objects)' : slide.master ? 'Delete master (slides that use it keep their own objects)' : 'Delete slide (you can undo)'} aria-label={isSymbolSlide(slide) ? 'Delete symbol' : slide.master ? 'Delete master' : 'Delete slide'}

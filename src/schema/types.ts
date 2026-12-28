@@ -875,6 +875,9 @@ export interface Block {
   id: string;
   type: BlockType;
   name?: string; // author label; falls back to a humanized type
+  // What Change design made of it: 'title', 'item-2-body', or 'decor' for a
+  // panel or number it drew. Lets the next design read the slide exactly.
+  role?: string;
   // The object's id in a course Storyline publishes (data-model-id), when it
   // came from a .story file. Scripts there find objects by it. Never saved back.
   storyId?: string;
