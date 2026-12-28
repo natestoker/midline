@@ -96,6 +96,13 @@ const g = createBlock('group', 100, 50);
 grouped.layers[0].blocks = [grouped.layers[0].blocks[0], { ...g, w: 900, h: 500, props: { blocks: grouped.layers[0].blocks.slice(1).map((b) => ({ ...b, x: b.x - 100, y: b.y - 50 })) } } as Block];
 eq('a plain group comes apart', roles(grouped).items, roles(tpl('cards')).items);
 
+const shut = structuredClone(grouped); shut.layers[0].blocks[1].locked = true;
+check('a locked group stays put', /locked/.test(whyNoDesign(shut) ?? ''));
+const shutLayer = tpl('cards'); shutLayer.layers[0].locked = true;
+check('a locked layer stays put', /locked/.test(whyNoDesign(shutLayer) ?? ''));
+const known = tpl('text'); Object.assign(known.layers[0].blocks[2], { storyId: 'abc', accLabel: 'The list', audio: { src: 'x' } });
+eq('only the first point of a split list keeps its Storyline id and sound', readSlide(known).items.map((i) => [i.body[0].storyId, i.body[0].audio?.src, i.body[0].accLabel]), [['abc', 'x', undefined], [undefined, undefined, undefined], [undefined, undefined, undefined]]);
+
 const timed = tpl('cards');
 timed.layers[0].blocks.forEach((b) => { if (b.name === 'Card 2 heading') b.timing = { start: 3 }; });
 eq('a card comes in with its words', designSlide(timed, 'cards', theme, measure)!.slide.layers[0].blocks.filter((b) => b.role === 'decor' && b.timing?.start === 3).length, 2);

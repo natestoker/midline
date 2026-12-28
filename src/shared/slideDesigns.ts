@@ -76,7 +76,7 @@ function ungrouped(blocks: Block[], named: (b: Block) => boolean): Block[] {
   return blocks.flatMap((b) => {
     if (b.type !== 'group') return [b];
     const g = b.props as GroupProps;
-    if (g.scroll || named(b) || hasLook(b)) return [b];
+    if (b.locked || g.scroll || named(b) || hasLook(b)) return [b];
     return ungrouped(g.blocks, named).map((k) => ({ ...k, x: k.x + b.x, y: k.y + b.y, ...(!k.timing && b.timing ? { timing: b.timing } : {}) }));
   });
 }
@@ -85,6 +85,7 @@ function ungrouped(blocks: Block[], named: (b: Block) => boolean): Block[] {
 export function whyNoDesign(slide: Slide): string | null {
   if (slide.master) return 'This is a master. Pick one of your slides to change its design.';
   if (slide.question) return 'This slide is a question, and its answers need to stay where they are.';
+  if (slide.layers[0]?.locked) return 'The base layer is locked. Unlock it to change the design.';
   const named = namesOnSlide(slide);
   const blocks = ungrouped(slide.layers[0]?.blocks ?? [], named);
   for (const b of blocks) {
@@ -209,7 +210,9 @@ function splitList(c: SlideContent, named: (b: Block) => boolean): void {
   if (!m || /<(ul|ol)\b/i.test(m[2])) return;
   const lines = [...m[2].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((x) => x[1].trim()).filter(htmlHasContent);
   if (lines.length < 2 || lines.length > 9) return;
-  c.items = lines.map((html, i) => ({ body: [{ ...structuredClone(b), ...(i ? { id: uid('blk') } : {}), name: undefined, props: { ...p, html: /^<(p|div|h\d)\b/i.test(html) ? html : `<p>${html}</p>` } }] }));
+  // Only the first is the object scripts know and the one its sound plays from.
+  // A label written for the whole list fits none of them.
+  c.items = lines.map((html, i) => ({ body: [{ ...structuredClone(b), accLabel: undefined, ...(i ? { id: uid('blk'), storyId: undefined, audio: undefined } : {}), name: undefined, props: { ...p, html: /^<(p|div|h\d)\b/i.test(html) ? html : `<p>${html}</p>` } }] }));
   if (c.lead === b) c.lead = c.extras.shift(); else c.extras = c.extras.filter((x) => x !== b);
 }
 
