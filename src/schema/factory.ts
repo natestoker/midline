@@ -491,9 +491,10 @@ export function createDemoProject(): Project {
   };
   anim(s1Sub, 'fade', 0.9);
 
-  // An email on a hook: the whole course in one picture.
-  const s1Email = blk('image', 'Email on a hook', 820, -20, 375, 550);
-  s1Email.props = { src: HOOKED_EMAIL, fit: 'contain', alt: 'An email hanging from a fishhook', credit: 'Fluent Emoji by Microsoft, MIT License' };
+  // An email on a hook: the whole course in one picture. It starts below the
+  // title's top edge, so a phone shows the title first.
+  const s1Email = blk('image', 'Email on a hook', 810, 155, 370, 407);
+  s1Email.props = { src: HOOKED_EMAIL, fit: 'contain', alt: 'An email on a fishhook', credit: 'Fluent Emoji by Microsoft, MIT License' };
   anim(s1Email, 'drop', 1.2, 0.8, 'power2.out');
   s1Email.emphasis = 'float';
 

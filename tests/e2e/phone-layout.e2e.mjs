@@ -119,7 +119,8 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
   check('blocks on screen at the start have played', before[0] === true, JSON.stringify(before));
   check('blocks below the fold have not played yet', before[before.length - 1] === false, JSON.stringify(before));
   await pg.evaluate(() => { const a = document.querySelector('.player-stage-area'); a.scrollTop = a.scrollHeight; });
-  await pg.waitForTimeout(900);
+  // Each block on the way down waits 0.09 s for the one above it.
+  await pg.waitForTimeout(1500);
   const after = await state();
   check('scrolling down plays the last entrance', after[after.length - 1] === true, JSON.stringify(after));
   eq('a played block is fully visible', await pg.evaluate(() => getComputedStyle([...document.querySelectorAll('.player-block.rf-enter')].pop()).opacity), '1');

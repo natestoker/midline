@@ -20,8 +20,8 @@ const line = ([key, name]) => {
   return `  ${key}: 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'`;
 };
 const all = Object.entries(NAMES);
-// An email on a hook: the Fluent envelope with a line and hook drawn over it.
-const hooked = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="440" viewBox="0 0 300 440"><path d="M166 0V92" stroke="#8a968e" stroke-width="4"/><g transform="translate(20 172) rotate(-7 130 130) scale(8.1)">${icons['e-mail'].body}</g><circle cx="166" cy="104" r="11" fill="none" stroke="#4a5650" stroke-width="8"/><path d="M166 115V258a40 40 0 0 1-80 0V226" fill="none" stroke="#4a5650" stroke-width="12" stroke-linecap="round"/><path d="M86 212L74 246L104 240Z" fill="#4a5650" stroke="#4a5650" stroke-width="4" stroke-linejoin="round"/></svg>`;
+// An email on a hook: the Fluent envelope with a fishhook drawn over it.
+const hooked = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="330" viewBox="0 86 300 330"><g transform="translate(20 172) rotate(-7 130 130) scale(8.1)">${icons['e-mail'].body}</g><circle cx="166" cy="104" r="11" fill="none" stroke="#4a5650" stroke-width="8"/><path d="M166 115V258a40 40 0 0 1-80 0V226" fill="none" stroke="#4a5650" stroke-width="12" stroke-linecap="round"/><path d="M86 212L74 246L104 240Z" fill="#4a5650" stroke="#4a5650" stroke-width="4" stroke-linejoin="round"/></svg>`;
 writeFileSync(fileURLToPath(new URL('../src/schema/demos/icons.ts', import.meta.url)), `// Pictures for the sample courses: Microsoft Fluent Emoji, Flat style
 // (https://github.com/microsoft/fluentui-emoji), MIT License, Copyright (c)
 // Microsoft Corporation. See THIRD_PARTY_NOTICES.md. Written by
