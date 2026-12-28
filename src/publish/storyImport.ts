@@ -83,6 +83,7 @@ let asBefore218 = false;
 let asBefore225 = false;
 let asBefore226 = false;
 let asBefore227 = false;
+let asBefore228 = false;
 // Zoom for converted quiz blocks: 1 on a 960 slide, 2 on a 1920 one.
 let blockScale = 1;
 const ZERO_G = '00000000-0000-0000-0000-000000000000';
@@ -1600,7 +1601,9 @@ function nativeQuestion(intr: Element, all: Element[], ctx: Ctx, slideName: stri
         // The line Midline adds to spell out the numbers.
         const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
         if (!asBefore227) eat(...all.filter((e) => e.getAttribute('typeName') === LIKERT_KEY_NAME && flat(wordsOf(e)) === flat(likertKey(scale))));
-        return { ...make('likert', unionBox([intr, title]), { question, statements: statements.map((text) => ({ id: uid('st'), text })), scale }, 'Likert survey'), layers: [] };
+        // The thank you panel becomes the block's own message.
+        const message = asBefore228 ? '' : feedback('thankFbG', '');
+        return { ...make('likert', unionBox([intr, title]), { question, statements: statements.map((text) => ({ id: uid('st'), text })), scale, ...(message ? { message } : {}) }, 'Likert survey'), layers: message ? [...new Set([...layers, props!.getAttribute('thankFbG')!])] : [] };
       }
     }
     const shapes = (tag === 'likertIntr' ? likert.filter((e) => e.localName === 'likertStatement') : children.filter((e) => kid(e, 'loc'))).sort(byTop);
@@ -3261,7 +3264,7 @@ function videoPlay(video: Element): Pick<VideoProps, 'autoplay' | 'startOn' | 'm
   };
 }
 
-export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean; asBefore226?: boolean; asBefore227?: boolean } = {}): Promise<StoryImportResult> {
+export async function importStory(file: File | Blob, fileName = 'course.story', seed = Math.random().toString(36).slice(2, 9), opts: { splitWords?: boolean; asBefore201?: boolean; asBefore202?: boolean; asBefore203?: boolean; asBefore205?: boolean; asBefore206?: boolean; asBefore208?: boolean; asBefore210?: boolean; asBefore211?: boolean; asBefore213?: boolean; asBefore214?: boolean; asBefore216?: boolean; asBefore217?: boolean; asBefore218?: boolean; asBefore225?: boolean; asBefore226?: boolean; asBefore227?: boolean; asBefore228?: boolean } = {}): Promise<StoryImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   pictureSizes.clear();
   asBefore202 = !!(opts.asBefore201 || opts.asBefore202);
@@ -3279,11 +3282,12 @@ export async function importStory(file: File | Blob, fileName = 'course.story', 
   asBefore225 = asBefore218 || !!opts.asBefore225;
   asBefore226 = asBefore225 || !!opts.asBefore226;
   asBefore227 = asBefore226 || !!opts.asBefore227;
+  asBefore228 = asBefore227 || !!opts.asBefore228;
   const { sourceOf, ...result } = await withSeededIds(seed, () => readStory(bytes, fileName, !!opts.splitWords, !!opts.asBefore201));
   // The browser's hashing is off on a page served without https; the course
   // still opens, but Save as Storyline can't find its way back to the file.
   // A .quiz can't be saved over: it is saved as a new Storyline file.
-  if (globalThis.crypto?.subtle && !result.quizmaker) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : opts.asBefore226 ? 225 as const : opts.asBefore227 ? 226 as const : 227 as const }), ...sourceOf };
+  if (globalThis.crypto?.subtle && !result.quizmaker) result.project.storySource = { hash: await sha256(bytes), fileName, seed, ...(opts.splitWords ? {} : { words: 'inside' as const }), ...(opts.asBefore201 ? {} : { since: opts.asBefore202 ? 201 as const : opts.asBefore203 ? 202 as const : opts.asBefore205 ? 203 as const : opts.asBefore206 ? 205 as const : opts.asBefore208 ? 206 as const : opts.asBefore210 ? 208 as const : opts.asBefore211 ? 210 as const : opts.asBefore213 ? 211 as const : opts.asBefore214 ? 213 as const : opts.asBefore216 ? 214 as const : opts.asBefore217 ? 216 as const : opts.asBefore218 ? 217 as const : opts.asBefore225 ? 218 as const : opts.asBefore226 ? 225 as const : opts.asBefore227 ? 226 as const : opts.asBefore228 ? 227 as const : 228 as const }), ...sourceOf };
   return result;
 }
 

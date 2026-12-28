@@ -2615,14 +2615,17 @@ function likertAsQuestion(ctx: Ctx, b: Block, slide?: Slide): boolean {
   return statements.length > 0 && scale.length > 1 && scale.length <= LIKERT_POINTS;
 }
 
-function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shapes: string; count: number } {
-  const { question, statements, scale } = b.props as unknown as LikertProps;
+function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number, firstLayerId: number): { shapes: string; count: number; layers: string; added: number } {
+  const { question, statements, scale, message } = b.props as unknown as LikertProps;
   const k = scaleOf(ctx);
   const px = (v: number) => Math.round(v * k);
   const pad = px(28), gap = px(14);
   const left = b.x + pad, innerW = b.w - pad * 2;
   const accent = accentForText(ctx);
   const intrG = guid(), scaleG = guid(), titleG = guid();
+  // With no message there is no panel, and Storyline goes on to the next slide.
+  const thanks = String(message ?? '').trim();
+  const thanksG = thanks ? guid() : ZERO;
   let z = zStart;
   let y = b.y + pad;
   const wordy = scale.some((s, i) => s.trim() !== String(i + 1));
@@ -2657,7 +2660,7 @@ function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shape
   const labelG = Array.from({ length: LIKERT_POINTS }, () => guid());
   const list = (gs: string[]) => gs.map((g) => `<g>${g}</g>`).join('');
   // Rows are listed and stacked from the last statement to the first.
-  shapes += fill(LIKERT_INTR, { G: intrG, SCALE: scaleG, Z: z++, TITLE: titleG, ROWS: list([...rowG].reverse()), LOC: loc(left, rowsTop, innerW, rowsH), BOUNDS: `l="10" t="5" r="${n(innerW - 10)}" b="${n(rowsH - 5)}"` });
+  shapes += fill(LIKERT_INTR, { G: intrG, THANKS: thanksG, FEEDBK: thanks ? 'intr' : 'none', SCALE: scaleG, Z: z++, TITLE: titleG, ROWS: list([...rowG].reverse()), LOC: loc(left, rowsTop, innerW, rowsH), BOUNDS: `l="10" t="5" r="${n(innerW - 10)}" b="${n(rowsH - 5)}"` });
   shapes += fill(LIKERT_SCALE, { G: scaleG, OWNER: intrG, Z: z++, LABELS: list(labelG), LOC: loc(colsLeft, y, colW * scale.length, headH), ANSWERS: scale.map((s) => fill(LIKERT_ANSWER, { TEXT: xa(words(s)) })).join('') });
   labelG.forEach((g, i) => {
     const at = { G: g, SCALE: scaleG, ID: i + 1, Z: i };
@@ -2673,7 +2676,8 @@ function likertXml(ctx: Ctx, b: Block, zStart: number, totalMs: number): { shape
   });
   const submitG = guid();
   shapes += boxShape(ctx, { tag: 'roundRect', g: submitG, name: 'Submit', z: z++, x: left, y: Math.max(top + gap, b.y + b.h - pad - submitH), w: px(190), h: submitH, totalMs, fill: accent, line: null, lineW: 0, radius: 0.5, text: { value: 'Submit', size: px(20), color: 'FFFFFF', bold: true, align: 'center', pad: px(8) }, trigs: trigXml(submitG, { name: 'SubmitInteraction', group: 'next', event: 'OnClick', action: 'submitInteraction', submitG: intrG, cue: '0' }) });
-  return { shapes, count: z - zStart };
+  const layers = thanks ? feedbackLayer(ctx, { g: thanksG, id: firstLayerId, label: 'Correct', message: thanks, totalMs, survey: true }) : '';
+  return { shapes, count: z - zStart, layers, added: thanks ? 1 : 0 };
 }
 
 // A text-entry field. Storyline gives it a built-in trigger that copies what
@@ -3414,11 +3418,11 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     if (b.type === 'likert') {
       if (likertAsQuestion(ctx, b, asQuestion?.slide)) {
-        const lk = likertXml(ctx, b, z, totalMs);
+        const lk = likertXml(ctx, b, z, totalMs, asQuestion!.firstLayerId + ctx.addedLayers);
         out += lk.shapes; z += lk.count;
-        ctx.question = { layers: '' };
+        ctx.question = { layers: lk.layers };
+        ctx.addedLayers += lk.added;
         ctx.questionSlides.push(asQuestion!.slideG);
-        if (String((b.props as unknown as LikertProps).message ?? '').trim()) warn(ctx, 'the message after a Likert survey was left out: Storyline goes on to the next slide once the learner submits');
         return;
       }
       // Without a question object to hold it, it goes in as a table that looks

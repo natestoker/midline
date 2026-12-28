@@ -297,7 +297,8 @@ Written:
 - Alt text on pictures, shapes and buttons (`alt`, right after `propBag`).
 - A Likert scale, as Storyline's own `likertIntr` with its `likertScale`,
   ten `likertScaleLabel`s (the spare ones blank) and a `likertStatement` for
-  each row, worth no points. On a slide with a scored question or a result
+  each row, worth no points. Its message is a feedback layer named by
+  `thankFbG`, `corFbG` and `incFbG`. On a slide with a scored question or a result
   slide, or with more than 10 points, it is a table that can't be answered.
 - Random numbers, both ways: a number variable that starts at random
   (`var isRandom randomMin randomMax`) and a trigger that sets one

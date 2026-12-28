@@ -5135,3 +5135,7 @@ A second sample course, made to show what Midline does and how much of it carrie
 
 - **Likert scales can be answered in Storyline.** Save as Storyline writes a Likert scale as Storyline's own Likert question, worth no points, with a Submit button. Before, it was a table nobody could click. Storyline heads the columns with numbers, so a line under the question says what each number means. After Submit, Storyline goes on to the next slide, so the message Midline shows there is left out and the save report says so. A Likert scale on the same slide as a scored question, or with more than 10 points, is still saved as a table.
 - **The words of a Storyline Likert scale come in.** Midline read the numbers above the columns and lost what they stood for. Open the file again to see it. Courses you already opened keep what they have.
+
+# 0.2.228-alpha
+
+- **A Likert scale thanks the learner in Storyline.** The message you set on a Likert scale is saved as a panel that shows after Submit, with a Continue button. Before, it was left out. With no message, Storyline goes straight on to the next slide.
