@@ -5216,6 +5216,8 @@ Six rounds of building whole courses in Midline and fixing what got in the way.
 **What you see is what learners get**
 - Questions, results, timers and check boxes looked different to learners than in the editor. They now match in both editor themes.
 - **Matching questions:** the question and the right-hand column could not be read on a white slide. The right-hand column also looked marked as correct. Both are fixed for learners, so publish again if you use one.
+- **Easier to read for learners:** the open tab's name, slider values, step numbers and scenario speakers were pale green or the course color on white. They are dark now.
+- Tabs and progress bars show the course color in the editor, as they do for learners.
 - A timer with no color of its own now shows on a white slide too. If yours sits on a dark panel over a light slide, give it a color.
 
 **Checks and messages**

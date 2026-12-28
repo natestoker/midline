@@ -60,7 +60,7 @@ export function SlidePreview({ slide: own }: { slide: Slide }) {
   const [scale, setScale] = useState(0.1);
   const [shown, setShown] = useState<Slide>(slide);
   const lastSig = useRef<string>('');
-  const accent = useProjectStore((s) => s.project.theme?.accent);
+  const accent = useProjectStore((s) => s.project.player?.accent ?? s.project.theme?.accent);
 
   // Lazy: render only when close to the viewport.
   useEffect(() => {

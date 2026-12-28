@@ -1983,6 +1983,8 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 }
 
 .text-entry-input {
+  background: #fff;
+  color: #1c211d;
   border: 1px solid #c9d2ca;
   border-radius: var(--r-md);
   padding: 8px 12px;
@@ -3830,7 +3832,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #1fa871;
+  color: var(--c-accent-text);
 }
 .sc-text { margin: 0; font-size: 16px; line-height: 1.55; }
 .sc-choices { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
@@ -3971,7 +3973,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
-  color: #1fa871;
+  color: var(--c-accent-text);
   width: 18px;
   flex: none;
 }
@@ -4023,7 +4025,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 700;
-  color: #1fa871;
+  color: inherit;
   min-width: 34px;
   text-align: right;
 }
@@ -4077,7 +4079,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   justify-content: space-between;
   font-family: var(--mono);
   font-size: 10px;
-  color: var(--faint);
+  color: #5a6570;
 }
 
 /* ---------- checklist ---------- */

@@ -118,7 +118,7 @@ export function BlockNode({
   const shown = resolveThemeRefs(block, theme);
   if (block.editorHidden) return null;
   const def = BLOCKS[block.type];
-  const accent = useProjectStore((s) => s.project.theme?.accent);
+  const accent = useProjectStore((s) => s.project.player?.accent ?? s.project.theme?.accent);
   const contentAccent = learnerAccent(accent) as unknown as CSSProperties;
   const isSelected = selection.blockId === block.id;
   const isMultiSel = isSelected || (selection.blockIds ?? []).includes(block.id);

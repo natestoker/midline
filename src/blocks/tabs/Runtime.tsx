@@ -9,13 +9,15 @@ export function TabsView({ props, accent }: { props: TabsProps; accent: string }
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState<Record<number, boolean>>({ 0: true });
   const color = props.accent || accent;
+  // The course accent is often too pale for words, so it only draws the line.
+  const ink = props.accent || 'var(--slide-ink, #1c211d)';
 
   if (props.layout === 'accordion') {
     return (
       <div className="tabs-block accordion" style={{ fontSize: props.fontSize }} onClick={(e) => e.stopPropagation()}>
         {props.panels.map((p, i) => (
           <div key={p.id} className={`acc-section ${open[i] ? 'open' : ''}`}>
-            <button className="acc-head" style={{ ...labelStyleCss(props.labelStyle), ...(open[i] && !props.labelStyle?.color ? { color } : {}) }} onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
+            <button className="acc-head" style={{ ...labelStyleCss(props.labelStyle), ...(open[i] && !props.labelStyle?.color ? { color: ink } : {}) }} onClick={() => setOpen((o) => ({ ...o, [i]: !o[i] }))}>
               <span className="acc-caret">{open[i] ? '▾' : '▸'}</span> {p.label}
             </button>
             {open[i] && <div className="acc-body" dangerouslySetInnerHTML={{ __html: p.html }} />}
@@ -35,7 +37,7 @@ export function TabsView({ props, accent }: { props: TabsProps; accent: string }
             role="tab"
             aria-selected={i === active}
             className={`tab-btn ${i === active ? 'active' : ''}`}
-            style={{ ...labelStyleCss(props.labelStyle), ...(i === active ? { color: props.labelStyle?.color ?? color, borderBottomColor: color } : {}) }}
+            style={{ ...labelStyleCss(props.labelStyle), ...(i === active ? { color: props.labelStyle?.color ?? ink, borderBottomColor: color } : {}) }}
             onClick={() => setActive(i)}
           >
             {p.label}
