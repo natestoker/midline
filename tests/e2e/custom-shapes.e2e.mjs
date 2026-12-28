@@ -143,15 +143,15 @@ await page.waitForSelector('.pen-dialog');
   check('the active ribbon tab uses the accent', active !== 'rgb(61, 220, 151)', active);
 }
 
-// ---- Ribbon: four command tabs, one height, nothing overflowing, at 1500 and 1280 wide
+// ---- Ribbon: five command tabs, one height, nothing overflowing, at 1500 and 1280 wide
 {
   await page.evaluate(() => window.__forgeStore.getState().select({ blockId: null, blockIds: [] }));
-  eq('the ribbon has four tabs, and Format only with an object selected', await page.locator('.ribbon-tab').allInnerTexts(), ['Insert', 'Arrange', 'Animate', 'View']);
+  eq('the ribbon has five tabs, and Format only with an object selected', await page.locator('.ribbon-tab').allInnerTexts(), ['Insert', 'Design', 'Arrange', 'Animate', 'View']);
   for (const width of [1500, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.locator('.stage-block').first().click({ force: true });
     const bad = [];
-    for (const t of ['Insert', 'Arrange', 'Animate', 'View']) {
+    for (const t of ['Insert', 'Design', 'Arrange', 'Animate', 'View']) {
       await page.locator('.ribbon-tab', { hasText: t }).click();
       await page.waitForTimeout(150);
       const m = await page.evaluate(() => { const e = document.querySelector('.ribbon-body'); return { h: e.clientHeight, w: e.clientWidth, sw: e.scrollWidth, tall: Math.max(0, ...[...e.querySelectorAll('.ribbon-group')].map((g) => g.scrollHeight)) }; });

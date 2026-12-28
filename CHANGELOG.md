@@ -5167,6 +5167,17 @@ A second sample course, made to show what Midline does and how much of it carrie
 - In a course with translations, designs that move words into cards are not offered.
 - Save as Storyline: headings are saved at the size they are drawn (they came out smaller), a background in a theme color keeps its color, and an empty picture spot is left out.
 
+# 0.2.232-alpha
+
+From running Midline and ScormCraft side by side on the same ten tasks, judged through the five personas in ROADMAP.md and AUDIT.md. These are the places where the other layout was quicker.
+
+- **A Design tab on the ribbon.** The five ready-made themes are there as color swatches, so you can click one and see the slide change. Change design, Ready-made slide and the full theme settings are on the same tab.
+- **Start a blank course from the Welcome window.** *Start building* used to leave the sample course open. The new button opens a blank course in one click, and asks first if it would replace work of yours.
+- **Story View and Phone are always in the status bar.** Both used to be inside a tab or a menu.
+- **Labeled buttons for new slides.** Blank and Ready-made sit under the last slide in the Slides panel. The small icons at the top are still there.
+- **A bigger slide when a course has no timeline.** The empty Timeline panel is now one row. It goes back to full size when any slide has a timeline.
+- **Small windows:** the AI tab is no longer cut off on the right, and Publish stays in view when the issue count shows.
+
 # 0.2.233-alpha
 
 - **One-click accessibility fixes.** The issues list, the checks in Publish and the Report now have a Fix button where Midline can be sure of the answer, and Fix all when there are several. One undo puts it back. It fixes faint text, triggers that need a mouse, reading order, very small text, and a player with no transcript, pause or reduce motion button.

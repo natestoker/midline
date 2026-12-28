@@ -3,6 +3,7 @@ import { type SaveState, useUiStore, RibbonTab } from '../state/uiStore';
 import { Toolbar } from './Toolbar';
 import { Lucide } from './lucide';
 import { RibbonInsert } from './ribbon/RibbonInsert';
+import { RibbonDesign } from './ribbon/RibbonDesign';
 import { RibbonFormat } from './ribbon/RibbonFormat';
 import { RibbonAnimations } from './ribbon/RibbonAnimations';
 import { RibbonView } from './ribbon/RibbonView';
@@ -11,6 +12,7 @@ import { selectedIds, useProjectStore } from '../state/projectStore';
 
 const TABS: { id: RibbonTab; label: string; contextual?: boolean }[] = [
   { id: 'insert', label: 'Insert' },
+  { id: 'design', label: 'Design' },
   { id: 'arrange', label: 'Arrange' },
   { id: 'animate', label: 'Animate' },
   { id: 'view', label: 'View' },
@@ -120,6 +122,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
         <div className="ribbon-shelf">
           <div ref={bodyRef} className={`ribbon-body${overflow ? ' has-more' : ''}${overflow && moreOpen ? ' more-open' : ''}`}>
             {activeTab === 'insert' && <RibbonInsert />}
+            {activeTab === 'design' && <RibbonDesign />}
             {activeTab === 'arrange' && <RibbonFormat />}
             {activeTab === 'animate' && <RibbonAnimations />}
             {activeTab === 'view' && <RibbonView />}
