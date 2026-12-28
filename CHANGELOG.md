@@ -5192,3 +5192,12 @@ Two things Nathan saw when the new designs were opened in real Storyline.
 - **Save as Storyline: outlined buttons keep their outline.** They were saved filled with their own color, so Back in One at a time came out with black words on black. The inside is now see-through, the hover, pressed and disabled looks change the outline, and one in a button set fills up when it is selected. A dark button with no text color of its own gets light words, as it does in Midline.
 - **Save as Storyline: no scrollbar on short text boxes.** Some fonts are taller in Storyline than the line height set in Midline (Space Mono, Poppins), and their words no longer fit a box drawn close around them. Those boxes are now written tall enough, with the words in the same place. Line spacing uses the real height of the fonts the looks use.
 - Change design: an outlined button no longer takes a look's shadow, which showed through it.
+
+# 0.2.235-alpha
+
+Nathan asked for tutorials on the start-up screen, with a place to come back to them.
+
+- **Six short tutorials.** Build your first slide, Show something on a click, Add a quiz question, Check it and publish, Open a Storyline file, and Coming from Storyline?, which shows where everything went. You follow each one in the real editor. A bar above the slide says what to do, a green outline shows where, and most steps move on by themselves once you've done them.
+- **They wait for you.** Skip a step, stop halfway, and pick it up later at the same step. Show me goes to the right control, and brings back a side panel you had closed.
+- **Where to find them:** the Welcome window, the new Help menu at the top right (it replaces the question mark), F1, and Ctrl+K. Help also has the keyboard shortcuts and the Welcome window.
+- **Keyboard and screen reader.** F1 jumps between the tutorial and what you were doing, also while you are typing in a text box, and each step is read out.
