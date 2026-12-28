@@ -76,6 +76,21 @@ export interface CompactResume {
   vr?: Record<string, VariableValue>; // non-default variables, by name
   lg?: string;                // the course language, when it has more than one
   qz?: [number, number][];    // quizzes by position: [ms used, 1 done + 2 expired + 4 submitted + 8 clock started]
+  // What each position above stood for, so progress survives a changed and
+  // republished course (engine/resumeKeys.ts). Absent in older data.
+  fp?: string;                // the layout's mark: the same mark = the same positions
+  ck?: string;                // key of the current slide
+  sk?: string;                // key of each slide
+  qk?: string;                // key of each question
+  bi?: string;                // key of each question bank
+  zk?: string;                // key of each quiz
+}
+
+// The part that only matters after a republish. It is the first to go when
+// space runs out; the layout mark and the current slide's key always stay.
+export function withoutKeys(r: CompactResume): CompactResume {
+  const { sk: _s, qk: _q, bi: _b, zk: _z, ...rest } = r;
+  return rest;
 }
 
 export type ResumeData = RichResume | CompactResume;
@@ -110,13 +125,16 @@ export function encodeResume(state: ResumeData): string {
   // Order of importance: position, viewed slides, score, answers and attempts,
   // then everything else.
   if (isCompact(state)) {
+    const full = state;
+    state = withoutKeys(full);
     const tries: CompactResume[] = [
+      state,
       { ...state, vr: undefined },
       { ...state, vr: undefined, at: undefined },
       { ...state, vr: undefined, at: undefined, an: undefined }
     ];
     for (const t of tries) { const j = JSON.stringify(t); if (j.length <= CAP) return j; }
-    return JSON.stringify({ v: 2, si: state.si, n: state.n, vw: '', sc: state.sc, bk: state.bk });
+    return JSON.stringify({ v: 2, si: state.si, n: state.n, vw: '', sc: state.sc, bk: state.bk, fp: state.fp, ck: state.ck });
   }
   const keep = { slideId: state.slideId, viewedSlideIds: state.viewedSlideIds, score: state.score, answers: state.answers, attempts: state.attempts };
   const noVars = JSON.stringify({ ...keep, variables: {} });

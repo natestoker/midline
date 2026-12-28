@@ -57,6 +57,14 @@ rt.enterSlide('again');
 const back = new Runtime(p);
 back.restoreState(rt.exportResume());
 eq('resume keeps both draws', order(back), order(rt));
+// Whichever questions were drawn, also when a jump led to one that was not.
+let same = true;
+for (let i = 0; i < 40; i++) {
+  const from = new Runtime(p); from.enterSlide('again');
+  const to = new Runtime(p); to.restoreState(from.exportResume());
+  same &&= JSON.stringify(order(to)) === JSON.stringify(order(from)) && to.getSnapshot().slideId === 'again';
+}
+eq('and a jump outside the draw does not change it', same, true);
 eq('a learner sees seven slides', learnerSlideCount(p), 7);
 
 // Questions only one of the draws gives.

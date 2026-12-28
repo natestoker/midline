@@ -11,6 +11,7 @@ import {
 import { createDemoProject, createProject } from '../schema/factory';
 import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { PublishDialog } from './PublishDialog';
+import { rememberLayout } from '../engine/resumeKeys';
 import { importPptx } from '../publish/pptxImport';
 import { importStory } from '../publish/storyImport';
 import { rememberOriginal } from '../state/storyOriginals';
@@ -142,7 +143,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
     try {
       const loaded = await importProjectJsonWithPicker();
       if (loaded) {
-        setProject(loaded);
+        setProject(rememberLayout(loaded));
       } else {
         fileRef.current?.click();
       }
@@ -386,7 +387,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
             if (!file) return;
             try {
               resetFileHandle();
-              setProject(await importProjectJson(file));
+              setProject(rememberLayout(await importProjectJson(file)));
             } catch (err) {
               alert(err instanceof Error ? err.message : 'Could not read that file.');
             }

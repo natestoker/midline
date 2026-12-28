@@ -12,6 +12,7 @@ import { logicFindings } from '../engine/logicGuard';
 import { questionProblems } from '../engine/slideQuestion';
 import type { TriggerIssue } from '../engine/validate';
 import { encodeResume } from '../tracking/adapter';
+import { KEY_SIZE } from '../engine/resumeKeys';
 import type { CompactResume } from '../tracking/adapter';
 import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
@@ -155,6 +156,14 @@ function suspendEstimate(authored: Project): number {
     vr: Object.fromEntries(project.variables.map((v) => [v.name, v.type === 'string' ? 'xxxxxxxxxx' : v.type === 'number' ? 99999 : !v.defaultValue]))
   };
   return JSON.stringify(state).length;
+}
+
+// The keys that carry progress into a changed course go first when space runs
+// out (see encodeResume).
+function republishNote(authored: Project, used: number): string {
+  const project = expandDraws(authored);
+  const keys = KEY_SIZE * (project.slides.length + gradedBlockIds(project).length) + 60;
+  return used + keys > 4000 ? ' If you change the slides and publish again, learners who are partway through may keep only their current slide and score.' : '';
 }
 
 // How many slides each learner's run holds: lightbox slides and the bank
@@ -465,7 +474,7 @@ export function runChecks(open: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 1.2 limits' : 'SCORM 1.2 caps resume data at 4,096 characters',
-      detail: `This course would use about ${used.toLocaleString()} of 4,096 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,096 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}${republishNote(project, used)}`
     });
   }
 
@@ -475,7 +484,7 @@ export function runChecks(open: Project, target: string): Check[] {
     out.push({
       sev,
       title: sev === 'pass' ? 'Resume data fits SCORM 2004 2nd edition limits' : 'SCORM 2004 2nd edition caps resume data at 4,000 characters',
-      detail: `This course would use about ${used.toLocaleString()} of 4,000 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}`
+      detail: `This course would use about ${used.toLocaleString()} of 4,000 characters in the worst case.${sev === 'warn' ? ' Beyond the cap, variable values are dropped on resume; position and score are kept.' : ''}${republishNote(project, used)}`
     });
   }
 
