@@ -155,6 +155,8 @@ function score(cmd: Command, words: string[]): number {
     s += i === 0 ? 3 : hay[i - 1] === ' ' ? 2 : 1;
     if (cmd.label.toLowerCase().includes(w)) s += 1;
   }
+  // A lesson about a thing comes after the thing itself.
+  if (cmd.label.startsWith('Tutorial: ')) s = Math.max(0, s - words.length - 0.5);
   return s;
 }
 

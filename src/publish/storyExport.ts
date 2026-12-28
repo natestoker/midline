@@ -1350,7 +1350,11 @@ function withRoom(ctx: Ctx, b: Block, within?: Block): Block {
   if (b.type !== 'text' || b.rotation || p.scroll || p.autofit === 'shrink' || Number(p.columns) > 1 || p.direction) return b;
   if (/%[A-Za-z_][\w.]*%/.test(String(p.html ?? ''))) return b;
   const t = textSpec(ctx, p);
+  // This reading only measures; the box is read again when it is written, and
+  // a link that leads nowhere must be counted once.
+  const counted = badLinks;
   const paras = htmlToParas(t.html, { color: t.color, size: t.size, font: t.font, align: t.align, bold: t.bold, spacing: t.spacing });
+  badLinks = counted;
   if (!paras.length) return b;
   const need = Math.ceil(parasHeight(paras, b.w - t.inset.l - t.inset.r, t.lineHeight) * 1.03 + t.inset.t + t.inset.b);
   if (need <= b.h) return b;

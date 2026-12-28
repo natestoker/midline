@@ -5201,3 +5201,4 @@ Nathan asked for tutorials on the start-up screen, with a place to come back to 
 - **They wait for you.** Skip a step, stop halfway, and pick it up later at the same step. Show me goes to the right control, and brings back a side panel you had closed.
 - **Where to find them:** the Welcome window, the new Help menu at the top right (it replaces the question mark), F1, and Ctrl+K. Help also has the keyboard shortcuts and the Welcome window.
 - **Keyboard and screen reader.** F1 jumps between the tutorial and what you were doing, also while you are typing in a text box, and each step is read out.
+- Save as Storyline: the report counted each link that leads nowhere twice. It counts them once again.
