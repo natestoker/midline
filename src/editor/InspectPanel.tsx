@@ -112,9 +112,9 @@ export function InspectPanel() {
         </div>
       </SettingFilter.Provider>
       <div className="insp-foot" aria-label="Course counts">
-        <span>{stats.slides} slides</span>
-        <span>{stats.objects} objects</span>
-        <span>{stats.triggers} interactions</span>
+        <span>{stats.slides} {stats.slides === 1 ? 'slide' : 'slides'}</span>
+        <span>{stats.objects} {stats.objects === 1 ? 'object' : 'objects'}</span>
+        <span>{stats.triggers} {stats.triggers === 1 ? 'trigger' : 'triggers'}</span>
         <span>{stats.assets} media</span>
       </div>
     </div>

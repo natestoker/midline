@@ -36,7 +36,7 @@ eq('a setting can be changed from the search', await page.evaluate(() => documen
 await page.keyboard.press('Control+k');
 await page.keyboard.type('zzzz');
 await page.waitForTimeout(100);
-check('no match says so', (await page.locator('.cmdk-empty').innerText()).includes('No command matches'));
+check('no match says so', (await page.locator('.cmdk-empty').innerText()).includes('Nothing matches'));
 await page.keyboard.press('Escape');
 eq('Escape closes it', await page.locator('.cmdk').count(), 0);
 await page.keyboard.press('Control+k'); await page.keyboard.type('publish'); await page.keyboard.press('Enter');

@@ -272,8 +272,10 @@ function GroupControls() {
   const here = project.slides.find((s) => s.id === selection.slideId);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <button className="btn" onClick={groupBlocks} disabled={!canGroup}>Group</button>
-      <button className="btn" onClick={ungroupBlocks} disabled={!anyGrouped}>Ungroup</button>
+      <div style={{ display: 'flex', gap: 4 }}>
+        <button className="btn" onClick={groupBlocks} disabled={!canGroup}>Group</button>
+        <button className="btn" onClick={ungroupBlocks} disabled={!anyGrouped}>Ungroup</button>
+      </div>
       <button className="btn" onClick={saveSelectionAsSymbol} disabled={!ids.length || isSymbolSlide(here)} title="Reuse these objects anywhere: change the symbol and every copy changes">Save as symbol</button>
     </div>
   );

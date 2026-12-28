@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { learnerAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
@@ -59,6 +60,7 @@ export function SlidePreview({ slide: own }: { slide: Slide }) {
   const [scale, setScale] = useState(0.1);
   const [shown, setShown] = useState<Slide>(slide);
   const lastSig = useRef<string>('');
+  const accent = useProjectStore((s) => s.project.theme?.accent);
 
   // Lazy: render only when close to the viewport.
   useEffect(() => {
@@ -97,8 +99,8 @@ export function SlidePreview({ slide: own }: { slide: Slide }) {
     <div ref={host} className="slide-preview" aria-hidden="true" {...({ inert: "" } as object)}>
       {near && (
         <div
-          className="slide-preview-stage"
-          style={{ width: shown.width, height: shown.height, transform: `scale(${scale})`, ...slideBackgroundStyle(shown.background) }}
+          className="slide-preview-stage canvas-content dark-scope"
+          style={{ width: shown.width, height: shown.height, transform: `scale(${scale})`, ...(learnerAccent(accent) as unknown as CSSProperties), ...slideBackgroundStyle(shown.background) }}
         >
           {layers.flatMap((l) => l.blocks).map((b) => <PreviewBlock key={b.id} block={b} />)}
         </div>

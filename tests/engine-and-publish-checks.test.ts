@@ -96,8 +96,15 @@ ch = runChecks(mk([slide('s0', [])], [], { completion: { mode: 'explicit' } }), 
 eq('explicit with no complete action is an error', ch.some(c => c.sev === 'error' && /Nothing ever completes/.test(c.title)), true);
 ch = runChecks(mk([slide('s0', [blk('b')], [trig('onClick', [{ type: 'completeCourse' }], { sourceBlockId: 'b' })])], [], { completion: { mode: 'explicit' } }), 'scorm2004');
 eq('explicit with a complete action passes', ch.filter(c => c.sev === 'error').length, 0);
-ch = runChecks(mk([slide('s0', [blk('i', 'image', { alt: '' }), blk('d', 'image', { alt: '' }, { aria: 'exclude' }), blk('ok', 'image', { alt: 'a chart' })])]), 'web');
+ch = runChecks(mk([slide('s0', [blk('i', 'image', { src: 'a.png', alt: '' }), blk('d', 'image', { src: 'a.png', alt: '' }, { aria: 'exclude' }), blk('ok', 'image', { src: 'a.png', alt: 'a chart' })])]), 'web');
 eq('alt-less pictures are decorative, not flagged', [ch.some(c => /missing alt/.test(c.title)), ch.find(c => /alt text/.test(c.title))?.title], [false, '1 image has alt text, 2 treated as decorative']);
+{
+  const idle = (blocks: unknown[], triggers: unknown[] = []) => runChecks(mk([{ ...slide('s0', blocks as never), triggers } as never]), 'web').filter((c) => /buttons? do(es)? nothing/.test(c.title)).map((c) => c.title);
+  const wired = { id: 't', event: 'onClick', sourceBlockId: 'a', conditions: [], actions: [{ type: 'nextSlide' }] };
+  eq('a button with no trigger is flagged', idle([blk('a', 'button', { label: 'Go' })]), ['A button does nothing']);
+  eq('one with a trigger is not', idle([blk('a', 'button', { label: 'Go' })], [wired]), []);
+  eq('nor a check box, or one a script could find', [idle([blk('a', 'button', { label: 'Go', control: 'checkbox' })]), idle([blk('a', 'button', { label: 'Go' }), blk('c', 'code', { html: '' })])], [[], []]);
+}
 ch = runChecks(mk([slide('s0', []), slide('s1', []), slide('s2', [])], [], { player: { next: { show: false, label: 'Next' }, back: { show: false, label: 'Back' }, submit: { show: false, label: 'S' }, menu: { show: false } } }), 'web');
 eq('hidden nav strands slides', ch.find(c => /can't be reached/.test(c.title))?.title, "2 slides can't be reached");
 ch = runChecks(mk([slide('s0', []), slide('s1', [])], [], { player: { next: { show: false, label: 'Next' }, back: { show: false, label: 'Back' }, submit: { show: false, label: 'S' }, menu: { show: true, locked: false } } }), 'web');

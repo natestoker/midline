@@ -75,6 +75,15 @@ export async function publishedPage(browser, project, target, initScript) {
   return page;
 }
 
+const expected = new Map();
+export const expectFailure = (page) => expected.set(page, (expected.get(page) ?? 0) + 1);
+export const noticeText = async (page) => {
+  const box = page.locator('.modal-content:has(.notice)');
+  const text = await box.innerText();
+  await box.getByRole('button', { name: 'OK' }).click();
+  return text;
+};
+
 // The editor follows the OS color scheme by default. Suites run in the dark
 // theme unless they ask for light, so results do not depend on the machine.
 export async function editorPage(browser, viewport = { width: 1500, height: 900 }, theme = 'dark') {
@@ -82,6 +91,13 @@ export async function editorPage(browser, viewport = { width: 1500, height: 900 
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   page.on('pageerror', (e) => check('no page errors', false, e.message));
+  // The editor's own "that did not work" window (src/editor/notify.ts). A suite
+  // that wants one calls expectFailure first.
+  page.on('console', (m) => {
+    if (m.type() !== 'error' || !m.text().startsWith('[Midline] ')) return;
+    if (expected.get(page) > 0) expected.set(page, expected.get(page) - 1);
+    else check('no failure message', false, m.text());
+  });
   await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   await page.keyboard.press('Escape'); // welcome dialog

@@ -39,7 +39,7 @@ export function RibbonView() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <button className="btn" style={{ fontSize: 11 }} disabled={!slide.guides?.length}
-              title="Remove every guide on this slide"
+              title="Remove every guide on this slide. Right-click the slide for more."
               onClick={() => mutate((p) => { const sl = p.slides.find((x) => x.id === slide.id); if (sl) sl.guides = undefined; })}>
               Clear guides
             </button>
@@ -47,7 +47,6 @@ export function RibbonView() {
               title="Give every slide the same guides as this one" onClick={guidesEverywhere}>
               Use on every slide
             </button>
-            <span className="rbn-note">Right-click the stage</span>
           </div>
         </div>
         <span className="ribbon-group-title">Canvas</span>

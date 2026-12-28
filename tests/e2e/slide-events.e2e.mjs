@@ -45,10 +45,10 @@ await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => {
 }));
 await ed.evaluate(() => window.__forgeStore.getState().select({ layerId: 'ly_t', blockId: null }));
 await ed.waitForTimeout(200);
-const resumeBox = ed.locator('.layer-opts label', { hasText: 'resume' }).locator('input');
+const resumeBox = ed.locator('.layer-opts label', { hasText: 'Resume where it stopped' }).locator('input');
 if (await resumeBox.count()) {
   await resumeBox.check();
-  await ed.locator('.layer-opts label', { hasText: 'allow seeking' }).locator('input').uncheck();
+  await ed.locator('.layer-opts label', { hasText: 'Allow seeking' }).locator('input').uncheck();
   const ly = await ed.evaluate(() => { const p = window.__forgeStore.getState().project; return p.slides.find((x) => x.id === window.__forgeStore.getState().selection.slideId).layers.find((l) => l.id === 'ly_t'); });
   eq('layer resume and seeking switches', [ly.revisit, ly.allowSeek], ['resume', false]);
 } else {

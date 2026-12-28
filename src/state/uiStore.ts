@@ -103,6 +103,12 @@ interface UiStore {
   // Where "Back to slide" goes after editing a symbol (editor/symbolNav.ts).
   symbolReturn: { slideId: string; layerId: string; blockId: string | null } | null;
   setSymbolReturn: (r: { slideId: string; layerId: string; blockId: string | null } | null) => void;
+  // A message that must be read (editor/notify.ts).
+  notice: { title: string; message: string; lines?: string[] } | null;
+  setNotice: (n: { title: string; message: string; lines?: string[] } | null) => void;
+  // Title of the course that was open before this one (editor/previousCourse.ts).
+  previousCourse: string | null;
+  setPreviousCourse: (title: string | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.
@@ -195,9 +201,10 @@ export const useUiStore = create<UiStore>((set) => ({
   timelineSnap: true,
   panelSizes: (() => {
     // The timeline's default height follows the window: about six rows on a
-    // 900px-tall window, never under the old 180 (three rows).
+    // 900px-tall window, never under 180 (three rows), or 140 in a
+    // short window, where the slide needs the room more.
     const h = typeof window !== 'undefined' ? window.innerHeight : 900;
-    const timeline = Math.round(Math.min(320, Math.max(180, h * 0.28)));
+    const timeline = Math.round(Math.min(320, Math.max(h < 800 ? 140 : 180, h * 0.28)));
     try { return { left: 240, right: 320, timeline, ...JSON.parse(localStorage.getItem('elearnforge.panels') ?? '{}') }; }
     catch { return { left: 240, right: 320, timeline }; }
   })(),
@@ -276,6 +283,10 @@ export const useUiStore = create<UiStore>((set) => ({
   setEditNewTextId: (id) => set({ editNewTextId: id }),
   symbolReturn: null,
   setSymbolReturn: (r) => set({ symbolReturn: r }),
+  notice: null,
+  setNotice: (n) => set({ notice: n }),
+  previousCourse: null,
+  setPreviousCourse: (title) => set({ previousCourse: title }),
   toast: null,
   setToast: (t) => set({ toast: t }),
   timelinePopped: false,

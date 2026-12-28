@@ -117,7 +117,7 @@ for (const theme of ['dark', 'light']) {
   eq(`${theme}: no axe violations in the trigger card`, (await axeViolations(ed, '.tp-card')).map((v) => v.id ?? v), []);
   await ed.locator('.layer-item', { hasText: 'Popup' }).click();
   await ed.waitForTimeout(200);
-  await ed.locator('.layer-item', { hasText: 'Popup' }).locator('label', { hasText: 'block base' }).locator('input').check();
+  await ed.locator('.layer-item', { hasText: 'Popup' }).locator('label', { hasText: 'Block clicks underneath' }).locator('input').check();
   await ed.waitForTimeout(200);
   eq(`${theme}: the layer switch is saved`, await ed.evaluate(() => window.__forgeStore.getState().project.slides[0].layers[1].blockBase), true);
   eq(`${theme}: no axe violations in the layers panel`, (await axeViolations(ed, '.layers-list')).map((v) => v.id ?? v), []);

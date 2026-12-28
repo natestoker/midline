@@ -19,7 +19,7 @@ export function AudioCanvas({ block }: CanvasRendererProps) {
           ))}
         </div>
       </div>
-      {!props.src && <span className="audio-chip-warn">set a source</span>}
+      {!props.src && <span className="audio-chip-warn">double-click to add a sound</span>}
       {props.hideInPlayer && <span className="audio-chip-tag">hidden in player</span>}
     </div>
   );

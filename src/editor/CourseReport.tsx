@@ -91,7 +91,7 @@ function CourseReportBody() {
       <div className="cr-root">
         <div className="cr-head">
           <p className="cr-stats">
-            {report.stats.slides} slides · {report.stats.objects} objects · {report.stats.triggers} triggers · {report.stats.assets} media files
+            {[[report.stats.slides, 'slide'], [report.stats.objects, 'object'], [report.stats.triggers, 'trigger'], [report.stats.assets, 'media file']].map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`).join(' · ')}
           </p>
           <label className="cr-target">
             <span>Check for</span>

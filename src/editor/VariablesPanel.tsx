@@ -62,7 +62,7 @@ export function VariablesPanel() {
 
       {variables.length === 0 && (
         <p className="empty-note">
-          No variables yet. Multiple choice blocks create theirs automatically on insert.
+          A variable remembers something while the course plays: a name, a count, or whether a door was opened. Triggers can change it and check it. Quiz questions add their own.
         </p>
       )}
 
@@ -149,25 +149,30 @@ export function VariablesPanel() {
       {owned.length > 0 && <p className="hint">Block variables are read-only here and go when their block goes. Click one to select its block.</p>}
 
       <p className="hint">
-        Triggers compare against these by equality. Deleting a variable that a
-        trigger references leaves that condition permanently false.
+        If you delete a variable that a trigger checks, that check never
+        passes again.
       </p>
       <div className="divider" />
-      <h4 className="panel-subtitle">Built-in references</h4>
+      <h4 className="panel-subtitle">Show a variable in text</h4>
       <p className="hint">
-        Text blocks substitute <strong>%Name%</strong> at runtime - your
-        variables by name, plus built-ins: %SlideNumber%, %TotalSlides%,
-        %SlideName%, %ProjectName%, %ProgressPercent%, %ViewedSlides%,
-        %ScorePercent%, %Date%, %Time%, %RandomNumber%. Example:
-        "Slide %SlideNumber% of %TotalSlides%".
+        Type <strong>%Name%</strong> in any text and learners see its value,
+        such as "Slide %SlideNumber% of %TotalSlides%".
       </p>
-      <p className="hint">
-        Storyline's built-in variables work too, in text and in trigger
-        conditions: %Project.Progress%, %Project.SlidesViewed%,
-        %Scene.Progress%, %Scene.SlideNumber%, %Slide.ElapsedTime% (ms),
-        %Question.Correct%, %Player.DisplayCaptions% and the rest of the
-        Project, Scene, Menu and Slide list.
-      </p>
+      <details className="hint">
+        <summary>Values that are always there</summary>
+        <p>
+          %SlideNumber%, %TotalSlides%, %SlideName%, %ProjectName%,
+          %ProgressPercent%, %ViewedSlides%, %ScorePercent%, %Date%, %Time%
+          and %RandomNumber%.
+        </p>
+        <p>
+          Storyline's built-in variables work too, in text and in trigger
+          conditions: %Project.Progress%, %Project.SlidesViewed%,
+          %Scene.Progress%, %Scene.SlideNumber%, %Slide.ElapsedTime% (ms),
+          %Question.Correct%, %Player.DisplayCaptions% and the rest of the
+          Project, Scene, Menu and Slide list.
+        </p>
+      </details>
     </div>
   );
 }

@@ -418,7 +418,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
               <div className="pd-checks-head">
                 <span className="pd-label pd-grow">Test course</span>
                 <button type="button" className="pd-fix" onClick={() => setAutopilot(runAutopilot(project, target))}>
-                  {autopilot ? 'Run again' : 'Run the autopilot'}
+                  {autopilot ? 'Test again' : 'Test the course'}
                 </button>
               </div>
               {!autopilot && (
@@ -491,7 +491,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
             <span className={`pd-status ${statusCls}`} role="status">{status}</span>
           </div>
           <button type="button" className="pd-btn" title="A video file of the course playing from start to finish" onClick={() => { onClose(); useUiStore.getState().setTool('publishVideo'); }}>Publish to video</button>
-          <button type="button" className="pd-btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="pd-btn" onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>
           {canPublish ? (
             <button type="button" className="pd-publish" onClick={publish}>
               <Lucide name={done ? 'check' : 'upload'} size={15} />{done ? 'Publish again' : `Publish ${info.name}`}

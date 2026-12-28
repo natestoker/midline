@@ -17,6 +17,8 @@ import { importStory } from '../publish/storyImport';
 import { rememberOriginal } from '../state/storyOriginals';
 import { saveAsStory } from './saveStory';
 
+import { notify, notifyFailure, openFailure } from './notify';
+import { courseOpened, goBackToPreviousCourse } from './previousCourse';
 import { Lucide } from './lucide';
 import { IssuesPill } from './IssuesPill';
 import type { SaveState } from '../state/uiStore';
@@ -70,6 +72,8 @@ function ToolbarMenu({ label, title, accent, align = 'left', menuClass, children
   );
 }
 
+const noteLines = (w: string[]) => (w.length > 12 ? [...w.slice(0, 12), `${w.length - 12} more`] : w);
+
 export function Toolbar({ saveState }: { saveState: SaveState }) {
   const openComments = useProjectStore((st) => (st.project.comments ?? []).filter((c) => !c.resolved).length);
   const project = useProjectStore((s) => s.project);
@@ -84,6 +88,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   const selection = useProjectStore((s) => s.selection);
   const fileRef = useRef<HTMLInputElement>(null);
   const [publishOpen, setPublishOpen] = useState(false);
+  const previousCourse = useUiStore((s) => s.previousCourse);
   const pptxRef = useRef<HTMLInputElement>(null);
   const storyRef = useRef<HTMLInputElement>(null);
   const questionsRef = useRef<HTMLInputElement>(null);
@@ -98,12 +103,12 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   const onPptx = async (file: File) => {
     try {
       const { project: imported, warnings } = await importPptx(file);
+      resetFileHandle();
       setProject(imported);
-      if (warnings.length) {
-        alert('Imported with notes:\n' + warnings.slice(0, 8).join('\n'));
-      }
+      if (warnings.length) notify(`${file.name} is open`, 'A few things came in differently:', noteLines(warnings));
+      else courseOpened(file.name);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'PPTX import failed.');
+      openFailure(file.name, 'PowerPoint file (.pptx)', err);
     }
   };
 
@@ -115,6 +120,8 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       useUiStore.getState().setToast({ message: `Opening ${file.name}…` });
       const { project: imported, warnings } = await importStory(file, file.name);
       const kept = imported.storySource ? rememberOriginal(imported.storySource.hash, file) : undefined;
+      // Save must not land on the file of the course that was open before.
+      resetFileHandle();
       setProject(imported);
       // Storyline slides often stack many layers. Start with only the base
       // layer showing on the canvas; the eye in the Layers panel brings one back.
@@ -123,7 +130,40 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       await kept;
       useUiStore.getState().setStoryImportReport({ fileName: file.name, slides: imported.slides.length, warnings });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not open that Storyline file.');
+      openFailure(file.name, 'Storyline file', err);
+    }
+  };
+
+  // A file dropped on the slide that is not a picture, video or sound.
+  const openDropped = useRef<(f: File) => void>(() => {});
+  openDropped.current = (file) => {
+    if (/\.(story|quiz)$/i.test(file.name)) void onStory(file);
+    else if (/\.pptx$/i.test(file.name)) void onPptx(file);
+    else if (/\.json$/i.test(file.name)) void onProjectFile(file);
+    else notify(`${file.name} can't go on a slide`, 'Midline takes pictures, video and audio here, and opens Storyline (.story), PowerPoint (.pptx) and Midline (.json) files. To give learners a document, add it in Course settings, Resources.');
+  };
+  useEffect(() => {
+    const on = (e: Event) => openDropped.current((e as CustomEvent<File>).detail);
+    // Anywhere else in the window, a dropped file would replace the editor.
+    const stay = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files') || (e.target as HTMLElement | null)?.closest?.('input[type="file"]')) return;
+      e.preventDefault();
+      if (e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('midline:open-file', on);
+    window.addEventListener('dragover', stay);
+    window.addEventListener('drop', stay);
+    return () => { window.removeEventListener('midline:open-file', on); window.removeEventListener('dragover', stay); window.removeEventListener('drop', stay); };
+  }, []);
+
+  const onProjectFile = async (file: File) => {
+    try {
+      const loaded = await importProjectJson(file);
+      resetFileHandle();
+      setProject(rememberLayout(loaded));
+      courseOpened(loaded.title);
+    } catch (err) {
+      openFailure(file.name, 'Midline project', err);
     }
   };
 
@@ -133,7 +173,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       const name = await downloadStoryboard(project);
       useUiStore.getState().setToast({ message: `Saved ${name}` });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not make the Word storyboard.');
+      notifyFailure('The Word storyboard could not be made', err instanceof Error ? err.message : 'Try again.');
     }
   };
 
@@ -144,12 +184,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       const loaded = await importProjectJsonWithPicker();
       if (loaded) {
         setProject(rememberLayout(loaded));
+        courseOpened(loaded.title);
       } else {
         fileRef.current?.click();
       }
     } catch (err: any) {
       if (err && err.name === 'AbortError') return; // User cancelled
-      alert(err instanceof Error ? err.message : 'Could not read that file.');
+      openFailure('That file', 'Midline project', err);
     }
   };
 
@@ -182,7 +223,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
           <Lucide name="search" size={14} /><span>Search commands</span><kbd>Ctrl K</kbd>
         </button>
         <button className="iconbtn" disabled={!canUndo} onClick={undo} title={canUndo ? 'Undo (Ctrl+Z)' : 'Nothing to undo'} aria-label="Undo"><Lucide name="undo-2" size={18} /></button>
-        <button className="iconbtn" disabled={!canRedo} onClick={redo} title={canRedo ? 'Redo (Ctrl+Shift+Z)' : 'Nothing to redo'} aria-label="Redo"><Lucide name="redo-2" size={18} /></button>
+        <button className="iconbtn" disabled={!canRedo} onClick={redo} title={canRedo ? 'Redo (Ctrl+Y)' : 'Nothing to redo'} aria-label="Redo"><Lucide name="redo-2" size={18} /></button>
       </div>
 
       <div className="toolbar-group toolbar-right">
@@ -203,7 +244,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 className="menu-item"
                 onClick={() => {
                   close();
-                  if (confirm('Replace the current project with a blank one?')) {
+                  if (confirm('Start a new project? The course open now is kept, under File, Go back.')) {
                     resetFileHandle();
                     setProject(createProject());
                   }
@@ -215,7 +256,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 className="menu-item"
                 onClick={() => {
                   close();
-                  if (confirm('Replace the current project with the demo?')) {
+                  if (confirm('Open the demo? The course open now is kept, under File, Go back.')) {
                     resetFileHandle();
                     setProject(createDemoProject());
                   }
@@ -228,7 +269,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 title="A 16-slide course about the solar system that shows off triggers, states, quizzes and Save as Storyline"
                 onClick={() => {
                   close();
-                  if (confirm('Replace the current project with the Galactic Pizza demo?')) {
+                  if (confirm('Open the Galactic Pizza demo? The course open now is kept, under File, Go back.')) {
                     resetFileHandle();
                     setProject(createSpacePizzaProject());
                   }
@@ -236,6 +277,11 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               >
                 <Icon.sparkles /> Load Galactic Pizza demo
               </button>
+              {previousCourse && (
+                <button className="menu-item" title="The course that was open before this one. This one is kept in its place." onClick={() => { close(); goBackToPreviousCourse(); }}>
+                  <Lucide name="undo-2" size={15} /> <span className="menu-clip">Go back to {previousCourse}</span>
+                </button>
+              )}
               <div className="menu-sep" />
               <button
                 className="menu-item"
@@ -264,13 +310,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 </button>
               )}
               <button className="menu-item" onClick={() => { close(); void loadFromPicker(); }}>
-                <Icon.load /> Load .json
+                <Icon.load /> Open project (.json)
               </button>
               <button className="menu-item" onClick={() => { close(); pptxRef.current?.click(); }}>
                 <Icon.pptx /> Import PPTX
               </button>
               <button className="menu-item" title="Add question slides from an Excel workbook or a CSV file" onClick={() => { close(); questionsRef.current?.click(); }}>
-                <Lucide name="file-text" size={15} /> Import questions (Excel or CSV)
+                <Lucide name="file-text" size={15} /> Import questions (Excel, CSV)
               </button>
               <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
                 <Lucide name="upload" size={15} /> Open Storyline (.story, .quiz)
@@ -312,7 +358,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 <Icon.play /> Preview project
               </button>
               <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(false); setPreviewOpen(true, selection.slideId); close(); }}>
-                <Icon.slide /> Preview this slide
+                <Icon.slide /> Preview this slide <kbd>Ctrl+Enter</kbd>
               </button>
               <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(true); setPreviewOpen(true, selection.slideId); close(); }}>
                 <Lucide name="app-window" size={15} /> Phone: this slide
@@ -338,7 +384,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
             try {
               parsed = /\.xlsx$/i.test(file.name) ? parseQuestionRows(await xlsxRows(await file.arrayBuffer())) : parseQuestions(await file.text());
             } catch (err) {
-              alert(`${file.name} could not be read: ${err instanceof Error ? err.message : 'not a workbook'}`);
+              openFailure(file.name, 'workbook or CSV file', err);
               return;
             }
             const { questions, warnings } = parsed;
@@ -350,7 +396,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               ps.select({ slideId: slides[0].id, layerId: slides[0].layers[0].id, blockId: null, blockIds: [] });
             }
             const msg = `Added ${questions.length} question ${questions.length === 1 ? 'slide' : 'slides'} from ${file.name}.`;
-            if (warnings.length) alert(`${msg}\n\n${warnings.slice(0, 12).join('\n')}${warnings.length > 12 ? `\n...and ${warnings.length - 12} more` : ''}`);
+            if (warnings.length) notify(questions.length ? 'Questions added' : 'No questions added', msg, noteLines(warnings));
             else useUiStore.getState().setToast({ message: msg });
           }}
         />
@@ -385,12 +431,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
-            try {
-              resetFileHandle();
-              setProject(rememberLayout(await importProjectJson(file)));
-            } catch (err) {
-              alert(err instanceof Error ? err.message : 'Could not read that file.');
-            }
+            await onProjectFile(file);
             e.target.value = '';
           }}
         />

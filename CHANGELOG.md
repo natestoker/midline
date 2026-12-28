@@ -5192,3 +5192,33 @@ Two things Nathan saw when the new designs were opened in real Storyline.
 - **Save as Storyline: outlined buttons keep their outline.** They were saved filled with their own color, so Back in One at a time came out with black words on black. The inside is now see-through, the hover, pressed and disabled looks change the outline, and one in a button set fills up when it is selected. A dark button with no text color of its own gets light words, as it does in Midline.
 - **Save as Storyline: no scrollbar on short text boxes.** Some fonts are taller in Storyline than the line height set in Midline (Space Mono, Poppins), and their words no longer fit a box drawn close around them. Those boxes are now written tall enough, with the words in the same place. Line spacing uses the real height of the fonts the looks use.
 - Change design: an outlined button no longer takes a look's shadow, which showed through it.
+
+# 0.2.237-alpha
+
+Six rounds of building whole courses in Midline and fixing what got in the way.
+
+**Work that could be lost**
+- **Opening a file no longer throws away the open course.** Opening a Storyline, PowerPoint or project file replaced your course with no way back. Now *File > Go back to* brings it back.
+- **Save goes to the right file.** After opening a Storyline or PowerPoint file, Save still wrote over the previous course's project file. It now asks where to save.
+- **A file dropped on Midline stays in Midline.** The browser used to leave the editor and open the file. Storyline, PowerPoint and project files dropped on the slide now open.
+
+**Building slides**
+- New slides go in after the one you're on, not at the end.
+- Sample words are selected, so typing replaces them. Esc, Tab and Enter work on the slide, and Ctrl+A, Ctrl+Y, Ctrl+M, Ctrl+Enter and Page Up/Down do what you'd expect.
+- New objects land in a clear spot instead of on top of each other.
+- Double-click an empty picture, video or sound to choose its file.
+- Long slide lists scroll while you drag a slide. Right-click a slide for its menu, or reach it with the keyboard.
+- Deleting several objects is one undo.
+- Layer options have one switch per line, in plain words.
+- Search takes everyday words, such as "make the text bigger".
+- The top row of the Insert and Animate ribbons is no longer cut off, and the toolbar fits small windows.
+
+**What you see is what learners get**
+- Questions, results, timers and check boxes looked different to learners than in the editor. They now match in both editor themes.
+- **Matching questions:** the question and the right-hand column could not be read on a white slide. The right-hand column also looked marked as correct. Both are fixed for learners, so publish again if you use one.
+- A timer with no color of its own now shows on a white slide too. If yours sits on a dark panel over a light slide, give it a color.
+
+**Checks and messages**
+- New warnings: a picture, video or sound with no file, a question with its sample words, a button that does nothing, and a trigger that does nothing.
+- Failures say what went wrong and what to do, in Midline's own window instead of a browser alert.
+- *Run the autopilot* is now *Test the course*.

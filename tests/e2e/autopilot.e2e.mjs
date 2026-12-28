@@ -13,7 +13,7 @@ await ed.evaluate((pr) => window.__forgeStore.getState().setProject(pr), p);
 await ed.waitForTimeout(500);
 await ed.locator('button:has-text("Publish")').first().click();
 await ed.waitForTimeout(400);
-const run = ed.locator('.pd-autopilot button', { hasText: 'Run the autopilot' });
+const run = ed.locator('.pd-autopilot button', { hasText: 'Test the course' });
 eq('the Publish dialog has Test course', await run.count(), 1);
 await run.click();
 await ed.waitForTimeout(300);

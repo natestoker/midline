@@ -280,9 +280,9 @@ export function Model3dCanvas({ block, selected, onUpdateProps }: CanvasRenderer
     window.addEventListener('pointerup', up);
   };
 
-  if (!props.src) return <div className="media-placeholder">3D MODEL - add a .glb, .gltf, .obj, .stl or .fbx file in the inspector</div>;
+  if (!props.src) return <div className="media-placeholder">No 3D model yet. Add a .glb, .gltf, .obj, .stl or .fbx file in the inspector.</div>;
   if (error) return <div className="media-placeholder">Could not read this model: {error}</div>;
-  if (!webglAvailable()) return <div className="media-placeholder">3D MODEL - this browser has WebGL turned off</div>;
+  if (!webglAvailable()) return <div className="media-placeholder">This browser has WebGL turned off, so the 3D model cannot be shown.</div>;
 
   const fromPoster = new Map((poster?.pins ?? []).map((p) => [p.id, p]));
   const pins: Pin[] = props.hotspots

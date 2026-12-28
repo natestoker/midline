@@ -1960,11 +1960,13 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
   display: flex;
   align-items: center;
   justify-content: center;
-  
-  font-family: var(--mono);
-  font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
-  color: var(--faint);
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  font-family: var(--content);
+  font-size: var(--fs-md);
+  color: #5d6875;
 }
 
 .text-entry-canvas {
@@ -2933,9 +2935,12 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 /* ---- rich text editor ---- */
 .rte-toolbar {
   position: absolute;
-  top: -38px;
+  top: calc(-38px * var(--unscale, 1));
   left: 0;
   z-index: 20;
+  transform: scale(var(--unscale, 1));
+  transform-origin: top left;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -3230,7 +3235,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 
 /* ---- matching block ---- */
 .match-block { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px; box-sizing: border-box; overflow: auto; }
-.match-question { font-weight: 600; font-size: 15px; color: var(--txt, #e8ebe8); }
+.match-question { font-weight: 600; font-size: 15px; color: var(--slide-ink, #e8ebe8); }
 .match-cols { display: flex; gap: 24px; flex: 1; }
 .match-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .match-item {
@@ -3240,8 +3245,9 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 }
 .match-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.25); }
 .match-item.linked { border-color: rgba(var(--accent-rgb), 0.5); }
-.match-item.right { border-color: var(--c-correct-border); background: rgba(var(--accent-rgb), 0.12); }
-.match-item.wrong { border-color: var(--c-incorrect-border); background: rgba(255,107,94,0.12); }
+/* left and right are the columns; right and wrong are also the marks a left item gets once checked. */
+.match-item.left.right { border-color: var(--c-correct-border); background: #1f3a2d; }
+.match-item.left.wrong { border-color: var(--c-incorrect-border); background: #432320; }
 .match-badge { font-size: 10px; color: var(--accent); }
 .match-submit, .match-retry { margin-top: 8px; align-self: flex-start; }
 .match-feedback { padding: 8px 12px; border-radius: 6px; font-size: 13px; }
@@ -3403,7 +3409,7 @@ svg.hotspot-runtime.freeform.hint path { stroke: rgba(var(--accent-rgb), 0.6); s
 .pw-ring { width: 100%; height: 100%; max-height: 100%; }
 .pw-ring-label { position: absolute; font-family: var(--mono); font-weight: 700; color: #1d2420; }
 
-.timer-block { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--mono); font-weight: 700; }
+.timer-block { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--mono); font-weight: 700; color: var(--slide-ink, inherit); }
 .timer-toggle { background: none; border: none; color: inherit; cursor: pointer; font-size: 0.6em; opacity: 0.7; }
 .timer-toggle:hover { opacity: 1; }
 
@@ -4619,9 +4625,16 @@ summary.player-presenter-head { cursor: pointer; }
   flex: none; padding: 2px 4px; border-radius: var(--r-md); background: var(--panel-2);
   box-shadow: 0 0 0 1px var(--border);
 }
+/* Dialog for a message that must be read (NoticeDialog). */
+.notice p { margin: 0 0 var(--sp-3); line-height: 1.5; }
+.notice-lines { margin: 0 0 var(--sp-3); padding-left: 20px; max-height: 260px; overflow-y: auto; line-height: 1.5; color: var(--text-soft); }
+.notice-foot { display: flex; justify-content: flex-end; }
+.menu-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
 .layer-name { min-width: 60px; }
 /* Storyline's layer properties: their own line, only on the active row. */
 .layer-item .layer-opts { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding-left: 26px; }
+/* One switch to a line, so each can say what it does. */
+.layer-opts .checkbox.tiny { flex: 1 0 100%; color: var(--text-soft); }
 .layer-item.active .layer-opts { display: flex; }
 .layer-opts .checkbox.tiny { white-space: nowrap; }
 .layer-opts .layer-master { display: flex; align-items: center; gap: var(--sp-1); flex: 1 0 100%; font-size: var(--fs-micro); color: var(--text-soft); }
@@ -4819,9 +4832,9 @@ label.cs-line { cursor: default; }
 .toolbar-course { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 
 /* ===== Redesign phase 3: a 96px command ribbon; forms live in the inspector ===== */
-.ribbon-body { height: 96px; padding: var(--sp-1) var(--sp-4); gap: var(--sp-3); }
+.ribbon-body { height: 96px; padding: 2px var(--sp-4); gap: var(--sp-3); }
 .ribbon-body .ribbon-group { gap: 2px; }
-.ribbon-group-title { padding-top: 2px; }
+.ribbon-group-title { padding-top: 0; }
 .ribbon-empty { justify-content: center; }
 .rbn-mbtn { padding-top: 1px; padding-bottom: 1px; min-height: 22px; }
 .rbn-shape-tile { width: 24px; height: 24px; }
@@ -4943,6 +4956,7 @@ label.cs-line { cursor: default; }
 .menu-item, .ctx-menu button { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; padding: 0 var(--sp-2); border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-sm); }
 .menu-item svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .menu-item:hover svg { color: var(--accent); }
+.toolbar .menu { width: max-content; max-width: min(320px, 90vw); }
 /* Player: transport placeholder on slides with no timeline; a locked Next says why. */
 .player-controls.idle { opacity: 0.35; pointer-events: none; }
 .player-controls.idle .player-play { display: grid; place-items: center; }
@@ -4998,7 +5012,7 @@ label.cs-line { cursor: default; }
 .ribbon-shelf { position: relative; height: 96px; }
 .ribbon-body.has-more { overflow: hidden; padding-right: 84px; }
 .ribbon-body.more-open { position: absolute; top: 0; left: 0; right: 0; height: auto; min-height: 96px; flex-wrap: wrap; row-gap: var(--sp-3); overflow: visible; padding-bottom: var(--sp-3); background: var(--panel); border-bottom: 1px solid var(--border-strong); box-shadow: var(--shadow-2); z-index: var(--z-dropdown); }
-.ribbon-body.more-open .ribbon-group { height: 88px; }
+.ribbon-body.more-open .ribbon-group { height: 92px; }
 .ribbon-more { position: absolute; top: 8px; right: 8px; z-index: calc(var(--z-dropdown) + 1); display: inline-flex; align-items: center; gap: var(--sp-1); height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--panel-2); color: var(--text); font: 500 var(--fs-sm)/1 var(--content); cursor: pointer; }
 .ribbon-more:hover { border-color: var(--accent); color: var(--accent); }
 
@@ -5093,6 +5107,11 @@ label.cs-line { cursor: default; }
 :root[data-theme="light"] .stage-guide::before { background: #d6247c; }
 .timeline-length, .tl-snap { font-family: var(--content); }
 .dark-scope { color: var(--text); }
+/* What is on a slide draws the same in the editor, whatever its theme, and for
+   learners. Unstyled fields and check boxes are the light ones the canvas
+   shows; the player used to hand learners dark ones. */
+div.canvas-content { width: 100%; height: 100%; }
+.canvas-content, .player-stage { color-scheme: light; }
 
 /* ---------- v6.47: trigger sentence, issues pill, save status ---------- */
 .tp-sentence { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--tp-well, var(--panel-2)); color: var(--text); font-size: var(--fs-md); line-height: 1.45; overflow-wrap: anywhere; }
@@ -5986,3 +6005,32 @@ input.char-saved-name { text-align: left; }
 .sim-screen img { display: block; max-width: 100%; max-height: 380px; user-select: none; }
 .sim-spot { position: absolute; border: 2px solid var(--accent); background: rgba(var(--accent-rgb), 0.2); pointer-events: none; }
 .sim-nums .input { width: 90px; }
+
+/* Editing by keyboard and small-window fixes. */
+.rte-toolbar.below { top: calc(100% + 6px * var(--unscale, 1)); }
+.rte-toolbar button { display: inline-grid; place-items: center; }
+.stage:focus { outline: none; }
+.stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.slide-item:focus { outline: none; }
+.slide-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ctx-menu button:disabled { opacity: 0.5; cursor: default; }
+.slide-menu { position: fixed; }
+.menu-item kbd { margin-left: auto; padding-left: var(--sp-3); font: var(--fs-micro)/1 var(--mono); color: var(--muted); }
+.panel-title-row .btn { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; flex: none; }
+.brand { min-width: 0; }
+.toolbar-group { flex: none; }
+.brand > * { flex: none; }
+.brand > .title-input { flex: 0 1 200px; min-width: 80px; }
+.slide-num, .slide-item.active .slide-num { color: #f1f5f9; }
+/* The commands that don't fit fade out before the More button. */
+.ribbon-body.has-more:not(.more-open) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 130px), transparent calc(100% - 90px)); mask-image: linear-gradient(to right, #000 calc(100% - 130px), transparent calc(100% - 90px)); }
+@media (max-width: 1240px) {
+  .brand-stage, .brand-name { display: none; }
+  .save-state, .save-state.saving { min-width: 0; }
+}
+@media (max-width: 1100px) {
+  .brand > .title-input { flex-basis: 120px; }
+  .report-btn, .comments-btn { font-size: 0; gap: 0; }
+  .toolbar { gap: var(--sp-2); padding: 0 var(--sp-2); }
+}
+.sidebar-right .field-row + .field-row { margin-top: var(--sp-1); }

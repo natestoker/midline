@@ -9,6 +9,7 @@ import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared
 import { linkAddress, slideLink, SLIDE_LINK } from '../../shared/links';
 import { useProjectStore } from '../../state/projectStore';
 import { useUiStore } from '../../state/uiStore';
+import { Lucide } from '../../editor/lucide';
 
 // Inline rich text via contentEditable with a small formatting toolbar.
 // Double-click to edit; a floating toolbar offers bold/italic/underline,
@@ -69,6 +70,9 @@ export function textContentStyle(props: TextProps): CSSProperties {
     paddingLeft: props.inset?.left || undefined
   };
 }
+
+// What createBlock puts in a new text box.
+const PROMPT_TEXT = 'Type your text here';
 
 function exec(cmd: string, value?: string) {
   document.execCommand(cmd, false, value);
@@ -161,9 +165,28 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
     if (editing && ref.current) {
       ref.current.innerHTML = props.html;
       ref.current.focus();
+      // The starting words are only a prompt: typing replaces them.
+      if (ref.current.textContent === PROMPT_TEXT) window.getSelection()?.selectAllChildren(ref.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
+
+  // The toolbar sits inside the scaled slide; undo that scale so its buttons
+  // keep their real size, and keep it inside the canvas.
+  const canvasScale = useUiStore((s) => s.canvasScale) || 1;
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const area = bar?.closest('.canvas-area')?.getBoundingClientRect();
+    if (!editing || !bar || !area) return;
+    bar.style.left = '0px';
+    bar.style.top = '';
+    bar.classList.remove('below');
+    const r = bar.getBoundingClientRect();
+    const over = r.right - (area.right - 8);
+    if (over > 0) bar.style.left = `${-Math.min(over, Math.max(0, r.left - area.left - 8)) / canvasScale}px`;
+    if (r.top < area.top) bar.classList.add('below');
+  }, [editing, canvasScale]);
 
   const saveRange = () => {
     const sel = window.getSelection();
@@ -212,7 +235,7 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
       <div className="text-edit-wrap" style={{ width: '100%', height: '100%' }}>
         {/* Toolbar uses onMouseDown+preventDefault so the selection in the
             editable is not lost when a button is pressed. */}
-        <div className="rte-toolbar" onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}>
+        <div ref={barRef} className="rte-toolbar" style={{ '--unscale': 1 / canvasScale } as CSSProperties} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}>
           {/* Block-level semantic tag. The <select> takes focus (unlike the
               mousedown-prevented buttons), so onBlur below is guarded to not
               commit when focus lands on the toolbar. */}
@@ -237,12 +260,12 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
           <button onClick={() => exec('italic')} title="Emphasis (italic)"><i>I</i></button>
           <button onClick={() => exec('underline')} title="Underline"><u>U</u></button>
           <span className="rte-sep" />
-          <button onClick={() => exec('insertUnorderedList')} title="Bulleted list">{'\u2022'}</button>
-          <button onClick={() => exec('insertOrderedList')} title="Numbered list">1.</button>
+          <button onClick={() => exec('insertUnorderedList')} title="Bulleted list" aria-label="Bulleted list"><Lucide name="list" size={15} /></button>
+          <button onClick={() => exec('insertOrderedList')} title="Numbered list" aria-label="Numbered list"><Lucide name="list-ordered" size={15} /></button>
           <span className="rte-sep" />
-          <button onClick={() => exec('justifyLeft')} title="Align left">{'\u2190'}</button>
-          <button onClick={() => exec('justifyCenter')} title="Center">{'\u2194'}</button>
-          <button onClick={() => exec('justifyRight')} title="Align right">{'\u2192'}</button>
+          <button onClick={() => exec('justifyLeft')} title="Align left" aria-label="Align left"><Lucide name="align-left" size={15} /></button>
+          <button onClick={() => exec('justifyCenter')} title="Center" aria-label="Center"><Lucide name="align-center" size={15} /></button>
+          <button onClick={() => exec('justifyRight')} title="Align right" aria-label="Align right"><Lucide name="align-right" size={15} /></button>
           <span className="rte-sep" />
           <button
             onClick={() => {
@@ -255,11 +278,11 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
               const to = linkAddress(asked);
               if (!asked.trim()) exec('unlink');
               else if (to) exec('createLink', to);
-              else window.alert('That is not a web or email address.');
+              else useUiStore.getState().setToast({ message: `"${asked.trim()}" is not a web or email address, so no link was added.` });
             }}
             title="Link"
             aria-label="Link"
-          >{'\u{1F517}'}</button>
+          ><Lucide name="link" size={15} /></button>
           <select
             className="rte-select rte-slide-link"
             defaultValue=""
@@ -273,7 +296,7 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
             <option value="previous">Previous slide</option>
             {useProjectStore.getState().project.slides.map((s, i) => <option key={s.id} value={s.id}>{`${i + 1}. ${s.name}`}</option>)}
           </select>
-          <button onClick={() => exec('removeFormat')} title="Clear formatting">{'\u2717'}</button>
+          <button onClick={() => exec('removeFormat')} title="Clear formatting" aria-label="Clear formatting"><Lucide name="remove-formatting" size={15} /></button>
           {mathRender && (
             <>
               <span className="rte-sep" />
@@ -320,9 +343,18 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
           contentEditable
           suppressContentEditableWarning
           onPointerDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            // Escape: keep the words and go back to the object.
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              const stage = e.currentTarget.closest<HTMLElement>('.stage');
+              commit();
+              stage?.focus({ preventScroll: true });
+            }
+          }}
           onKeyUp={saveRange}
-          onMouseUp={saveRange}
+          onMouseUp={() => { if (ref.current?.textContent === PROMPT_TEXT) window.getSelection()?.selectAllChildren(ref.current); saveRange(); }}
           onDoubleClick={(e) => {
             // Double-click an equation to change it.
             const hit = (e.target as HTMLElement).closest('.ml-math') as HTMLElement | null;

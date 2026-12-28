@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
@@ -68,13 +68,30 @@ export function SlidesPanel() {
     e.stopPropagation();
     e.preventDefault();
     const card = e.currentTarget as HTMLElement;
+    card.focus({ preventScroll: true });
     card.setPointerCapture?.(e.pointerId);
     const startY = e.clientY;
     let cur = startIdx;
     const ROW_H = card.offsetHeight + 8; // card height + list gap
     let recorded = false;
-    const onMove = (ev: PointerEvent) => {
-      const target = Math.max(0, Math.min(realSlides(project).length - 1, startIdx + Math.round((ev.clientY - startY) / ROW_H)));
+    // Near the top or bottom of the list it scrolls, so a slide can go further
+    // than what is on screen.
+    let list: HTMLElement | null = card.parentElement;
+    while (list && !(list.scrollHeight > list.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(list).overflowY))) list = list.parentElement;
+    const startScroll = list?.scrollTop ?? 0;
+    let y = startY, moved = false;
+    const scroller = window.setInterval(() => {
+      if (!list || !moved) return;
+      const r = list.getBoundingClientRect(), edge = 36;
+      const by = y < r.top + edge ? -Math.min(24, (r.top + edge - y) / 2) : y > r.bottom - edge ? Math.min(24, (y - r.bottom + edge) / 2) : 0;
+      if (!by) return;
+      const before = list.scrollTop;
+      list.scrollTop += by;
+      if (list.scrollTop !== before) place();
+    }, 16);
+    const onMove = (ev: PointerEvent) => { y = ev.clientY; if (Math.abs(y - startY) > 4) moved = true; place(); };
+    const place = () => {
+      const target = Math.max(0, Math.min(realSlides(project).length - 1, startIdx + Math.round((y - startY + (list?.scrollTop ?? 0) - startScroll) / ROW_H)));
       if (target === cur) return;
       if (!recorded) { record(); recorded = true; }
       cur = target;
@@ -88,13 +105,58 @@ export function SlidesPanel() {
       }, false);
     };
     const onUp = () => {
+      window.clearInterval(scroller);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       if (recorded) mutate((p) => pruneScenes(p), false);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
+
+  // The selected slide is always on screen in the list: after adding one,
+  // Page Down, undo, or a jump from a report.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('.slide-item.active')?.scrollIntoView({ block: 'nearest' });
+  }, [selection.slideId, slides.length]);
+  const onSlideKey = (e: React.KeyboardEvent, slide: Slide) => {
+    if (e.target !== e.currentTarget) return;
+    const st = useProjectStore.getState();
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (step && e.altKey && !slide.master) {
+      const list = realSlides(st.project);
+      const to = list.findIndex((s) => s.id === slide.id) + step;
+      if (to >= 0 && to < list.length) st.moveSlide(slide.id, step as 1 | -1);
+    } else if (step && !e.altKey) {
+      const rows = [...(listRef.current?.querySelectorAll<HTMLElement>('.slide-item') ?? [])];
+      const row = rows[rows.indexOf(e.currentTarget as HTMLElement) + step];
+      row?.focus();
+      row?.click();
+    } else if (e.key === 'Enter' || e.key === ' ') (e.currentTarget as HTMLElement).click();
+    else if (e.key === 'F2') { setRenamingId(slide.id); setDraft(slide.name); }
+    else if (e.key === 'Delete' && slide.id === selection.slideId) removeSlide(slide);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const removeSlide = (slide: Slide) => {
+    if (!slide.master && real.length <= 1) return;
+    deleteSlide(slide.id);
+    useUiStore.getState().setToast({ message: `"${slide.name}" deleted`, action: { label: 'Undo', run: () => useProjectStore.getState().undo() } });
+  };
+  // Right-click a slide.
+  const [menu, setMenu] = useState<{ x: number; y: number; slide: Slide } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('keydown', key); };
+  }, [menu]);
 
   const real = realSlides(project);
   const masters = masterSlides(project);
@@ -126,6 +188,17 @@ export function SlidesPanel() {
               key={slide.id}
               className={`slide-item ${active ? 'active' : ''}${slide.master ? ' is-master' : ''}`}
               data-master={slide.master ? '' : undefined}
+              tabIndex={active ? 0 : -1}
+              role="group"
+              aria-label={`${isSymbolSlide(slide) ? 'Symbol' : slide.master ? 'Master' : `Slide ${i + 1}`}: ${slide.name}`}
+              aria-current={active ? 'true' : undefined}
+              onKeyDown={(e) => onSlideKey(e, slide)}
+              onContextMenu={(e) => {
+                if (slide.master) return;
+                e.preventDefault();
+                if (!active) select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+                setMenu({ x: e.clientX, y: e.clientY, slide });
+              }}
               onClick={() =>
                 isSymbolSlide(slide) ? openSymbol(slide.id) : select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null })
               }
@@ -183,11 +256,7 @@ export function SlidesPanel() {
                       onClick={() => saveTemplate(slide.id, slide.name)}><Lucide name="panels-top-left" size={14} /></button>}
                     <button className="btn btn-ghost btn-icon btn-danger" title={isSymbolSlide(slide) ? 'Delete symbol (its copies stay as plain objects)' : slide.master ? 'Delete master (slides that use it keep their own objects)' : 'Delete slide (you can undo)'} aria-label={isSymbolSlide(slide) ? 'Delete symbol' : slide.master ? 'Delete master' : 'Delete slide'}
                       disabled={!slide.master && real.length <= 1}
-                      onClick={() => {
-                        const name = slide.name;
-                        deleteSlide(slide.id);
-                        useUiStore.getState().setToast({ message: `"${name}" deleted`, action: { label: 'Undo', run: () => useProjectStore.getState().undo() } });
-                      }}><Lucide name="trash-2" size={14} /></button>
+                      onClick={() => removeSlide(slide)}><Lucide name="trash-2" size={14} /></button>
                   </div>
                 )}
               </div>
@@ -201,11 +270,11 @@ export function SlidesPanel() {
         <span>Slides</span>
         <span style={{ display: 'flex', gap: 2 }}>
           <button className="btn btn-ghost btn-icon" title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
-          <button className="btn btn-ghost btn-icon" title="Add slide" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" title="Add a slide after this one (Ctrl+M)" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
           <button className="btn btn-ghost btn-icon" title="Add a ready-made slide" aria-label="Add a ready-made slide" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={14} /></button>
         </span>
       </div>
-      <div className="panel-body slides-list">
+      <div className="panel-body slides-list" ref={listRef}>
         {sceneGroups(project).map((g) => {
           const sc = g.scene;
           const shut = !!sc && collapsed.has(sc.id);
@@ -238,7 +307,7 @@ export function SlidesPanel() {
           );
         })}
         <div className="slides-add" role="group" aria-label="New slide">
-          <button className="btn btn-sm" title="Add an empty slide at the end" onClick={addSlide}><Lucide name="plus" size={13} />Blank</button>
+          <button className="btn btn-sm" title="Add an empty slide after the selected one (Ctrl+M)" onClick={addSlide}><Lucide name="plus" size={13} />Blank</button>
           <button className="btn btn-sm" title="Pick a slide with a layout already on it" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={13} />Ready-made</button>
         </div>
         <div className="masters-run" role="group" aria-label="Slide masters">
@@ -266,6 +335,30 @@ export function SlidesPanel() {
           {symbolsOpen && symbols.map(item)}
         </div>
       </div>
+      {menu && (() => {
+        const at = real.findIndex((s) => s.id === menu.slide.id);
+        const st = useProjectStore.getState();
+        const row = (label: string, keys: string, fn: () => void, off = false, danger = false) => (
+          <button type="button" role="menuitem" disabled={off} className={danger ? 'danger' : undefined} onClick={() => { setMenu(null); fn(); }}><span>{label}</span><kbd>{keys}</kbd></button>
+        );
+        return (
+          <div className="ctx-menu slide-menu" role="menu" aria-label="Slide actions" onPointerDown={(e) => e.stopPropagation()}
+            style={{ left: Math.min(menu.x, window.innerWidth - 230), top: Math.min(menu.y, window.innerHeight - 370) }}>
+            {row('New slide after this', 'Ctrl+M', addSlide)}
+            {row('Ready-made slide…', '', () => useUiStore.getState().setTool('newSlide'))}
+            {row('Duplicate', '', () => duplicateSlide(menu.slide.id))}
+            {row('Rename', 'F2', () => { setRenamingId(menu.slide.id); setDraft(menu.slide.name); })}
+            {row('Change design…', '', () => useUiStore.getState().setTool('changeDesign'))}
+            <hr />
+            {row('Move up', 'Alt+Up', () => st.moveSlide(menu.slide.id, -1), at <= 0)}
+            {row('Move down', 'Alt+Down', () => st.moveSlide(menu.slide.id, 1), at >= real.length - 1)}
+            {row('Start a scene here', '', newScene)}
+            {row('Preview from here', 'Ctrl+Enter', () => useUiStore.getState().setPreviewOpen(true, menu.slide.id))}
+            <hr />
+            {row('Delete', 'Del', () => removeSlide(menu.slide), real.length <= 1, true)}
+          </div>
+        );
+      })()}
       {templates && templates.length > 0 && (
         <div className="templates-section">
           <div className="templates-header">Templates</div>

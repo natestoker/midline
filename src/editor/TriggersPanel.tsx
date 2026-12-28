@@ -428,9 +428,14 @@ export function TriggersPanel() {
       conditions: [],
       actions: []
     };
-    let next: Open = { tid: id, field: 'addAct' };
+    let next: Open | null = { tid: id, field: 'addAct' };
     if (preset === 'slide') { t.actions = [newAction('goToSlide')]; next = { tid: id, field: 'ap:slide', i: 0 }; }
-    if (preset === 'layer') { t.actions = [newAction('showLayer')]; next = { tid: id, field: 'ap:layer', i: 0 }; }
+    if (preset === 'layer') {
+      // With one layer above the base there is only one answer, so pick it.
+      const others = slide.layers.slice(1);
+      t.actions = [others.length === 1 ? { type: 'showLayer', layerId: others[0].id } : newAction('showLayer')];
+      next = others.length === 1 ? null : { tid: id, field: 'ap:layer', i: 0 };
+    }
     if (preset === 'audio') {
       t.actions = [newAction('playAudio')];
       if (audioBlocks.length !== 1) next = { tid: id, field: 'ap:audio', i: 0 };
@@ -1393,7 +1398,7 @@ export function TriggersPanel() {
             <Lucide name="plus" size={13} className="tp-add-icon" />Add
           </button>
         </div>
-        <div className="tp-scope">Slide {slideIndex + 1} · {slide.name}</div>
+        <div className="tp-scope">{slide.master ? `Master · ${slide.name}` : slide.name === `Slide ${slideIndex + 1}` ? slide.name : `Slide ${slideIndex + 1} · ${slide.name}`}</div>
         <div className="tp-view">
           <div className="tp-seg" role="group" aria-label="Show triggers for">
             <button type="button" aria-pressed={!objectMode} className={!objectMode ? 'on' : ''} onClick={() => setScope('slide')}>Whole slide</button>

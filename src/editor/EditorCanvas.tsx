@@ -21,7 +21,8 @@ import { motionEnd, motionPoints, pathNodes } from '../engine/motionPath';
 import { shadowStyle } from '../shared/shadow';
 
 import { Lucide } from './lucide';
-import { applyPicture, pickPictureInto } from './imageReplace';
+import { applyPicture, pickMediaInto, pickPictureInto } from './imageReplace';
+import { learnerAccent } from '../shared/accent';
 import { readFileAsDataUrl } from './fields';
 import { DrawAgainCard } from './DrawAgainCard';
 const GRID = 8;
@@ -117,6 +118,8 @@ export function BlockNode({
   const shown = resolveThemeRefs(block, theme);
   if (block.editorHidden) return null;
   const def = BLOCKS[block.type];
+  const accent = useProjectStore((s) => s.project.theme?.accent);
+  const contentAccent = learnerAccent(accent) as unknown as CSSProperties;
   const isSelected = selection.blockId === block.id;
   const isMultiSel = isSelected || (selection.blockIds ?? []).includes(block.id);
   const shapeProps = block.type === 'shape' ? (block.props as ShapeProps) : null;
@@ -170,6 +173,8 @@ export function BlockNode({
               if ((block.props as ImageProps).character) useUiStore.getState().setTool('characterEdit');
               else pickPictureInto(block.id);
             }
+          : (block.type === 'video' || block.type === 'audio') && !(block.props as { src?: string }).src
+          ? (e) => { e.stopPropagation(); pickMediaInto(block.id, block.type as 'video' | 'audio'); }
           : undefined
       }
       onContextMenu={(e) => {
@@ -189,6 +194,7 @@ export function BlockNode({
           inset box-shadow. Shape blocks draw inner shadows themselves. */}
       <div style={{ width: '100%', height: '100%', ...shadowStyle(shown) }}>
         <Scaled scale={block.scale}>
+        <div className="canvas-content dark-scope" style={contentAccent}>
         <def.Canvas
           block={shown}
           selected={isSelected}
@@ -196,6 +202,7 @@ export function BlockNode({
             updateBlock(block.id, (b) => fn(b.props), history)
           }
         />
+        </div>
         </Scaled>
       </div>
       {isSelected && !locked && (
@@ -311,7 +318,7 @@ export function EditorCanvas() {
   const record = useProjectStore((s) => s.record);
   const showGrid = useUiStore((s) => s.showGrid);
   const updateBlock = useProjectStore((s) => s.updateBlock);
-  const deleteBlock = useProjectStore((s) => s.deleteBlock);
+  const deleteBlocks = useProjectStore((s) => s.deleteBlocks);
   const addBlock = useProjectStore((s) => s.addBlock);
   const [dropActive, setDropActive] = useState(false);
   const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
@@ -432,8 +439,12 @@ export function EditorCanvas() {
       const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => /^(image|video|audio)\//.test(f.type));
       setDropActive(false);
       setSwapTargetId(null);
-      if (!files.length) return;
-      e.preventDefault();
+      e.preventDefault(); // or the browser leaves the editor to show the file
+      if (!files.length) {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) window.dispatchEvent(new CustomEvent('midline:open-file', { detail: f }));
+        return;
+      }
       const pt = pointFor(e.clientX, e.clientY);
       const kindOf = (f: File) => f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : 'audio';
       // Dropping a media file onto an existing block of the same kind swaps it
@@ -655,6 +666,12 @@ export function EditorCanvas() {
 
   // Keyboard: nudge + delete when a block is selected and focus is not in a field.
   useEffect(() => {
+    // Escape closes an open menu or dialog first and leaves the selection. By
+    // the time the handler below runs the menu can be gone already, so this
+    // looks on the way down.
+    let popupOpen = false;
+    const look = (e: KeyboardEvent) => { if (e.key === 'Escape') popupOpen = !!document.querySelector('[role="dialog"], [role="menu"]'); };
+    window.addEventListener('keydown', look, true);
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
@@ -664,6 +681,14 @@ export function EditorCanvas() {
       // onto the currently selected layer, so cross-layer/slide is: select
       // the target layer/slide, then paste.
       if (e.metaKey || e.ctrlKey) {
+        if (e.key === 'a') {
+          const sl = store.project.slides.find((s) => s.id === store.selection.slideId);
+          const layer = sl?.layers.find((l) => l.id === store.selection.layerId) ?? sl?.layers[0];
+          const ids = layer?.blocks.filter((b) => !isBlockLocked(b, layer)).map((b) => b.id) ?? [];
+          e.preventDefault();
+          if (ids.length) store.select({ blockId: ids[0], blockIds: ids.slice(1) });
+          return;
+        }
         if (e.key === 'c') { store.copyBlocks(); return; }
         if (e.key === 'x') { e.preventDefault(); store.cutBlocks(); return; }
         if (e.key === 'v') { e.preventDefault(); store.pasteBlocks(); return; }
@@ -676,6 +701,7 @@ export function EditorCanvas() {
       const ui = useUiStore.getState();
       if (e.key === 'Escape' && ui.m3dPlacing) { ui.setM3dPlacing(null); return; }
       if (e.key === 'Escape' && ui.m3dTurning) { ui.setM3dTurning(null); return; }
+      if (e.key === 'Escape' && store.selection.blockId && !ui.tool && !ui.previewOpen && !ui.painterSourceId && !popupOpen) { store.select({ blockId: null, blockIds: [] }); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && ui.m3dHotspotId && store.selection.blockId) {
         if (deleteHotspot(store.selection.blockId, ui.m3dHotspotId)) { e.preventDefault(); ui.setM3dHotspotId(null); return; }
       }
@@ -714,13 +740,13 @@ export function EditorCanvas() {
         case 'Delete':
         case 'Backspace':
           e.preventDefault();
-          movable.forEach((id) => deleteBlock(id));
+          deleteBlocks(movable);
           break;
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [record, updateBlock, deleteBlock]);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', look, true); };
+  }, [record, updateBlock, deleteBlocks]);
 
   const startMove = (e: React.PointerEvent, block: Block, layer?: Layer) => {
     if (e.button !== 0) return;
@@ -926,6 +952,24 @@ export function EditorCanvas() {
     window.addEventListener('pointerup', onUp);
   };
 
+  // The slide by keyboard: Tab steps through the objects of the layer being
+  // worked on and leaves after the last one, so focus is never trapped.
+  const onStageKey = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    const layer = slide.layers.find((l) => l.id === selection.layerId) ?? slide.layers[0];
+    const at = layer.blocks.findIndex((b) => b.id === selection.blockId);
+    if (e.key === 'Tab') {
+      const next = at < 0 ? (e.shiftKey ? -1 : 0) : at + (e.shiftKey ? -1 : 1);
+      const to = layer.blocks[next];
+      if (!to) return;
+      e.preventDefault();
+      select({ blockId: to.id, layerId: layer.id, blockIds: [] });
+    } else if (e.key === 'Enter' && at >= 0 && (layer.blocks[at].type === 'text' || layer.blocks[at].type === 'shape') && !isBlockLocked(layer.blocks[at], layer)) {
+      e.preventDefault();
+      useUiStore.getState().setEditNewTextId(layer.blocks[at].id);
+    }
+  };
+
   return (
     // Two layers: the scroller (.canvas-area) and, OUTSIDE it, the pinned
     // overlays (zoom, size/snap). Anything inside the scroller travels with
@@ -958,6 +1002,10 @@ export function EditorCanvas() {
       >
         <div
           className="stage"
+          tabIndex={0}
+          role="group"
+          aria-label="Slide. Tab moves through its objects, Enter types in text, arrow keys move an object."
+          onKeyDown={onStageKey}
           style={{
             ...(themeFontVars(themeFonts) as CSSProperties),
             width: slide.width,
@@ -1075,7 +1123,7 @@ export function EditorCanvas() {
     </div>
       {dropActive && !swapTargetId && (
         <div className="canvas-drop-hint" aria-hidden="true">
-          <div className="canvas-drop-inner">Drop image, video, or audio to add it — or onto a media block to replace it</div>
+          <div className="canvas-drop-inner">Drop a picture, video or audio file to add it, or onto one to replace it. A Storyline, PowerPoint or Midline file opens.</div>
         </div>
       )}
       {blockMenu && (() => {
@@ -1100,7 +1148,7 @@ export function EditorCanvas() {
             {item(b.locked ? 'Unlock' : 'Lock', '', () => st.updateBlock(b.id, (x) => { x.locked = x.locked ? undefined : true; }))}
             {(b.type === 'shape' || b.type === 'image') && item(b.type === 'shape' ? 'Edit shape…' : 'Edit clip shape…', '', () => useUiStore.getState().openPenEditor(b.id, b.type === 'shape' ? 'shape' : 'imageClip'))}
             <hr />
-            {item('Delete', 'Del', () => selectedIds(useProjectStore.getState().selection).forEach((id) => st.deleteBlock(id)), true)}
+            {item('Delete', 'Del', () => st.deleteBlocks(selectedIds(useProjectStore.getState().selection)), true)}
           </div>
         );
       })()}
