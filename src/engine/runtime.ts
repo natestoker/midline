@@ -12,7 +12,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
-import { idsForKeys, keyOf, keysOf, layoutMark } from './resumeKeys';
+import { idsForKeys, keyOf, keySizeFor, keysOf, layoutMark } from './resumeKeys';
 import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, scorePercentOf, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
@@ -964,7 +964,7 @@ export class Runtime {
       out.zk = keysOf((this.project.quizzes ?? []).map((q) => q.id));
     }
     out.fp = layoutMark(this.project);
-    out.ck = keyOf(slides[out.si].id);
+    out.ck = keyOf(slides[out.si].id, keySizeFor(slides.map((s) => s.id)));
     out.sk = keysOf(slides.map((s) => s.id));
     if (out.an) out.qk = keysOf(this.gradedIds);
     if (out.bk) out.bi = keysOf((this.project.banks ?? []).map((b) => b.id));
@@ -989,13 +989,13 @@ export class Runtime {
     if (input.fp) {
       // The course has changed since. Without the keys (dropped for space)
       // only the current slide is known.
-      const slides = input.sk ? idsForKeys(input.sk, slideIds) : [];
-      if (!input.sk && input.ck) slides[input.si] = idsForKeys(input.ck, slideIds)[0];
+      const slides = input.sk ? idsForKeys(input.sk, slideCount, slideIds) : [];
+      if (!input.sk && input.ck) slides[input.si] = idsForKeys(input.ck, 1, slideIds)[0];
       return {
         slides,
-        banks: idsForKeys(input.bi ?? '', bankIds),
-        quizzes: idsForKeys(input.zk ?? '', quizIds),
-        questions: () => idsForKeys(input.qk ?? '', gradedBlockIds(p, new Set(this.order)))
+        banks: idsForKeys(input.bi ?? '', input.bk?.length ?? 0, bankIds),
+        quizzes: idsForKeys(input.zk ?? '', input.qz?.length ?? 0, quizIds),
+        questions: () => idsForKeys(input.qk ?? '', questionCount, gradedBlockIds(p, new Set(this.order)))
       };
     }
     // Saved before the keys existed: by the layout remembered from then, or
@@ -1031,6 +1031,11 @@ export class Runtime {
         });
         if (drawn.some(Boolean)) this.rebuildOrder(drawn);
       }
+      // With no room for the draw, only the question they were on is known: it
+      // takes a place in the new draw, so they come back inside it.
+      const here = saved.slides[input.si];
+      const bi = here && !this.order.includes(here) ? (this.project.banks ?? []).findIndex((b) => b.slideIds.includes(here)) : -1;
+      if (here && this.bankDraw[bi]?.length) this.rebuildOrder(this.bankDraw.map((ids, i) => (i === bi ? [here, ...ids.slice(1)] : ids)));
       const answers: Record<string, boolean> = {};
       const attempts: Record<string, number> = {};
       const points: Record<string, number> = {};
