@@ -320,7 +320,8 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
           contentEditable
           suppressContentEditableWarning
           onPointerDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+          // F1 goes on to the editor, so a tutorial can be reached while typing.
+          onKeyDown={(e) => { if (e.key !== 'F1') e.stopPropagation(); }}
           onKeyUp={saveRange}
           onMouseUp={saveRange}
           onDoubleClick={(e) => {

@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { useRef, useState } from 'react';
 import { useCurrentSlide, useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
@@ -71,7 +72,7 @@ export function LayersPanel() {
   if (layersCollapsed) {
     return (
       <div className="panel layers-compact">
-        <div className="panel-header">
+        <div className="panel-header" {...tut('layers')}>
           <button className="layers-compact-btn" onClick={toggleLayersCollapsed} title="Show the layers panel" aria-label="Show the layers panel">
             <Lucide name="layers" size={14} /> <span>Layers</span> <em>{slide.layers.length} layer{slide.layers.length === 1 ? '' : 's'} · show</em>
           </button>
@@ -86,11 +87,11 @@ export function LayersPanel() {
   if (slide.layers.length === 1 && !expanded) {
     return (
       <div className="panel layers-compact">
-        <div className="panel-header">
+        <div className="panel-header" {...tut('layers')}>
           <button className="layers-compact-btn" onClick={() => setExpanded(true)} title="Show the layers panel">
             <Lucide name="layers" size={14} /> <span>Layers</span> <em>{slide.layers[0].name} · {slide.layers[0].blocks.length} block{slide.layers[0].blocks.length === 1 ? '' : 's'}</em>
           </button>
-          <button className="btn btn-ghost btn-icon" title="Add layer" aria-label="Add layer" onClick={() => addLayer(slide.id)}><Lucide name="plus" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" {...tut('layer-add')} title="Add layer" aria-label="Add layer" onClick={() => addLayer(slide.id)}><Lucide name="plus" size={14} /></button>
         </div>
       </div>
     );
@@ -98,10 +99,10 @@ export function LayersPanel() {
 
   return (
     <div className="panel">
-      <div className="panel-header">
+      <div className="panel-header" {...tut('layers')}>
         <span>Layers</span>
         <span style={{ display: 'flex', gap: 2 }}>
-          <button className="btn btn-ghost btn-icon" title="Add layer" aria-label="Add layer" onClick={() => addLayer(slide.id)}><Lucide name="plus" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" {...tut('layer-add')} title="Add layer" aria-label="Add layer" onClick={() => addLayer(slide.id)}><Lucide name="plus" size={14} /></button>
           <button
             className="btn btn-ghost btn-icon"
             title="Hide the layers panel (more room for slides). A Layers bar stays at the bottom to bring it back."

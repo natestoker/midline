@@ -1,3 +1,4 @@
+import { tut, type TutTarget } from '../tutorials/targets';
 import { symbolSlides } from '../../engine/symbols';
 import { saveSelectionAsSymbol } from '../symbolNav';
 import { makeDial, makeEssay, makeHowMany, makeScrollPanel, makeSurvey, makeTrueFalse } from '../../schema/factory';
@@ -81,9 +82,9 @@ function insertLine(addBlock: (type: BlockType, init?: (b: Block) => void) => vo
   });
 }
 
-function MBtn({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+function MBtn({ icon, label, name, onClick }: { icon: string; label: string; name?: TutTarget; onClick: () => void }) {
   return (
-    <button className="rbn-mbtn" onClick={onClick}>
+    <button className="rbn-mbtn" {...(name && tut(name))} onClick={onClick}>
       {ICONS[icon]}
       <span>{label}</span>
     </button>
@@ -179,7 +180,7 @@ export function RibbonInsert() {
       <div className="ribbon-group">
         <div className="ribbon-items">
           <div className="rbn-col">
-            <MBtn icon="text" label="Text" onClick={() => addBlock('text')} />
+            <MBtn icon="text" label="Text" name="insert-text" onClick={() => addBlock('text')} />
             <MBtn icon="table" label="Table" onClick={() => addBlock('table')} />
             <MenuBtn icon="marker" label="Marker" items={[
               { label: 'Marker', onClick: () => addBlock('marker') },
@@ -198,7 +199,7 @@ export function RibbonInsert() {
 
       <div className="ribbon-group">
         <div className="ribbon-items" style={{ alignItems: 'flex-start', gap: 10 }}>
-          <div className="rbn-shape-grid">
+          <div className="rbn-shape-grid" {...tut('insert-shapes')}>
             {CORE_SHAPES.map((kind) => (
               <button
                 key={kind}
@@ -303,9 +304,9 @@ export function RibbonInsert() {
       <div className="ribbon-group">
         <div className="ribbon-items">
           <div className="rbn-grid4">
-            <MBtn icon="button" label="Button" onClick={() => addBlock('button')} />
+            <MBtn icon="button" label="Button" name="insert-button" onClick={() => addBlock('button')} />
             <MBtn icon="hotspot" label="Hotspot" onClick={insertHotspot} />
-            <MBtn icon="multipleChoice" label="Quiz" onClick={() => addBlock('multipleChoice')} />
+            <MBtn icon="multipleChoice" label="Quiz" name="insert-quiz" onClick={() => addBlock('multipleChoice')} />
             <MBtn icon="trueFalse" label="True/False" onClick={() => addBlock('multipleChoice', makeTrueFalse)} />
             <MBtn icon="matching" label="Match" onClick={() => addBlock('matching')} />
             <MenuBtn icon="fillBlank" label="Fill Blank" items={[
