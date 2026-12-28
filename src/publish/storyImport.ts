@@ -1868,7 +1868,7 @@ async function importShapes(
         const cc = ccPath ? await ctx.zip.file(ccPath)?.async('string') : null;
         if (cc && /-->/.test(cc)) ctx.captions = cc.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\nNOTE\n(?:.+\n)+/g, '\n');
       }
-      if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true, ...(ctx.voiceScripts.has(shape.getAttribute('assetG') ?? '') ? { voiceScript: ctx.voiceScripts.get(shape.getAttribute('assetG') ?? '') } : {}) } } as Block);
+      if (src && tag !== 'video') made.push({ id: uid('blk'), type: 'audio', x: 20, y: 20, w: 240, h: 44, ...common, props: { src, controls: false, autoplay: true, label: name ?? 'Audio', hideInPlayer: true, ...(ctx.voiceScripts.has(shape.getAttribute('assetG') ?? '') ? { voiceScript: ctx.voiceScripts.get(shape.getAttribute('assetG') ?? ''), spoken: ctx.voiceScripts.get(shape.getAttribute('assetG') ?? '') } : {}) } } as Block);
     } else if (tag === 'radio' || tag === 'checkBox') {
       // A check box or radio button on its own (not part of a quiz
       // question): a button drawn as that control. Its label can sit on the

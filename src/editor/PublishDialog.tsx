@@ -5,6 +5,7 @@ import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import type { PublishTarget } from '../tracking';
 import { buildPackage, downloadBlob, packageFilename, playerRuntimeBytes, publishAvailable, threeEngineBytes, usesThree } from '../publish/packager';
+import { fixesOf, runFixes } from './runFixes';
 import { formatBytes, learnerSlideCount, runChecks, sizeEstimate, SIZE_LIMIT_BYTES } from '../publish/checks';
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 import type { Check } from '../publish/checks';
@@ -397,6 +398,8 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                       <span className={`pd-check-title${c.sev === 'pass' ? '' : ' strong'}`}>{c.title}</span>
                       {c.detail && <span className="pd-check-detail">{c.detail}</span>}
                     </div>
+                    {fixesOf(c).length > 0 && <button type="button" className="pd-fix" aria-label={c.opLabel ?? `Fix ${fixesOf(c).length}: ${c.title}`} onClick={() => runFixes(fixesOf(c))}>{c.opLabel ?? (fixesOf(c).length === 1 ? 'Fix' : `Fix ${fixesOf(c).length}`)}</button>}
+                    {c.settings && <button type="button" className="pd-fix" onClick={() => { onClose(); useUiStore.getState().setCourseSettings(c.settings!.section); }}>{c.settings.label}</button>}
                     {c.fix && <button type="button" className="pd-fix" onClick={() => fix(c)}>{c.fix.label}</button>}
                     {c.compress && (squeeze && squeeze.key === c.compress.path.join('.')
                       ? (

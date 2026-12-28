@@ -17,6 +17,8 @@ import type { CompactResume } from '../tracking/adapter';
 import { isCompressible } from './compress';
 import { contrast, parseHex } from '../shared/accent';
 import { lowContrastText } from './contrastCheck';
+import { accessChecks } from './accessChecks';
+import { canFix, type FixOp } from './accessFixes';
 import { resolveThemeRefs } from '../shared/theme';
 import { labelText, linkAddress, slideLink, slideLinksIn, wordsAt } from '../shared/links';
 import { hasPosition } from '../blocks/model3d/shared';
@@ -34,7 +36,16 @@ export interface Check {
   fix?: { label: string; slideId: string; blockId?: string; triggerId?: string };
   // When one check covers several objects, each of them, so a list can show
   // and fix them one at a time. `label` is the object's name for people.
-  items?: { slideId: string; blockId: string; label: string }[];
+  // op: the one-click fix for that object, only when the answer is certain.
+  // review: the key that marks it as fine, when only the author can say.
+  items?: { slideId: string; blockId: string; label: string; triggerId?: string; op?: FixOp; review?: string }[];
+  // The same for a check about the whole course.
+  op?: FixOp;
+  opLabel?: string;
+  review?: string;
+  // A dialog or a Course settings page that helps with it.
+  tool?: { id: 'aiAlt'; label: string };
+  settings?: { section: 'quizzes'; label: string };
   // A "Compress" button: the project path of the media file to shrink.
   compress?: { path: (string | number)[]; mime: string };
 }
@@ -374,7 +385,9 @@ export function runChecks(open: Project, target: string): Check[] {
     out.push({
       sev: 'warn',
       title: 'Background audio has no visible off switch',
-      detail: 'It starts with the course, and the player shows neither a volume control nor the accessibility menu. Turn one on under Course settings, Player, so learners can stop it.'
+      detail: 'It starts with the course, and the player shows neither a volume control nor the accessibility menu. Turn one on under Course settings, Player, so learners can stop it.',
+      op: { kind: 'player', set: { volume: true } },
+      opLabel: 'Show the volume control'
     });
   }
 
@@ -559,11 +572,13 @@ export function runChecks(open: Project, target: string): Check[] {
     out.push({
       sev: 'warn',
       title: low.length === 1 ? 'Text is hard to read against its background' : `${low.length} texts are hard to read against their background`,
-      detail: `${label(low[0])}. Text needs a contrast of 4.5:1 with what is behind it (3:1 when large). Darken or lighten the text or the fill behind it.`,
+      detail: `${label(low[0])}. Text needs a contrast of 4.5:1 with what is behind it (3:1 when large). Fix darkens or lightens the text just enough and leaves what is behind it alone.`,
       fix: { label: 'Go to text', slideId: low[0].slideId, blockId: low[0].blockId },
-      items: low.map((f) => ({ slideId: f.slideId, blockId: f.blockId, label: label(f) }))
+      items: low.map((f) => ({ slideId: f.slideId, blockId: f.blockId, label: label(f), op: f.fixable ? { kind: 'contrast', slideId: f.slideId, blockId: f.blockId, behind: f.behind, need: f.need } : undefined }))
     });
   }
+
+  out.push(...accessChecks(project, authored));
 
   if (project !== authored) {
     // Masters with things that only work on a real slide.
@@ -590,11 +605,15 @@ export function runChecks(open: Project, target: string): Check[] {
       }
       if (c.items) {
         const seen = new Set<string>();
-        c.items = c.items.map((it) => { const h = home(it.slideId, it.blockId); return { ...it, slideId: h.slideId, blockId: h.id! }; })
+        c.items = c.items.map((it) => { const h = home(it.slideId, it.blockId); return { ...it, slideId: h.slideId, blockId: h.id!, op: h.id === it.blockId ? it.op : undefined }; })
           .filter((it) => { const k = `${it.slideId}/${it.blockId}`; if (seen.has(k)) return false; seen.add(k); return true; });
       }
     }
   }
+
+  // No Fix button for something the author's own slides don't hold (it comes
+  // from a master or a symbol, and a change there reaches other slides).
+  for (const c of out) for (const it of c.items ?? []) if (it.op && !canFix(authored, it.op)) delete it.op;
 
   // Languages with text still to translate.
   for (const l of authored.languages ?? []) {

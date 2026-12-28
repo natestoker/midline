@@ -461,6 +461,9 @@ export function createProject(title = 'Untitled course'): Project {
 // and course completion - so every panel has real content to show.
 export function createDemoProject(): Project {
   const project = createProject('Phishing Awareness');
+  // The shield floats for as long as the slide is open, so learners get the
+  // button with Reduce motion in it.
+  project.player = { ...defaultPlayerSettings(), ...project.player, accessibilityMenu: true };
 
   // Positioned block with a name (timeline rows and trigger pickers read it).
   const blk = (type: BlockType, name: string, x: number, y: number, w: number, h: number): Block => {

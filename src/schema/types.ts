@@ -277,6 +277,12 @@ export interface AudioProps {
   // The words an AI voice was given to make this clip. For the author only:
   // left out of published courses.
   voiceScript?: string;
+  // The script as it was when the voice said it, so the words of this clip
+  // are known for certain. Gone once the sound is replaced or edited. For
+  // the author only, like voiceScript.
+  spoken?: string;
+  // The words of the clip, for learners to read (the player's Transcript tab).
+  transcript?: string;
 }
 
 export interface TextEntryProps {
@@ -1799,6 +1805,10 @@ export interface Project {
   // ids...]), as they were when this project was first opened in a version
   // that saves resume keys. Reads learners' older progress (engine/resumeKeys.ts).
   resumeBase?: string[][];
+  // Accessibility warnings only a person can judge that the author looked at
+  // and marked as fine (keys from publish/accessChecks.ts). For the author
+  // only: left out of published courses.
+  reviewed?: string[];
   // accent: default color for new shapes/buttons. colors: the named theme
   // colors (Storyline's Text/Background dark and light 1 and 2, Accent 1 to
   // 6, hyperlink and followed hyperlink); any color in the project can point

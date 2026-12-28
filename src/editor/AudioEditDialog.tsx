@@ -136,6 +136,7 @@ function Inner({ narration }: { narration: boolean }) {
         const b = s.layers.flatMap((l) => walkBlocks(l.blocks)).find((x) => x.id === block?.id);
         if (!b) return;
         (b.props as AudioProps).src = url;
+        delete (b.props as AudioProps).spoken;
         // Silence cut from the start: start the bar that much later, so
         // every word is heard at the moment it was before.
         if (b.timing && cut > 0.01) b.timing = { ...b.timing, start: Math.round((b.timing.start + cut) * 100) / 100 };

@@ -17,6 +17,9 @@ export function TextEntryRuntime({ block, runtime }: RuntimeRendererProps) {
   // a learner who comes back sees what they typed).
   const start = bound ? runtime.getSnapshot().variables[bound] : undefined;
   const write = (v: string | number) => (bound ? runtime.setVariable(bound, v) : runtime.setVariableByName(varName, v));
+  // The field itself carries the name: a label on the box around it is not
+  // read when the field takes focus.
+  const name = block.accLabel?.trim() || undefined;
   if (props.numeric) {
     // Numbers only. A number variable gets the number (0 while the field is
     // empty or half typed, like "-"); a text variable gets what was typed.
@@ -26,6 +29,7 @@ export function TextEntryRuntime({ block, runtime }: RuntimeRendererProps) {
       <input
         type="text"
         inputMode="decimal"
+        aria-label={name}
         className="text-entry-input"
         placeholder={props.placeholder}
         defaultValue={(() => {
@@ -48,6 +52,7 @@ export function TextEntryRuntime({ block, runtime }: RuntimeRendererProps) {
     );
   }
   const common = {
+    'aria-label': name,
     placeholder: props.placeholder,
     defaultValue: typeof start === 'string' ? start : undefined,
     style: { width: '100%', height: '100%', fontSize: props.fontSize, ...textEntryLook(props) },
