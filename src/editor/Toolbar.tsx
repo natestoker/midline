@@ -8,8 +8,7 @@ import {
   chooseProjectFolder, exportProjectJson, exportProjectJsonAs, folderModeAvailable,
   importProjectJson, importProjectJsonWithPicker, resetFileHandle
 } from '../state/persistence';
-import { createDemoProject, createProject } from '../schema/factory';
-import { createSpacePizzaProject } from '../schema/demoSpacePizza';
+import { createProject } from '../schema/factory';
 import { PublishDialog } from './PublishDialog';
 import { rememberLayout } from '../engine/resumeKeys';
 import { importPptx } from '../publish/pptxImport';
@@ -213,28 +212,10 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               </button>
               <button
                 className="menu-item"
-                onClick={() => {
-                  close();
-                  if (confirm('Replace the current project with the demo?')) {
-                    resetFileHandle();
-                    setProject(createDemoProject());
-                  }
-                }}
+                title="Six ready-made courses to open and take apart"
+                onClick={() => { close(); useUiStore.getState().setWelcomeOpen(true); }}
               >
-                <Icon.sparkles /> Load demo project
-              </button>
-              <button
-                className="menu-item"
-                title="A 16-slide course about the solar system that shows off triggers, states, quizzes and Save as Storyline"
-                onClick={() => {
-                  close();
-                  if (confirm('Replace the current project with the Galactic Pizza demo?')) {
-                    resetFileHandle();
-                    setProject(createSpacePizzaProject());
-                  }
-                }}
-              >
-                <Icon.sparkles /> Load Galactic Pizza demo
+                <Icon.sparkles /> Sample courses
               </button>
               <div className="menu-sep" />
               <button

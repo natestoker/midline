@@ -433,7 +433,9 @@ button { font-family: inherit; }
 }
 .welcome {
   position: relative;
-  width: min(92vw, 680px);
+  width: min(94vw, 1040px);
+  max-height: 96vh;
+  overflow-y: auto;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -456,7 +458,7 @@ button { font-family: inherit; }
 .welcome-head { text-align: center; margin-bottom: 22px; }
 .welcome-head .brand-mark { display: inline-block; width: 40px; height: 40px; margin-bottom: 12px; }
 .welcome-head h1 { margin: 0 0 8px; font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.01em; }
-.welcome-head p { margin: 0 auto; max-width: 46ch; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; }
+.welcome-head p { margin: 0 auto; max-width: 84ch; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; }
 .welcome-steps {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -5023,6 +5025,17 @@ label.cs-line { cursor: default; }
 .welcome-step-tag { margin-left: var(--sp-2); color: var(--accent); font-size: var(--fs-micro); font-weight: 600; vertical-align: middle; }
 .welcome-foot, .welcome-foot a { font-size: var(--fs-sm); }
 .welcome-foot a { display: inline-flex; align-items: center; gap: var(--sp-1); }
+
+/* Sample courses on the Welcome window. */
+.samples { margin-bottom: var(--sp-4); }
+.samples h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: 600; }
+.samples-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-2); }
+.samples-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 0 var(--sp-2); overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.samples-card:hover, .samples-card:focus-visible { border-color: var(--accent); }
+.samples-card img { display: block; width: 100%; height: auto; margin-bottom: var(--sp-1); }
+.samples-card b, .samples-card span { padding: 0 var(--sp-2); font-size: var(--fs-sm); line-height: 1.35; }
+.samples-card span { color: var(--muted); }
+@media (max-width: 900px) { .samples-grid { grid-template-columns: repeat(3, 1fr); } }
 
 /* ---------- Storyline import report ---------- */
 .story-report { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; }

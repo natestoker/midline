@@ -76,7 +76,7 @@ function blockWritten(project: Project): Set<string> {
     if (bound) out.add(bound);
   }
   for (const v of project.variables) {
-    const m = /^[a-z]+_(.+)_(value|correct|done)$/.exec(v.name);
+    const m = /^[a-z0-9]+_(.+)_(value|correct|done)$/.exec(v.name);
     if (m && ids.has(m[1])) out.add(v.id);
   }
   return out;

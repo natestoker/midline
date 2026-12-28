@@ -133,7 +133,7 @@ function stepSlide(s: SimStep, i: number, mode: SimMode, size: { width: number; 
     base.push(spot);
     slide.triggers.push(trigger({ event: s.action === 'click' ? 'onClick' : 'onDoubleClick', sourceBlockId: spot.id, actions: onward }));
   } else if (at && s.action === 'type') {
-    const field = block('textEntry', s.target?.trim() || 'Text box', at, { placeholder: '', fill: '#ffffff', textColor: '#111111', borderColor: '#767676', fontFamily: THEME_BODY_FONT, fontSize: Math.max(10, Math.round(Math.min(at[3] * 0.5, 28 * k))) });
+    const field: Block = { ...block('textEntry', s.target?.trim() || 'Text box', at, { placeholder: '', fill: '#ffffff', textColor: '#111111', borderColor: '#767676', fontFamily: THEME_BODY_FONT, fontSize: Math.max(10, Math.round(Math.min(at[3] * 0.5, 28 * k))) }), accLabel: s.target?.trim() || 'Text box' };
     base.push(field);
     const v = blockResultVariable(field)!;
     variables.push(v);

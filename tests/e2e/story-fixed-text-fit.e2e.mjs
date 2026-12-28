@@ -11,7 +11,8 @@ const browser = await launch();
 const ed = await editorPage(browser);
 ed.on('dialog', (d) => d.accept());
 await ed.getByRole('button', { name: /^File/ }).click();
-await ed.locator('.menu-item', { hasText: 'Load Galactic Pizza demo' }).click();
+await ed.locator('.menu-item', { hasText: 'Sample courses' }).click();
+await ed.locator('.samples-card', { hasText: 'Galactic Pizza' }).click();
 await ed.waitForTimeout(400);
 // One back three times as long as the demo's, so it has to be made smaller.
 const LONG = 'Neptune is the windiest planet we know of, with gusts over 2,000 km/h, and it takes about 165 Earth years to go once around the Sun.';

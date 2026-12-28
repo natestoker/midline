@@ -5192,3 +5192,11 @@ Two things Nathan saw when the new designs were opened in real Storyline.
 - **Save as Storyline: outlined buttons keep their outline.** They were saved filled with their own color, so Back in One at a time came out with black words on black. The inside is now see-through, the hover, pressed and disabled looks change the outline, and one in a button set fills up when it is selected. A dark button with no text color of its own gets light words, as it does in Midline.
 - **Save as Storyline: no scrollbar on short text boxes.** Some fonts are taller in Storyline than the line height set in Midline (Space Mono, Poppins), and their words no longer fit a box drawn close around them. Those boxes are now written tall enough, with the words in the same place. Line spacing uses the real height of the fonts the looks use.
 - Change design: an outlined button no longer takes a look's shadow, which showed through it.
+
+# 0.2.236-alpha
+
+- **The phishing demo lost the circle and the hexagon on its title slide.** They were decoration that meant nothing. An email under a fishing pole is there now, and the dashes and arrows are gone from its text.
+- **Four new sample courses.** Fire Extinguisher Basics has a 3D model with pins and camera views. The Overbooked Hotel is a branching story with three endings. Allergies on the Menu draws three quiz questions out of six. Your First Expense Report is software training you watch, try and then do alone. Each uses a different look from Change design.
+- **Picture cards for all six samples on the Welcome window.** File > Sample courses opens the same window, and Ctrl+K finds each course by name.
+- Screen simulation: the box learners type in now has a name for screen readers.
+- The issues list no longer says a 3D model's "all pins opened" variable never changes.

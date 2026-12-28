@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
-import { createDemoProject, createProject } from '../schema/factory';
-import { createSpacePizzaProject } from '../schema/demoSpacePizza';
+import { createProject } from '../schema/factory';
+import { SampleCourses } from './SampleCourses';
 import { resetFileHandle } from '../state/persistence';
 
 // First-run welcome: a 60-second orientation shown once (localStorage flag),
@@ -90,33 +90,8 @@ export function Welcome() {
             </div>
           ))}
         </div>
+        <SampleCourses onOpen={close} />
         <div className="welcome-actions">
-          <button
-            className="btn btn-ghost"
-            title="Replaces the current project with the 6-slide sample course"
-            onClick={() => {
-              if (confirm('Load the demo course? This replaces the current project.')) {
-                resetFileHandle();
-                setProject(createDemoProject());
-                close();
-              }
-            }}
-          >
-            Explore the demo course
-          </button>
-          <button
-            className="btn btn-ghost"
-            title="Replaces the current project with a 16-slide course about the solar system"
-            onClick={() => {
-              if (confirm('Load the Galactic Pizza demo? This replaces the current project.')) {
-                resetFileHandle();
-                setProject(createSpacePizzaProject());
-                close();
-              }
-            }}
-          >
-            Try Galactic Pizza
-          </button>
           <button className={`btn ${firstVisit ? 'btn-accent' : 'btn-ghost'}`} title="An empty slide, ready to build on" onClick={startBlank}>Start a blank course</button>
           {!firstVisit && <button className="btn btn-accent" onClick={close}>Back to my course</button>}
         </div>
