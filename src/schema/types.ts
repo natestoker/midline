@@ -1792,6 +1792,10 @@ export interface Project {
   quizzes?: Quiz[];
   variables: Variable[];
   completion?: CompletionSettings; // absent in v1 projects -> allSlides
+  // The slides in order, each with its scored questions ([slide id, question
+  // ids...]), as they were when this project was first opened in a version
+  // that saves resume keys. Reads learners' older progress (engine/resumeKeys.ts).
+  resumeBase?: string[][];
   // accent: default color for new shapes/buttons. colors: the named theme
   // colors (Storyline's Text/Background dark and light 1 and 2, Accent 1 to
   // 6, hyperlink and followed hyperlink); any color in the project can point

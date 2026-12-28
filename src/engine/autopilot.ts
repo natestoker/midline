@@ -6,6 +6,7 @@ import { gradedBlockIds, GRADED_BLOCK_TYPES, slideQuestionId } from './scoring';
 import { questionWantsSubmit } from './slideQuestion';
 import { defaultPlayerSettings, dragDropVariableName, fillBlankVariableName, mcVariableName, sequenceVariableName } from '../schema/factory';
 import { slideLinksIn } from '../shared/links';
+import { withoutKeys } from '../tracking/adapter';
 
 // Test course: a self-QA autopilot. It plays the course on the real runtime,
 // the way a learner would, twice: once answering every question right and
@@ -302,7 +303,7 @@ export function runAutopilot(authored: Project, target: string = 'scorm12'): Aut
       detail: `It was ${results[0].rt.getScore() ?? 'not set'} before closing and ${finalReopen.getScore() ?? 'not set'} after reopening.`
     });
   }
-  const suspendChars = JSON.stringify(finalSaved).length;
+  const suspendChars = JSON.stringify(withoutKeys(finalSaved)).length;
   if (target === 'scorm12' && suspendChars > SCORM12_SUSPEND_CAP) {
     issues.push({
       kind: 'suspend', sev: 'warn',

@@ -1,6 +1,6 @@
 import { randomRange, startValue } from '../shared/randomVariable';
 import type { MultipleChoiceProps,
-  Action, Block, BlockState, Condition, Project, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
+  Action, Block, BlockState, Condition, Project, QuestionBank, Quiz, Slide, SlideDragOptions, SlideQuestion, SwipeDir, Trigger, VariableValue
 } from '../schema/types';
 import { resolveMasters } from './masters';
 import { expandDraws } from './redraws';
@@ -12,6 +12,7 @@ import { mailtoHref } from './mailto';
 import { SELF_TARGET } from '../schema/types';
 import type { CompactResume, InteractionDetail, ResumeData, TrackingEvent } from '../tracking/adapter';
 import { isCompact } from '../tracking/adapter';
+import { idsForKeys, keyOf, keysOf, layoutMark } from './resumeKeys';
 import { blendParts, choicePoints, completionNeedsPass, gradedBlockIds, isBlended, passingScoreOf, quizPassingScore, quizRefName, quizSlideIds, reportedQuiz, scorePercentOf, slideQuestionId } from './scoring';
 import { isAnswerKey, questionOf, questionTargets, sameKey, textMatches } from './slideQuestion';
 import { textEntryVariableName } from '../schema/factory';
@@ -610,7 +611,7 @@ export class Runtime {
   // random; a saved draw (from resume) is reused exactly. Bank members keep to
   // the positions the bank's slides occupy in the course: the drawn slides fill
   // the first of those positions, in order or shuffled, and the rest drop out.
-  private rebuildOrder(saved?: string[][]): void {
+  private rebuildOrder(saved?: (string[] | undefined)[]): void {
     const project = this.project;
     const exists = new Set(project.slides.map((s) => s.id));
     const lightboxes = new Set(project.slides.filter((s) => s.lightbox).map((s) => s.id));
@@ -621,8 +622,9 @@ export class Runtime {
       const members = bank.slideIds.filter((id) => exists.has(id) && !lightboxes.has(id) && !claimed.has(id));
       members.forEach((id) => claimed.add(id));
       let chosen: string[];
-      if (saved?.[bi] && saved[bi].every((id) => members.includes(id))) {
-        chosen = saved[bi];
+      const before = saved?.[bi];
+      if (before && before.every((id) => members.includes(id))) {
+        chosen = before;
       } else {
         chosen = drawBank(bank, members);
       }
@@ -959,49 +961,100 @@ export class Runtime {
         const z = rich.quizzes![q.id];
         return z ? [z.ms, (z.done ? 1 : 0) + (z.expired ? 2 : 0) + (z.submitted ? 4 : 0) + (this.quizClock[q.id] ? 8 : 0)] : [0, 0];
       });
+      out.zk = keysOf((this.project.quizzes ?? []).map((q) => q.id));
     }
+    out.fp = layoutMark(this.project);
+    out.ck = keyOf(slides[out.si].id);
+    out.sk = keysOf(slides.map((s) => s.id));
+    if (out.an) out.qk = keysOf(this.gradedIds);
+    if (out.bk) out.bi = keysOf((this.project.banks ?? []).map((b) => b.id));
     return out;
   }
 
-  // Accepts either stored shape; anything saved by a different version of the
-  // course (different slide or question count) is applied only where it still
-  // lines up.
+  // Which slides, questions, banks and quizzes the saved positions mean in the
+  // course as it is now (null = gone). `questions` waits for the bank draw.
+  private savedLayout(input: CompactResume): { slides: (string | null)[]; banks: (string | null)[]; quizzes: (string | null)[]; questions: () => (string | null)[] } {
+    const p = this.project;
+    const [slideCount, questionCount] = input.n;
+    const slideIds = p.slides.map((s) => s.id);
+    const bankIds = (p.banks ?? []).map((b) => b.id);
+    const quizIds = (p.quizzes ?? []).map((q) => q.id);
+    const mine = () => gradedBlockIds(p, new Set(this.order));
+    const ifCount = (ids: string[], n: number) => (ids.length === n ? ids : []);
+    const banks = ifCount(bankIds, input.bk?.length ?? 0);
+    const quizzes = ifCount(quizIds, input.qz?.length ?? 0);
+    if (input.fp && input.fp === layoutMark(p)) {
+      return { slides: slideIds, banks, quizzes, questions: () => ifCount(mine(), questionCount) };
+    }
+    if (input.fp) {
+      // The course has changed since. Without the keys (dropped for space)
+      // only the current slide is known.
+      const slides = input.sk ? idsForKeys(input.sk, slideIds) : [];
+      if (!input.sk && input.ck) slides[input.si] = idsForKeys(input.ck, slideIds)[0];
+      return {
+        slides,
+        banks: idsForKeys(input.bi ?? '', bankIds),
+        quizzes: idsForKeys(input.zk ?? '', quizIds),
+        questions: () => idsForKeys(input.qk ?? '', gradedBlockIds(p, new Set(this.order)))
+      };
+    }
+    // Saved before the keys existed: by the layout remembered from then, or
+    // else by position where the counts still agree.
+    const base = p.resumeBase?.length === slideCount ? p.resumeBase : undefined;
+    if (!base) return { slides: ifCount(slideIds, slideCount), banks, quizzes, questions: () => ifCount(mine(), questionCount) };
+    const live = new Set(slideIds);
+    const drawn = new Set((input.bk ?? []).flat().map((i) => base[i]?.[0]));
+    const banked = new Set((p.banks ?? []).flatMap((b) => b.slideIds));
+    const lightbox = new Set(p.slides.filter((s) => s.lightbox).map((s) => s.id));
+    return {
+      slides: base.map(([id]) => (live.has(id) ? id : null)),
+      banks, quizzes,
+      questions: () => {
+        const now = new Set(mine());
+        const then = base.filter(([id]) => !lightbox.has(id) && (!banked.has(id) || drawn.has(id))).flatMap(([, ...ids]) => ids);
+        return then.length === questionCount ? then.map((id) => (now.has(id) ? id : null)) : ifCount([...now], questionCount);
+      }
+    };
+  }
+
+  // Accepts either stored shape. Progress saved by another version of the
+  // course keeps everything whose slide or question is still there.
   restoreState(input: ResumeData): void {
     let state: ResumeState;
     if (isCompact(input)) {
-      const slides = this.project.slides;
+      const saved = this.savedLayout(input);
       // The same questions as last time, before anything is counted.
-      if (input.bk && input.bk.length === (this.project.banks?.length ?? 0) && input.n[0] === slides.length) {
-        this.rebuildOrder(input.bk.map((list) => list.map((i) => slides[i]?.id).filter((id): id is string => !!id)));
+      if (input.bk) {
+        const drawn: (string[] | undefined)[] = (this.project.banks ?? []).map((bank) => {
+          const list = input.bk![saved.banks.indexOf(bank.id)];
+          return list?.length ? this.sameDraw(bank, list.map((i) => saved.slides[i] ?? null)) : undefined;
+        });
+        if (drawn.some(Boolean)) this.rebuildOrder(drawn);
       }
-      if (!this.gradedIds) this.gradedIds = gradedBlockIds(this.project, new Set(this.order));
-      const sameSlides = input.n[0] === slides.length;
-      const sameQuestions = input.n[1] === this.gradedIds.length;
       const answers: Record<string, boolean> = {};
       const attempts: Record<string, number> = {};
       const points: Record<string, number> = {};
-      if (sameQuestions) {
-        this.gradedIds.forEach((id, i) => {
-          const a = input.an?.[i];
-          if (a === '1' || a === '0') answers[id] = a === '1';
-          const n = Number(input.at?.[i] ?? 0);
-          if (n > 0) attempts[id] = n;
-          const p = input.pt?.[i];
-          if (typeof p === 'number' && Number.isFinite(p)) points[id] = p;
-        });
-      }
+      saved.questions().forEach((id, i) => {
+        if (!id) return;
+        const a = input.an?.[i];
+        if (a === '1' || a === '0') answers[id] = a === '1';
+        const n = Number(input.at?.[i] ?? 0);
+        if (n > 0) attempts[id] = n;
+        const p = input.pt?.[i];
+        if (typeof p === 'number' && Number.isFinite(p)) points[id] = p;
+      });
       state = {
-        slideId: sameSlides ? (slides[input.si]?.id ?? '') : '',
+        slideId: this.nearestSaved(saved.slides, input.si),
         variables: input.vr ?? {},
-        viewedSlideIds: sameSlides ? slides.filter((_, i) => input.vw[i] === '1').map((s) => s.id) : [],
+        viewedSlideIds: saved.slides.filter((id, i): id is string => !!id && input.vw[i] === '1'),
         ...(typeof input.sc === 'number' ? { score: input.sc } : {}),
         answers,
         attempts,
         points,
-        ...(input.qz && input.qz.length === (this.project.quizzes?.length ?? 0) ? {
-          quizzes: Object.fromEntries((this.project.quizzes ?? []).map((q, i) => [q.id, input.qz![i]] as const).filter(([, z]) => z[1] > 0)
-            .map(([id, z]) => [id, { ms: z[0], done: Boolean(z[1] & 1), expired: Boolean(z[1] & 2), submitted: Boolean(z[1] & 4), clock: Boolean(z[1] & 8) }]))
-        } : {})
+        quizzes: Object.fromEntries((input.qz ?? []).flatMap((z, i) => {
+          const id = saved.quizzes[i];
+          return id && z[1] > 0 ? [[id, { ms: z[0], done: Boolean(z[1] & 1), expired: Boolean(z[1] & 2), submitted: Boolean(z[1] & 4), clock: Boolean(z[1] & 8) }]] : [];
+        }))
       };
     } else {
       state = input;
@@ -1010,6 +1063,9 @@ export class Runtime {
       const v = this.project.variables.find((vr) => vr.name === name);
       if (v) this.snapshot.variables[v.id] = value;
     }
+    // Opening the course went to its first slide, which may be a new one the
+    // learner has yet to see.
+    if (this.project.slides.some((s) => s.id === state.slideId)) this.viewedSlideIds.clear();
     for (const id of state.viewedSlideIds ?? []) this.viewedSlideIds.add(id);
     // Restore quietly: the LMS already holds the score it was sent.
     if (typeof state.score === 'number') { this.lastScore = state.score; this.scoreSet = true; }
@@ -1028,6 +1084,27 @@ export class Runtime {
     } else {
       this.emit();
     }
+  }
+
+  // The slide the learner left. When it was deleted, the closest one before it
+  // that is still in their course, or else the closest one after.
+  private nearestSaved(slides: (string | null)[], at: number): string {
+    if (slides[at]) return slides[at]!;
+    const playable = (id: string | null | undefined): id is string => !!id && this.order.includes(id);
+    for (let i = at - 1; i >= 0; i--) if (playable(slides[i])) return slides[i]!;
+    return slides.slice(at + 1).find(playable) ?? '';
+  }
+
+  // A saved draw in the bank as it is now. Questions that left the bank are
+  // made up for with others the learner has not had.
+  private sameDraw(bank: QuestionBank, saved: (string | null)[]): string[] | undefined {
+    const lightboxes = new Set(this.project.slides.filter((s) => s.lightbox).map((s) => s.id));
+    const members = bank.slideIds.filter((id) => !lightboxes.has(id) && this.project.slides.some((s) => s.id === id));
+    const kept = saved.filter((id): id is string => !!id && members.includes(id));
+    if (!kept.length) return undefined;
+    const missing = saved.length - kept.length;
+    const others = missing ? drawBank({ ...bank, draw: 0, groups: undefined, linked: undefined, shuffle: true }, members).filter((id) => !kept.includes(id)) : [];
+    return [...kept, ...others.slice(0, missing)];
   }
 
   subscribe = (fn: () => void): (() => void) => {

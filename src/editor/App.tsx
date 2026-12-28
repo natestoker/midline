@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { watchCharacterTheme } from './characters/theme';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
+import { rememberLayout } from '../engine/resumeKeys';
 import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
 import { Ribbon } from './Ribbon';
 import { SlidesPanel } from './SlidesPanel';
@@ -115,7 +116,7 @@ export function App() {
   useEffect(() => {
     void restoreFileHandle();
     loadProject()
-      .then((p) => { if (p) useProjectStore.getState().setProject(p); })
+      .then((p) => { if (p) useProjectStore.getState().setProject(rememberLayout(p)); })
       .catch(() => { /* fresh profile or blocked IDB; demo project stands */ })
       .finally(() => setBooted(true));
     // First visit: show the 60-second orientation once.

@@ -5139,3 +5139,10 @@ A second sample course, made to show what Midline does and how much of it carrie
 # 0.2.228-alpha
 
 - **A Likert scale thanks the learner in Storyline.** The message you set on a Likert scale is saved as a panel that shows after Submit, with a Continue button. Before, it was left out. With no message, Storyline goes straight on to the next slide.
+
+# 0.2.229-alpha
+
+- **Learners keep their place when you change a course and publish it again.** Add, move or delete slides, and someone who was partway through comes back to the same slide with the slides they've seen, their answers and their score. Before, adding a slide sent them back to the start, and moving slides put them on the wrong one. If the slide they were on is gone, they get the one before it.
+- **Question banks keep a learner's questions** after you republish. If you deleted one they had, they get another in its place.
+- **Progress saved by older versions is kept too.** The first time you open a saved project in this version, Midline notes its slide order and uses that to read older progress. This works when the project still has the slide order you last published, so open it before you move slides around.
+- **Very long courses may not have room for all of this**, because an LMS can limit how much progress is saved. Those learners still come back to the right slide with their score, and the check in Publish tells you when a course is that long.
