@@ -5178,6 +5178,13 @@ From running Midline and ScormCraft side by side on the same ten tasks, judged t
 - **A bigger slide when a course has no timeline.** The empty Timeline panel is now one row. It goes back to full size when any slide has a timeline.
 - **Small windows:** the AI tab is no longer cut off on the right, and Publish stays in view when the issue count shows.
 
+# 0.2.233-alpha
+
+- **One-click accessibility fixes.** The issues list, the checks in Publish and the Report now have a Fix button where Midline can be sure of the answer, and Fix all when there are several. One undo puts it back. It fixes faint text, triggers that need a mouse, reading order, very small text, and a player with no transcript, pause or reduce motion button.
+- **New warnings for things only you can judge:** directions that rest on a color, links that only say "click here", text fields with no label, audio clips with no transcript, and quizzes with a time limit. Each takes you to the spot. Where a warning doesn't apply, This is fine takes it off the list until you change the words.
+- **Transcripts for audio clips.** Type one in the clip's settings and learners read it from the player's Transcript tab. When an AI voice in Midline made the clip, one click fills it in from the script. The Transcript tab also shows the time of each caption line now.
+- **Large pictures with no alt text are warnings again.** Since 0.2.104 Midline took every picture without alt text to be decoration. It still does for small pictures and full backgrounds, but asks about the ones that fill 8% of the slide or more.
+
 # 0.2.234-alpha
 
 Two things Nathan saw when the new designs were opened in real Storyline.

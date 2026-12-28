@@ -182,10 +182,11 @@ canvas toolbar, so phone layout is something you switch into and edit, not one
 dropdown in the slide inspector. The reflow engine is already there
 (`src/runtime/phoneLayout.ts`); this is the authoring side of it.
 
-**More one-click accessibility fixes.** "Mark as decorative" is in. Next:
-a contrast check on slide text with a suggested color, and a missing slide
-title fix. A checker entry should only get a fix button when the fix is
-certain.
+**More one-click accessibility fixes.** 0.2.233 added fixes for contrast,
+mouse-only triggers, reading order, small text, transcripts and player
+buttons (`publish/accessChecks.ts`, `publish/accessFixes.ts`). Next: a missing
+slide title, crowded line spacing, and states that differ only in color. A
+checker entry should only get a fix button when the fix is certain.
 
 **High-contrast editor theme.** A third token set beside light and dark. The
 token work in v6.46 makes this a values-only change, plus an axe pass.

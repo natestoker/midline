@@ -19,9 +19,9 @@ export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProp
         <TextInput value={props.label ?? ''} placeholder="Audio" onChange={(v) => onUpdateProps((p: AudioProps) => { p.label = v || undefined; })} />
       </Field>
       <Field label="Source (URL or upload)">
-        <ImagePicker accept="audio/*" src={props.src} onChange={(v) => onUpdateProps((p: AudioProps) => { p.src = v; })} />
+        <ImagePicker accept="audio/*" src={props.src} onChange={(v) => onUpdateProps((p: AudioProps) => { p.src = v; delete p.spoken; })} />
       </Field>
-      <VoiceRecorder onRecorded={(dataUrl) => onUpdateProps((p: AudioProps) => { p.src = dataUrl; })} />
+      <VoiceRecorder onRecorded={(dataUrl) => onUpdateProps((p: AudioProps) => { p.src = dataUrl; delete p.spoken; })} />
       <button type="button" className="btn" disabled={!props.src} title="Change the volume, trim silence, cut rumble and quiet the background" onClick={() => useUiStore.getState().setTool('audioEdit')}>Edit audio</button>
       <Field label="Voice script">
         <TextArea value={props.voiceScript ?? ''} rows={5} placeholder="What the voice says" onChange={(v) => onUpdateProps((p: AudioProps) => { p.voiceScript = v || undefined; })} />
@@ -32,11 +32,18 @@ export function AudioProperties({ block, onUpdateProps }: PropertiesRendererProp
           text={props.voiceScript ?? ''}
           bakeLabel="Make and replace the audio"
           emptyHint="Write the script first."
-          onBaked={(r) => { onUpdateProps((p: AudioProps) => { p.src = r.dataUrl; }); setRemade(true); }}
+          onBaked={(r) => { onUpdateProps((p: AudioProps) => { p.src = r.dataUrl; p.spoken = props.voiceScript; }); setRemade(true); }}
         />
       )}
       {remade && captioned && <p className="hint" role="status">This slide's captions were timed to the old audio. Check them under Captions in the Slide settings.</p>}
       <p className="hint">Only you see the script. Changing it doesn't change the audio until you make it again.</p>
+      <Field label="Transcript">
+        <TextArea value={props.transcript ?? ''} rows={5} placeholder="The words of this clip, for learners to read" onChange={(v) => onUpdateProps((p: AudioProps) => { p.transcript = v || undefined; })} />
+      </Field>
+      {props.spoken?.trim() && props.transcript !== props.spoken && (
+        <button type="button" className="btn" onClick={() => onUpdateProps((p: AudioProps) => { p.transcript = p.spoken; })}>Use the words the voice says</button>
+      )}
+      <p className="hint">Learners open it from the player's Transcript tab, which shows on every slide with a transcript.</p>
       <CheckboxInput
         label="Hidden in player (narration track)"
         checked={props.hideInPlayer ?? false}

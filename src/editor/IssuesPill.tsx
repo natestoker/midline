@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { runChecks, type Check } from '../publish/checks';
+import { fixesOf, runFixes } from './runFixes';
 import type { Block } from '../schema/types';
 import { Lucide } from './lucide';
 
@@ -70,11 +71,12 @@ export function IssuesPill() {
     }
     return null;
   };
-  const show = (slideId: string, blockId: string) => {
+  const show = (slideId: string, blockId: string, triggerId?: string) => {
     const hit = find(slideId, blockId);
     if (!hit) return;
     select({ slideId, layerId: hit.layer.id, blockId, blockIds: [blockId] });
-    setRightTab('inspect');
+    if (triggerId) { setRightTab('triggers'); setFocusTriggerId(triggerId); }
+    else setRightTab('inspect');
     // Flash the block once the stage has drawn the selection.
     window.setTimeout(() => {
       const el = document.querySelector('.stage-block.selected');
@@ -123,6 +125,15 @@ export function IssuesPill() {
                 <div className="issues-text">
                   <span className="issues-title">{c.title}</span>
                   {c.detail && <span className="issues-detail">{c.detail}</span>}
+                  {(fixesOf(c).length > 1 || c.op || c.tool || c.settings || c.review) && (
+                    <span className="issues-actions">
+                      {fixesOf(c).length > 1 && <button type="button" className="btn" aria-label={`Fix all ${fixesOf(c).length}: ${c.title}`} onClick={() => runFixes(fixesOf(c))}>Fix all {fixesOf(c).length}</button>}
+                      {c.op && <button type="button" className="btn" onClick={() => runFixes([c.op!])}>{c.opLabel ?? 'Fix'}</button>}
+                      {c.tool && <button type="button" className="btn" title="Uses the AI service you set up. You check every draft before it is added." onClick={() => { setOpen(false); useUiStore.getState().setTool(c.tool!.id); }}>{c.tool.label}</button>}
+                      {c.settings && <button type="button" className="btn" onClick={() => { setOpen(false); useUiStore.getState().setCourseSettings(c.settings!.section); }}>{c.settings.label}</button>}
+                      {c.review && <button type="button" className="btn btn-ghost" aria-label={`Mark as fine: ${c.title}`} onClick={() => runFixes([{ kind: 'review', key: c.review! }], 'Marked as fine.')}>This is fine</button>}
+                    </span>
+                  )}
                   {c.items ? (
                     <ul className="issues-sub" aria-label={c.title}>
                       {c.items.map((it) => {
@@ -131,11 +142,15 @@ export function IssuesPill() {
                         // Objects other than pictures (low-contrast text, say)
                         // get a plain row: their name and a Show button.
                         if (hit && hit.block.type !== 'image') return (
-                          <li key={it.blockId} className="issues-sub-item">
+                          <li key={`${it.blockId}/${it.triggerId ?? ''}`} className="issues-sub-item">
                             <div className="issues-sub-body">
                               <span className="issues-sub-name">{it.label}</span>
                             </div>
-                            <button type="button" className="btn" aria-label={`Show ${it.label} on its slide`} onClick={() => show(it.slideId, it.blockId)}>Show</button>
+                            <span className="issues-sub-acts">
+                              {it.op && <button type="button" className="btn" aria-label={`Fix ${it.label}`} onClick={() => { show(it.slideId, it.blockId); runFixes([it.op!]); }}>Fix</button>}
+                              <button type="button" className="btn btn-ghost" aria-label={`Show ${it.label} on its slide`} onClick={() => show(it.slideId, it.blockId, it.triggerId)}>Show</button>
+                              {it.review && <button type="button" className="btn btn-ghost" aria-label={`Mark as fine: ${it.label}`} onClick={() => runFixes([{ kind: 'review', key: it.review! }], 'Marked as fine.')}>This is fine</button>}
+                            </span>
                           </li>
                         );
                         return (

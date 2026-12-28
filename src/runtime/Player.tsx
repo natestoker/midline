@@ -50,7 +50,7 @@ import { defaultPlayerSettings } from '../schema/factory';
 import { ensureFont, ensureEmbeddedFonts, fontStack, themeFontVars } from '../shared/fonts';
 import { resolveThemeRefs } from '../shared/theme';
 import { shadowStyle } from '../shared/shadow';
-import { parseVtt, cueAt, captionCss } from './captions';
+import { audioTranscripts, captionCss, cueAt, cueTime, parseVtt } from './captions';
 import { fmt, noticeText, playerLabels, type Labels, isRtlPlayer } from './playerLabels';
 import { ReviewPanel, ReviewPins, useReview } from './ReviewPanel';
 
@@ -665,6 +665,15 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
     try { localStorage.setItem(A11Y_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     return next;
   });
+  // A change to the system's reduce-motion setting counts right away, menu or
+  // not. Not saved: it is the system's choice, not one made in this menu.
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const q = matchMedia('(prefers-reduced-motion: reduce)');
+    const follow = () => setA11yState((cur) => ({ ...cur, reduceMotion: q.matches }));
+    q.addEventListener?.('change', follow);
+    return () => q.removeEventListener?.('change', follow);
+  }, []);
   const a11yMenuRef = useRef(false);
   // Without the menu the learner can't switch anything, so only the
   // system's own reduce-motion choice applies.
@@ -1088,7 +1097,11 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
   const swipeListen = swipeOn || runtime.hasSwipeTriggers();
   const notesShown = Boolean(settings.notes && slide.notes?.trim() && slide.nav?.notes !== false);
   // Transcript: this slide's captions as plain text, when it has any.
-  const transcriptShown = Boolean(settings.transcript) && cues.length > 0;
+  // Audio clips with their own transcript show it whether or not the
+  // captions are listed: the author wrote it to be read.
+  const clips = slide.layers.flatMap((l) => audioTranscripts(l.blocks));
+  const lines = settings.transcript ? cues : [];
+  const transcriptShown = lines.length > 0 || clips.length > 0;
   // The author's own tabs; one pointing at a deleted slide or with no
   // address is left off.
   const customTabs = (settings.tabs ?? []).filter((tb) => tb.label.trim() && (tb.url?.trim() || project.slides.some((x) => x.id === tb.slideId && x.lightbox)));
@@ -1296,7 +1309,10 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                   ? <div className="player-notes">{(slide.notes ?? '').split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
                   : <p className="player-notes-empty">{L.noNotes}</p>)}
                 {infoPanel === 'transcript' && (transcriptShown
-                  ? <div className="player-transcript">{cues.map((c, i) => <p key={i}>{c.text.replace(/<[^>]+>/g, '')}</p>)}</div>
+                  ? <div className="player-transcript">
+                      {lines.map((c, i) => <p key={i} className="player-transcript-line"><span className="player-transcript-time">{cueTime(c.start)}</span><span>{c.text.replace(/<[^>]+>/g, '')}</span></p>)}
+                      {clips.map((c) => <section key={c.id}><h2>{c.name}</h2>{c.text.split(/\n+/).filter((x) => x.trim()).map((para, i) => <p key={i}>{para}</p>)}</section>)}
+                    </div>
                   : <p className="player-notes-empty">{L.noCaptions}</p>)}
                 {infoPanel === 'glossary' && glossary.map((g) => (
                   <div key={g.id} className="player-glossary-term">

@@ -1,6 +1,6 @@
 import type { AnimType, Block, BlockType, Layer, Project, Slide, Trigger, Variable } from './types';
 import {
-  checklistDoneVariableName, createBlock, createLayer, createProject, createSlide, dragDropVariableName,
+  checklistDoneVariableName, createBlock, createLayer, createProject, createSlide, defaultPlayerSettings, dragDropVariableName,
   fillBlankVariableName, flashcardsDoneVariableName, mcVariableName, scenarioDoneVariableName,
   sequenceVariableName, sliderVariableName, timerDoneVariableName, uid
 } from './factory';
@@ -27,6 +27,9 @@ export function createSpacePizzaProject(): Project {
   const project = createProject('Galactic Pizza Delivery Academy');
   project.theme = { accent: SAUCE, name: 'Night shift' };
   project.completion = { mode: 'viewedAndPassed', passingScore: 60, autoScore: true };
+  // Icons bob and spin on many slides: Reduce motion gives learners a way to
+  // stop them.
+  project.player = { ...defaultPlayerSettings(), ...project.player, accessibilityMenu: true };
   const training = { id: uid('scn'), name: 'Flight school' };
   const exam = { id: uid('scn'), name: 'Delivery exam' };
   const grad = { id: uid('scn'), name: 'Graduation' };

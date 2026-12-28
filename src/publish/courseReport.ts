@@ -2,6 +2,7 @@ import { sourceView } from '../engine/languages';
 import type { Block, Project } from '../schema/types';
 import { resolveMasters } from '../engine/masters';
 import { collectMedia, runChecks, unreachableSlides, type Check } from './checks';
+import type { FixOp } from './accessFixes';
 import { runAutopilot, type AutopilotReport } from '../engine/autopilot';
 
 // The course report: every publish check and the Test course results in one
@@ -26,6 +27,8 @@ export interface ReportItem {
   slideId?: string;
   blockId?: string;
   triggerId?: string;
+  op?: FixOp;             // a one-click fix, when there is one
+  opLabel?: string;
   where: string;          // "Slide 3, Quiz" or "Whole course"
 }
 
@@ -64,13 +67,13 @@ export function buildCourseReport(authored: Project, target = 'scorm12', now = n
     if (c.items?.length) {
       // One finding per object (each image missing alt text, say).
       for (const it of c.items) {
-        items.push({ bucket, group: c.title, title: it.label, detail: c.detail, source: 'Publish checks', slideId: it.slideId, blockId: it.blockId, where: where(it.slideId) });
+        items.push({ bucket, group: c.title, title: it.label, detail: c.detail, source: 'Publish checks', slideId: it.slideId, blockId: it.blockId, triggerId: it.triggerId, op: it.op, where: where(it.slideId) });
       }
       continue;
     }
     items.push({
       bucket, group: c.title, title: c.title, detail: c.detail, source: 'Publish checks',
-      slideId: c.fix?.slideId, blockId: c.fix?.blockId, triggerId: c.fix?.triggerId, where: where(c.fix?.slideId)
+      slideId: c.fix?.slideId, blockId: c.fix?.blockId, triggerId: c.fix?.triggerId, op: c.op, opLabel: c.opLabel, where: where(c.fix?.slideId)
     });
   }
 
@@ -147,5 +150,5 @@ export function reportMarkdown(r: CourseReport): string {
 
 export function reportJson(r: CourseReport): string {
   const { autopilot, ...rest } = r;
-  return JSON.stringify({ ...rest, testCourse: { runs: autopilot.runs, suspendChars: autopilot.suspendChars } }, null, 2);
+  return JSON.stringify({ ...rest, items: r.items.map(({ op: _op, opLabel: _label, ...i }) => i), testCourse: { runs: autopilot.runs, suspendChars: autopilot.suspendChars } }, null, 2);
 }
