@@ -1,10 +1,10 @@
 import { BrandMark } from './BrandMark';
 import { Lucide } from './lucide';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
-import { createDemoProject } from '../schema/factory';
+import { createDemoProject, createProject } from '../schema/factory';
 import { createSpacePizzaProject } from '../schema/demoSpacePizza';
 import { resetFileHandle } from '../state/persistence';
 
@@ -13,6 +13,9 @@ import { resetFileHandle } from '../state/persistence';
 // creator links - this is a free tool, the coffee link keeps it alive.
 
 export const WELCOME_SEEN_KEY = 'elearnforge.welcomed';
+
+// Whether this browser had a course saved when the editor opened. Set at boot.
+export const savedWork = { found: false };
 
 const STEPS = [
   {
@@ -40,6 +43,17 @@ const STEPS = [
 export function Welcome() {
   const setOpen = useUiStore((s) => s.setWelcomeOpen);
   const setProject = useProjectStore((s) => s.setProject);
+
+  // First visit: the editor holds only the sample course, so a blank course
+  // replaces nothing of the author's and needs no question.
+  const [firstVisit] = useState(() => { try { return !localStorage.getItem(WELCOME_SEEN_KEY); } catch { return false; } });
+  const startBlank = () => {
+    const untouched = firstVisit && !savedWork.found && useProjectStore.getState().past.length === 0;
+    if (!untouched && !confirm('Start a blank course? This replaces the current project.')) return;
+    resetFileHandle();
+    setProject(createProject());
+    close();
+  };
 
   const close = () => {
     try { localStorage.setItem(WELCOME_SEEN_KEY, '1'); } catch { /* ignore */ }
@@ -103,7 +117,8 @@ export function Welcome() {
           >
             Try Galactic Pizza
           </button>
-          <button className="btn btn-accent" onClick={close}>Start building</button>
+          <button className={`btn ${firstVisit ? 'btn-accent' : 'btn-ghost'}`} title="An empty slide, ready to build on" onClick={startBlank}>Start a blank course</button>
+          {!firstVisit && <button className="btn btn-accent" onClick={close}>Back to my course</button>}
         </div>
         <div className="welcome-foot">
           <span>Made by Nathan Stoker.</span>

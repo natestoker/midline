@@ -14,7 +14,7 @@ import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
 import { DesktopGate } from './DesktopGate';
-import { Welcome, WELCOME_SEEN_KEY } from './Welcome';
+import { Welcome, WELCOME_SEEN_KEY, savedWork } from './Welcome';
 import { EditorCanvas } from './EditorCanvas';
 import { TimelinePanel } from './TimelinePanel';
 import { Splitter } from './Splitter';
@@ -107,6 +107,10 @@ export function App() {
     return () => { Object.keys(vars).forEach((k) => root.style.removeProperty(k)); };
   }, [themeAccent, resolvedTheme]);
   const setPreviewOpen = useUiStore((s) => s.setPreviewOpen);
+  // With no timeline anywhere in the course the panel is one row, and the slide
+  // gets the space. Decided for the course, not the slide, so the slide does
+  // not change size when the author moves between slides.
+  const courseHasTimeline = useProjectStore((s) => s.project.slides.some((sl) => sl.timeline || sl.layers.some((l) => l.timeline)));
 
   const [booted, setBooted] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -117,7 +121,7 @@ export function App() {
   useEffect(() => {
     void restoreFileHandle();
     loadProject()
-      .then((p) => { if (p) useProjectStore.getState().setProject(rememberLayout(p)); })
+      .then((p) => { savedWork.found = !!p; if (p) useProjectStore.getState().setProject(rememberLayout(p)); })
       .catch(() => { /* fresh profile or blocked IDB; demo project stands */ })
       .finally(() => setBooted(true));
     // First visit: show the 60-second orientation once.
@@ -222,7 +226,7 @@ export function App() {
         <main className="center flex-1 bg-surface flex flex-col relative overflow-hidden technical-grid">
           <LanguageStrip />
           <EditorCanvas />
-          {!collapsed.timeline && !timelinePopped && <Splitter target="timeline" />}
+          {!collapsed.timeline && !timelinePopped && courseHasTimeline && <Splitter target="timeline" />}
           {timelinePopped ? (
             <>
               <div className="timeline-away">
@@ -242,7 +246,7 @@ export function App() {
               <span className="rail-label">Timeline</span>
             </button>
           ) : (
-            <TimelinePanel maxHeight={panelSizes.timeline} onCollapse={() => toggleCollapsed('timeline')} onPopOut={() => setTimelinePopped(true)} />
+            <TimelinePanel maxHeight={courseHasTimeline ? panelSizes.timeline : undefined} onCollapse={() => toggleCollapsed('timeline')} onPopOut={() => setTimelinePopped(true)} />
           )}
         </main>
         {collapsed.right ? (
@@ -316,6 +320,10 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
       <div className="statusbar-side">
         {block && <span>Selected · {block.name ?? block.type}</span>}
         {slide && <span>{slide.width} × {slide.height}</span>}
+        <span className="status-views" role="group" aria-label="Views">
+          <button type="button" title="See the whole course as a map" onClick={() => useUiStore.getState().setStoryViewOpen(true)}><Lucide name="git-fork" size={13} />Story View</button>
+          <button type="button" title="See this slide the way it looks on a phone" onClick={() => { useUiStore.getState().setPreviewPhone(true); useUiStore.getState().setPreviewOpen(true, selection.slideId); }}><Lucide name="smartphone" size={13} />Phone</button>
+        </span>
         <span className="status-zoom" role="group" aria-label="Zoom">
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setZoom('manual', Math.max(0.1, Math.round((canvasScale - 0.1) * 10) / 10))}><Lucide name="minus" size={13} /></button>
           <span className="status-zoom-value">{Math.round(canvasScale * 100)}%</span>

@@ -13,9 +13,10 @@ straight from disk. Both are the same one-file app and both work offline.
 
 1. **Open Midline.** The Welcome dialog offers two ways in. *Explore the demo
    course* opens a six-slide phishing course that uses most features (layers,
-   a quiz, drag and drop, triggers and variables). *Start building* gives you
-   a blank course.
-2. **Add a slide.** Use **+** at the top of the Slides panel on the left.
+   a quiz, drag and drop, triggers and variables). *Start a blank course*
+   gives you an empty slide.
+2. **Add a slide.** Use **Blank** or **Ready-made** under the last slide
+   in the Slides panel on the left.
    Right-click a slide for duplicate, delete, scenes and masters.
 3. **Put things on it.** The **Insert** tab adds text, shapes, pictures,
    video, audio, buttons, quiz questions and widgets. Drag on the slide to
@@ -147,6 +148,7 @@ and one undo takes it back. A setting that differs between them shows
 
 ## Course settings
 
+The **Design** tab has the ready-made themes, one click each.
 **Course** in the top bar: theme (accent color, brand swatches, heading and
 body fonts, default transition), player (navigation buttons and their
 labels, menu, seekbar, replay, captions, colors, volume, speed, text size, presenter card,

@@ -5,6 +5,7 @@ import { useUiStore, type CourseSettingsSection } from '../state/uiStore';
 import { defaultPlayerSettings, uid } from '../schema/factory';
 import type { BackgroundAudio, BackgroundTrack, PlayerSettings, PlayerTab, Presenter, Project, ThemeSlot } from '../schema/types';
 import { THEME_PRESETS, THEME_SLOTS, THEME_SLOT_LABELS, themeColorsOf } from '../shared/theme';
+import { applyThemePreset, themePresetInUse } from './themePreset';
 import { GRADED_BLOCK_TYPES } from '../engine/scoring';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { ColorInput, SelectInput, TextInput } from './fields';
@@ -93,17 +94,7 @@ function ThemeSection() {
     });
   };
   const colors = themeColorsOf(project.theme);
-  const presetId = THEME_PRESETS.find((pr) => THEME_SLOTS.every((k) => pr.colors[k].toLowerCase() === colors[k].toLowerCase()))?.id ?? '';
-  const applyPreset = (id: string) => {
-    const pr = THEME_PRESETS.find((x) => x.id === id);
-    if (!pr) return;
-    ensureFont(pr.fonts.heading); ensureFont(pr.fonts.body);
-    mutate((p) => {
-      p.theme = { ...p.theme, accent: pr.colors.accent1.toLowerCase(), colors: { ...pr.colors }, name: pr.name, fonts: { ...pr.fonts } };
-      const google = [pr.fonts.heading, pr.fonts.body].filter((f) => GOOGLE_FONTS.some((g) => g.family === f));
-      if (google.length) p.fonts = [...new Set([...(p.fonts ?? []), ...google])];
-    });
-  };
+  const presetId = themePresetInUse(project.theme);
   const setSlot = (slot: ThemeSlot, v: string) => mutate((p) => {
     const before = themeColorsOf(p.theme);
     const next = { ...before, [slot]: v.toUpperCase() };
@@ -119,7 +110,7 @@ function ThemeSection() {
             ariaLabel="Theme preset"
             value={presetId}
             options={[{ value: '', label: project.theme?.colors ? 'Custom' : 'Choose a preset' }, ...THEME_PRESETS.map((pr) => ({ value: pr.id, label: pr.name }))]}
-            onChange={applyPreset}
+            onChange={applyThemePreset}
           />
         </Line>
         <p className="cs-hint">Objects that use a theme color change when you change it here. Saved to and opened from Storyline files.</p>
