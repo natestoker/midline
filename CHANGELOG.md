@@ -5184,3 +5184,11 @@ From running Midline and ScormCraft side by side on the same ten tasks, judged t
 - **New warnings for things only you can judge:** directions that rest on a color, links that only say "click here", text fields with no label, audio clips with no transcript, and quizzes with a time limit. Each takes you to the spot. Where a warning doesn't apply, This is fine takes it off the list until you change the words.
 - **Transcripts for audio clips.** Type one in the clip's settings and learners read it from the player's Transcript tab. When an AI voice in Midline made the clip, one click fills it in from the script. The Transcript tab also shows the time of each caption line now.
 - **Large pictures with no alt text are warnings again.** Since 0.2.104 Midline took every picture without alt text to be decoration. It still does for small pictures and full backgrounds, but asks about the ones that fill 8% of the slide or more.
+
+# 0.2.234-alpha
+
+Two things Nathan saw when the new designs were opened in real Storyline.
+
+- **Save as Storyline: outlined buttons keep their outline.** They were saved filled with their own color, so Back in One at a time came out with black words on black. The inside is now see-through, the hover, pressed and disabled looks change the outline, and one in a button set fills up when it is selected. A dark button with no text color of its own gets light words, as it does in Midline.
+- **Save as Storyline: no scrollbar on short text boxes.** Some fonts are taller in Storyline than the line height set in Midline (Space Mono, Poppins), and their words no longer fit a box drawn close around them. Those boxes are now written tall enough, with the words in the same place. Line spacing uses the real height of the fonts the looks use.
+- Change design: an outlined button no longer takes a look's shadow, which showed through it.

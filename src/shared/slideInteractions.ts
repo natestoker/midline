@@ -215,7 +215,8 @@ export function drawInteraction(id: string, c: SlideContent, pg: Page, kt: Kit):
     const st = pg.style;
     return {
       ...b, name: label, w, h, role: 'decor',
-      ...(st?.shadow ? { shadow: { ...st.shadow } } : {}),
+      // A shadow would show through an outlined button.
+      ...(st?.shadow && more.variant !== 'outline' ? { shadow: { ...st.shadow } } : {}),
       props: { ...(b.props as ButtonProps), label, fill: t.fill, textColor: t.ink, fontSize: 22, fontFamily: THEME_HEADING_FONT, radius: st?.radius ?? 12, ...more }, ...look
     };
   };

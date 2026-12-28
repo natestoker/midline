@@ -143,6 +143,11 @@ export function fontStack(family: string): string {
 // varies by family: Gotham measures about 1.05 in published output, Open
 // Sans about 1.36. Unknown families get a typical 1.17.
 const SINGLE: [RegExp, number][] = [
+  // Google fonts, from each font file's own ascent and descent.
+  [/^space mono/i, 1.48], [/^oswald/i, 1.48], [/^poppins/i, 1.4], [/^source serif/i, 1.37], [/^nunito/i, 1.36],
+  [/^patrick hand/i, 1.35], [/^playfair/i, 1.33], [/^lora/i, 1.28], [/^merriweather/i, 1.26], [/^montserrat/i, 1.22],
+  [/^(fredoka|inter)\b/i, 1.21], [/^(bebas|lato)/i, 1.2], [/^(roboto|raleway|work sans)$/i, 1.17], [/^comic neue/i, 1.15],
+  [/^archivo/i, 1.09], [/^bangers/i, 1.06], [/^josefin sans/i, 1],
   [/gotham|montserrat|proxima|avenir|futura|century gothic/i, 1.05],
   [/open sans|noto sans|segoe/i, 1.36],
   [/arial|helvetica|liberation sans|roboto|inter|calibri|aptos/i, 1.15],

@@ -17,7 +17,7 @@ import { joinWords, wordsIn } from './storyJoinWords';
 import { wordsShare } from '../shared/shapeText';
 import { toStoryKey } from './storyKeys';
 import { coveredCells, spanOf } from '../blocks/table/tableOps';
-import { buttonStateStyles } from '../schema/buttonLooks';
+import { autoContrast, buttonStateStyles } from '../schema/buttonLooks';
 import { completionNeedsPass, isBlended, passingScoreOf, quizPassingScore, quizSlideIds, reportedQuiz } from '../engine/scoring';
 import { accessibilityFor } from '../runtime/accessibility';
 import { describeTrigger } from '../engine/describeTrigger';
@@ -407,6 +407,17 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
   return paras.filter((p) => p.runs.length);
 }
 
+// How a paragraph's lines are spaced in the file: the rule, the line height it
+// comes to and the font's own (single) one, both as a multiple of the size.
+function lineOf(p: Para, lineHeight?: number): { rule: 'multiple' | 'atLeast'; line: number; single: number } {
+  const single = singleLineHeight(p.runs[0]?.font ? plainFont(p.runs[0].font) : undefined);
+  const ratio = (lineHeight ?? single) / single;
+  // Some fonts are tall by themselves (Space Mono is 1.48), so a normal line
+  // height can be well under single spacing.
+  if (ratio >= 0.7 && ratio <= 1.3) return { rule: 'multiple', line: Math.abs(ratio - 1) < 0.015 ? single : lineHeight!, single };
+  return lineHeight! > 1.4 ? { rule: 'atLeast', line: Math.max(lineHeight!, single), single } : { rule: 'multiple', line: single, single };
+}
+
 // lineHeight is the author's line spacing as a multiple of the font size.
 // Storyline's "at least" rule takes the full line height in points, the form
 // seen in real files (16.8 for 14pt text).
@@ -416,12 +427,10 @@ function documentXml(paras: Para[], lineHeight?: number): string {
   // height is written as a multiple of that (20 = single). A height far
   // from the font's own is pinned in points instead.
   const spacing = (p: Para) => {
-    if (!lineHeight) return 'LineSpacingRule="Multiple" LineSpacing="20"';
-    const ratio = lineHeight / singleLineHeight(p.runs[0]?.font ? plainFont(p.runs[0].font) : undefined);
-    if (ratio >= 0.8 && ratio <= 1.3) return `LineSpacingRule="Multiple" LineSpacing="${Math.abs(ratio - 1) < 0.015 ? '20' : n(20 * ratio)}"`;
-    return lineHeight > 1.4
-      ? `LineSpacingRule="AtLeast" LineSpacing="${n(fontPt(Math.max(1, ...p.runs.map((r) => r.size)) * lineHeight))}"`
-      : 'LineSpacingRule="Multiple" LineSpacing="20"';
+    const { rule, line, single } = lineOf(p, lineHeight);
+    return rule === 'atLeast'
+      ? `LineSpacingRule="AtLeast" LineSpacing="${n(fontPt(Math.max(1, ...p.runs.map((r) => r.size)) * line))}"`
+      : `LineSpacingRule="Multiple" LineSpacing="${n((20 * line) / single)}"`;
   };
   const blocks = paras.map((p, pi) => {
     const listType = p.list === 'ul' ? 'Bullet' : p.list === 'ol' ? 'ListNumberedAsArabic' : 'None';
@@ -1302,6 +1311,54 @@ function textHeight(html: string, width: number, size: number, font: string, bol
     return size * 1.36;
   }
 }
+// How tall the paragraphs come out in Storyline, at the fonts, sizes and
+// spacing written in the file.
+function parasHeight(paras: Para[], width: number, lineHeight?: number): number {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;white-space:normal;overflow-wrap:break-word;';
+  let extra = 0;
+  for (const p of paras) {
+    const { line, single } = lineOf(p, lineHeight);
+    const el = document.createElement('div');
+    el.style.width = `${Math.max(1, width - (p.list ? 40 : 0))}px`;
+    for (const r of p.runs) {
+      const s = document.createElement('span');
+      s.style.cssText = `font:${r.italic ? 'italic ' : ''}${r.bold ? 700 : 400} ${r.size}px/${line} "${plainFont(r.font)}", "Segoe UI", sans-serif;${r.spacing ? `letter-spacing:${r.spacing}px;` : ''}`;
+      s.textContent = r.text || '\u00a0';
+      el.appendChild(s);
+    }
+    // The line box starts from the div's own font, so it takes the largest run's.
+    el.style.fontSize = `${Math.max(1, ...p.runs.map((r) => r.size))}px`;
+    el.style.lineHeight = String(line);
+    d.appendChild(el);
+    // Tight spacing still needs room for the letters of one full line.
+    extra = Math.max(extra, (single - line) * Math.max(1, ...p.runs.map((r) => r.size)));
+    d.append(...[p.before, p.after].filter(Boolean).map((gap) => { const e = document.createElement('div'); e.style.height = `${gap}px`; return e; }));
+  }
+  document.body.appendChild(d);
+  const h = d.getBoundingClientRect().height;
+  d.remove();
+  return h + extra;
+}
+// A text box whose words need more room in Storyline than in Midline: the font
+// there can be taller than the line height set here, and a box that is too
+// short shows a scrollbar in the published course. The box has no fill or line,
+// so it is written taller and the words stay where they are.
+// within: the group the box belongs to, which it must not grow out of.
+function withRoom(ctx: Ctx, b: Block, within?: Block): Block {
+  const p = b.props as unknown as Record<string, unknown>;
+  if (b.type !== 'text' || b.rotation || p.scroll || p.autofit === 'shrink' || Number(p.columns) > 1 || p.direction) return b;
+  if (/%[A-Za-z_][\w.]*%/.test(String(p.html ?? ''))) return b;
+  const t = textSpec(ctx, p);
+  const paras = htmlToParas(t.html, { color: t.color, size: t.size, font: t.font, align: t.align, bold: t.bold, spacing: t.spacing });
+  if (!paras.length) return b;
+  const need = Math.ceil(parasHeight(paras, b.w - t.inset.l - t.inset.r, t.lineHeight) * 1.03 + t.inset.t + t.inset.b);
+  if (need <= b.h) return b;
+  const more = need - b.h;
+  const y = b.y - (t.valign === 'center' ? more / 2 : t.valign === 'bottom' ? more : 0);
+  if (within && (y < within.y || y + need > within.y + within.h)) return b;
+  return { ...b, y, h: need };
+}
 // True when the text fits the drawn box with room to spare. The margin of
 // error covers a different font or wrap point in Storyline.
 const fitsBox = (h: number, textH: number, t: number, b: number, size: number) => h >= textH * 1.1 + t + b || (textH <= size * 1.5 && h >= textH + t + b);
@@ -1523,6 +1580,7 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   let extra = ''; // attributes only some shapes carry
   let fillA = 1;
   let calloutAlign = false;
+  let outlined = false;
   let wordsRtl = false, wordsGrow = false, wordsFixed = false, wordsDir = 'not';
   if (b.type === 'shape') {
     const kind = String(p.kind);
@@ -1584,8 +1642,18 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
     tag = 'roundRect';
     // The corner radius is a fraction of the shorter side, as Storyline keeps it.
     geom = `<prstGeom><roundRect vertexSet="true" radius="${n(Math.min(0.5, (p.radius !== undefined ? Number(p.radius) : 10) / Math.max(1, Math.min(b.w, b.h))))}" /></prstGeom>`;
-    fill = hex6((p.fill as string) ?? ctx.project.theme?.accent, '3DDC97');
-    text = { html: `<p>${xa(String(p.label ?? 'Button'))}</p>`, size: Number(p.fontSize) || 16, color: hex6(p.textColor as string, '111412'), font: p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT, align: 'center', valign: 'center', bold: (Number(p.fontWeight) || 600) >= 600 && (weightFromName(String(p.fontFamily ?? '')) ?? 400) < 600, spacing: Number(p.letterSpacing) || undefined, inset: { l: 7, t: 3, r: 7, b: 3 } };
+    const own = hex6((p.fill as string) ?? ctx.project.theme?.accent, '3DDC97');
+    fill = own;
+    // An outlined button's color is its line and its words. The inside is a
+    // fully see-through fill, not "no fill", which Storyline does not take
+    // clicks on.
+    outlined = p.variant === 'outline';
+    if (outlined) {
+      fillA = 0; line = own; lineW = 2;
+      // Its shadow would show through the inside and sit behind the words.
+      if (b.shadow) { b = { ...b, shadow: undefined }; warn(ctx, 'the shadow of an outlined button was left out, as it would show through the button'); }
+    }
+    text = { html: `<p>${xa(String(p.label ?? 'Button'))}</p>`, size: Number(p.fontSize) || 16, color: hex6(p.textColor as string, outlined ? own : autoContrast(`#${own}`).slice(1).toUpperCase()), font: p.fontFamily ? String(p.fontFamily).split(',')[0].replace(/["']/g, '').trim() : DEFAULT_FONT, align: 'center', valign: 'center', bold: (Number(p.fontWeight) || 600) >= 600 && (weightFromName(String(p.fontFamily ?? '')) ?? 400) < 600, spacing: Number(p.letterSpacing) || undefined, inset: { l: 7, t: 3, r: 7, b: 3 } };
   } else if (b.type === 'statement') {
     // A statement card: a light rounded panel with a bold heading and body text.
     tag = 'roundRect';
@@ -1630,8 +1698,11 @@ async function shapeXmlRaw(ctx: Ctx, b: Block, z: number, totalMs: number, trigs
   // trigger can only switch to a state the object actually has.
   // wordsOnly: a see-through copy that only carries the words, drawn above
   // a state's own shapes so a hover bar does not cover the label.
-  const copy = (st: StateStyle, wordsOnly = false): string => {
+  const copy = (look: StateStyle & { solid?: boolean }, wordsOnly = false): string => {
     const cg = guid();
+    // On an outlined button a state's fill is the color of its line and words.
+    const st: StateStyle = outlined && !look.solid
+      ? { ...look, fill: undefined, borderColor: look.fill ?? look.borderColor, textColor: look.textColor ?? (p.textColor ? undefined : look.fill) } : look;
     const tt = text && (st.textColor || t.links || starts) ? textTail(b, st.textColor ? { ...text, color: hex6(st.textColor, text.color) } : text, cg) : t;
     const f = wordsOnly ? null : st.fill ? hex6(st.fill, fill ?? 'FFFFFF') : fill;
     // A border in the state's own fill colour only makes the shape a pixel
@@ -3529,7 +3600,7 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
     }
     const before = out;
     out = '';
-    await one(b);
+    await one(withRoom(ctx, b, stack[stack.length - 1]?.group));
     ctx.shapeGs?.set(b.id, readSpans(out).kids.map((s) => attrOf(out, s, 'g') ?? ''));
     out = before + marked(b.id, heard(b, out));
     for (let k = plan.ends.get(b.id) ?? 0; k > 0; k--) {
@@ -3768,8 +3839,11 @@ export function withButtonSets(project: Project): { project: Project; notes: str
         // A freeform answer fills with the accent once picked: a border colour
         // alone is too faint in Storyline's player, which draws it thin. A
         // button takes its text colour as its fill.
-        const look: StateStyle = pick.has(b.id) ? { fill: accent, borderColor: accent, textColor: '#ffffff' }
+        // An outlined one fills up instead (solid: see copy in shapeXmlRaw).
+        const look: StateStyle & { solid?: boolean } = pick.has(b.id) ? { fill: accent, borderColor: accent, textColor: '#ffffff' }
+          : b.type === 'button' && p.variant === 'outline' ? { fill: p.fill ?? accent, borderColor: p.fill ?? accent, textColor: autoContrast(`#${hex6(p.fill ?? accent, '3DDC97')}`) }
           : b.type === 'button' ? { fill: p.textColor ?? '#1c211d', textColor: p.fill ?? '#ffffff' } : { borderColor: '#1c211d' };
+        if (b.type === 'button' && p.variant === 'outline') look.solid = true;
         out = { ...out, stateStyles: { ...out.stateStyles, selected: look } };
       }
       if (join.has(b.id)) out = { ...out, buttonSet: 'Pick One' };
