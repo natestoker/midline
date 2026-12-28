@@ -237,6 +237,10 @@ export function SlidesPanel() {
             </div>
           );
         })}
+        <div className="slides-add" role="group" aria-label="New slide">
+          <button className="btn btn-sm" title="Add an empty slide at the end" onClick={addSlide}><Lucide name="plus" size={13} />Blank</button>
+          <button className="btn btn-sm" title="Pick a slide with a layout already on it" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={13} />Ready-made</button>
+        </div>
         <div className="masters-run" role="group" aria-label="Slide masters">
           <div className="masters-header">
             <button className="btn btn-ghost btn-icon" aria-expanded={mastersOpen} aria-label={mastersOpen ? 'Fold the masters' : 'Show the masters'} onClick={toggleMasters}>

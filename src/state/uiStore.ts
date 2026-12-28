@@ -5,7 +5,7 @@ import type { StoryOriginalReport } from '../publish/storyExport';
 // Editor-only state. Deliberately separate from the project store: nothing in
 // here is part of the document, so it never touches undo history or saves.
 
-export type RibbonTab = 'insert' | 'arrange' | 'animate' | 'view' | 'format';
+export type RibbonTab = 'insert' | 'design' | 'arrange' | 'animate' | 'view' | 'format';
 // The right panel: the inspector (selected block, or the slide when nothing
 // is selected), or the slide's triggers, or the project's variables.
 export type RightTab = 'inspect' | 'triggers' | 'variables' | 'assistant';

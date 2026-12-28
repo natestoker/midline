@@ -128,7 +128,7 @@ function buildCommands(): Command[] {
   add('Course settings', 'Background audio', () => ui.setCourseSettings('audio'), { words: 'music soundtrack playlist song loop sound' });
   add('Course settings', 'Pass marks and time limits', () => ui.setCourseSettings('quizzes'), { words: 'several quizzes quiz timer timed exam pretest score' });
 
-  ([['insert', 'Insert tab'], ['arrange', 'Arrange tab'], ['animate', 'Animate tab'], ['view', 'View tab']] as [RibbonTab, string][])
+  ([['insert', 'Insert tab'], ['design', 'Design tab'], ['arrange', 'Arrange tab'], ['animate', 'Animate tab'], ['view', 'View tab']] as [RibbonTab, string][])
     .forEach(([tab, label]) => add('Show', label, () => ui.setRibbonTab(tab)));
   ([['inspect', 'Inspector'], ['triggers', 'Triggers for this slide'], ['variables', 'Variables']] as [RightTab, string][])
     .forEach(([tab, label]) => add('Show', label, () => ui.setRightTab(tab)));
