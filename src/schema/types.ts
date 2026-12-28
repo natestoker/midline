@@ -884,6 +884,13 @@ export interface Block {
   // What Change design made of it: 'title', 'item-2-body', or 'decor' for a
   // panel or number it drew. Lets the next design read the slide exactly.
   role?: string;
+  // A picture that a design cropped to fill a place: its size and fit before,
+  // so another design can show all of it again.
+  uncropped?: { w: number; h: number; fit: ImageProps['fit']; clipKind?: ShapeKind };
+  // Flip cards, pins and questions that Change design made from the words on
+  // a slide: those words as they were, links and bold included, one entry for
+  // each card. Used to put them back while the card still says the same.
+  madeFrom?: { points: { title?: string; body: string[] }[]; picture?: { w: number; h: number; props: ImageProps } };
   // The object's id in a course Storyline publishes (data-model-id), when it
   // came from a .story file. Scripts there find objects by it. Never saved back.
   storyId?: string;
@@ -1324,6 +1331,8 @@ export interface Slide {
   // the objects of each answer, and whether learners get them in random places
   // (Storyline's Shuffle answers).
   answerShuffle?: { answers: string[][]; on: boolean };
+  // The design look on this slide alone (shared/slideLooks.ts).
+  look?: string;
   // A further draw from a question bank: this slide has no objects of its own
   // and stands for the questions the learner gets here (engine/redraws.ts).
   drawAgain?: BankDraw;
@@ -1818,7 +1827,8 @@ export interface Project {
   // fonts: the theme's heading and body fonts (Storyline's theme fonts).
   // Text with no font of its own uses body; its headings use heading. A
   // font family of "theme:heading" or "theme:body" follows them.
-  theme?: { accent: string; colors?: Partial<ThemeColors>; name?: string; palette?: string[]; fonts?: ThemeFonts };
+  // look: the design look applied to the whole course (shared/slideLooks.ts).
+  theme?: { accent: string; colors?: Partial<ThemeColors>; look?: string; name?: string; palette?: string[]; fonts?: ThemeFonts };
   player?: PlayerSettings;
   fonts?: string[]; // google font families used (for publish <link>s)
   // Fonts embedded from an imported PowerPoint: family name + a data-URL

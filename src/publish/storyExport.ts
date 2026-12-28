@@ -33,7 +33,7 @@ import { builtInDef } from '../engine/builtins';
 import { md5 } from './md5';
 import { bulletFromCss, bulletToStory } from '../shared/bullets';
 import { singleLineHeight, weightFromName } from '../shared/fonts';
-import { THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, cssRefOf, isThemeSlot, parseThemeRef, realFont, themeColorsOf, variantHex, type ThemeColorRef } from '../shared/theme';
+import { resolveThemeRefs, THEME_BODY_FONT, THEME_HEADING_FONT, THEME_SLOTS, cssRefOf, isThemeSlot, parseThemeRef, realFont, themeColorsOf, variantHex, type ThemeColorRef } from '../shared/theme';
 import { DEFAULT_TAIL, SHAPE_PATHS, SHAPE_POINTS, calloutPath, nodesFromPoints, nodesFromPresetPath } from '../blocks/shape/geometry';
 import { boundsOf, parsePathData } from '../blocks/shape/pathTools';
 import { encodeMp3 } from '../editor/audioBake';
@@ -350,6 +350,8 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
   };
   // A family that names its own weight ("Gotham Black") is not also bold.
   const heavyName = (font: string) => (weightFromName(font) ?? 400) >= 600;
+  // Headings are drawn larger than the box's own size (.text-content h1 and on).
+  const HEADING_EM: Record<string, number> = { H1: 2, H2: 1.6, H3: 1.3, H4: 1.1, H6: 0.85 };
   const BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE']);
 
   const walk = (node: Node, st: Omit<Run, 'text'>, align: string, list: Para['list']) => {
@@ -365,6 +367,7 @@ function htmlToParas(rawHtml: string, base: { color: string; size: number; font:
     if (tag === 'BR') { (cur ?? open(align, list)).runs.push({ ...st, text: '\n' }); return; }
     const next = { ...st };
     if (tag === 'STRONG' || tag === 'B' || /^H[1-6]$/.test(tag)) next.bold = true;
+    if (HEADING_EM[tag]) next.size = Math.round(st.size * HEADING_EM[tag] * 100) / 100;
     if (tag === 'EM' || tag === 'I') next.italic = true;
     if (tag === 'U') next.underline = true;
     if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') next.strike = true;
@@ -3337,7 +3340,7 @@ function groupXml(ctx: Ctx, b: Block, z: number, totalMs: number, trigs: string,
 async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Map<string, string>, asQuestion?: { firstLayerId: number; slideG: string; slide?: Slide }, backdrop?: SlideBackground): Promise<string> {
   let out = '';
   const plan = planGroups(layer.blocks);
-  const blocks = plan.flat.filter((b) => !(b.type === 'audio'));
+  const all = plan.flat.filter((b) => !(b.type === 'audio'));
   const hasCursor = (list: Block[]): boolean => list.some((b) => b.type === 'cursor' || (b.type === 'group' && hasCursor((b.props as { blocks?: Block[] }).blocks ?? [])));
   if (hasCursor(layer.blocks)) warn(ctx, 'mouse pointers were saved as a picture on a straight motion path; the curve, the click ring and the click sound are left out');
   // A scrolling panel that can't be Storyline's own (it holds a group, a
@@ -3345,9 +3348,12 @@ async function shapeList(ctx: Ctx, layer: Layer, totalMs: number, blockTrigs: Ma
   for (const b of layer.blocks) {
     if (b.type === 'group' && (b.props as GroupProps).scroll && !groupOk(b)) warn(ctx, `"${b.name ?? 'Scrolling panel'}" is saved as its items at full length; select them in Storyline and use Insert > Scrolling Panel to scroll them again`);
   }
+  const empty = (b: Block) => b.type === 'image' && !!(b.props as ImageProps).placeholder && !(b.props as ImageProps).src;
+  const blocks = all.filter((b) => !empty(b));
+  if (blocks.length < all.length) warn(ctx, 'a picture spot with no picture in it was left out');
   let z = 0;
   if (backdrop) {
-    const src = await backgroundPng(backdrop, ctx.w, ctx.h);
+    const src = await backgroundPng(resolveThemeRefs(backdrop, ctx.project.theme), ctx.w, ctx.h);
     if (src) {
       const b = { id: `bg-${guid()}`, type: 'image', name: 'Background', x: 0, y: 0, w: ctx.w, h: ctx.h, props: { src, alt: '' }, aria: 'exclude' } as unknown as Block;
       ctx.blockG.set(b.id, guid());

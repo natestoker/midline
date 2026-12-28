@@ -1,4 +1,5 @@
 import { SLIDE_DESIGNS, cleanHtml, designSlide, readSlide, suggestedFamily, whyNoDesign, type Measure } from '../src/shared/slideDesigns';
+import { plainSlide } from '../src/shared/slideInteractions';
 import { SLIDE_TEMPLATES, buildTemplateSlide } from '../src/shared/slideTemplates';
 import { createBlock, createSlide } from '../src/schema/factory';
 import { textPropsOf } from '../src/shared/shapeText';
@@ -21,8 +22,20 @@ const text = (html: string, x: number, y: number, w: number, h: number, more: Pa
   return { ...b, w, h, props: { ...b.props, html, fontSize: 20, ...more } as TextProps };
 };
 const slideOf = (blocks: Block[]): Slide => { const s = createSlide('S'); s.width = 1280; s.height = 720; s.layers[0].blocks = blocks; return s; };
-const own = (s: Slide) => s.layers[0].blocks.filter((b) => !/^(decor|item-\d+-number)$/.test(b.role ?? ''));
+const own = (s: Slide) => s.layers[0].blocks.filter((b) => !/^(decor|art|slot|item-\d+-number)$/.test(b.role ?? ''));
+// Every word a learner can reach, on any layer or inside an interaction.
+const reach = (s: Slide) => {
+  const found = new Set<string>();
+  const walk = (v: unknown, key = ''): void => {
+    if (typeof v === 'string') { if (/^(html|label|title|text|front|back|heading|body|left|right|description|content|prompt)/i.test(key)) v.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).forEach((w) => found.add(w)); }
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, k));
+  };
+  s.layers.forEach((l) => l.blocks.filter((b) => !/^(decor|art|slot)$/.test(b.role ?? '')).forEach((b) => walk(b.props)));
+  return found;
+};
 const allWords = (s: Slide) => own(s).map(words).filter(Boolean).sort().join(' | ').replace(/ \| /g, ' ').split(' ').sort().join(' ');
+const noNumbers = (s: Slide) => allWords(s).split(' ').filter((w) => !/^\d+$/.test(w)).join(' ');
 const theme = undefined;
 
 const long = slideOf([
@@ -41,12 +54,30 @@ let laidOut = 0;
 for (const [name, slide] of slides) {
   if (whyNoDesign(slide)) continue;
   const before = JSON.stringify(slide);
+  const flat = plainSlide(slide).slide;
+  const apart = flat.layers.length !== slide.layers.length || JSON.stringify(flat) !== before;
   const bad: string[] = [];
   for (const d of SLIDE_DESIGNS) {
     const r = designSlide(slide, d.id, theme, measure);
     if (!r) { if (d.family === 'title') bad.push(`${d.id}: no layout`); continue; }
     laidOut++;
     const now = r.slide.layers[0].blocks;
+    if (d.family === 'interactive' || apart) {
+      const has = reach(r.slide);
+      const gone = [...reach(flat)].filter((w) => !has.has(w) && !/^\d+$/.test(w)); // a bare number is drawn again, not kept
+      if (gone.length) bad.push(`${d.id}: words gone: ${gone.join(' ')}`);
+      const ids = r.slide.layers.flatMap((l) => l.blocks.map((b) => b.id));
+      if (new Set(ids).size !== ids.length) bad.push(`${d.id}: an id twice`);
+      if (r.fits && !r.slide.layers.every((l) => l.blocks.every((b) => /^(decor|art|slot)$/.test(b.role ?? '') && b.type !== 'button' || (b.w > 0 && b.h > 0 && b.x >= -1 && b.y >= -1 && b.x + b.w <= slide.width + 1 && b.y + b.h <= slide.height + 1)))) bad.push(`${d.id}: off the slide`);
+      // And back again: the same words on one plain layer.
+      const back = designSlide(r.slide, 'dark', theme, measure);
+      const straight = designSlide(slide, 'dark', theme, measure)!;
+      if (!back) bad.push(`${d.id}: no way back: ${whyNoDesign(r.slide)}`);
+      else if (noNumbers(back.slide) !== noNumbers(straight.slide)) bad.push(`${d.id}: comes back as: ${allWords(back.slide)}\n      not ${allWords(straight.slide)}`);
+      else if (back.slide.layers.length !== straight.slide.layers.length || back.slide.triggers.length !== straight.slide.triggers.length) bad.push(`${d.id}: leaves layers or triggers behind`);
+      if (!r.fits && slide !== long) bad.push(`${d.id}: does not fit`);
+      continue;
+    }
     if (allWords(r.slide) !== allWords(slide)) bad.push(`${d.id}: words changed: ${allWords(r.slide)}`);
     const list = readSlide(slide).items.some((i) => i.body[0]?.id !== undefined && !slide.layers[0].blocks.some((b) => b.id === i.body[0]?.id));
     const kept = slide.layers[0].blocks.filter((b) => b.type !== 'shape' || textPropsOf(b));
@@ -55,9 +86,10 @@ for (const [name, slide] of slides) {
     if (new Set(now.map((b) => b.id)).size !== now.length) bad.push(`${d.id}: an id twice`);
     if (JSON.stringify(r.slide.triggers) !== JSON.stringify(slide.triggers)) bad.push(`${d.id}: triggers changed`);
     if (!r.fits) { if (slide !== long) bad.push(`${d.id}: does not fit`); continue; }
-    if (!now.every((b) => b.w > 0 && b.h > 0 && b.x >= 0 && b.y >= 0 && b.x + b.w <= slide.width + 1 && b.y + b.h <= slide.height + 1)) bad.push(`${d.id}: off the slide ${JSON.stringify(now.filter((b) => b.y + b.h > slide.height + 1 || b.w <= 0 || b.h <= 0).map((b) => [b.role, b.x, b.y, b.w, b.h]))}`);
+    if (!now.every((b) => /^(decor|art|slot)$/.test(b.role ?? '') || (b.w > 0 && b.h > 0 && b.x >= -1 && b.y >= -1 && b.x + b.w <= slide.width + 1 && b.y + b.h <= slide.height + 1))) bad.push(`${d.id}: off the slide ${JSON.stringify(own(r.slide).filter((b) => b.x < -1 || b.y < -1 || b.x + b.w > slide.width + 1 || b.y + b.h > slide.height + 1 || b.w <= 0 || b.h <= 0).map((b) => [b.role, b.x, b.y, b.w, b.h]))}`);
     const mine = own(r.slide);
     for (const a of mine) for (const b of mine) {
+      if (d.id === 'photo-full' && (a.type === 'image' || b.type === 'image')) continue; // the words are on the photo
       if (a.id < b.id && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2) bad.push(`${d.id}: ${a.role} on ${b.role}`);
     }
     // The next design reads this one exactly, and drops what it drew.

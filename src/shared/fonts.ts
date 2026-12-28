@@ -31,6 +31,11 @@ export const GOOGLE_FONTS: { family: string; category: string }[] = [
   { family: 'Oswald', category: 'display' },
   { family: 'Bebas Neue', category: 'display' },
   { family: 'Archivo Black', category: 'display' },
+  { family: 'Bangers', category: 'display' },
+  { family: 'Fredoka', category: 'display' },
+  { family: 'Josefin Sans', category: 'display' },
+  { family: 'Patrick Hand', category: 'handwriting' },
+  { family: 'Comic Neue', category: 'handwriting' },
   { family: 'JetBrains Mono', category: 'mono' },
   { family: 'Fira Code', category: 'mono' },
   { family: 'Space Mono', category: 'mono' }
