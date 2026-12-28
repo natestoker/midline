@@ -115,9 +115,20 @@ for (let i = 0; i < 25; i++) {
 }
 eq('drawn question deleted: the other stays, one is made up', topped, true);
 
-// Two ids with the same key keep their order.
+// No room for the keys: the question the learner was on joins the new draw.
+let inside = true;
+for (let i = 0; i < 25; i++) {
+  const r = after(bankOld(), copy(bankNew), answerDraw, (s) => { for (const k of ['sk', 'qk', 'bi']) delete s[k]; });
+  inside &&= r.at === drawnIn(r.first)[1] && drawnIn(r.rt).includes(r.at) && drawnIn(r.rt).length === 2;
+}
+eq('without keys, a bank question is in the draw it comes back to', inside, true);
+
+// Two ids that would share a short key.
 const twins = (() => { const seen = new Map<string, string>(); for (let i = 0; ; i++) { const k = keyOf('t' + i); if (seen.has(k)) return [seen.get(k)!, 't' + i]; seen.set(k, 't' + i); } })();
-eq('two ids with one key', idsForKeys(keysOf(['x', ...twins]), [twins[0], 'y', twins[1], 'x']), ['x', ...twins]);
+eq('they get longer keys, so their order can change', idsForKeys(keysOf(['x', ...twins]), 3, [twins[1], 'y', twins[0], 'x']), ['x', ...twins]);
+eq('a key that fits two ids now is taken as gone', idsForKeys(keysOf([twins[0], 'x']), 2, ['x', ...twins]), [null, 'x']);
+const pair = (order: number[]) => { const p = base(); p.slides[0] = mk(twins[0]); p.slides[2] = mk(twins[1]); return { ...p, slides: order.map((i) => p.slides[i]) }; };
+eq('and the learner lands on the right one', after(pair([0, 1, 2, 3, 4, 5]), pair([2, 1, 0, 3, 4, 5]), (r) => r.enterSlide(twins[1])).at, twins[1]);
 
 // legacy (id-keyed) state still restores
 const small = build(5, 2, 1); const r0 = play(small);
