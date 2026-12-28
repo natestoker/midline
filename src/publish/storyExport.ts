@@ -1175,6 +1175,7 @@ async function prepareAudio(ctx: Ctx, layer: Layer, captions: string | null): Pr
     const a = await audioFor(ctx, src, label, first ? captions : null);
     first = false;
     if (!a) { warn(ctx, 'an audio clip could not be read and was left out'); continue; }
+    if (b.type === 'audio' && (b.props as { transcript?: string }).transcript?.trim()) warn(ctx, 'an audio clip has a transcript, which Storyline has no place for (put the words in the slide\'s captions or notes)');
     ctx.blockAudio.set(b.id, a);
     end = Math.max(end, Math.round((b.timing?.start ?? 0) * 1000) + a.ms);
   }

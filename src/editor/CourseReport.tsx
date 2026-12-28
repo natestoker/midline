@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { BUCKET_LABEL, buildCourseReport, filterReport, reportJson, reportMarkdown, type ReportBucket, type ReportItem } from '../publish/courseReport';
+import { runFixes } from './runFixes';
 import { Modal } from './Modal';
 import { Lucide } from './lucide';
 
@@ -135,7 +136,10 @@ function CourseReportBody() {
                       {(i.detail && (view === 'slide' || i.title !== i.group || list.length === 1)) && <span className="cr-detail">{i.detail}</span>}
                       <span className="cr-meta">{view === 'issue' ? i.where : i.source}</span>
                     </div>
+                    <span className="cr-acts">
+                    {i.op && <button type="button" className="btn cr-go" aria-label={i.opLabel ?? `Fix: ${i.title}`} onClick={() => runFixes([i.op!])}>{i.opLabel ?? 'Fix'}</button>}
                     {i.slideId && <button type="button" className="btn btn-ghost cr-go" onClick={() => go(i)}>{i.triggerId ? 'Open trigger' : i.blockId ? 'Select it' : 'Go to slide'}</button>}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -1,3 +1,5 @@
+import type { AudioProps, Block } from '../schema/types';
+
 // Minimal WebVTT parser: enough to drive an in-stage caption overlay synced
 // to the slide clock. Handles the WEBVTT header, optional cue ids, and
 // `HH:MM:SS.mmm` / `MM:SS.mmm` timestamps. Styling tags are stripped.
@@ -52,4 +54,16 @@ export function captionCss(st: import('../schema/types').CaptionStyle | undefine
     css.background = `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
   }
   return css;
+}
+
+// "0:08", for the times beside a transcript.
+export const cueTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+// The transcripts of a slide's audio clips, in the order they are stacked.
+export function audioTranscripts(blocks: Block[]): { id: string; name: string; text: string }[] {
+  return blocks.flatMap((b) => {
+    if (b.type === 'group') return audioTranscripts((b.props as { blocks: Block[] }).blocks);
+    const p = b.props as AudioProps;
+    return b.type === 'audio' && p.src && p.transcript?.trim() ? [{ id: b.id, name: p.label?.trim() || b.name?.trim() || 'Audio', text: p.transcript }] : [];
+  });
 }

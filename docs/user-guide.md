@@ -196,6 +196,28 @@ every answer right and every answer wrong, and reports where a learner could
 get stuck, whether completion and resume work, and which slides are never
 reached.
 
+**One-click accessibility fixes.** The issues list, the checks in Publish and
+the Report show **Fix** where Midline can be sure of the answer, and **Fix
+all** when a check covers several objects. Each is one undo step.
+
+| Fix does it | You decide, Midline takes you there |
+| --- | --- |
+| Text too faint to read gets a darker or lighter color | Large pictures with no alt text (or let your AI service draft it) |
+| Hover, double-click and right-click also work from a keyboard | Videos with no captions |
+| Tab and screen readers go top to bottom | Directions that rest on a color ("click the green button") |
+| Text under 8 point gets bigger, where the box has room | Links and buttons that only say "click here" |
+| An audio clip made by an AI voice gets its transcript | Other audio clips with no transcript |
+| The player gets its Transcript tab, pause button or Accessibility button | Text fields with no label |
+| A video that starts by itself gets controls | Quizzes with a time limit |
+
+**This is fine** takes a warning off the list when you've checked it. It comes
+back if you change the words. **Check again** in Publish brings them all back.
+Something drawn on a slide master or in a symbol has no Fix, because the change
+would reach every slide that uses it.
+
+**Transcripts for audio clips:** select the clip and type under *Transcript*.
+Learners read it from the player's Transcript tab.
+
 Completion rules: all slides viewed, a number of slides viewed, an explicit
 *Complete course* action, passed quiz, or viewed and passed. The pass mark
 and attempts are in Course settings > Quizzes.
