@@ -101,6 +101,11 @@ What works:
 - Generated rows (choices, drag items, buttons): `none`, and make each row as
   tall as its measured text. Step the font down if the stack will not fit.
 
+A published course does not resize the box, so `resize` alone still shows a
+scrollbar there (seen in real Storyline, Dec 2026). A text box with no fill or
+line can be written taller instead: size it from the font's own line height
+(ascent plus descent in its `hhea` table; Space Mono is 1.48, Poppins 1.4).
+
 Do not try to hold a height by padding the margins. It depends on predicting
 Storyline's text height exactly and fails wherever a line wraps differently.
 Measure text with the real font; a machine without Segoe UI over-estimates

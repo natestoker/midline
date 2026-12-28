@@ -5177,3 +5177,11 @@ From running Midline and ScormCraft side by side on the same ten tasks, judged t
 - **Labeled buttons for new slides.** Blank and Ready-made sit under the last slide in the Slides panel. The small icons at the top are still there.
 - **A bigger slide when a course has no timeline.** The empty Timeline panel is now one row. It goes back to full size when any slide has a timeline.
 - **Small windows:** the AI tab is no longer cut off on the right, and Publish stays in view when the issue count shows.
+
+# 0.2.234-alpha
+
+Two things Nathan saw when the new designs were opened in real Storyline.
+
+- **Save as Storyline: outlined buttons keep their outline.** They were saved filled with their own color, so Back in One at a time came out with black words on black. The inside is now see-through, the hover, pressed and disabled looks change the outline, and one in a button set fills up when it is selected. A dark button with no text color of its own gets light words, as it does in Midline.
+- **Save as Storyline: no scrollbar on short text boxes.** Some fonts are taller in Storyline than the line height set in Midline (Space Mono, Poppins), and their words no longer fit a box drawn close around them. Those boxes are now written tall enough, with the words in the same place. Line spacing uses the real height of the fonts the looks use.
+- Change design: an outlined button no longer takes a look's shadow, which showed through it.
