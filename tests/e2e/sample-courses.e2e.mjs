@@ -25,20 +25,20 @@ async function welcome() {
   eq('Welcome window: axe', await axeViolations(page, '.welcome'), []);
   await ctx.close();
   const ed = await editorPage(browser);
-  let answer = false;
-  ed.on('dialog', (d) => (answer ? d.accept() : d.dismiss()));
+  let asked = 0;
+  ed.on('dialog', (d) => { asked++; return d.dismiss(); });
   const title = () => ed.evaluate(() => window.__forgeStore.getState().project.title);
   const open = async (name) => { await ed.getByRole('button', { name: /^File/ }).click(); await ed.locator('.menu-item', { hasText: 'Sample courses' }).click(); await ed.locator('.samples-card', { hasText: name }).click(); };
-  const before = await title();
-  await open('The Overbooked Hotel');
-  eq('it asks first, and No keeps the course', await title(), before);
-  await ed.keyboard.press('Escape');
-  answer = true;
   for (const s of SAMPLES) {
     await open(s.title);
     await ed.waitForTimeout(250);
     eq(`${s.title} opens, and the window closes`, [await title(), await ed.locator('.welcome').count()], [s.make().title, 0]);
   }
+  // Opened and left as they were: nothing of the author's to keep.
+  await ed.getByRole('button', { name: /^File/ }).click();
+  await ed.locator('.menu-item', { hasText: 'My courses' }).click();
+  await ed.locator('.mycourses-empty').waitFor();
+  eq('no questions, and samples only looked at are not in My courses', [asked, await ed.locator('.mycourses-card').count()], [0, 0]);
 }
 
 async function play(id, run) {

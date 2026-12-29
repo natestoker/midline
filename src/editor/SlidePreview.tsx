@@ -4,7 +4,7 @@ import { Scaled } from '../shared/Scaled';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
 import { slideBackgroundStyle } from '../shared/background';
-import { useProjectStore } from '../state/projectStore';
+import { usePreviewProject } from '../state/previewProject';
 import { composeSlide } from '../engine/masters';
 import { resolveThemeRefs } from '../shared/theme';
 
@@ -26,7 +26,7 @@ function fingerprint(slide: Slide): string {
 }
 
 export function PreviewBlock({ block: raw }: { block: Block }) {
-  const theme = useProjectStore((s) => s.project.theme);
+  const theme = usePreviewProject((p) => p.theme);
   const block = resolveThemeRefs(raw, theme);
   if (block.editorHidden) return null;
   const def = BLOCKS[block.type];
@@ -54,13 +54,13 @@ export function PreviewBlock({ block: raw }: { block: Block }) {
 
 export function SlidePreview({ slide: own }: { slide: Slide }) {
   // A slide is drawn with its master's objects under its own.
-  const slide = useProjectStore((s) => resolveThemeRefs(composeSlide(s.project, own), s.project.theme));
+  const slide = usePreviewProject((p) => resolveThemeRefs(composeSlide(p, own), p.theme));
   const host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [scale, setScale] = useState(0.1);
   const [shown, setShown] = useState<Slide>(slide);
   const lastSig = useRef<string>('');
-  const accent = useProjectStore((s) => s.project.player?.accent ?? s.project.theme?.accent);
+  const accent = usePreviewProject((p) => p.player?.accent ?? p.theme?.accent);
 
   // Lazy: render only when close to the viewport.
   useEffect(() => {

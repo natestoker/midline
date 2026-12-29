@@ -23,13 +23,15 @@ const other = JSON.stringify({ ...mine, id: 'prj_other', title: 'Other course' }
 await json.setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(other) });
 await ed.waitForTimeout(500);
 eq('the file opens', await title(), 'Other course');
-check('and says the last course is kept', /Opened Other course.*My course is kept/.test(await ed.locator('.toast').innerText()));
+check('and says the last course is kept', /Opened Other course.*My course is in My courses/.test(await ed.locator('.toast').innerText()));
 await ed.locator('.toast-action').click();
+await ed.locator('.toast', { hasText: 'Back in My course' }).waitFor();
 eq('Go back brings it back', await title(), 'My course');
 await ed.waitForTimeout(1500);
 await ed.reload(); await ed.waitForTimeout(1500);
 await file().click();
 await ed.locator('.menu-item', { hasText: 'Go back to Other course' }).click();
+await ed.locator('.toast', { hasText: 'Back in Other course' }).waitFor();
 eq('it works after a reload, and in the other direction', await title(), 'Other course');
 
 for (const [name, sel, body, want] of [

@@ -45,8 +45,18 @@ the title says *All changes saved*. Browser storage can be cleared, so also
 use **File > Save** (Ctrl+S) to keep a `.json` project file. That file opens
 in any copy of Midline.
 
-**Opened something over your course?** Midline keeps the last course you had
-open. **File > Go back to** that course brings it back. It keeps one, so save a
+**My courses.** Midline keeps every course you work on. **File > My courses**
+lists them: open, rename, copy or delete one there. A deleted course can be put
+back for 30 days. **File > Go back to** opens the course you had open before.
+
+**Version history.** Click *All changes saved*, or use **File > Version
+history**, to see earlier versions of a course slide by slide. Go back to one,
+or open it as a copy beside the course. Midline keeps a version when you open a
+course and change it, then about every ten minutes while you work. Give a
+version a name, such as "Sent to the client", to keep it for as long as you
+keep the course.
+
+Courses and versions are stored in this browser on this computer only, so save a
 project file of anything you care about.
 
 ## The screen

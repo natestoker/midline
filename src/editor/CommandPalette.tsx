@@ -12,7 +12,7 @@ import { RIGHT_TABS, useUiStore, type CourseSettingsSection, type RibbonTab, typ
 import { PANEL_NAMES } from './RightPanels';
 import { BLOCKS } from '../blocks/registry';
 import type { BlockType } from '../schema/types';
-import { exportProjectJson, resetFileHandle } from '../state/persistence';
+import { exportProjectJson } from '../state/persistence';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from './lucide';
 import { useCharacterLibrary } from './characters/library';
@@ -133,6 +133,8 @@ function buildCommands(): Command[] {
   add('Course', 'Course report', () => ui.setTool('report'), { hint: 'Everything to fix or check before publishing', words: 'issues checks accessibility test autopilot qa' });
   add('Course', 'Review comments', () => ui.setTool('comments'), { hint: 'Send a review copy, bring comments in, reply and resolve', words: 'review 360 reviewer feedback comment notes sme' });
   add('Course', 'Story view', () => ui.setStoryViewOpen(true), { hint: 'The whole course as a map' });
+  add('Course', 'My courses', () => ui.setTool('courses'), { hint: 'Every course in this browser: open, rename, copy or delete', words: 'library recent open switch projects list home dashboard' });
+  add('Course', 'Version history', () => ui.openHistory(), { hint: 'Look at or go back to an earlier version', words: 'versions restore revert earlier backup undo snapshot recover lost' });
   add('Course', 'Save project file', () => { void exportProjectJson(ps.project); }, { keys: 'Ctrl+S' });
   ([['theme', 'Course theme: colors, fonts and accent color'], ['player', 'Player settings and button labels'], ['resources', 'Resources'], ['glossary', 'Glossary'], ['pronunciation', 'Pronunciation: how the voice says a word'], ['banks', 'Question banks']] as [CourseSettingsSection, string][])
     .forEach(([sec, label]) => add('Course settings', label, () => ui.setCourseSettings(sec)));

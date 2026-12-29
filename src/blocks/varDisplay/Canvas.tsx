@@ -1,7 +1,7 @@
 import type { CanvasRendererProps } from '../blockApi';
 import type { VarDisplayProps } from '../../schema/types';
 import { labelStyleCss } from '../../shared/labelStyle';
-import { useProjectStore } from '../../state/projectStore';
+import { usePreviewProject } from '../../state/previewProject';
 
 // Authoring preview: resolve the reference against variable defaults so the
 // canvas shows a plausible value; built-ins get a representative sample.
@@ -14,7 +14,7 @@ const BUILTIN_SAMPLES: Record<string, string> = {
 
 export function VarDisplayCanvas({ block }: CanvasRendererProps) {
   const props = block.props as VarDisplayProps;
-  const variables = useProjectStore((s) => s.project.variables);
+  const variables = usePreviewProject((p) => p.variables);
   const v = variables.find((vr) => vr.name === props.reference);
   const value = v ? String(v.defaultValue) : BUILTIN_SAMPLES[props.reference] ?? `%${props.reference}%`;
   return (

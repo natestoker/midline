@@ -207,14 +207,17 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   future: [],
   dirty: 0,
 
-  setProject: (p, resetHistory = true) =>
+  setProject: (p, resetHistory = true) => {
+    // The first change to a course just opened is its own undo step.
+    if (resetHistory) lastRecordAt = 0;
     set((s) => ({
       project: p,
       selection: initialSelection(p),
       past: resetHistory ? [] : s.past,
       future: resetHistory ? [] : s.future,
       dirty: s.dirty + 1
-    })),
+    }));
+  },
 
   select: (sel) => set((s) => ({ selection: { ...s.selection, ...sel } })),
 

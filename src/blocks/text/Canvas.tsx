@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { CanvasRendererProps } from '../blockApi';
 import type { TextProps } from '../../schema/types';
@@ -8,6 +8,7 @@ import { useShrinkFit } from './fit';
 import { paragraphElements, paragraphStarts, showParagraphs } from '../../shared/paragraphs';
 import { linkAddress, slideLink, SLIDE_LINK } from '../../shared/links';
 import { useProjectStore } from '../../state/projectStore';
+import { PreviewProject } from '../../state/previewProject';
 import { useUiStore } from '../../state/uiStore';
 import { Lucide } from '../../editor/lucide';
 
@@ -114,12 +115,14 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
   // selection, so we restore this range before applying formatBlock.
   const savedRange = useRef<Range | null>(null);
   // Autofit: shrink the words to the box, or grow the box to the words.
+  const otherProject = useContext(PreviewProject);
   const viewOuter = useRef<HTMLDivElement>(null);
   const viewInner = useRef<HTMLDivElement>(null);
   const fitDeps = [editing, props.html, props.fontSize, props.fontFamily, props.columns, props.direction, props.lineHeight, props.inset, block.w, block.h];
   useShrinkFit(viewOuter, viewInner, props.autofit === 'shrink' && !editing, fitDeps);
   useLayoutEffect(() => {
-    if (props.autofit !== 'grow' || editing || props.direction) return;
+    // A cover or an earlier version is only looked at.
+    if (props.autofit !== 'grow' || editing || props.direction || otherProject) return;
     const o = viewOuter.current, i = viewInner.current;
     if (!o || !i) return;
     const run = () => {

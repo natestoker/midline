@@ -86,8 +86,8 @@ Say these plainly at launch. They are the questions people will ask.
    courses.
 2. **Projects live in the browser.** Autosave goes to the browser's own
    storage, which a user or IT policy can clear. Saving a project file is
-   one keystroke, but people have to do it. There is no cloud library and no
-   version history yet.
+   one keystroke, but people have to do it. Midline keeps every course and
+   its earlier versions in that browser, but there is no cloud library.
 3. **No real-time co-authoring.** Review comments work without a server, but
    two authors can't edit one course at once. Articulate Teams, Lectora and
    Easygenerator can.

@@ -37,7 +37,7 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'newSlide' | 'changeDesign' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'tutorials' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'aiPicture' | 'aiSound' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'simulation' | 'publishVideo' | 'character' | 'characterEdit';
+export type Tool = 'courses' | 'history' | 'find' | 'newSlide' | 'changeDesign' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'tutorials' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'aiPicture' | 'aiSound' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'simulation' | 'publishVideo' | 'character' | 'characterEdit';
 
 // What the pen editor draws: a custom shape, a picture's clip, or a
 // hotspot's click area.
@@ -106,8 +106,11 @@ interface UiStore {
   // A message that must be read (editor/notify.ts).
   notice: { title: string; message: string; lines?: string[] } | null;
   setNotice: (n: { title: string; message: string; lines?: string[] } | null) => void;
-  // Title of the course that was open before this one (editor/previousCourse.ts).
+  // Title of the course that was open before this one (editor/courseLibrary.ts).
   previousCourse: string | null;
+  // Whose versions the Version history window lists; null = the open course.
+  historyCourse: string | null;
+  openHistory: (courseId?: string) => void;
   setPreviousCourse: (title: string | null) => void;
   toast: { message: string; action?: { label: string; run: () => void } } | null;
   setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
@@ -290,6 +293,8 @@ export const useUiStore = create<UiStore>((set) => ({
   notice: null,
   setNotice: (n) => set({ notice: n }),
   previousCourse: null,
+  historyCourse: null,
+  openHistory: (id) => set({ tool: 'history', historyCourse: id ?? null }),
   setPreviousCourse: (title) => set({ previousCourse: title }),
   toast: null,
   setToast: (t) => set({ toast: t }),

@@ -12,30 +12,26 @@ const store = 'window.__forgeStore.getState()';
   const page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   const asked = [];
-  let answer = false;
-  page.on('dialog', (d) => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+  page.on('dialog', (d) => { asked.push(d.message()); return d.dismiss(); });
   await page.goto(`${BASE}/index.html`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Start a blank course' }).click();
   await page.waitForTimeout(300);
   const slides = () => state(page, `${store}.project.slides.length`);
   eq('the first visit opens a blank course and asks nothing', [await slides(), asked.length], [1, 0]);
 
-  // Later on it would replace real work, so it asks first.
+  // Later on it takes the place of real work, which stays in My courses.
   await page.getByRole('button', { name: 'Blank', exact: true }).click();
   eq('Blank adds a slide', await slides(), 2);
   await page.locator('[data-tut="help"]').click();
   await page.getByRole('button', { name: 'Welcome window', exact: true }).click();
   check('with a course open, Welcome offers the way back to it', await page.getByRole('button', { name: 'Back to my course' }).isVisible());
   await page.getByRole('button', { name: 'Start a blank course' }).click();
-  eq('and a blank course asks first, and No keeps the course', [asked.length, await slides()], [1, 2]);
-  answer = true;
-  await page.getByRole('button', { name: 'Start a blank course' }).click();
-  await page.waitForTimeout(200);
-  eq('Yes replaces it', await slides(), 1);
+  await page.waitForTimeout(300);
+  eq('a blank course opens and asks nothing', [asked.length, await slides()], [0, 1]);
   await ctx.close();
 }
 
-// A saved course is asked about even if the Welcome flag is gone.
+// A saved course is kept even if the Welcome flag is gone.
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -50,7 +46,9 @@ const store = 'window.__forgeStore.getState()';
   let asked = 0;
   page.on('dialog', (d) => { asked++; return d.dismiss(); });
   await page.getByRole('button', { name: 'Start a blank course' }).click();
-  eq('a saved course is never replaced without asking', [asked, await state(page, `${store}.project.title`)], [1, 'Kept']);
+  await page.locator('.toast-action', { hasText: 'Go back' }).click();
+  await page.waitForTimeout(500);
+  eq('a saved course is one click away after starting another', [asked, await state(page, `${store}.project.title`)], [0, 'Kept']);
   await ctx.close();
 }
 

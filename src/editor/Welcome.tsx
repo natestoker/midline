@@ -6,6 +6,7 @@ import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { createProject } from '../schema/factory';
 import { SampleCourses } from './SampleCourses';
+import { courseOpened } from './courseLibrary';
 import { resetFileHandle } from '../state/persistence';
 import { TutorialList } from './tutorials/TutorialList';
 import { tutorialById } from './tutorials/tutorials';
@@ -28,10 +29,11 @@ export function Welcome() {
   const [firstVisit] = useState(() => { try { return !localStorage.getItem(WELCOME_SEEN_KEY); } catch { return false; } });
   const untouched = () => firstVisit && !savedWork.found && useProjectStore.getState().past.length === 0;
   const startBlank = () => {
-    if (!untouched() && !confirm('Start a blank course? The course open now is kept, under File, Go back.')) return;
+    const quiet = untouched();
     resetFileHandle();
     setProject(createProject());
     close();
+    if (!quiet) courseOpened('a new course', 'Started');
   };
 
   // A lesson about building starts on an empty course when nobody has worked
@@ -74,6 +76,7 @@ export function Welcome() {
         <SampleCourses onOpen={close} />
         <div className="welcome-actions">
           <button className={`btn ${firstVisit ? 'btn-accent' : 'btn-ghost'}`} title="An empty slide, ready to build on" onClick={startBlank}>Start a blank course</button>
+          {!firstVisit && <button className="btn btn-ghost" title="Every course in this browser" onClick={() => { close(); useUiStore.getState().setTool('courses'); }}>My courses</button>}
           {!firstVisit && <button className="btn btn-accent" onClick={close}>Back to my course</button>}
         </div>
         <div className="welcome-foot">

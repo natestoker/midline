@@ -86,7 +86,9 @@ Version-by-version detail is in [CHANGELOG.md](CHANGELOG.md).
    `src/editor/fields.tsx`. Each block's three renderers (canvas, properties,
    runtime) live in `src/blocks/<name>/`, registered in `src/blocks/registry.ts`.
 3. **Persistence** - IndexedDB autosave (debounced) plus explicit JSON
-   export/import. Media embeds as data URLs, so keep files small.
+   export/import. Media embeds as data URLs, so keep files small. Every course
+   and its earlier versions are in a second database (`src/state/library.ts`),
+   where each picture, sound or video is stored once.
 4. **Tracking** - the engine emits semantic events (slide viewed, interaction,
    scored, completed) and knows nothing about protocols; each publish target is
    one adapter in `src/tracking/`.
