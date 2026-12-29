@@ -41,7 +41,11 @@ async function welcome() {
   eq('no questions, and samples only looked at are not in My courses', [asked, await ed.locator('.mycourses-card').count()], [0, 0]);
 }
 
+// Three courses at a time: eight at once ran out of time on GitHub.
+let free = 3;
+const waiting = [];
 async function play(id, run) {
+  if (free) free--; else await new Promise((r) => waiting.push(r));
   const p = make(id);
   const page = await playerPage(browser, p);
   const at = (name, i = 0) => page.locator(p.slides.flatMap((s) => s.layers.flatMap((l) => l.blocks)).filter((b) => b.name === name).map((b) => `[data-block-id="${b.id}"]:visible`).join(',')).nth(i);
@@ -55,8 +59,14 @@ async function play(id, run) {
   const axe = async (what) => eq(`${id}, ${what}: axe`, await axeViolations(page, '.player-stage'), []);
   try { await run({ p, page, at, on, next, drag, axe }); } catch (e) { check(`${id} plays to the end`, false, e.message); }
   await page.context().close();
+  if (waiting.length) waiting.shift()(); else free++;
 }
 const score = (page) => page.locator('.player-stage').innerText();
+// Waits for the words, since GitHub's machine is slow. Still fails when they never come.
+const shows = async (page, name, words) => {
+  const ok = await page.waitForFunction((w) => document.querySelector('.player-stage')?.innerText.toLowerCase().includes(w), words.toLowerCase(), { timeout: 15000 }).then(() => true, () => false);
+  check(name, ok, ok ? '' : await score(page));
+};
 
 const jobs = [
   welcome(),
@@ -92,10 +102,9 @@ const jobs = [
         await page.getByText(/^(Fix it|Keep going|Call the taxi|Try something else|Uh-oh|Wave goodbye)$/).locator('visible=true').first().click(); await page.waitForTimeout(800);
         if (!(kind === 'fair' && i === 1)) slide++;
       }
-      const text = await score(page);
-      check(`hotel, ${kind} ending`, text.toLowerCase().includes(end.toLowerCase()), text);
-      if (kind === 'bad') { await at('Try again').click(); await page.waitForTimeout(800); check('Try again goes back to the desk', /I booked in March/.test(await score(page))); return; }
-      await at('See what mattered').click(); await page.waitForTimeout(1200); check('and what mattered', /Tonight first/i.test(await score(page)));
+      await shows(page, `hotel, ${kind} ending`, end);
+      if (kind === 'bad') { await at('Try again').click(); await shows(page, 'Try again goes back to the desk', 'I booked in March'); return; }
+      await at('See what mattered').click(); await shows(page, 'and what mattered', 'Tonight first');
     })),
   play('allergens', async ({ p, page, at, on, next, drag, axe }) => {
     await at('Clock in').click(); await on('The big nine'); await at('Sesame').click(); await page.waitForTimeout(300);

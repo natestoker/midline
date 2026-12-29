@@ -24,7 +24,7 @@ const model = () => page.evaluate((bid) => {
   return null;
 }, bid);
 const bid = await page.evaluate((s) => window.__forgeStore.getState().addBlock('model3d', (b) => { b.props.src = s; b.props.format = 'glb'; b.props.alt = 'Cube'; b.props.background = '#e9eef2'; }), src);
-await page.waitForSelector('.stage-block img.m3d-poster', { timeout: 8000 });
+await page.waitForSelector('.stage-block img.m3d-poster', { timeout: 30000 });
 
 // Claude, answered here: each turn gets a list of replies, in order.
 async function script(list) {
