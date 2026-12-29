@@ -3,8 +3,8 @@ import { sourceView } from '../engine/languages';
 
 // Persistence design note (open question #3 from the brief):
 // IndexedDB autosave for "it just remembers", plus JSON export/import as the
-// portable escape hatch. Single 'current' record for v1; multi-project shelf
-// is a v2 door.
+// portable escape hatch. This file holds the open course; every course and
+// its earlier versions are in library.ts.
 
 // Storage names keep the product's first name (eLearnForge) so projects and
 // settings saved before the rename to Midline are still found.
@@ -85,10 +85,18 @@ async function idbGet<T>(key: string): Promise<T | null> {
   return result;
 }
 
-// The course that was open before the current one (editor/previousCourse.ts).
+// Before the course library (0.2.238) one earlier course was kept here. It is
+// moved into the library the first time that version runs.
 const PREVIOUS_KEY = 'previous';
-export const savePreviousCourse = (project: Project): Promise<void> => idbPut(PREVIOUS_KEY, sourceView(project));
 export const readPreviousCourse = (): Promise<Project | null> => idbGet<Project>(PREVIOUS_KEY);
+export const clearPreviousCourse = (): Promise<void> => idbPut(PREVIOUS_KEY, null);
+
+// The library notes which file belongs to which course (editor/courseLibrary.ts),
+// so Save still lands on the right one after changing courses.
+let onFile: (projectId: string, handle: unknown) => void = () => {};
+export function onProjectFile(fn: (projectId: string, handle: unknown) => void): void { onFile = fn; }
+
+export function setFileHandle(handle: unknown | null): void { rememberHandle(handle ?? null); }
 
 function rememberHandle(handle: unknown | null): void {
   currentFileHandle = handle;
@@ -169,6 +177,7 @@ export async function importProjectJsonWithPicker(): Promise<Project | null> {
       const project = await importProjectJson(file);
       // Only a file that opened becomes the one Save writes to.
       rememberHandle(handle);
+      onFile(project.id, handle);
       return project;
     } catch (e: any) {
       if (e && (e.name === 'AbortError' || e instanceof NotAProject)) {
@@ -227,6 +236,7 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
       const writable = await currentFileHandle.createWritable();
       await writable.write(JSON.stringify(sourceView(project), null, 2));
       await writable.close();
+      onFile(project.id, currentFileHandle);
       onSaved(currentFileHandle.name ?? projectFileName(project));
       return;
     } catch (e: any) {

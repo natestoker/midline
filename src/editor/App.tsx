@@ -15,7 +15,9 @@ import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
 import { NoticeDialog } from './NoticeDialog';
-import { watchPreviousCourse } from './previousCourse';
+import { startLibrary } from './courseLibrary';
+import { CoursesDialog } from './CoursesDialog';
+import { HistoryDialog } from './HistoryDialog';
 import { DesktopGate } from './DesktopGate';
 import { Welcome, WELCOME_SEEN_KEY, savedWork } from './Welcome';
 import { EditorCanvas } from './EditorCanvas';
@@ -128,11 +130,10 @@ export function App() {
     void restoreFileHandle();
     onProjectSaved((name) => useUiStore.getState().setToast({ message: `Saved ${name}` }));
     let stopWatching = () => {};
-    const seedId = useProjectStore.getState().project.id;
     loadProject()
       .then((p) => { savedWork.found = !!p; if (p) useProjectStore.getState().setProject(rememberLayout(p)); })
       .catch(() => { /* fresh profile or blocked IDB; demo project stands */ })
-      .finally(() => { setBooted(true); stopWatching = watchPreviousCourse(savedWork.found ? null : seedId); });
+      .finally(() => { setBooted(true); stopWatching = startLibrary(!savedWork.found); });
     // First visit: show the 60-second orientation once.
     try {
       if (!localStorage.getItem(WELCOME_SEEN_KEY)) useUiStore.getState().setWelcomeOpen(true);
@@ -334,6 +335,8 @@ export function App() {
       <CommentsDialog />
       <CommandPalette />
       <StoryImportReport />
+      <CoursesDialog />
+      <HistoryDialog />
       <NoticeDialog />
       <Toast />
       <DesktopGate />

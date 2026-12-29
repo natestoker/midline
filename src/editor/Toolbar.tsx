@@ -18,7 +18,7 @@ import { rememberOriginal } from '../state/storyOriginals';
 import { saveAsStory } from './saveStory';
 
 import { notify, notifyFailure, openFailure } from './notify';
-import { courseOpened, goBackToPreviousCourse } from './previousCourse';
+import { courseOpened, goBackToPreviousCourse } from './courseLibrary';
 import { Lucide } from './lucide';
 import { IssuesPill } from './IssuesPill';
 import type { SaveState } from '../state/uiStore';
@@ -210,7 +210,13 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
           onChange={(e) => mutate((p) => { p.title = e.target.value; }, false)}
           onBlur={() => useProjectStore.getState().record()}
         />
-        <span className={`save-state ${saveState}`} role="status" title={saveState === 'error' ? 'This browser could not autosave. Use File > Save to keep a copy of your project.' : 'Your work is saved in this browser automatically'}>{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'All changes saved'}</span>
+        <span className={`save-state ${saveState}`} role="status">
+          <button
+            type="button"
+            title={saveState === 'error' ? 'This browser could not autosave. Use File > Save to keep a copy of your project.' : 'Your work is saved in this browser automatically. Click for earlier versions.'}
+            onClick={() => useUiStore.getState().openHistory()}
+          >{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'All changes saved'}</button>
+        </span>
         <IssuesPill />
         <button type="button" className="report-btn" {...tut('report')} onClick={() => useUiStore.getState().setTool('report')} title="Everything to fix or check before you publish, by issue or by slide">
           <Lucide name="list-checks" size={13} />Report
@@ -254,13 +260,18 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 className="menu-item"
                 onClick={() => {
                   close();
-                  if (confirm('Start a new project? The course open now is kept, under File, Go back.')) {
-                    resetFileHandle();
-                    setProject(createProject());
-                  }
+                  resetFileHandle();
+                  setProject(createProject());
+                  courseOpened('a new course', 'Started');
                 }}
               >
                 <Icon.file /> New project
+              </button>
+              <button className="menu-item" title="Every course in this browser: open, rename, copy or delete" onClick={() => { close(); useUiStore.getState().setTool('courses'); }}>
+                <Lucide name="layout-grid" size={15} /> My courses
+              </button>
+              <button className="menu-item" title="Earlier versions of this course, to look at or go back to" onClick={() => { close(); useUiStore.getState().openHistory(); }}>
+                <Lucide name="history" size={15} /> Version history
               </button>
               <button
                 className="menu-item"
@@ -270,7 +281,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                 <Icon.sparkles /> Sample courses
               </button>
               {previousCourse && (
-                <button className="menu-item" title="The course that was open before this one. This one is kept in its place." onClick={() => { close(); goBackToPreviousCourse(); }}>
+                <button className="menu-item" title="The course that was open before this one. This one stays in My courses." onClick={() => { close(); void goBackToPreviousCourse(); }}>
                   <Lucide name="undo-2" size={15} /> <span className="menu-clip">Go back to {previousCourse}</span>
                 </button>
               )}

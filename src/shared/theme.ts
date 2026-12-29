@@ -189,7 +189,9 @@ export function cssRefOf(css: string): ThemeColorRef | null {
 // so a block with no references comes back as the same object. Results are
 // cached per object for the current theme, which keeps renders cheap and
 // keeps zustand selectors stable.
-let cacheSig = '';
+// The last few themes keep their results: course covers and earlier versions
+// put other themes on screen beside the open course's.
+const caches = new Map<string, WeakMap<object, unknown>>();
 let cache = new WeakMap<object, unknown>();
 
 function themeSig(colors: ThemeColors): string { return THEME_SLOTS.map((s) => colors[s]).join(','); }
@@ -197,7 +199,10 @@ function themeSig(colors: ThemeColors): string { return THEME_SLOTS.map((s) => c
 export function resolveThemeRefs<T>(value: T, theme: ThemeLike): T {
   const colors = themeColorsOf(theme);
   const sig = themeSig(colors);
-  if (sig !== cacheSig) { cacheSig = sig; cache = new WeakMap(); }
+  cache = caches.get(sig) ?? new WeakMap();
+  caches.delete(sig);
+  caches.set(sig, cache);
+  if (caches.size > 24) caches.delete(caches.keys().next().value!);
   return walk(value, colors) as T;
 }
 

@@ -5242,3 +5242,22 @@ Six rounds of building whole courses in Midline and fixing what got in the way.
 - New warnings: a picture, video or sound with no file, a question with its sample words, a button that does nothing, and a trigger that does nothing.
 - Failures say what went wrong and what to do, in Midline's own window instead of a browser alert.
 - *Run the autopilot* is now *Test the course*.
+
+# 0.2.238-alpha
+
+**My courses**
+- **Midline now keeps every course you work on**, not only the last one. *File > My courses* shows them with a picture of the first slide. Open, rename, copy or delete them there.
+- A deleted course stays under *Recently deleted* for 30 days.
+- Starting a new course or opening a sample no longer stops to ask, because the course you had open stays in My courses. *Go back* is in the message that follows.
+- Save remembers the file of each course, so it still writes to the right one after you change courses.
+
+**Version history**
+- **Go back to an earlier version.** Midline keeps one when you open a course and change it, about every ten minutes while you work, and before anything replaces the course. *File > Version history*, or a click on *All changes saved*, lists them.
+- See every slide of a version before you go back to it, with the slides that are different now marked.
+- Name a version, such as "Sent to the client", and it is kept until you delete the course. Others thin out with age.
+- Open a version as a copy to get one slide back without changing the course.
+
+Courses and versions are stored in this browser on this computer. Keep saving a project file of anything you care about.
+
+**Also fixed**
+- The first change made right after opening a course could not be undone.

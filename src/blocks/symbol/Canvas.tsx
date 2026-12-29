@@ -1,5 +1,5 @@
 import { CanvasRendererProps, RuntimeRendererProps } from '../blockApi';
-import { useProjectStore } from '../../state/projectStore';
+import { usePreviewProject } from '../../state/previewProject';
 import { expandInstance } from '../../engine/symbols';
 import { GroupCanvas } from '../group/Canvas';
 import { GroupRuntime } from '../group/Runtime';
@@ -8,7 +8,7 @@ import { GroupRuntime } from '../group/Runtime';
 // in this copy (its size, its words). It is moved and sized as one object;
 // the symbol itself is edited on its own stage.
 export function SymbolCanvas({ block, selected }: CanvasRendererProps) {
-  const project = useProjectStore((s) => s.project);
+  const project = usePreviewProject((p) => p);
   const e = expandInstance(project, block);
   if (!e) {
     return <div className="symbol-missing">Symbol not found</div>;
