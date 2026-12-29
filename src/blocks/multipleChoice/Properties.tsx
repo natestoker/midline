@@ -1,3 +1,4 @@
+import { tut } from '../../editor/tutorials/targets';
 import type { PropertiesRendererProps } from '../blockApi';
 import type { MultipleChoiceProps } from '../../schema/types';
 import { CheckboxInput, Field, TextArea, TextInput } from '../../editor/fields';
@@ -9,16 +10,18 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
 
   return (
     <>
-      <Field label="Question">
-        <TextArea
-          value={props.question}
-          rows={3}
-          onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.question = v; })}
-        />
-      </Field>
+      <div {...tut('quiz-question')}>
+        <Field label="Question">
+          <TextArea
+            value={props.question}
+            rows={3}
+            onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.question = v; })}
+          />
+        </Field>
+      </div>
 
       <Field label="Choices">
-        <div className="mc-editor-choices">
+        <div className="mc-editor-choices" {...tut('quiz-choices')}>
           {props.choices.map((c, i) => (
             <div key={c.id} className="mc-editor-choice">
               <input
@@ -126,6 +129,7 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
       {props.survey && <p className="hint">No right answer: the pick is recorded, not scored. The correct feedback is the message after Submit.</p>}
       {!props.survey && <AttemptsField value={props.maxAttempts} onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.maxAttempts = v; })} />}
 
+      <div {...tut('quiz-feedback')}>
       <Field label="Feedback (correct)">
         <TextInput
           value={props.feedbackCorrect}
@@ -138,6 +142,7 @@ export function MultipleChoiceProperties({ block, onUpdateProps }: PropertiesRen
           onChange={(v) => onUpdateProps((p: MultipleChoiceProps) => { p.feedbackIncorrect = v; })}
         />
       </Field>
+      </div>
 
       <details className="mc-editor-choice-feedback">
         <summary>Feedback by choice</summary>

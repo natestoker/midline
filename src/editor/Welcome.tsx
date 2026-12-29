@@ -4,41 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
-import { createDemoProject, createProject } from '../schema/factory';
-import { createSpacePizzaProject } from '../schema/demoSpacePizza';
+import { createProject } from '../schema/factory';
+import { SampleCourses } from './SampleCourses';
 import { resetFileHandle } from '../state/persistence';
+import { TutorialList } from './tutorials/TutorialList';
+import { tutorialById } from './tutorials/tutorials';
 
-// First-run welcome: a 60-second orientation shown once (localStorage flag),
-// reopenable any time from the toolbar Help button. Also home to the
+// First-run welcome: tutorials and ways to start, shown once (localStorage
+// flag), reopenable any time from the toolbar Help menu. Also home to the
 // creator links - this is a free tool, the coffee link keeps it alive.
 
 export const WELCOME_SEEN_KEY = 'elearnforge.welcomed';
 
 // Whether this browser had a course saved when the editor opened. Set at boot.
 export const savedWork = { found: false };
-
-const STEPS = [
-  {
-    icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>,
-    title: 'Insert blocks',
-    body: 'Text, media, quizzes, drag and drop, scenarios and more on the Insert tab.'
-  },
-  {
-    icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 15c3-6 6 1 9-2 2-2 1-5-1-4-1 .6-1 3 .5 4.5 1.4 1.4 4 1.8 6.5.5" /></svg>,
-    title: 'Animate on the timeline',
-    body: 'Entrances, exits and motion paths, set on the Animate tab.'
-  },
-  {
-    icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M13 3L5 13.5h5.5L11 21l8-10.5h-5.5z" /></svg>,
-    title: 'Wire triggers & variables',
-    body: 'When a learner clicks, do something: jump, show a layer, set a score.'
-  },
-  {
-    icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M8 5.5v13l10.5-6.5z" /></svg>,
-    title: 'Preview & publish',
-    body: 'Test in the real player, then publish SCORM, xAPI or a web file.'
-  }
-];
 
 export function Welcome() {
   const setOpen = useUiStore((s) => s.setWelcomeOpen);
@@ -47,11 +26,18 @@ export function Welcome() {
   // First visit: the editor holds only the sample course, so a blank course
   // replaces nothing of the author's and needs no question.
   const [firstVisit] = useState(() => { try { return !localStorage.getItem(WELCOME_SEEN_KEY); } catch { return false; } });
+  const untouched = () => firstVisit && !savedWork.found && useProjectStore.getState().past.length === 0;
   const startBlank = () => {
-    const untouched = firstVisit && !savedWork.found && useProjectStore.getState().past.length === 0;
-    if (!untouched && !confirm('Start a blank course? This replaces the current project.')) return;
+    if (!untouched() && !confirm('Start a blank course? The course open now is kept, under File, Go back.')) return;
     resetFileHandle();
     setProject(createProject());
+    close();
+  };
+
+  // A lesson about building starts on an empty course when nobody has worked
+  // on this one yet. Otherwise it runs in the course that is open.
+  const startTutorial = (id: string) => {
+    if (tutorialById(id)?.blank && untouched()) { resetFileHandle(); setProject(createProject()); }
     close();
   };
 
@@ -80,43 +66,13 @@ export function Welcome() {
           <p>Build interactive courses in your browser. Everything stays on your machine.</p>
           <p className="welcome-stage"><span className="brand-stage">Alpha</span> An early release. Expect rough edges, and save a copy of your project file as you go.</p>
         </div>
-        <div className="welcome-steps">
-          {STEPS.map((s, i) => (
-            <div key={s.title} className={`welcome-step${i === 0 ? ' lead' : ''}`}>
-              <span className="welcome-step-num">{i + 1}</span>
-              {i === 0 && <span className="welcome-step-tag">Start here</span>}
-              <b>{s.title}</b>
-              <p>{s.body}</p>
-            </div>
-          ))}
-        </div>
+        <section className="welcome-tutorials" aria-labelledby="welcome-tutorials-title">
+          <h2 id="welcome-tutorials-title">Learn by building something</h2>
+          <p>Each tutorial runs in the editor while you work. You can stop halfway and find them again under Help.</p>
+          <TutorialList onStart={startTutorial} />
+        </section>
+        <SampleCourses onOpen={close} />
         <div className="welcome-actions">
-          <button
-            className="btn btn-ghost"
-            title="Replaces the current project with the 6-slide sample course"
-            onClick={() => {
-              if (confirm('Load the demo course? This replaces the current project.')) {
-                resetFileHandle();
-                setProject(createDemoProject());
-                close();
-              }
-            }}
-          >
-            Explore the demo course
-          </button>
-          <button
-            className="btn btn-ghost"
-            title="Replaces the current project with a 16-slide course about the solar system"
-            onClick={() => {
-              if (confirm('Load the Galactic Pizza demo? This replaces the current project.')) {
-                resetFileHandle();
-                setProject(createSpacePizzaProject());
-                close();
-              }
-            }}
-          >
-            Try Galactic Pizza
-          </button>
           <button className={`btn ${firstVisit ? 'btn-accent' : 'btn-ghost'}`} title="An empty slide, ready to build on" onClick={startBlank}>Start a blank course</button>
           {!firstVisit && <button className="btn btn-accent" onClick={close}>Back to my course</button>}
         </div>

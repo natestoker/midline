@@ -344,7 +344,8 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
           suppressContentEditableWarning
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
-            e.stopPropagation();
+            // F1 goes on to the editor, so a tutorial can be reached while typing.
+            if (e.key !== 'F1') e.stopPropagation();
             // Escape: keep the words and go back to the object.
             if (e.key === 'Escape') {
               e.preventDefault();

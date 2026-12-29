@@ -1,3 +1,4 @@
+import { tut, type TutTarget } from './tutorials/targets';
 import { BrandMark } from './BrandMark';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,8 +9,7 @@ import {
   chooseProjectFolder, exportProjectJson, exportProjectJsonAs, folderModeAvailable,
   importProjectJson, importProjectJsonWithPicker, resetFileHandle
 } from '../state/persistence';
-import { createDemoProject, createProject } from '../schema/factory';
-import { createSpacePizzaProject } from '../schema/demoSpacePizza';
+import { createProject } from '../schema/factory';
 import { PublishDialog } from './PublishDialog';
 import { rememberLayout } from '../engine/resumeKeys';
 import { importPptx } from '../publish/pptxImport';
@@ -29,8 +29,9 @@ import type { SaveState } from '../state/uiStore';
 
 // The one dropdown pattern for every toolbar menu: opens on click, closes on
 // outside click, Escape, or item selection (items call close()).
-function ToolbarMenu({ label, title, accent, align = 'left', menuClass, children }: {
+function ToolbarMenu({ label, name, title, accent, align = 'left', menuClass, children }: {
   label: ReactNode;
+  name: TutTarget;
   title?: string;
   accent?: boolean;
   align?: 'left' | 'right';
@@ -55,6 +56,7 @@ function ToolbarMenu({ label, title, accent, align = 'left', menuClass, children
   return (
     <div className="menu-anchor" ref={ref}>
       <button
+        {...tut(name)}
         className={`btn btn-icon-label ${accent ? 'btn-accent' : ''}`}
         title={title}
         aria-haspopup="menu"
@@ -87,18 +89,18 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   const addBlock = useProjectStore((s) => s.addBlock);
   const selection = useProjectStore((s) => s.selection);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [publishOpen, setPublishOpen] = useState(false);
+  const publishOpen = useUiStore((s) => s.publishOpen);
+  const setPublishOpen = useUiStore((s) => s.setPublishOpen);
   const previousCourse = useUiStore((s) => s.previousCourse);
   const pptxRef = useRef<HTMLInputElement>(null);
   const storyRef = useRef<HTMLInputElement>(null);
   const questionsRef = useRef<HTMLInputElement>(null);
-  // The command search asks for the Publish dialog with an event, since the
-  // dialog's open state lives here.
+  // The command search asks for the Publish dialog with an event.
   useEffect(() => {
     const on = () => setPublishOpen(true);
     window.addEventListener('midline:publish', on);
     return () => window.removeEventListener('midline:publish', on);
-  }, []);
+  }, [setPublishOpen]);
 
   const onPptx = async (file: File) => {
     try {
@@ -210,7 +212,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
         />
         <span className={`save-state ${saveState}`} role="status" title={saveState === 'error' ? 'This browser could not autosave. Use File > Save to keep a copy of your project.' : 'Your work is saved in this browser automatically'}>{saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'All changes saved'}</span>
         <IssuesPill />
-        <button type="button" className="report-btn" onClick={() => useUiStore.getState().setTool('report')} title="Everything to fix or check before you publish, by issue or by slide">
+        <button type="button" className="report-btn" {...tut('report')} onClick={() => useUiStore.getState().setTool('report')} title="Everything to fix or check before you publish, by issue or by slide">
           <Lucide name="list-checks" size={13} />Report
         </button>
         <button type="button" className="comments-btn" onClick={() => useUiStore.getState().setTool('comments')} title="Review comments: send a review copy, bring reviewers' comments in, reply and resolve" aria-label={`Comments${openComments ? `, ${openComments} open` : ''}`}>
@@ -219,7 +221,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       </div>
 
       <div className="toolbar-group">
-        <button className="cmdk-open" onClick={() => useUiStore.getState().setTool('palette')} title="Search every command (Ctrl+K)" aria-label="Search commands">
+        <button className="cmdk-open" {...tut('search')} onClick={() => useUiStore.getState().setTool('palette')} title="Search every command (Ctrl+K)" aria-label="Search commands">
           <Lucide name="search" size={14} /><span>Search commands</span><kbd>Ctrl K</kbd>
         </button>
         <button className="iconbtn" disabled={!canUndo} onClick={undo} title={canUndo ? 'Undo (Ctrl+Z)' : 'Nothing to undo'} aria-label="Undo"><Lucide name="undo-2" size={18} /></button>
@@ -227,17 +229,25 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
       </div>
 
       <div className="toolbar-group toolbar-right">
-        <button
-          className="iconbtn"
-          title="Welcome tour, tips, and links"
-          onClick={() => useUiStore.getState().setWelcomeOpen(true)}
-        >
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.4 9.2a2.6 2.6 0 1 1 3.4 2.5c-.8.3-1.3.9-1.3 1.8" /><circle cx="11.5" cy="16.6" r=".6" fill="currentColor" stroke="none" /></svg>
-        </button>
-        <button className="btn toolbar-course" onClick={() => useUiStore.getState().setCourseSettings('theme')} title="Theme, player, resources, glossary and question banks">
+        <ToolbarMenu name="help" label={<><Lucide name="circle-help" size={15} /> Help</>} align="right" title="Tutorials, keyboard shortcuts and the Welcome window">
+          {(close) => (
+            <>
+              <button className="menu-item" title="Short lessons you follow in the editor (F1)" onClick={() => { close(); useUiStore.getState().setTool('tutorials'); }}>
+                <Lucide name="book-open" size={15} /> Tutorials
+              </button>
+              <button className="menu-item" title="Every keyboard shortcut in the editor (Shift+?)" onClick={() => { close(); useUiStore.getState().setTool('shortcuts'); }}>
+                <Lucide name="keyboard" size={15} /> Keyboard shortcuts
+              </button>
+              <button className="menu-item" title="Tutorials, sample courses and links" onClick={() => { close(); useUiStore.getState().setWelcomeOpen(true); }}>
+                <Lucide name="app-window" size={15} /> Welcome window
+              </button>
+            </>
+          )}
+        </ToolbarMenu>
+        <button className="btn toolbar-course" {...tut('course')} onClick={() => useUiStore.getState().setCourseSettings('theme')} title="Theme, player, resources, glossary and question banks">
           <Lucide name="settings" size={15} /> Course
         </button>
-        <ToolbarMenu label={<><Icon.file /> File</>} align="right" title="New, save, load, and import">
+        <ToolbarMenu name="file" label={<><Icon.file /> File</>} align="right" title="New, save, load, and import">
           {(close) => (
             <>
               <button
@@ -254,28 +264,10 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               </button>
               <button
                 className="menu-item"
-                onClick={() => {
-                  close();
-                  if (confirm('Open the demo? The course open now is kept, under File, Go back.')) {
-                    resetFileHandle();
-                    setProject(createDemoProject());
-                  }
-                }}
+                title="Six ready-made courses to open and take apart"
+                onClick={() => { close(); useUiStore.getState().setWelcomeOpen(true); }}
               >
-                <Icon.sparkles /> Load demo project
-              </button>
-              <button
-                className="menu-item"
-                title="A 16-slide course about the solar system that shows off triggers, states, quizzes and Save as Storyline"
-                onClick={() => {
-                  close();
-                  if (confirm('Open the Galactic Pizza demo? The course open now is kept, under File, Go back.')) {
-                    resetFileHandle();
-                    setProject(createSpacePizzaProject());
-                  }
-                }}
-              >
-                <Icon.sparkles /> Load Galactic Pizza demo
+                <Icon.sparkles /> Sample courses
               </button>
               {previousCourse && (
                 <button className="menu-item" title="The course that was open before this one. This one is kept in its place." onClick={() => { close(); goBackToPreviousCourse(); }}>
@@ -351,7 +343,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
           )}
         </ToolbarMenu>
         <div className="toolbar-divider" />
-        <ToolbarMenu label={<><Icon.play /> Preview</>} align="right" title="Run the project in the player">
+        <ToolbarMenu name="preview" label={<><Icon.play /> Preview</>} align="right" title="Run the project in the player">
           {(close) => (
             <>
               <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(false); setPreviewOpen(true); close(); }}>
@@ -366,7 +358,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
             </>
           )}
         </ToolbarMenu>
-        <button className="btn btn-accent" onClick={() => setPublishOpen(true)} title="Package the course for SCORM / web">
+        <button className="btn btn-accent" {...tut('publish')} onClick={() => setPublishOpen(true)} title="Package the course for SCORM / web">
           Publish
         </button>
         <input

@@ -54,6 +54,9 @@ import { SpellingDialog } from './SpellingDialog';
 import { CourseReport } from './CourseReport';
 import { CommentsDialog } from './CommentsDialog';
 import { CommandPalette } from './CommandPalette';
+import { TutorialBar, tutorialKey } from './tutorials/TutorialBar';
+import { TutorialsDialog } from './tutorials/TutorialList';
+import { tut } from './tutorials/targets';
 import { Toast } from './Toast';
 import { Lucide } from './lucide';
 import { ensureFont, ensureEmbeddedFonts } from '../shared/fonts';
@@ -186,6 +189,12 @@ export function App() {
         ui.setTool(ui.tool === 'spelling' ? null : 'spelling');
         return;
       }
+      // F1: the tutorials, or to and from the one that is running.
+      if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        tutorialKey();
+        return;
+      }
       // Shift+? opens the keyboard shortcuts list.
       if (e.key === '?' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
@@ -237,9 +246,10 @@ export function App() {
   return (
     <div className="app bg-background text-on-surface font-body-sm overflow-hidden h-screen flex flex-col">
       <Ribbon saveState={saveState} />
+      <TutorialBar />
       <div className={`workspace flex-1 flex overflow-hidden${panelsSwapped ? ' swapped' : ''}`}>
         {collapsed.left ? (
-          <button className="panel-rail left" onClick={() => toggleCollapsed('left')} title="Show slides & layers">
+          <button className="panel-rail left" {...tut('rail-left')} onClick={() => toggleCollapsed('left')} title="Show slides & layers">
             <span className="rail-label">Slides / Layers</span>
           </button>
         ) : (
@@ -271,7 +281,7 @@ export function App() {
               </PopOut>
             </>
           ) : collapsed.timeline ? (
-            <button className="panel-rail bottom" onClick={() => toggleCollapsed('timeline')} title="Show timeline">
+            <button className="panel-rail bottom" {...tut('rail-timeline')} onClick={() => toggleCollapsed('timeline')} title="Show timeline">
               <span className="rail-label">Timeline</span>
             </button>
           ) : (
@@ -279,7 +289,7 @@ export function App() {
           )}
         </main>
         {collapsed.right ? (
-          <button className="panel-rail right" onClick={() => toggleCollapsed('right')} title="Show the block panel">
+          <button className="panel-rail right" {...tut('rail-right')} onClick={() => toggleCollapsed('right')} title="Show the block panel">
             <span className="rail-label">Block / Triggers</span>
           </button>
         ) : (
@@ -308,6 +318,7 @@ export function App() {
       <SimulationDialog />
       <QuestionSettingsDialog />
       <ShortcutsDialog />
+      <TutorialsDialog />
       <TranslateDialog />
       <AiAltDialog />
       <AiQuizDialog />
@@ -351,8 +362,8 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
         <span role="status">{block ? `Selected · ${blockDisplayName(block)}` : ''}</span>
         {slide && <span>{slide.width} × {slide.height}</span>}
         <span className="status-views" role="group" aria-label="Views">
-          <button type="button" title="See the whole course as a map" onClick={() => useUiStore.getState().setStoryViewOpen(true)}><Lucide name="git-fork" size={13} />Story View</button>
-          <button type="button" title="See this slide the way it looks on a phone" onClick={() => { useUiStore.getState().setPreviewPhone(true); useUiStore.getState().setPreviewOpen(true, selection.slideId); }}><Lucide name="smartphone" size={13} />Phone</button>
+          <button type="button" {...tut('story-view')} title="See the whole course as a map" onClick={() => useUiStore.getState().setStoryViewOpen(true)}><Lucide name="git-fork" size={13} />Story View</button>
+          <button type="button" {...tut('phone')} title="See this slide the way it looks on a phone" onClick={() => { useUiStore.getState().setPreviewPhone(true); useUiStore.getState().setPreviewOpen(true, selection.slideId); }}><Lucide name="smartphone" size={13} />Phone</button>
         </span>
         <span className="status-zoom" role="group" aria-label="Zoom">
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setZoom('manual', Math.max(0.1, Math.round((canvasScale - 0.1) * 10) / 10))}><Lucide name="minus" size={13} /></button>

@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { useEffect, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
@@ -269,9 +270,9 @@ export function SlidesPanel() {
       <div className="panel-header">
         <span>Slides</span>
         <span style={{ display: 'flex', gap: 2 }}>
-          <button className="btn btn-ghost btn-icon" title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
-          <button className="btn btn-ghost btn-icon" title="Add a slide after this one (Ctrl+M)" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
-          <button className="btn btn-ghost btn-icon" title="Add a ready-made slide" aria-label="Add a ready-made slide" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" {...tut('scene-add')} title="New scene, starting at the selected slide" aria-label="New scene" onClick={newScene}><Lucide name="library" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" {...tut('slides-blank-icon')} title="Add a slide after this one (Ctrl+M)" aria-label="Add slide" onClick={addSlide}><Lucide name="plus" size={14} /></button>
+          <button className="btn btn-ghost btn-icon" {...tut('slides-ready-icon')} title="Add a ready-made slide" aria-label="Add a ready-made slide" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={14} /></button>
         </span>
       </div>
       <div className="panel-body slides-list" ref={listRef}>
@@ -307,11 +308,11 @@ export function SlidesPanel() {
           );
         })}
         <div className="slides-add" role="group" aria-label="New slide">
-          <button className="btn btn-sm" title="Add an empty slide after the selected one (Ctrl+M)" onClick={addSlide}><Lucide name="plus" size={13} />Blank</button>
-          <button className="btn btn-sm" title="Pick a slide with a layout already on it" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={13} />Ready-made</button>
+          <button className="btn btn-sm" {...tut('slides-blank')} title="Add an empty slide after the selected one (Ctrl+M)" onClick={addSlide}><Lucide name="plus" size={13} />Blank</button>
+          <button className="btn btn-sm" {...tut('slides-ready')} title="Pick a slide with a layout already on it" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={13} />Ready-made</button>
         </div>
         <div className="masters-run" role="group" aria-label="Slide masters">
-          <div className="masters-header">
+          <div className="masters-header" {...tut('masters')}>
             <button className="btn btn-ghost btn-icon" aria-expanded={mastersOpen} aria-label={mastersOpen ? 'Fold the masters' : 'Show the masters'} onClick={toggleMasters}>
               <Lucide name={mastersOpen ? 'chevron-down' : 'chevron-right'} size={14} />
             </button>

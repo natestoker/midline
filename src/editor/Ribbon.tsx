@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { useEffect, useRef, useState } from 'react';
 import { type SaveState, useUiStore, RibbonTab } from '../state/uiStore';
 import { Toolbar } from './Toolbar';
@@ -95,6 +96,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
         {TABS.filter((tab) => !tab.contextual || hasObject).map((tab) => (
           <button
             key={tab.id}
+            {...tut(`tab-${tab.id}`)}
             className={`ribbon-tab ${tab.contextual ? 'contextual ' : ''}${activeTab === tab.id ? 'active' : ''}`}
             aria-pressed={activeTab === tab.id}
             onClick={() => {
@@ -129,7 +131,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
             {activeTab === 'format' && <RibbonObject />}
           </div>
           {overflow && (
-            <button className="ribbon-more" aria-expanded={moreOpen} title="Show the commands that don't fit" onClick={() => setMoreOpen((v) => !v)}>
+            <button className="ribbon-more" {...tut('ribbon-more')} aria-expanded={moreOpen} title="Show the commands that don't fit" onClick={() => setMoreOpen((v) => !v)}>
               <Lucide name={moreOpen ? 'chevron-up' : 'chevron-down'} size={14} /> More
             </button>
           )}

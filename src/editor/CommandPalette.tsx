@@ -1,8 +1,9 @@
 import { symbolSlides } from '../engine/symbols';
 import { openSymbol, saveSelectionAsSymbol } from './symbolNav';
 import { armPainter, copySelectedStyle, pasteStyle } from './formatPainter';
-import { createDemoProject, makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
-import { createSpacePizzaProject } from '../schema/demoSpacePizza';
+import { makeDial, makeScrollPanel, makeTrueFalse } from '../schema/factory';
+import { SAMPLES } from '../schema/demos';
+import { openSample } from './SampleCourses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MERGE_OPS } from './mergeShapes';
 import { mergeSelected } from './mergeAction';
@@ -16,6 +17,8 @@ import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from './lucide';
 import { useCharacterLibrary } from './characters/library';
 import { insertSavedCharacter } from './CharacterDialog';
+import { TUTORIALS } from './tutorials/tutorials';
+import { useTutorials } from './tutorials/tutorialStore';
 
 // Ctrl+K: type what you want to do. Lists the editor's commands by name so
 // nobody has to know which tab something lives on.
@@ -93,11 +96,7 @@ function buildCommands(): Command[] {
   add('Course', 'Preview the course', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true); });
   add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
-  const loadDemo = (label: string, make: () => ReturnType<typeof createDemoProject>) => () => {
-    if (confirm(`Open the ${label} demo? The course open now is kept, under File, Go back.`)) { resetFileHandle(); ps.setProject(make()); }
-  };
-  add('Course', 'Load demo: Phishing Awareness', loadDemo('Phishing Awareness', createDemoProject), { hint: 'Six slides: hotspots, tabs, a quiz', words: 'sample example demo course' });
-  add('Course', 'Load demo: Galactic Pizza Delivery Academy', loadDemo('Galactic Pizza', createSpacePizzaProject), { hint: '16 slides about the solar system: states, slider, timer, scenario, five question types', words: 'sample example demo course space planets pizza storyline' });
+  SAMPLES.forEach((d) => add('Course', `Open sample course: ${d.title}`, () => { openSample(d); }, { hint: d.about, words: `load demo example ${d.words}` }));
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));
   add('Course', 'Publish to video', () => ui.setTool('publishVideo'), { hint: 'The course playing start to finish, as a video file', words: 'video mp4 webm movie export record course youtube share' });
   add('Course', 'Word storyboard', () => { void import('../publish/wordStoryboard').then((m) => m.downloadStoryboard(useProjectStore.getState().project)); }, { hint: 'Every slide\'s text, answers, notes and triggers as a .docx for review' });
@@ -125,6 +124,8 @@ function buildCommands(): Command[] {
   add('Insert', 'Make a picture with AI', () => ui.setTool('aiPicture'), { hint: 'With your own OpenAI, Gemini or OpenRouter account', words: 'image generate illustration photo dall-e gpt' });
   add('Insert', 'Make a sound effect with AI', () => ui.setTool('aiSound'), { hint: 'With your own ElevenLabs account', words: 'audio generate noise sfx' });
   add('Course', 'Write questions with AI', () => ui.setTool('aiQuiz'), { hint: 'Questions from the course\'s own text, for you to check', words: 'quiz question generate ai assessment knowledge check' });
+  add('Help', 'Tutorials', () => ui.setTool('tutorials'), { keys: 'F1', words: 'learn how to lesson guide tour getting started help' });
+  TUTORIALS.forEach((t) => add('Help', `Tutorial: ${t.title}`, () => useTutorials.getState().begin(t.id), { hint: t.about, words: 'learn how to lesson guide tour help' }));
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
   add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
   add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });
@@ -145,7 +146,7 @@ function buildCommands(): Command[] {
   add('Show', 'AI Assistant', () => { if (ui.collapsed.right) ui.toggleCollapsed('right'); ui.setRightTab('assistant'); }, { hint: 'Ask Claude to change the course for you', words: 'ai claude chat assistant generate write build copilot' });
   add('Show', ui.showGrid ? 'Hide the layout grid' : 'Show the layout grid', () => ui.toggleShowGrid());
   add('Show', ui.snapEnabled ? 'Turn off snap to grid' : 'Turn on snap to grid', () => ui.setSnapEnabled(!ui.snapEnabled));
-  add('Show', 'Welcome and quick tour', () => ui.setWelcomeOpen(true));
+  add('Show', 'Welcome window', () => ui.setWelcomeOpen(true));
   ([['system', 'Editor theme: follow the system'], ['light', 'Editor theme: light'], ['dark', 'Editor theme: dark']] as [ThemeChoice, string][])
     .forEach(([t, label]) => add('Show', label, () => ui.setTheme(t)));
   return out;
@@ -170,6 +171,8 @@ function score(cmd: Command, words: string[]): number {
     s += i === 0 ? 3 : hay[i - 1] === ' ' ? 2 : 1;
     if (cmd.label.toLowerCase().includes(w)) s += 1;
   }
+  // A lesson about a thing comes after the thing itself.
+  if (cmd.label.startsWith('Tutorial: ')) s = Math.max(0, s - words.length - 0.5);
   return s;
 }
 

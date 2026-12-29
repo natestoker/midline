@@ -1,3 +1,4 @@
+import { tut } from '../tutorials/targets';
 import { isThemeFont, themeFontOptions } from '../../shared/theme';
 import { textPropsOf } from '../../shared/shapeText';
 import { TEXT_DEFAULT_COLOR } from '../../schema/buttonLooks';
@@ -173,7 +174,7 @@ function ShapeGroup({ shapes, setProps }: { shapes: ShapeProps[]; setProps: SetP
   return (
     <div className="ribbon-group">
       <div className="ribbon-items" style={{ gap: 10, alignItems: 'flex-end' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div {...tut('shape-fill')} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Field label="Fill"><SharedColor ariaLabel="Fill color" value={shared(shapes, (p) => p.fill)} disabled={noFill} onChange={(v) => setProps((x) => { x.fill = v; })} /></Field>
           <CheckboxInput label="No fill" checked={noFill} mixed={shared(shapes, (p) => !!p.noFill) === undefined} onChange={(v) => setProps((x) => { x.noFill = v || undefined; })} />
         </div>
