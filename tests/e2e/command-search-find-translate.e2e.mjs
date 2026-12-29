@@ -70,7 +70,7 @@ await page.waitForTimeout(200);
 eq('one undo puts every replacement back', (await state()).project.title, titleBefore);
 
 // ---- translation round trip
-await page.getByRole('button', { name: /File/ }).first().click();
+await page.getByRole('button', { name: 'Change the whole course' }).click();
 await page.locator('.menu-item', { hasText: 'Languages and translation' }).click();
 await page.waitForSelector('.tr');
 eq('axe: translate dialog (light)', await axeViolations(page, '.modal-content'), []);

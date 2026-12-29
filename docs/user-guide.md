@@ -200,7 +200,7 @@ inspector, to give the slide another title in the menu or leave it out.
 
 ## Question settings
 
-**File > Question settings** changes many questions at once. Pick the questions
+**Question settings**, on the arrow beside **Course**, changes many questions at once. Pick the questions
 one by one, or by scene, question bank or quiz. Then choose the attempts, the
 points, whether the answers are shuffled and whether feedback shows. Anything
 left at "Leave as is" stays the way each question has it, and one Ctrl+Z puts
@@ -279,7 +279,7 @@ Storyline, PowerPoint or Midline project file opens.
   not convert. See [storyline-import.md](storyline-import.md).
 - **File > Import questions (Excel, CSV).** See
   [question-import.md](question-import.md).
-- **File > Languages and translation:** add languages to the course, then
+- **Languages and translation**, on the arrow beside **Course**: add languages to the course, then
   export the text as Word, CSV or XLIFF 1.2, translate it, and import it into
   a language (or in place of the course's own text). It lists what is not
   translated yet and what changed after it was translated.

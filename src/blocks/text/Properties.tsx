@@ -1,3 +1,4 @@
+import { askName } from '../../editor/ask';
 import { isThemeFont, themeFontOptions } from '../../shared/theme';
 import { TEXT_DEFAULT_COLOR } from '../../schema/buttonLooks';
 import { useState } from 'react';
@@ -275,10 +276,10 @@ function SavedTextStyles({ blockId, currentTag }: { blockId: string; currentTag:
   const saveTextStyle = useProjectStore((s) => s.saveTextStyle);
   const applyTextStyle = useProjectStore((s) => s.applyTextStyle);
   const deleteTextStyle = useProjectStore((s) => s.deleteTextStyle);
-  const save = () => {
+  const save = async () => {
     const suggested = TAG_LABEL[currentTag] ?? 'Text style';
-    const name = window.prompt('Name this text style', suggested);
-    if (name && name.trim()) saveTextStyle(name.trim(), blockId);
+    const name = await askName('Save a text style', 'Name', suggested);
+    if (name) saveTextStyle(name, blockId);
   };
   return (
     <div className="mini-card">

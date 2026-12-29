@@ -24,7 +24,7 @@ await ed.evaluate((p) => window.__forgeStore.getState().setProject(p), course);
 eq('no language menu for a course in one language', await ed.locator('.status-language').count(), 0);
 
 const openDialog = async () => {
-  await ed.getByRole('button', { name: /^File/ }).click();
+  await ed.getByRole('button', { name: 'Change the whole course' }).click();
   await ed.locator('.menu-item', { hasText: 'Languages and translation' }).click();
   await ed.waitForSelector('.tr');
 };

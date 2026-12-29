@@ -9,9 +9,7 @@ const JSZip = createRequire(import.meta.url)('jszip');
 const browser = await launch();
 const ed = await editorPage(browser);
 const errors = [];
-let answer = null; // what the next prompt is answered with
-const asked = [];
-ed.on('dialog', (d) => { if (d.type() === 'prompt') { asked.push(d.defaultValue()); void d.accept(answer); } else { errors.push(d.message()); void d.accept(); } });
+ed.on('dialog', (d) => { errors.push(d.message()); void d.accept(); });
 const project = () => ed.evaluate(() => window.__forgeStore.getState().project);
 const set = (p) => ed.evaluate((x) => window.__forgeStore.getState().setProject(x), p);
 const partsOf = async (bytes) => {
@@ -144,9 +142,14 @@ const onCanvas = ed.locator(`.canvas-block[data-block-id="${web}"], [data-block-
 eq('a link on the canvas takes no clicks', await onCanvas.locator('a').first().evaluate((a) => getComputedStyle(a).pointerEvents), 'none');
 await onCanvas.dblclick();
 await ed.locator('.text-block.editing a').first().click();
-answer = 'www.example.org/new';
 await ed.getByRole('button', { name: 'Link', exact: true }).click();
-eq('the link button starts from the address it has', asked, ['https://example.com/a?b=1&c=2']);
+const field = ed.getByRole('textbox', { name: 'Web page or email address' });
+eq('the link button starts from the address it has', await field.inputValue(), 'https://example.com/a?b=1&c=2');
+await field.fill('not an address');
+await field.press('Enter');
+check('a bad address is explained beside the field', await ed.getByText('That is not a web or email address.').isVisible());
+await field.fill('www.example.org/new');
+await field.press('Enter');
 await ed.keyboard.press('Escape');
 await ed.evaluate(() => document.activeElement?.blur());
 await ed.waitForTimeout(300);

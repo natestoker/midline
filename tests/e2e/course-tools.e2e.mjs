@@ -33,7 +33,7 @@ check('block variables stay', (await state()).variables.some((v) => /^mc_/.test(
 
 // Replace fonts.
 await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { p.slides[0].layers[0].blocks[0].props.html = '<p style="font-family: Lato, sans-serif">Hello</p>'; }));
-await ed.getByRole('button', { name: /^File/ }).click();
+await ed.getByRole('button', { name: 'Change the whole course' }).click();
 await ed.locator('.menu-item', { hasText: 'Replace fonts' }).click();
 await ed.waitForSelector('.rf-item');
 eq('axe: Replace fonts', await axeViolations(ed, '[role="dialog"]'), []);

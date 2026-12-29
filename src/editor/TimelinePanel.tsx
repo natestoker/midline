@@ -61,6 +61,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
   const trackRef = useRef<HTMLDivElement>(null);
   // The window this panel is drawn in: the editor, or the timeline's own
   // window when it is popped out. Drags and prompts must use that one.
+  const [namingCue, setNamingCue] = useState<string | null>(null);
   const tlWin = () => trackRef.current?.ownerDocument.defaultView ?? window;
 
   // The playhead is per-slide-visit state: switching slides clears it.
@@ -369,21 +370,24 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
 
   const addCue = () => {
     const at = scrubT !== null ? scrubT : 0;
-    const name = tlWin().prompt('Cue name', `Cue ${cues.length + 1}`);
-    if (name === null) return;
+    const id = uid('cue');
     mutate((p) => {
       const s = p.slides.find((sl) => sl.id === slide.id);
       if (s?.timeline) {
-        s.timeline.cues = [...(s.timeline.cues ?? []), { id: uid('cue'), name: name || `Cue ${cues.length + 1}`, time: Math.round(at * 100) / 100 }]
+        s.timeline.cues = [...(s.timeline.cues ?? []), { id, name: `Cue ${cues.length + 1}`, time: Math.round(at * 100) / 100 }]
           .sort((a, b) => a.time - b.time);
       }
     });
+    setNamingCue(id);
   };
-  const removeCue = (id: string) =>
+  const removeCue = (id: string) => {
+    const name = cues.find((c) => c.id === id)?.name;
     mutate((p) => {
       const s = p.slides.find((sl) => sl.id === slide.id);
       if (s?.timeline?.cues) s.timeline.cues = s.timeline.cues.filter((c) => c.id !== id);
     });
+    useUiStore.getState().setToast({ message: `Deleted the cue "${name}".`, action: { label: 'Undo', run: () => useProjectStore.getState().undo() } });
+  };
   const renameCue = (id: string, name: string) =>
     mutate((p) => {
       const c = p.slides.find((sl) => sl.id === slide.id)?.timeline?.cues?.find((x) => x.id === id);
@@ -811,19 +815,25 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
               {ticks.map((s) => (
                 <span key={s} className="timeline-tick" style={{ left: pct(s) }}>{s}s</span>
               ))}
-              {cues.map((c) => (
+              {cues.map((c) => (namingCue === c.id ? (
+                <input key={c.id} className="input timeline-cue-name" aria-label="Cue name" autoFocus defaultValue={c.name} maxLength={60}
+                  style={{ left: pct(Math.min(c.time, duration)) }}
+                  onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = c.name; e.currentTarget.blur(); } }}
+                  onBlur={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== c.name) renameCue(c.id, n); setNamingCue(null); }} />
+              ) : (
                 <span
                   key={c.id}
                   className="timeline-cue-flag"
                   style={{ left: pct(Math.min(c.time, duration)) }}
                   title={`${c.name} @ ${c.time.toFixed(1)}s — drag to move, double-click to rename, right-click to delete`}
                   onPointerDown={(e) => { setScrubT(c.time); startCueDrag(e, c.id); }}
-                  onDoubleClick={(e) => { e.stopPropagation(); const n = tlWin().prompt('Cue name', c.name); if (n !== null) renameCue(c.id, n || c.name); }}
-                  onContextMenu={(e) => { e.preventDefault(); if (confirm(`Delete cue "${c.name}"?`)) removeCue(c.id); }}
+                  onDoubleClick={(e) => { e.stopPropagation(); setNamingCue(c.id); }}
+                  onContextMenu={(e) => { e.preventDefault(); removeCue(c.id); }}
                 >
                   ◇ {c.name}
                 </span>
-              ))}
+              )))}
             </div>
 
             {/* Cue guide lines down the lane grid */}

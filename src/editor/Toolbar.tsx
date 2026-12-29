@@ -253,12 +253,32 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
             </>
           )}
         </ToolbarMenu>
-        <button className="btn toolbar-course" {...tut('course')} onClick={() => useUiStore.getState().setCourseSettings('theme')} title="Theme, player, resources, glossary and question banks">
-          <Lucide name="settings" size={15} /> Course
-        </button>
-        <ToolbarMenu name="file" label={<><Icon.file /> File</>} align="right" title="New, save, load, and import">
+        <ToolbarMenu name="course" label={<><Lucide name="settings" size={15} /> Course</>} align="right" title="Theme, player, resources, glossary and question banks"
+          main={{ menuName: 'Change the whole course', run: () => useUiStore.getState().setCourseSettings('theme') }}>
           {(close) => (
             <>
+              <button className="menu-item" title="Find and replace text across the course (Ctrl+H)" onClick={() => { close(); useUiStore.getState().setTool('find'); }}>
+                <Lucide name="search" size={15} /> Find and replace
+              </button>
+              <button className="menu-item" title="Read through all the course text with the spell checker on (F7)" onClick={() => { close(); useUiStore.getState().setTool('spelling'); }}>
+                <Lucide name="list-checks" size={15} /> Spelling
+              </button>
+              <button className="menu-item" title="Swap one font for another across the course" onClick={() => { close(); useUiStore.getState().setTool('fonts'); }}>
+                <Lucide name="type" size={15} /> Replace fonts
+              </button>
+              <button className="menu-item" title="Change attempts, points, shuffle or feedback on many questions at once" onClick={() => { close(); useUiStore.getState().setTool('questions'); }}>
+                <Lucide name="sliders-horizontal" size={15} /> Question settings
+              </button>
+              <button className="menu-item" title="Add languages to the course, and export, import or translate the text" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
+                <Lucide name="globe" size={15} /> Languages and translation
+              </button>
+            </>
+          )}
+        </ToolbarMenu>
+        <ToolbarMenu name="file" label={<><Icon.file /> File</>} align="right" title="New, open, save and import">
+          {(close) => (
+            <>
+              <div className="menu-head">Courses</div>
               <button
                 className="menu-item"
                 onClick={() => {
@@ -273,9 +293,6 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Every course in this browser: open, rename, copy or delete" onClick={() => { close(); useUiStore.getState().setTool('courses'); }}>
                 <Lucide name="layout-grid" size={15} /> My courses
               </button>
-              <button className="menu-item" title="Earlier versions of this course, to look at or go back to" onClick={() => { close(); useUiStore.getState().openHistory(); }}>
-                <Lucide name="history" size={15} /> Version history
-              </button>
               <button
                 className="menu-item"
                 title="Six ready-made courses to open and take apart"
@@ -283,18 +300,21 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               >
                 <Icon.sparkles /> Sample courses
               </button>
+              <button className="menu-item" title="Earlier versions of this course, to look at or go back to" onClick={() => { close(); useUiStore.getState().openHistory(); }}>
+                <Lucide name="history" size={15} /> Version history
+              </button>
               {previousCourse && (
                 <button className="menu-item" title="The course that was open before this one. This one stays in My courses." onClick={() => { close(); void goBackToPreviousCourse(); }}>
                   <Lucide name="undo-2" size={15} /> <span className="menu-clip">Go back to {previousCourse}</span>
                 </button>
               )}
-              <div className="menu-sep" />
+              <div className="menu-head">Save</div>
               <button
                 className="menu-item"
                 title="Overwrites the current file; prompts only if there is no file yet"
                 onClick={() => { void exportProjectJson(project); close(); }}
               >
-                <Icon.save /> Save
+                <Icon.save /> Save <kbd>Ctrl+S</kbd>
               </button>
               <button
                 className="menu-item"
@@ -315,8 +335,12 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
                   <Icon.load /> Set project folder...
                 </button>
               )}
+              <div className="menu-head">Open or import</div>
               <button className="menu-item" onClick={() => { close(); void loadFromPicker(); }}>
                 <Icon.load /> Open project (.json)
+              </button>
+              <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
+                <Lucide name="upload" size={15} /> Open Storyline (.story, .quiz)
               </button>
               <button className="menu-item" onClick={() => { close(); pptxRef.current?.click(); }}>
                 <Icon.pptx /> Import PPTX
@@ -324,34 +348,12 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
               <button className="menu-item" title="Add question slides from an Excel workbook or a CSV file" onClick={() => { close(); questionsRef.current?.click(); }}>
                 <Lucide name="file-text" size={15} /> Import questions (Excel, CSV)
               </button>
-              <button className="menu-item" onClick={() => { close(); storyRef.current?.click(); }}>
-                <Lucide name="upload" size={15} /> Open Storyline (.story, .quiz)
-              </button>
+              <div className="menu-head">Take it elsewhere</div>
               <button className="menu-item" onClick={() => { close(); void saveStory(); }}>
                 <Lucide name="package" size={15} /> Save as Storyline (.story)
               </button>
-              <div className="menu-sep" />
-              <button className="menu-item" title="Find and replace text across the course (Ctrl+H)" onClick={() => { close(); useUiStore.getState().setTool('find'); }}>
-                <Lucide name="search" size={15} /> Find and replace
-              </button>
-              <button className="menu-item" title="Read through all the course text with the spell checker on (F7)" onClick={() => { close(); useUiStore.getState().setTool('spelling'); }}>
-                <Lucide name="list-checks" size={15} /> Spelling
-              </button>
-              <button className="menu-item" title="Swap one font for another across the course" onClick={() => { close(); useUiStore.getState().setTool('fonts'); }}>
-                <Lucide name="type" size={15} /> Replace fonts
-              </button>
-              <button className="menu-item" title="Change attempts, points, shuffle or feedback on many questions at once" onClick={() => { close(); useUiStore.getState().setTool('questions'); }}>
-                <Lucide name="sliders-horizontal" size={15} /> Question settings
-              </button>
-              <button className="menu-item" title="Add languages to the course, and export, import or translate the text" onClick={() => { close(); useUiStore.getState().setTool('translate'); }}>
-                <Lucide name="globe" size={15} /> Languages and translation
-              </button>
               <button className="menu-item" title="A Word document of every slide's text, answers, notes and triggers, for review" onClick={() => { close(); void saveStoryboard(); }}>
                 <Lucide name="file-text" size={15} /> Word storyboard
-              </button>
-              <div className="menu-sep" />
-              <button className="menu-item" title="Every keyboard shortcut in the editor (Shift+?)" onClick={() => { close(); useUiStore.getState().setTool('shortcuts'); }}>
-                <Lucide name="keyboard" size={15} /> Keyboard shortcuts
               </button>
             </>
           )}

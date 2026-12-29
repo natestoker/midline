@@ -35,9 +35,10 @@ const run = async (theme) => {
   await ed.waitForTimeout(300);
 
   // ---- save as symbol from the Arrange tab
-  ed.once('dialog', (d) => d.accept('Safety tip'));
   await ed.locator('.ribbon-tab', { hasText: 'Arrange' }).click();
   await ed.getByRole('button', { name: 'Save as symbol' }).click();
+  await ed.getByRole('dialog', { name: 'Save as a symbol' }).getByLabel('Name').fill('Safety tip');
+  await ed.keyboard.press('Enter');
   await ed.waitForTimeout(300);
   let p = await proj();
   const sym = p.slides.find((s) => s.masterKind === 'symbol');
