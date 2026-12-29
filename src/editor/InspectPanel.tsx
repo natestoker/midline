@@ -1,12 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { masterUseCount, realSlides } from '../engine/masters';
-import { selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
+import { pickedSlides, selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { useUiStore, type CourseSettingsSection, type InspectScope } from '../state/uiStore';
 import { BLOCKS } from '../blocks/registry';
 import { runChecks } from '../publish/checks';
 import { courseStats } from '../publish/courseReport';
 import { BlockPanel } from './BlockPanel';
 import { SlideProperties } from './SlideProperties';
+import { ManySlidesProperties } from './ManySlidesProperties';
+import { countText } from './manySlides';
 import { SettingFilter, matchesSetting } from './Section';
 import { Lucide } from './lucide';
 import type { Block, Project } from '../schema/types';
@@ -41,6 +43,9 @@ export function InspectPanel() {
   const deferred = useDeferredValue(project);
   const stats = useMemo(() => courseStats(deferred), [deferred]);
 
+  const picked = pickedSlides({ project, selection });
+  const manySlides = picked.length > 1;
+
   let heading = '';
   let sub = '';
   if (shown === 'object') {
@@ -53,9 +58,9 @@ export function InspectPanel() {
     }
   } else if (shown === 'slide') {
     const at = project.slides.findIndex((s) => s.id === slide?.id);
-    heading = slide?.name || 'Slide';
+    heading = manySlides ? countText(picked.length) : slide?.name || 'Slide';
     const total = realSlides(project).length;
-    sub = slide?.master ? `Slide master · used by ${masterUseCount(project, slide.id)} of ${total}` : `Slide ${at + 1} of ${total}${slide ? ` · ${slide.width} × ${slide.height}` : ''}`;
+    sub = manySlides ? 'A change here goes on all of them' : slide?.master ? `Slide master · used by ${masterUseCount(project, slide.id)} of ${total}` : `Slide ${at + 1} of ${total}${slide ? ` · ${slide.width} × ${slide.height}` : ''}`;
   } else {
     heading = project.title || 'Course';
     sub = 'Settings for the whole course';
@@ -108,7 +113,7 @@ export function InspectPanel() {
       </div>
       <SettingFilter.Provider value={query}>
         <div className="insp-body">
-          {shown === 'object' ? <BlockPanel /> : shown === 'slide' ? <SlideProperties /> : <CourseCards query={query} />}
+          {shown === 'object' ? <BlockPanel /> : shown === 'slide' ? (manySlides ? <ManySlidesProperties slides={picked} /> : <SlideProperties />) : <CourseCards query={query} />}
         </div>
       </SettingFilter.Provider>
       <div className="insp-foot" aria-label="Course counts">

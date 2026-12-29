@@ -19,7 +19,7 @@ import { isFeedbackMaster, masterUseCount, masterUsers, realSlides, slideMasters
 
 
 // Slide size presets. 9:16 is for phone-first (portrait) courses.
-const SIZE_PRESETS = [
+export const SIZE_PRESETS = [
   { id: '16x9', label: '16:9 (1280 x 720)', w: 1280, h: 720 },
   { id: '4x3', label: '4:3 (960 x 720)', w: 960, h: 720 },
   { id: '9x16', label: '9:16 portrait (720 x 1280)', w: 720, h: 1280 },

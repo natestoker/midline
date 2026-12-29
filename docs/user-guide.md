@@ -19,7 +19,8 @@ straight from disk. Both are the same one-file app and both work offline.
    back later.
 2. **Add a slide.** Use **Blank** or **Ready-made** under the last slide
    in the Slides panel on the left. It goes in after the slide you're on.
-   Right-click a slide for duplicate, delete, scenes and masters.
+   Right-click a slide for duplicate, delete, scenes and masters. To change
+   several at once, see [Several slides at once](#several-slides-at-once).
 3. **Put things on it.** The **Insert** tab adds text, shapes, pictures,
    video, audio, buttons, quiz questions and widgets. Drag on the slide to
    move, the handles to resize. A new text box is ready to type in; press Esc
@@ -71,6 +72,22 @@ project file of anything you care about.
 | Timeline (bottom) | When each object on the current layer appears and leaves, cue points, narration and Sync to narration |
 | Right panel | **Inspect**, **Triggers**, **Variables** and **AI** |
 | Status bar | Slide number, project name, version, selection, slide size and zoom |
+
+## Several slides at once
+
+In the Slides panel or Story View, hold **Ctrl** (Cmd on a Mac) and click to
+add a slide to the selection, or hold **Shift** and click to take every slide
+in between. With the Slides panel in use, Shift+Up and Shift+Down pick more
+and Ctrl+A picks them all. Esc, or a plain click on a slide, lets them go.
+
+- **Move:** drag any of them, or press Alt+Up and Alt+Down. They stay in order.
+- **Copy, delete, new scene:** the buttons above the list, or a right-click.
+  Links between slides you copy together lead to the copies.
+- **Change:** Inspect > Slide sets the look, entrances, background, master,
+  transition, size, scene, phone layout and player buttons of all of them.
+  *Different on each* means the slides don't share that setting yet.
+
+Each of these is one step to undo.
 
 ## Ribbon tabs
 

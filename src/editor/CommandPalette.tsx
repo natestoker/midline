@@ -7,7 +7,8 @@ import { openSample } from './SampleCourses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MERGE_OPS } from './mergeShapes';
 import { mergeSelected } from './mergeAction';
-import { useProjectStore } from '../state/projectStore';
+import { pickedSlides, useProjectStore } from '../state/projectStore';
+import { countText, deletePicked, duplicatePicked, pickAllSlides, pickedToScene, showPickedSettings } from './manySlides';
 import { RIGHT_TABS, useUiStore, type CourseSettingsSection, type RibbonTab, type RightTab, type ThemeChoice } from '../state/uiStore';
 import { PANEL_NAMES } from './RightPanels';
 import { BLOCKS } from '../blocks/registry';
@@ -57,7 +58,14 @@ function buildCommands(): Command[] {
   add('Slides', 'Change design of this slide', () => ui.setTool('changeDesign'), { hint: 'The same words in other layouts', words: 'layout redesign restyle arrange cards steps title split' });
   add('Slides', 'Add a slide master', () => ps.addMaster(), { words: 'master layout background logo every slide template' });
   add('Slides', 'Add a feedback master', () => ps.addFeedbackMaster(), { words: 'feedback master correct incorrect try again layer look shared' });
-  add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
+  const group = pickedSlides(ps).length;
+  if (group > 1) {
+    add('Slides', `Duplicate ${countText(group)}`, duplicatePicked, { words: 'copy selected slides' });
+    add('Slides', `Delete ${countText(group)}`, deletePicked, { words: 'remove selected slides' });
+    add('Slides', `Change the look, background or transition of ${countText(group)}`, showPickedSettings, { words: 'restyle selected slides master size buttons colors fonts' });
+    add('Slides', `New scene of ${countText(group)}`, () => pickedToScene(null), { words: 'move selected slides' });
+  } else add('Slides', 'Duplicate this slide', () => ps.duplicateSlide(ps.selection.slideId));
+  add('Slides', 'Select all slides', pickAllSlides, { hint: 'Then move, copy, delete or restyle them together. Ctrl or Shift and click picks some.', words: 'multiple several many bulk every slide' });
   ps.project.slides.forEach((s, i) =>
     add('Go to slide', s.master ? `Master: ${s.name || 'Untitled'}` : `Slide ${i + 1}: ${s.name || 'Untitled'}`, () => ps.select({ slideId: s.id, layerId: s.layers[0].id, blockId: null, blockIds: [] })));
 

@@ -5261,3 +5261,11 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 
 **Also fixed**
 - The first change made right after opening a course could not be undone.
+
+# 0.2.239-alpha
+
+**Several slides at once**
+- **Pick slides together** with Ctrl+click or Shift+click, in the Slides panel or Story View. Shift with the arrow keys and Ctrl+A work in the Slides panel.
+- Drag the group, move it with Alt and the arrow keys, copy it, delete it or make it a scene. Each is one step to undo.
+- Slides copied together link to each other's copies, not back to the originals.
+- **Change them all in Inspect:** look, entrances, background, master, transition, revisiting, size, scene, phone layout and player buttons. A setting they don't share reads *Different on each*.
