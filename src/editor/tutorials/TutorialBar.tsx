@@ -58,14 +58,14 @@ function Bar() {
   // These subscriptions redraw the bar whenever something a step looks at changes.
   useProjectStore((s) => s.project);
   useProjectStore((s) => s.selection);
-  useUiStore((s) => `${s.previewOpen}${s.publishOpen}${s.tool}${!!s.storyImportReport}`);
+  useUiStore((s) => `${s.previewOpen}${s.publishOpen}${s.tool}${!!s.storyImportReport}${s.phoneView}`);
 
   const t = tutorialById(running.id)!;
   const n = running.step;
   const step = t.steps[n];
   const now = lookNow();
-  const { preview, publish, report } = now.open;
-  useEffect(() => { see({ preview, publish, report }); }, [see, preview, publish, report]);
+  const { preview, publish, report, phone } = now.open;
+  useEffect(() => { see({ preview, publish, report, phone }); }, [see, preview, publish, report, phone]);
   const did = !!step?.done?.(now, start, seen);
 
   // A finished step moves on by itself, after a moment to see that it worked.

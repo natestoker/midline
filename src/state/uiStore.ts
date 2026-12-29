@@ -134,6 +134,9 @@ interface UiStore {
   setPublishOpen: (open: boolean) => void;
   previewOpen: boolean;
   previewPhone: boolean;
+  // The phone view beside the slide.
+  phoneView: boolean;
+  setPhoneView: (v: boolean) => void;
   setPreviewPhone: (v: boolean) => void;
   previewStartSlideId: string | null;
   toggleLayerHidden: (layerId: string) => void;
@@ -217,6 +220,8 @@ export const useUiStore = create<UiStore>((set) => ({
   setPublishOpen: (open) => set({ publishOpen: open }),
   previewOpen: false,
   previewPhone: false,
+  phoneView: (() => { try { return localStorage.getItem('midline.phoneView') === '1'; } catch { return false; } })(),
+  setPhoneView: (v) => { try { localStorage.setItem('midline.phoneView', v ? '1' : '0'); } catch { /* private mode */ } set({ phoneView: v }); },
   setPreviewPhone: (v) => set({ previewPhone: v }),
   previewStartSlideId: null,
   collapsed: (() => {

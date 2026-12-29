@@ -20,6 +20,7 @@ import { CoursesDialog } from './CoursesDialog';
 import { HistoryDialog } from './HistoryDialog';
 import { DesktopGate } from './DesktopGate';
 import { Welcome, WELCOME_SEEN_KEY, savedWork } from './Welcome';
+import { PhonePane } from './PhonePane';
 import { EditorCanvas } from './EditorCanvas';
 import { TimelinePanel } from './TimelinePanel';
 import { Splitter } from './Splitter';
@@ -244,6 +245,8 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setPreviewOpen]);
 
+  const phoneView = useUiStore((s) => s.phoneView);
+
   return (
     <div className="app bg-background text-on-surface font-body-sm overflow-hidden h-screen flex flex-col">
       <Ribbon saveState={saveState} />
@@ -289,6 +292,7 @@ export function App() {
             <TimelinePanel maxHeight={courseHasTimeline ? panelSizes.timeline : undefined} onCollapse={() => toggleCollapsed('timeline')} onPopOut={() => setTimelinePopped(true)} />
           )}
         </main>
+        {phoneView && !previewOpen && <PhonePane />}
         {collapsed.right ? (
           <button className="panel-rail right" {...tut('rail-right')} onClick={() => toggleCollapsed('right')} title="Show the block panel">
             <span className="rail-label">Block / Triggers</span>
@@ -353,6 +357,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
   const canvasScale = useUiStore((s) => s.canvasScale);
   const zoomMode = useUiStore((s) => s.zoomMode);
   const setZoom = useUiStore((s) => s.setZoom);
+  const phoneView = useUiStore((s) => s.phoneView);
   return (
     <footer className="statusbar">
       <div className="statusbar-side">
@@ -366,7 +371,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
         {slide && <span>{slide.width} × {slide.height}</span>}
         <span className="status-views" role="group" aria-label="Views">
           <button type="button" {...tut('story-view')} title="See the whole course as a map" onClick={() => useUiStore.getState().setStoryViewOpen(true)}><Lucide name="git-fork" size={13} />Story View</button>
-          <button type="button" {...tut('phone')} title="See this slide the way it looks on a phone" onClick={() => { useUiStore.getState().setPreviewPhone(true); useUiStore.getState().setPreviewOpen(true, selection.slideId); }}><Lucide name="smartphone" size={13} />Phone</button>
+          <button type="button" {...tut('phone')} title="Show this slide on a phone, beside your work" aria-pressed={phoneView} onClick={() => useUiStore.getState().setPhoneView(!phoneView)}><Lucide name="smartphone" size={13} />Phone</button>
         </span>
         <span className="status-zoom" role="group" aria-label="Zoom">
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setZoom('manual', Math.max(0.1, Math.round((canvasScale - 0.1) * 10) / 10))}><Lucide name="minus" size={13} /></button>

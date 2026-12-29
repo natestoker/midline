@@ -1,4 +1,6 @@
 import type { Block, ShapeProps, Slide } from '../schema/types';
+import type { CSSProperties } from 'react';
+import { contrast, parseHex } from '../shared/accent';
 import { textPropsOf } from '../shared/shapeText';
 
 // How a slide is shown on a phone held upright.
@@ -86,6 +88,50 @@ export function reflowOrder(blocks: Block[]): Block[] {
   for (const b of [...blocks].sort(row)) { const n = point(b); if (n && !first.has(n)) first.set(n, b); }
   const at = (b: Block) => first.get(point(b) ?? '') ?? b;
   return [...blocks].sort((a, b) => (at(a) === at(b) ? row(a, b) : row(at(a), at(b))));
+}
+
+// What one layer puts in the column, in order: the author's own order when
+// there is one. An object the author has not placed (added since) follows the
+// one it follows on the slide. `nextSlideId`: where the player's Next button
+// goes, or undefined when it is not shown.
+export function phoneColumn(blocks: Block[], slide: Slide, nextSlideId: string | null | undefined): Block[] {
+  const auto = reflowOrder(blocks).filter((b) => !isDecorative(b, slide) && !(nextSlideId !== undefined && isPlainNextButton(b, slide, nextSlideId)));
+  return placed(auto, slide.phoneOrder).filter((b) => !slide.phoneHidden?.includes(b.id));
+}
+export function placed(auto: Block[], order: string[] | undefined): Block[] {
+  if (!order?.length) return auto;
+  const at = new Map(order.map((id, i) => [id, i]));
+  const out = auto.filter((b) => at.has(b.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+  auto.forEach((b, i) => { if (!at.has(b.id)) out.splice(i ? out.indexOf(auto[i - 1]) + 1 : 0, 0, b); });
+  return out;
+}
+
+// How one object is drawn in the column, shared by the player and the
+// editor's phone view: full width, natural height, readable type.
+export function phoneBlockStyle(block: Block, slide: Slide): CSSProperties {
+  const text = textPropsOf(block);
+  const panel = reflowPanel(block, slide, inkOn);
+  return {
+    ...(block.type === 'image' || block.type === 'video' ? { aspectRatio: `${block.w} / ${block.h}` } : {}),
+    // These fill their box and have no height of their own.
+    ...(block.type === 'model3d' || block.type === 'panorama' ? { '--box-ratio': `${block.w} / ${block.h}` } as CSSProperties : {}),
+    ...(text ? { zoom: reflowFontScale(text.fontSize ?? 16) } : {}),
+    ...(panel ? { background: panel, padding: 12, borderRadius: 8 } : {}),
+    ...(block.type === 'button' ? { minHeight: 48 } : {})
+  };
+}
+const inkOn = (ink: string, on: string): number => {
+  const a = parseHex(ink), b = parseHex(on);
+  return a && b ? contrast(a, b) : 21;
+};
+
+// A picture that covers the whole slide is left out of the column, so it is
+// painted behind the column instead. Keeps white text readable.
+export function reflowBackdrop(slide: Slide): CSSProperties {
+  const pic = slide.layers[0]?.blocks.find((b) => b.type === 'image' && isBackdrop(b, slide));
+  const src = pic ? (pic.props as { src?: string }).src : undefined;
+  if (!src) return {};
+  return { backgroundImage: `url("${src.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' };
 }
 
 // The column leaves decoration out, and with it a panel that made light words

@@ -103,6 +103,7 @@ function buildCommands(): Command[] {
 
   add('Course', 'Preview the course', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true); });
   add('Course', 'Preview this slide', () => { ui.setPreviewPhone(false); ui.setPreviewOpen(true, ps.selection.slideId); });
+  add('View', ui.phoneView ? 'Hide the phone view' : 'Show the phone view', () => ui.setPhoneView(!ui.phoneView), { hint: 'This slide on a phone, beside your work', words: 'mobile column responsive order leave out' });
   add('Course', 'Preview this slide on a phone', () => { ui.setPreviewPhone(true); ui.setPreviewOpen(true, ps.selection.slideId); });
   SAMPLES.forEach((d) => add('Course', `Open sample course: ${d.title}`, () => { openSample(d); }, { hint: d.about, words: `load demo example ${d.words}` }));
   add('Course', 'Publish', () => window.dispatchEvent(new CustomEvent('midline:publish')));

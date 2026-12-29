@@ -30,7 +30,7 @@ export function ButtonRuntime({ block, stateStyle, runtime }: RuntimeRendererPro
   }, [now]);
   if (base.control) return <ControlFace props={props} on={runtime.getBlockState(block.id) === 'selected'} />;
   return (
-    <div style={buttonStyle(props)}>
+    <div className="btn-face" style={buttonStyle(props)}>
       {now ? stateDecor(now, 'in') : buttonDecor(props)}
       {!now && leaving ? stateDecor(leaving, 'out') : null}
       <span style={{ position: 'relative' }}>{props.label}</span>

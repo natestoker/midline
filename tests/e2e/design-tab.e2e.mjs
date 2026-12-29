@@ -73,8 +73,8 @@ for (const theme of ['light', 'dark']) {
   check(`${theme}: Story View opens from the status bar`, await ed.locator('.storyview').isVisible());
   await ed.keyboard.press('Escape');
   await ed.locator('.statusbar').getByRole('button', { name: 'Phone' }).click();
-  check(`${theme}: Phone shows the slide at phone size`, await ed.locator('.preview-phone-frame.phone').isVisible());
-  await ed.keyboard.press('Escape');
+  check(`${theme}: Phone shows the slide on a phone beside it`, await ed.locator('.phone-pane').isVisible());
+  await ed.locator('.statusbar').getByRole('button', { name: 'Phone' }).click();
   eq(`${theme}: axe on the status bar and the slide buttons`, [await axeViolations(ed, '.statusbar'), await axeViolations(ed, '.slides-add')], [[], []]);
   await ed.getByRole('button', { name: 'Ready-made', exact: true }).click();
   check(`${theme}: Ready-made opens the slide gallery`, await ed.getByRole('dialog', { name: /ready-made/i }).isVisible());

@@ -5276,3 +5276,16 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 - Tabs, accordions, sliders, surveys, checklists, progress labels, and the question on drag and drop, sequence and fill in the blank were dark on every slide. They now turn light on a dark slide, and go by the panel under them when there is one. **Republish a course that has any of these on a dark slide.**
 - A step marked right or wrong in a sequence, and a ticked checklist row, keep their white card on a dark slide.
 - *Continue* on a statement has more contrast.
+
+# 0.2.241-alpha
+
+**See the phone while you build**
+- **Phone** in the status bar now opens a view of the slide on a phone, beside the slide. It changes as you edit. Click something in it to select it on the slide.
+- **Change the order for phones** with the arrows above it, or leave an object out. The slide itself stays the way it is.
+- Choose one column or the wide layout there too, and see why Midline picked the one it did.
+- *Try it* plays the slide at phone size.
+- The publish checks warn when a question or something with a click trigger is left out on phones.
+
+**Also fixed**
+- 3D models and 360 pictures had no height in the one-column phone layout, so learners on a phone could not see them. **Republish a course that has either.**
+- Buttons were drawn thinner than the area that answers a tap on a phone. They now fill it.

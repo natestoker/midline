@@ -15,7 +15,7 @@ import type { TutTarget } from './targets';
 export interface Now {
   project: Project;
   selection: Selection;
-  open: { preview: boolean; publish: boolean; report: boolean };
+  open: { preview: boolean; publish: boolean; report: boolean; phone: boolean };
 }
 export type Seen = Now['open'];
 
@@ -224,8 +224,8 @@ export const TUTORIALS: Tutorial[] = [
         targets: ['preview'], done: cameBack('preview')
       },
       {
-        text: 'Press Phone at the bottom right to see the slide at phone size. Esc again to come back.',
-        targets: ['phone'], done: cameBack('preview')
+        text: 'Press Phone at the bottom right to see the slide on a phone, beside your work. It changes as you edit. Press Phone again to put it away.',
+        targets: ['phone'], done: cameBack('phone')
       },
       {
         text: 'Press Publish. Choose SCORM 1.2 if the course is going in an LMS and nobody told you which format, or Web for a page that opens in any browser. The button at the bottom makes the file. Close the window when you are done.',

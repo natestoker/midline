@@ -209,7 +209,7 @@ export function SlideProperties() {
               onChange={(v) => mutate((p) => { const s = p.slides.find((sl) => sl.id === slide.id); if (s) s.phoneLayout = v === '' ? undefined : (v as 'reflow' | 'fit'); })}
             />
           </Field>
-          <p className="hint">Auto: {phoneLayoutFor({ ...slide, phoneLayout: undefined }).reason}. One column shows the blocks top to bottom at readable sizes. See it with Preview &gt; Phone.</p>
+          <p className="hint">Auto: {phoneLayoutFor({ ...slide, phoneLayout: undefined }).reason}. One column shows the blocks top to bottom at readable sizes. Press Phone in the status bar to see it as you work, change the order or leave objects out.</p>
         </div>
       </Section>}
 

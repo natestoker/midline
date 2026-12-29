@@ -182,7 +182,7 @@ async function part3() {
   await tut(page, 'preview').click(); await page.getByRole('button', { name: 'Preview project' }).click();
   await page.locator('.preview-overlay').waitFor(); await page.keyboard.press('Escape');
   await at(page, 3); await ringed(page, 'phone');
-  await tut(page, 'phone').click(); await page.locator('.preview-overlay').waitFor(); await page.keyboard.press('Escape');
+  await tut(page, 'phone').click(); await page.locator('.phone-pane').waitFor(); await tut(page, 'phone').click();
   await at(page, 4); await ringed(page, 'publish');
   await tut(page, 'publish').click(); await page.locator('.pd-root').waitFor();
   for (const name of ['SCORM 1.2', 'Web']) check(`the Publish window has the ${name} the step names`, await page.locator('.pd-target-name', { hasText: name }).first().isVisible());

@@ -1301,6 +1301,10 @@ export interface Slide {
   // Custom focus order: top-level block ids in the order Tab and screen
   // readers take them (within each layer). Absent = stacking order.
   focusOrder?: string[];
+  // The one-column phone layout: top-level block ids in the author's order
+  // (absent = top to bottom as on the slide), and ids left out of the column.
+  phoneOrder?: string[];
+  phoneHidden?: string[];
   // The scene this slide starts or belongs to (see Project.scenes).
   sceneId?: string;
   // Author-only alignment guides (Illustrator/PowerPoint style): a fixed
