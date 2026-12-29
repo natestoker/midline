@@ -5289,3 +5289,14 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 **Also fixed**
 - 3D models and 360 pictures had no height in the one-column phone layout, so learners on a phone could not see them. **Republish a course that has either.**
 - Buttons were drawn thinner than the area that answers a tap on a phone. They now fill it.
+
+# 0.2.242-alpha
+
+**Preview in one click**
+- **Preview** now plays from the slide you are on. The arrow beside it has *Preview from the start* and *Phone: this slide*.
+
+**Does the quiz count?**
+- When you add the first scored question to a course, Midline asks whether learners have to pass to complete it. Until you answer, Publish asks again for a course that reports to an LMS. Before, a course with a quiz completed for anyone who saw every slide, and nothing said so.
+
+**Also changed**
+- Phone in the status bar shows when it is on.

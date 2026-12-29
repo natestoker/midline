@@ -131,7 +131,7 @@ eq('deleting the template unlinks its slides', await ed.evaluate(() => window.__
 
 // Preview console.
 await ed.evaluate(() => window.__forgeStore.getState().select({ slideId: window.__forgeStore.getState().project.slides[0].id, blockId: null }));
-await ed.getByRole('button', { name: /Preview/ }).first().click();
+await ed.getByRole('button', { name: 'Preview options' }).click();
 await ed.waitForTimeout(500);
 const fromStart = ed.locator('.menu button, .menu-item').first();
 if (await fromStart.count()) await fromStart.click();

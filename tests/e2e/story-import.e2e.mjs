@@ -199,8 +199,8 @@ if (project) {
 
 // ---- it plays: layer shown -> variable set; custom Back; hidden layers on the canvas
 eq('extra layers start hidden on the canvas', await ed.locator('.layer-item .eye.off').count(), 1);
-await ed.getByRole('button', { name: /Preview/ }).first().click();
-await ed.locator('.menu-item', { hasText: 'Preview project' }).click();
+await ed.getByRole('button', { name: 'Preview options' }).click();
+await ed.locator('.menu-item', { hasText: 'Preview from the start' }).click();
 await ed.waitForSelector('.preview-overlay .player');
 await ed.waitForTimeout(900);
 const P = ed.locator('.preview-overlay');

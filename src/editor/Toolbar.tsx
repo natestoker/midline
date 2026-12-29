@@ -29,9 +29,11 @@ import type { SaveState } from '../state/uiStore';
 
 // The one dropdown pattern for every toolbar menu: opens on click, closes on
 // outside click, Escape, or item selection (items call close()).
-function ToolbarMenu({ label, name, title, accent, align = 'left', menuClass, children }: {
+// `main`: the button does this in one click, and an arrow beside it opens the menu.
+function ToolbarMenu({ label, name, title, accent, align = 'left', menuClass, main, children }: {
   label: ReactNode;
   name: TutTarget;
+  main?: { run: () => void; menuName: string };
   title?: string;
   accent?: boolean;
   align?: 'left' | 'right';
@@ -54,19 +56,20 @@ function ToolbarMenu({ label, name, title, accent, align = 'left', menuClass, ch
     };
   }, [open]);
   return (
-    <div className="menu-anchor" ref={ref}>
-      <button
+    <div className={`menu-anchor${main ? ' split-btn' : ''}`} ref={ref}>
+      {main && <button {...tut(name)} className="btn btn-icon-label" title={title} onClick={() => { setOpen(false); main.run(); }}>{label}</button>}
+      {main && <button className="btn split-arrow" aria-label={main.menuName} title={main.menuName} aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="menu-caret">{'\u25BE'}</span></button>}
+      {!main && <button
         {...tut(name)}
         className={`btn btn-icon-label ${accent ? 'btn-accent' : ''}`}
         title={title}
-        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
         {label} <span className="menu-caret">{'▾'}</span>
-      </button>
+      </button>}
       {open && (
-        <div className={`menu ${align === 'right' ? 'menu-right' : ''} ${menuClass ?? ''}`} role="menu">
+        <div className={`menu ${align === 'right' ? 'menu-right' : ''} ${menuClass ?? ''}`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -354,14 +357,12 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
           )}
         </ToolbarMenu>
         <div className="toolbar-divider" />
-        <ToolbarMenu name="preview" label={<><Icon.play /> Preview</>} align="right" title="Run the project in the player">
+        <ToolbarMenu name="preview" label={<><Icon.play /> Preview</>} align="right" title="Play from this slide (Ctrl+Enter)"
+          main={{ menuName: 'Preview options', run: () => { useUiStore.getState().setPreviewPhone(false); setPreviewOpen(true, selection.slideId); } }}>
           {(close) => (
             <>
               <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(false); setPreviewOpen(true); close(); }}>
-                <Icon.play /> Preview project
-              </button>
-              <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(false); setPreviewOpen(true, selection.slideId); close(); }}>
-                <Icon.slide /> Preview this slide <kbd>Ctrl+Enter</kbd>
+                <Icon.play /> Preview from the start
               </button>
               <button className="menu-item" onClick={() => { useUiStore.getState().setPreviewPhone(true); setPreviewOpen(true, selection.slideId); close(); }}>
                 <Lucide name="app-window" size={15} /> Phone: this slide

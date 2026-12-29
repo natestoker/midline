@@ -133,7 +133,7 @@ export const TUTORIALS: Tutorial[] = [
         show: () => { pickShape(); ribbon('format')(); }
       },
       {
-        text: 'See it the way a learner will. Open Preview, choose Preview this slide, and press Esc to come back.',
+        text: 'See it the way a learner will. Press Preview, and Esc to come back.',
         targets: ['preview'], done: cameBack('preview')
       },
       {
@@ -171,7 +171,7 @@ export const TUTORIALS: Tutorial[] = [
         show: right('triggers')
       },
       {
-        text: 'Try it. Open Preview, choose Preview this slide, and click your button. Press Esc to come back.',
+        text: 'Try it. Press Preview and click your button. Press Esc to come back.',
         targets: ['preview'], done: cameBack('preview')
       }
     ],
@@ -203,7 +203,7 @@ export const TUTORIALS: Tutorial[] = [
         done: changed('multipleChoice', (b) => [quizProps(b).feedbackCorrect, quizProps(b).feedbackIncorrect, quizProps(b).choiceFeedback]), wait: true, show: pickQuestion
       },
       {
-        text: 'Open Preview, choose Preview this slide, and answer it wrong on purpose to read your feedback. Press Esc to come back.',
+        text: 'Press Preview and answer it wrong on purpose to read your feedback. Press Esc to come back.',
         targets: ['preview'], done: cameBack('preview')
       }
     ],
@@ -220,7 +220,7 @@ export const TUTORIALS: Tutorial[] = [
         targets: ['report'], done: cameBack('report')
       },
       {
-        text: 'Open Preview and choose Preview project. This is the real player, so click through the way a learner would. Esc brings you back.',
+        text: 'Press the arrow beside Preview and choose Preview from the start. This is the real player, so click through the way a learner would. Esc brings you back.',
         targets: ['preview'], done: cameBack('preview')
       },
       {

@@ -165,7 +165,7 @@ await page.locator('.theme-opt', { hasText: 'Light' }).click();
 eq('Light switches it back', await theme(), 'light');
 
 // ---- Preview keeps the published look: dark player chrome in a light editor
-await page.getByRole('button', { name: /Preview/ }).first().click();
+await page.getByRole('button', { name: 'Preview options' }).click();
 await page.waitForTimeout(500);
 const fromStart = page.locator('.menu button, .menu-item').first();
 if (await fromStart.count()) await fromStart.click();

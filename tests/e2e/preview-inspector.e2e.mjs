@@ -24,7 +24,7 @@ const ed = await editorPage(browser);
 
 // ---- Preview has the live values panel; it does not sit on Resources/Glossary
 {
-  await ed.getByRole('button', { name: /Preview/ }).first().click();
+  await ed.getByRole('button', { name: 'Preview options' }).click();
   await ed.waitForTimeout(500);
   const fromStart = ed.locator('.menu button, .menu-item').first();
   if (await fromStart.count()) { await fromStart.click(); }

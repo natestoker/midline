@@ -671,7 +671,7 @@ export function EditorCanvas() {
     // the time the handler below runs the menu can be gone already, so this
     // looks on the way down.
     let popupOpen = false;
-    const look = (e: KeyboardEvent) => { if (e.key === 'Escape') popupOpen = !!document.querySelector('[role="dialog"], [role="menu"]'); };
+    const look = (e: KeyboardEvent) => { if (e.key === 'Escape') popupOpen = !!document.querySelector('[role="dialog"], [role="menu"], .menu'); };
     window.addEventListener('keydown', look, true);
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;

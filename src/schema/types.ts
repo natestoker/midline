@@ -1646,6 +1646,9 @@ export interface CompletionSettings {
   // viewedAndPassed: every slide viewed AND the score reaches passingScore.
   // slideCount: complete once slidesToView different slides have been seen.
   mode: CompletionMode;
+  // The author has said whether passing the quiz completes the course, so
+  // Midline stops asking.
+  passAsked?: boolean;
   slidesToView?: number;
   // SCORM 1.2 status words. Absent = passed/failed when finishing depends
   // on the score, otherwise completed (the behavior before this setting).

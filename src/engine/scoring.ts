@@ -40,6 +40,22 @@ export function gradedBlockIds(project: Project, onlySlides?: Set<string>): stri
   return ids;
 }
 
+// A course with questions whose author has not said whether passing them
+// completes it. Any other completion rule, or a score worked out from the
+// answers or by a trigger, is an answer already.
+export function asksAboutPass(project: Project): boolean {
+  const c = project.completion;
+  if (c?.passAsked || c?.autoScore || (c && c.mode !== 'allSlides')) return false;
+  if (!gradedBlockIds(project).length) return false;
+  return !project.slides.some((s) => s.triggers.some((t) => t.actions.some((a) => a.type === 'setScore')));
+}
+export function answerPass(project: Project, mustPass: boolean): void {
+  const c = project.completion;
+  project.completion = mustPass
+    ? { ...c, mode: 'viewedAndPassed', autoScore: true, passingScore: c?.passingScore ?? 80, passAsked: true }
+    : { ...c, mode: 'allSlides', passAsked: true };
+}
+
 // The quiz the course reports, when Publish names one that still exists.
 export function reportedQuiz(project: Project): Quiz | undefined {
   const id = project.completion?.quizId;

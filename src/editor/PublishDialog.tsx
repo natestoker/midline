@@ -12,7 +12,8 @@ import type { Check } from '../publish/checks';
 import { storylineSnippet } from '../publish/storylineSnippet';
 import { enterLanguage, leaveLanguage, sourceView } from '../engine/languages';
 import { compressForPublish, compressMedia, getAtPath, setAtPath, QUALITY } from '../publish/compress';
-import { gradedBlockIds, passingScoreOf } from '../engine/scoring';
+import { asksAboutPass, gradedBlockIds, passingScoreOf } from '../engine/scoring';
+import { sayPass } from './useAskAboutPass';
 import type { CompletionMode, Scorm12StatusPair } from '../schema/types';
 import { Lucide } from './lucide';
 
@@ -230,6 +231,16 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
               {info.note && (
                 <div className="pd-note"><Lucide name="info" size={15} /><span>{info.note}</span></div>
               )}
+              {target !== 'web' && asksAboutPass(project) && (
+                <div className="pd-card pd-ask" role="group" aria-labelledby="pd-ask">
+                  <div id="pd-ask" className="pd-card-title">Do learners have to pass to complete this course?</div>
+                  <div className="pd-help">It has {graded} scored question{graded === 1 ? '' : 's'}, but right now anyone who sees every slide completes it, whatever they answer.</div>
+                  <div className="pd-ask-row">
+                    <button type="button" className="btn btn-accent" onClick={() => sayPass(true)}>Yes, with {pass}% or more</button>
+                    <button type="button" className="btn" onClick={() => sayPass(false)}>No, seeing every slide is enough</button>
+                  </div>
+                </div>
+              )}
               {target !== 'web' && (
                 <div className="pd-radios" role="radiogroup" aria-label="Completion rule">
                   <div className="pd-card-title pd-radios-title">Completion rule</div>
@@ -242,7 +253,7 @@ export function PublishDialog({ onClose }: { onClose: () => void }) {
                         role="radio"
                         aria-checked={sel}
                         className={`pd-radio${sel ? ' sel' : ''}`}
-                        onClick={() => setCompletion({ mode: c.value })}
+                        onClick={() => setCompletion({ mode: c.value, passAsked: true })}
                       >
                         <span className="pd-radio-ring"><span className="pd-radio-dot" /></span>
                         <span className="pd-radio-text"><span>{c.name}</span><span className="pd-radio-sub">{c.sub}</span></span>

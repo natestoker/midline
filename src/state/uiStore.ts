@@ -43,6 +43,8 @@ export type Tool = 'courses' | 'history' | 'find' | 'newSlide' | 'changeDesign' 
 // hotspot's click area.
 export type PenMode = 'shape' | 'imageClip' | 'hotspot';
 
+interface ToastAction { label: string; run: () => void }
+
 interface UiStore {
   // Format painter: the copied look, and the block it came from while the
   // painter waits for the next click.
@@ -112,8 +114,9 @@ interface UiStore {
   historyCourse: string | null;
   openHistory: (courseId?: string) => void;
   setPreviousCourse: (title: string | null) => void;
-  toast: { message: string; action?: { label: string; run: () => void } } | null;
-  setToast: (t: { message: string; action?: { label: string; run: () => void } } | null) => void;
+  // stay: a question, so it waits longer than a notice does.
+  toast: { message: string; action?: ToastAction; other?: ToastAction; stay?: boolean } | null;
+  setToast: (t: UiStore['toast']) => void;
   // Canvas zoom: 'fit' follows the window, 'manual' holds manualScale.
   // canvasScale is what the canvas is actually showing (it reports back).
   zoomMode: 'fit' | 'manual';
