@@ -117,7 +117,7 @@ async function part2() {
   await at(page, 5); await showMe();
   await press('Enter'); await page.waitForTimeout(250);
   await at(page, 6); await showMe(); await press('Enter');
-  await focusTo('Preview this slide'); await press('Enter');
+  await focusTo('Preview this slide Ctrl+Enter'); await press('Enter');
   await page.locator('.preview-overlay').waitFor(); await page.waitForTimeout(700);
   await page.locator('.preview-overlay [data-block-id][role="button"]').first().focus(); await press('Enter');
   check('and what was built works: the click shows the layer', await page.locator('.preview-overlay').getByText('Here is the answer').isVisible().catch(() => false) || await page.waitForTimeout(500).then(() => page.locator('.preview-overlay').getByText('Here is the answer').isVisible()));
