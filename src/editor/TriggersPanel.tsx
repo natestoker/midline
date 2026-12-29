@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { textPropsOf } from '../shared/shapeText';
 import { useEffect, useState } from 'react';
 import { realSlides } from '../engine/masters';
@@ -1389,7 +1390,7 @@ export function TriggersPanel() {
               <Lucide name="triangle-alert" size={11} />{errCount === 1 ? '1 issue' : `${errCount} issues`}
             </span>
           )}
-          <button type="button" className="tp-add" onClick={() => addTrigger()}>
+          <button type="button" className="tp-add" {...tut('trigger-add')} onClick={() => addTrigger()}>
             <Lucide name="plus" size={13} className="tp-add-icon" />Add
           </button>
         </div>
@@ -1423,7 +1424,7 @@ export function TriggersPanel() {
             <div className="tp-label tp-presets-label">Or start from</div>
             <div className="tp-presets">
               <button type="button" className="tp-preset" onClick={() => addTrigger('slide')}><Lucide name="mouse-pointer-click" size={14} />Click → go to slide</button>
-              <button type="button" className="tp-preset" onClick={() => addTrigger('layer')}><Lucide name="layers" size={14} />Click → show layer</button>
+              <button type="button" className="tp-preset" {...tut('trigger-show-layer')} onClick={() => addTrigger('layer')}><Lucide name="layers" size={14} />Click → show layer</button>
               <button type="button" className="tp-preset" onClick={() => addTrigger('audio')}><Lucide name="volume-2" size={14} />Slide loads → play audio</button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 // The Inspect, Triggers, Variables and AI panels. Each one can be a tab, sit
 // below the tabs so two show at once, or be in a browser window of its own.
 import { ReactNode, useEffect, useRef, useState } from 'react';
@@ -107,7 +108,7 @@ export function RightPanels({ onHide }: { onHide: () => void }) {
         <div className="panel-part">
           <div className="rtabs" role="tablist" aria-label="Right panel">
             {RIGHT_TABS.filter((t) => places[t] === 'tab').map((id) => (
-              <button key={id} role="tab" aria-selected={shown === id} aria-label={id === 'assistant' ? 'AI Assistant' : undefined} title={id === 'assistant' ? 'AI Assistant' : undefined} className={`rtab${shown === id ? ' active' : ''}`} onClick={() => setRightTab(id)}>
+              <button key={id} {...tut(`rtab-${id}`)} role="tab" aria-selected={shown === id} aria-label={id === 'assistant' ? 'AI Assistant' : undefined} title={id === 'assistant' ? 'AI Assistant' : undefined} className={`rtab${shown === id ? ' active' : ''}`} onClick={() => setRightTab(id)}>
                 {SHORT[id]}{counts[id] !== undefined && <span className="rtab-count">{counts[id]}</span>}
               </button>
             ))}

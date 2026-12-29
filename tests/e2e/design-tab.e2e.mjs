@@ -23,7 +23,8 @@ const store = 'window.__forgeStore.getState()';
   // Later on it would replace real work, so it asks first.
   await page.getByRole('button', { name: 'Blank', exact: true }).click();
   eq('Blank adds a slide', await slides(), 2);
-  await page.locator('button[title^="Welcome tour"]').click();
+  await page.locator('[data-tut="help"]').click();
+  await page.getByRole('button', { name: 'Welcome window', exact: true }).click();
   check('with a course open, Welcome offers the way back to it', await page.getByRole('button', { name: 'Back to my course' }).isVisible());
   await page.getByRole('button', { name: 'Start a blank course' }).click();
   eq('and a blank course asks first, and No keeps the course', [asked.length, await slides()], [1, 2]);

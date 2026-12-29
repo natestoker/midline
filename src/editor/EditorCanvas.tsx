@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { SymbolBanner } from './SymbolBanner';
 import { openSymbol } from './symbolNav';
 import { isSymbolSlide } from '../engine/symbols';
@@ -957,6 +958,7 @@ export function EditorCanvas() {
         onPointerDown={startMarquee}
       >
         <div
+          {...tut('stage')}
           className="stage"
           style={{
             ...(themeFontVars(themeFonts) as CSSProperties),

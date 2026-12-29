@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import { useState } from 'react';
 import { selectedIds, useProjectStore, useSelectedBlock } from '../state/projectStore';
 import { BLOCKS } from '../blocks/registry';
@@ -39,7 +40,7 @@ export function BlockPanel() {
         {(['properties', 'effects', 'animate'] as const).map((t) => {
           const count = t === 'effects' ? counts.effects : t === 'animate' ? counts.animate : 0;
           return (
-            <button key={t} role="tab" aria-selected={tab === t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
+            <button key={t} {...(t === 'effects' && tut('block-effects'))} role="tab" aria-selected={tab === t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
               {t === 'properties' ? 'Properties' : t === 'effects' ? 'Effects' : 'Animate'}
               {count > 0 && <span className="rtab-count">{count}</span>}
             </button>
