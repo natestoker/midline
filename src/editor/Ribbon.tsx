@@ -92,6 +92,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
       <Toolbar saveState={saveState} />
 
       {/* Tab headers; clicking a tab while collapsed re-expands the shelf */}
+      <section aria-label="Ribbon" data-part="ribbon" className="ribbon-part">
       <div className="ribbon-tabs">
         {TABS.filter((tab) => !tab.contextual || hasObject).map((tab) => (
           <button
@@ -137,6 +138,7 @@ export function Ribbon({ saveState }: { saveState: SaveState }) {
           )}
         </div>
       )}
+      </section>
     </div>
   );
 }
