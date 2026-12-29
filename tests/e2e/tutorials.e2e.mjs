@@ -21,7 +21,6 @@ async function ringed(page, name) {
 }
 async function previewSlide(page, during) {
   await tut(page, 'preview').click();
-  await page.getByRole('button', { name: 'Preview this slide' }).click();
   await page.locator('.preview-overlay').waitFor();
   await during?.();
   await page.keyboard.press('Escape');
@@ -117,7 +116,6 @@ async function part2() {
   await at(page, 5); await showMe();
   await press('Enter'); await page.waitForTimeout(250);
   await at(page, 6); await showMe(); await press('Enter');
-  await focusTo('Preview this slide Ctrl+Enter'); await press('Enter');
   await page.locator('.preview-overlay').waitFor(); await page.waitForTimeout(700);
   await page.locator('.preview-overlay [data-block-id][role="button"]').first().focus(); await press('Enter');
   check('and what was built works: the click shows the layer', await page.locator('.preview-overlay').getByText('Here is the answer').isVisible().catch(() => false) || await page.waitForTimeout(500).then(() => page.locator('.preview-overlay').getByText('Here is the answer').isVisible()));
@@ -179,7 +177,7 @@ async function part3() {
   await tut(page, 'report').click();
   await page.getByRole('dialog', { name: 'Course report' }).waitFor(); await page.keyboard.press('Escape');
   await at(page, 2);
-  await tut(page, 'preview').click(); await page.getByRole('button', { name: 'Preview project' }).click();
+  await page.getByRole('button', { name: 'Preview options' }).click(); await page.getByRole('button', { name: 'Preview from the start' }).click();
   await page.locator('.preview-overlay').waitFor(); await page.keyboard.press('Escape');
   await at(page, 3); await ringed(page, 'phone');
   await tut(page, 'phone').click(); await page.locator('.phone-pane').waitFor(); await tut(page, 'phone').click();

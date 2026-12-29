@@ -30,7 +30,7 @@ const browser = await launch();
 const ed = await editorPage(browser);
 const load = (p) => ed.evaluate((pr) => window.__forgeStore.getState().setProject(pr), p);
 const openPreview = async () => {
-  await ed.getByRole('button', { name: /Preview/ }).first().click();
+  await ed.getByRole('button', { name: 'Preview options' }).click();
   await ed.waitForTimeout(500);
   const fromStart = ed.locator('.menu button, .menu-item').first();
   if (await fromStart.count()) await fromStart.click();

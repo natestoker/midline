@@ -1,4 +1,5 @@
 import { Runtime } from '../src/engine/runtime';
+import { answerPass, asksAboutPass } from '../src/engine/scoring';
 import { encodeResume } from '../src/tracking/adapter';
 import { scorm12Manifest, scorm2004Manifest } from '../src/publish/manifests';
 let fails = 0;
@@ -77,5 +78,18 @@ eq('2004 absent by default', scorm2004Manifest('t').includes('imsss:sequencing')
 eq('2004 4th edition by default', scorm2004Manifest('t').includes('<schemaversion>2004 4th Edition</schemaversion>'), true);
 eq('2004 2nd edition calls itself CAM 1.3', scorm2004Manifest('t', undefined, 2).includes('<schemaversion>CAM 1.3</schemaversion>'), true);
 eq('2004 3rd edition when asked', scorm2004Manifest('t', undefined, 3).includes('<schemaversion>2004 3rd Edition</schemaversion>'), true);
+// Does passing the quiz complete the course? Asked once, until answered.
+{
+  const quiz = (completion?: any) => { return mk(completion); };
+  eq('asks when there is a question and nobody has said', asksAboutPass(quiz()), true);
+  eq('no question, nothing to ask', asksAboutPass(mk(undefined, 0)), false);
+  eq('another rule is an answer', ['explicit', 'passed', 'slideCount'].map((mode) => asksAboutPass(quiz({ mode }))), [false, false, false]);
+  eq('so is a score from the answers', asksAboutPass(quiz({ mode: 'allSlides', autoScore: true })), false);
+  eq('other tracking settings are not', asksAboutPass(quiz({ mode: 'allSlides', maxAttempts: 2 })), true);
+  const yes = quiz({ mode: 'allSlides', maxAttempts: 2, passingScore: 70 }); answerPass(yes, true);
+  eq('yes: see it all and pass, other settings kept', yes.completion, { mode: 'viewedAndPassed', maxAttempts: 2, passingScore: 70, autoScore: true, passAsked: true });
+  const no = quiz(); answerPass(no, false);
+  eq('no: as it was, and not asked again', [no.completion, asksAboutPass(no)], [{ mode: 'allSlides', passAsked: true }, false]);
+}
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

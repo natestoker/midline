@@ -61,6 +61,7 @@ import { TutorialBar, tutorialKey } from './tutorials/TutorialBar';
 import { TutorialsDialog } from './tutorials/TutorialList';
 import { tut } from './tutorials/targets';
 import { Toast } from './Toast';
+import { useAskAboutPass } from './useAskAboutPass';
 import { Lucide } from './lucide';
 import { ensureFont, ensureEmbeddedFonts } from '../shared/fonts';
 import { deriveAccent } from '../shared/accent';
@@ -76,6 +77,7 @@ export function App() {
   const timelinePopped = useUiStore((s) => s.timelinePopped);
   const setTimelinePopped = useUiStore((s) => s.setTimelinePopped);
   const setToast = useUiStore((s) => s.setToast);
+  useAskAboutPass();
   // A dialog opened from the popped-out timeline shows in this window:
   // ask the browser to bring it forward (it may decline).
   const openTool = useUiStore((s) => s.tool);

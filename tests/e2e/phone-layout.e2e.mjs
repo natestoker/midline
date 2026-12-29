@@ -131,7 +131,7 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
   const ed = await editorPage(browser);
   await ed.locator('.slide-item').nth(3).click();
   await ed.waitForTimeout(300);
-  await ed.getByRole('button', { name: /Preview/ }).first().click();
+  await ed.getByRole('button', { name: 'Preview options' }).click();
   await ed.locator('.menu-item', { hasText: 'Phone: this slide' }).click();
   await ed.waitForTimeout(1200);
   eq('the phone preview reflows the quiz slide', await ed.locator('.preview-phone-frame .player-stage.reflow').count(), 1);
@@ -143,7 +143,7 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
   check('Auto says what it will do', /Auto \(one column\)/.test(await sel.locator('option').first().innerText()));
   await sel.selectOption('fit');
   await ed.waitForTimeout(200);
-  await ed.getByRole('button', { name: /Preview/ }).first().click();
+  await ed.getByRole('button', { name: 'Preview options' }).click();
   await ed.locator('.menu-item', { hasText: 'Phone: this slide' }).click();
   await ed.waitForTimeout(1200);
   eq('forcing Wide layout turns reflow off for that slide', await ed.locator('.preview-phone-frame .player-stage.reflow').count(), 0);
@@ -152,8 +152,8 @@ check('the Glossary panel fits the screen', panel && panel.x >= 0 && panel.x + p
 // ---- Editor: Tablet and Phone show the whole device, scaled to fit, and Rotate turns it
 {
   const ed = await editorPage(browser, { width: 1280, height: 720 });
-  await ed.getByRole('button', { name: /Preview/ }).first().click();
-  await ed.locator('.menu-item', { hasText: 'Preview project' }).click();
+  await ed.getByRole('button', { name: 'Preview options' }).click();
+  await ed.locator('.menu-item', { hasText: 'Preview from the start' }).click();
   await ed.waitForTimeout(800);
   const device = () => ed.evaluate(() => {
     const f = document.querySelector('.preview-phone-frame').getBoundingClientRect();

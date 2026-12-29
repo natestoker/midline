@@ -213,8 +213,8 @@ layer at the same time.
 
 ## Preview
 
-**Preview project** plays from the first slide, **Preview this slide** from
-the current one, **Phone: this slide** at phone size.
+**Preview** plays from the slide you are on. The arrow beside it has
+**Preview from the start** and **Phone: this slide** at phone size.
 
 To see the phone layout while you work, press **Phone** in the status bar. It
 opens beside the slide and changes as you edit. Click an object in it, then use

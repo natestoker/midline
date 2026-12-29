@@ -167,8 +167,8 @@ eq('hiding the Submit button is a player-button action', [act?.button, act?.hidd
 
 // It renders: the button shows its bar, the sideways label sits upright in
 // its turned box, the field shows its prompt.
-await ed.getByRole('button', { name: /Preview/ }).first().click();
-await ed.locator('.menu-item', { hasText: 'Preview project' }).click();
+await ed.getByRole('button', { name: 'Preview options' }).click();
+await ed.locator('.menu-item', { hasText: 'Preview from the start' }).click();
 await ed.waitForSelector('.preview-overlay .player');
 await ed.waitForTimeout(800);
 const P = ed.locator('.preview-overlay');
