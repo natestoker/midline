@@ -1,3 +1,4 @@
+import { notify, notifyFailure } from '../notify';
 import { tut, type TutTarget } from '../tutorials/targets';
 import { symbolSlides } from '../../engine/symbols';
 import { saveSelectionAsSymbol } from '../symbolNav';
@@ -228,10 +229,9 @@ export function RibbonInsert() {
                 if (!f) return;
                 try {
                   const { notes, shapes } = insertSvgText(await f.text());
-                  const msg = `Imported ${shapes} shape${shapes === 1 ? '' : 's'}.` + (notes.length ? `\n\n${notes.join('\n')}` : '');
-                  if (notes.length) window.alert(msg);
+                  if (notes.length) notify('SVG imported', `Added ${shapes} shape${shapes === 1 ? '' : 's'}. A few things came in differently:`, notes);
                 } catch (err) {
-                  window.alert((err as Error).message || 'Could not read that SVG.');
+                  notifyFailure('That SVG could not be imported', (err as Error).message || 'Save it again as a plain SVG and try once more.');
                 }
               }}
             />

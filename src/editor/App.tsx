@@ -1,3 +1,4 @@
+import { blockDisplayName } from '../shared/blockName';
 import { copySelectedStyle, pasteStyle, watchPainter } from './formatPainter';
 import { realSlides } from '../engine/masters';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -5,7 +6,7 @@ import { watchCharacterTheme } from './characters/theme';
 import { useProjectStore } from '../state/projectStore';
 import { type SaveState, useUiStore } from '../state/uiStore';
 import { rememberLayout } from '../engine/resumeKeys';
-import { loadProject, restoreFileHandle, saveProject, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
+import { loadProject, restoreFileHandle, saveProject, onProjectSaved, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
 import { Ribbon } from './Ribbon';
 import { SlidesPanel } from './SlidesPanel';
 import { LayersPanel } from './LayersPanel';
@@ -13,6 +14,8 @@ import { useInspectFollowsSelection } from './InspectPanel';
 import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
+import { NoticeDialog } from './NoticeDialog';
+import { watchPreviousCourse } from './previousCourse';
 import { DesktopGate } from './DesktopGate';
 import { Welcome, WELCOME_SEEN_KEY, savedWork } from './Welcome';
 import { EditorCanvas } from './EditorCanvas';
@@ -123,14 +126,18 @@ export function App() {
   // save-file handle so Save keeps overwriting the same file after a reload.
   useEffect(() => {
     void restoreFileHandle();
+    onProjectSaved((name) => useUiStore.getState().setToast({ message: `Saved ${name}` }));
+    let stopWatching = () => {};
+    const seedId = useProjectStore.getState().project.id;
     loadProject()
       .then((p) => { savedWork.found = !!p; if (p) useProjectStore.getState().setProject(rememberLayout(p)); })
       .catch(() => { /* fresh profile or blocked IDB; demo project stands */ })
-      .finally(() => setBooted(true));
+      .finally(() => { setBooted(true); stopWatching = watchPreviousCourse(savedWork.found ? null : seedId); });
     // First visit: show the 60-second orientation once.
     try {
       if (!localStorage.getItem(WELCOME_SEEN_KEY)) useUiStore.getState().setWelcomeOpen(true);
     } catch { /* ignore */ }
+    return () => stopWatching();
   }, []);
 
   // Autosave: debounce project changes into IndexedDB.
@@ -152,7 +159,9 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      // A checkbox, radio button, slider or color box holds no text, so undo
+      // there means the course.
+      const typing = t && ((t.tagName === 'INPUT' && !/^(checkbox|radio|range|color|button|file)$/.test((t as HTMLInputElement).type)) || t.tagName === 'TEXTAREA' || t.isContentEditable);
       // Ctrl/Cmd+S saves to the project file (Shift = Save As), replacing the
       // browser's own save dialog. Works even while typing in a field - Save
       // should always win. The keydown is a user gesture, so first-time Save
@@ -204,6 +213,26 @@ export function App() {
         if (e.shiftKey) useProjectStore.getState().redo();
         else useProjectStore.getState().undo();
       }
+      // Ctrl+Y: redo, as in Office and Storyline.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'y' && !typing) {
+        e.preventDefault();
+        useProjectStore.getState().redo();
+      }
+      const ui = useUiStore.getState();
+      const free = !ui.tool && !ui.previewOpen && !ui.storyViewOpen && !ui.welcomeOpen && !document.querySelector('[role="dialog"]');
+      // Ctrl+Enter: preview from this slide. Ctrl+M: new slide after this one.
+      if (free && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !typing) {
+        if (e.key === 'Enter') { e.preventDefault(); ui.setPreviewPhone(false); setPreviewOpen(true, useProjectStore.getState().selection.slideId); }
+        if (e.key.toLowerCase() === 'm') { e.preventDefault(); useProjectStore.getState().addSlide(); }
+      }
+      // Page Up and Page Down: the slide before or after.
+      if (free && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === 'PageDown' || e.key === 'PageUp')) {
+        const st = useProjectStore.getState();
+        const real = realSlides(st.project);
+        const to = real[real.findIndex((s) => s.id === st.selection.slideId) + (e.key === 'PageDown' ? 1 : -1)];
+        e.preventDefault();
+        if (to) st.select({ slideId: to.id, layerId: to.layers[0].id, blockId: null, blockIds: [] });
+      }
       if (e.key === 'Escape') {
         useUiStore.getState().setPainterSourceId(null);
         setPreviewOpen(false);
@@ -225,7 +254,7 @@ export function App() {
           </button>
         ) : (
           <>
-            <aside className="sidebar-left bg-surface-container-low border-r border-outline-variant" style={{ width: panelSizes.left }}>
+            <aside aria-label="Slides and layers" className="sidebar-left bg-surface-container-low border-r border-outline-variant" style={{ width: panelSizes.left }}>
               <button className="panel-collapse-btn" onClick={() => toggleCollapsed('left')} title="Hide this panel">{'\u2039'}</button>
               <SlidesPanel />
               <LayersPanel />
@@ -266,7 +295,7 @@ export function App() {
         ) : (
           <>
             <Splitter target="right" />
-            <aside className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
+            <aside aria-label="Settings" className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
               <RightPanels onHide={() => toggleCollapsed('right')} />
             </aside>
           </>
@@ -305,6 +334,7 @@ export function App() {
       <CommentsDialog />
       <CommandPalette />
       <StoryImportReport />
+      <NoticeDialog />
       <Toast />
       <DesktopGate />
     </div>
@@ -329,7 +359,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
         <span className="status-version" title={`Midline ${APP_VERSION}`}>Midline {versionLabel()}</span>
       </div>
       <div className="statusbar-side">
-        {block && <span>Selected · {block.name ?? block.type}</span>}
+        <span role="status">{block ? `Selected · ${blockDisplayName(block)}` : ''}</span>
         {slide && <span>{slide.width} × {slide.height}</span>}
         <span className="status-views" role="group" aria-label="Views">
           <button type="button" {...tut('story-view')} title="See the whole course as a map" onClick={() => useUiStore.getState().setStoryViewOpen(true)}><Lucide name="git-fork" size={13} />Story View</button>

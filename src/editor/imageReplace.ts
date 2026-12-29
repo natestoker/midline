@@ -50,3 +50,21 @@ export function pickPictureInto(blockId: string): void {
   document.body.appendChild(input);
   input.click();
 }
+
+// The same for a video or sound block that has no file yet.
+export function pickMediaInto(blockId: string, kind: 'video' | 'audio'): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = `${kind}/*`;
+  input.style.display = 'none';
+  input.setAttribute('data-media-for', blockId);
+  const done = () => input.remove();
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    done();
+    if (file && file.type.startsWith(`${kind}/`)) void readFileAsDataUrl(file).then((src) => useProjectStore.getState().updateBlock(blockId, (b) => { (b.props as { src: string }).src = src; }));
+  });
+  input.addEventListener('cancel', done);
+  document.body.appendChild(input);
+  input.click();
+}

@@ -18,7 +18,7 @@ export function VideoCanvas({ block }: CanvasRendererProps) {
     return () => v.removeEventListener('loadedmetadata', seek);
   }, [start, props.src, props.poster]);
   if (!props.src) {
-    return <div className="media-placeholder">VIDEO - set a source in Properties</div>;
+    return <div className="media-placeholder"><span>No video yet</span><span className="image-placeholder-sub">Double-click or drop a video</span></div>;
   }
   // A YouTube or Vimeo address: the editor stays offline, so it shows a
   // labelled box instead of loading the platform's player.

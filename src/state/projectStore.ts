@@ -126,9 +126,10 @@ interface ProjectStore {
   // specific shape kind picked in the Insert menu.
   // Add a block to the current slide. `pos` (stage coords) centers the block
   // on that point - used when dropping media onto the canvas; omitted it lands
-  // at a slightly-randomized default spot. Returns the new block id.
+  // in the middle of the slide. Returns the new block id.
   addBlock: (type: BlockType, init?: (b: Block) => void, pos?: { x: number; y: number }) => string;
   deleteBlock: (blockId: string) => void;
+  deleteBlocks: (blockIds: string[]) => void; // one undo step for all of them
   copyBlocks: () => void;
   cutBlocks: () => void;
   pasteBlocks: () => void;
@@ -167,6 +168,32 @@ export function selectedIds(sel: Selection): string[] {
   if (sel.blockId) ids.add(sel.blockId);
   (sel.blockIds ?? []).forEach((id) => ids.add(id));
   return [...ids];
+}
+
+// Where a new object lands: the clear place nearest the middle of the slide,
+// or on a full slide the place that covers least. Objects over most of the
+// slide are backgrounds and don't count.
+function freeSpot(slide: { width: number; height: number }, others: Block[], w: number, h: number): { x: number; y: number } {
+  const cx = Math.max(0, Math.round((slide.width - w) / 2)), cy = Math.max(0, Math.round((slide.height - h) / 2));
+  const solid = others.filter((b) => b.w * b.h < slide.width * slide.height * 0.6);
+  const covered = (x: number, y: number, gap: number) => solid.reduce((n, b) =>
+    n + Math.max(0, Math.min(x + w, b.x + b.w) + gap - Math.max(x, b.x)) * Math.max(0, Math.min(y + h, b.y + b.h) + gap - Math.max(y, b.y)), 0);
+  if (!covered(cx, cy, 16)) return { x: cx, y: cy };
+  const edge = 24, step = 8;
+  let best = { x: cx, y: cy, cover: Infinity, d: Infinity };
+  for (let y = cy % step; y + h <= slide.height - edge; y += step) {
+    for (let x = cx % step; x + w <= slide.width - edge; x += step) {
+      if (x < edge || y < edge) continue;
+      const d = (x - cx) ** 2 + (y - cy) ** 2 * 0.8; // above or below, before beside
+      const cover = covered(x, y, 16) && covered(x, y, 0) + 1;
+      if (cover < best.cover || (cover === best.cover && d < best.d)) best = { x, y, cover, d };
+    }
+  }
+  if (best.cover < Infinity) return { x: best.x, y: best.y };
+  // Bigger than the slide: step down and right, so it never sits exactly on another.
+  let x = cx, y = cy;
+  for (let i = 0; i < 12 && others.some((b) => Math.abs(b.x - x) < 12 && Math.abs(b.y - y) < 12); i++) { x += 24; y += 24; }
+  return { x, y };
 }
 
 function initialSelection(p: Project): Selection {
@@ -316,9 +343,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   addSlide: () => {
     const slide = createSlide(`Slide ${realSlides(get().project).length + 1}`);
-    // mutate() keeps masters after the real slides, so a push lands the new
-    // slide at the end of the course either way.
-    get().mutate((p) => { p.slides.push(slide); });
+    // After the selected slide, like a ready-made one; with a master selected,
+    // at the end.
+    const real = realSlides(get().project);
+    const after = real.find((s) => s.id === get().selection.slideId) ?? real[real.length - 1];
+    get().mutate((p) => { p.slides.splice(after ? p.slides.findIndex((s) => s.id === after.id) + 1 : 0, 0, slide); });
     get().select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
   },
 
@@ -645,7 +674,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   addBlock: (type, init, pos) => {
     const { selection } = get();
-    const block = createBlock(type, 120 + Math.random() * 60, 120 + Math.random() * 60);
+    const block = createBlock(type, 0, 0);
     get().mutate((p) => {
       const slide = p.slides.find((s) => s.id === selection.slideId);
       const layer = slide?.layers.find((l) => l.id === selection.layerId) ?? slide?.layers[0];
@@ -677,21 +706,25 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       if (pos) {
         block.x = Math.round(pos.x - block.w / 2);
         block.y = Math.round(pos.y - block.h / 2);
+      } else if (slide && !block.x && !block.y) {
+        Object.assign(block, freeSpot(slide, layer.blocks.filter((b) => b !== block), block.w, block.h));
       }
     });
     get().select({ blockId: block.id });
     return block.id;
   },
 
-  deleteBlock: (blockId) => {
+  deleteBlock: (blockId) => get().deleteBlocks([blockId]),
+
+  deleteBlocks: (blockIds) => {
+    if (!blockIds.length) return;
+    const gone = new Set(blockIds);
     get().mutate((p) => {
       for (const slide of p.slides) {
-        for (const layer of slide.layers) {
-          layer.blocks = removeBlocksRecursive(layer.blocks, new Set([blockId]));
-        }
+        for (const layer of slide.layers) layer.blocks = removeBlocksRecursive(layer.blocks, gone);
       }
     });
-    get().select({ blockId: null });
+    get().select({ blockId: null, blockIds: [] });
   },
 
   copyBlocks: () => {

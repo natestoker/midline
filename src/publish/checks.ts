@@ -20,6 +20,7 @@ import { lowContrastText } from './contrastCheck';
 import { accessChecks } from './accessChecks';
 import { canFix, type FixOp } from './accessFixes';
 import { resolveThemeRefs } from '../shared/theme';
+import { blockDisplayName } from '../shared/blockName';
 import { labelText, linkAddress, slideLink, slideLinksIn, wordsAt } from '../shared/links';
 import { hasPosition } from '../blocks/model3d/shared';
 
@@ -62,6 +63,17 @@ function walk(blocks: Block[]): Block[] {
   return blocks.flatMap((b) =>
     b.type === 'group' ? [b, ...walk((b.props as { blocks: Block[] }).blocks)] : [b]
   );
+}
+// The words Insert puts in, as long as nobody changed them.
+const SAMPLE_WORDS: Partial<Record<Block['type'], string>> = {
+  multipleChoice: 'Which option is correct?', matching: 'Match each item to its pair.', fillBlank: 'The capital of France is ___.',
+  dragDrop: 'Drag each item to the correct group.', sequence: 'Put the steps in the correct order.', statement: 'A statement heading'
+};
+function hasSampleWords(b: Block): boolean {
+  const p = b.props as { question?: string; heading?: string; html?: string };
+  if (b.type === 'text') return (p.html ?? '').replace(/<[^>]+>/g, '').trim() === 'Type your text here';
+  const words = SAMPLE_WORDS[b.type];
+  return !!words && (p.question ?? p.heading) === words;
 }
 const slideBlocks = (s: Slide) => s.layers.flatMap((l) => walk(l.blocks));
 
@@ -233,6 +245,17 @@ export function runChecks(open: Project, target: string): Check[] {
       fix: { label: 'Open trigger', slideId: slide.id, triggerId: tid }
     });
   }
+  // A trigger with nothing in it. Not onNext and onBack: an empty one there
+  // holds the learner on the slide, which some authors want.
+  const empty = project.slides.flatMap((s) => s.triggers.filter((t) => t.enabled !== false && !t.actions.length && t.event !== 'onNext' && t.event !== 'onBack' && !byTrigger.has(t.id)).map((t) => ({ s, t })));
+  if (empty.length) {
+    out.push({
+      sev: 'warn',
+      title: empty.length === 1 ? 'A trigger does nothing' : `${empty.length} triggers do nothing`,
+      detail: `Slide ${slideNo(empty[0].s.id)} · It has no action yet. Add one, or delete the trigger.`,
+      fix: { label: 'Open trigger', slideId: empty[0].s.id, triggerId: empty[0].t.id }
+    });
+  }
   if (byTrigger.size > shown.length) {
     out.push({ sev: 'warn', title: `${byTrigger.size - shown.length} more triggers need attention`, detail: 'Fix the ones above, then check again.' });
   }
@@ -271,6 +294,41 @@ export function runChecks(open: Project, target: string): Check[] {
     if (want > can) out.push({ sev: 'warn', title: 'Slides to view is more than a learner sees', detail: `Completion asks for ${want} slides, but each learner gets ${can} (lightbox slides and undrawn bank slides don't count). The course will complete after ${can}.` });
   }
 
+  // 1d. Objects still as they came from Insert: no file chosen, or the sample
+  // words still there. Easy to miss, since the editor fills the gap.
+  const NEEDS_FILE: Partial<Record<Block['type'], string>> = { image: 'picture', video: 'video', audio: 'sound', model3d: '3D model', panorama: '360 picture' };
+  const listed = (title: string, detail: string, found: { s: Slide; b: Block }[]) => {
+    if (!found.length) return;
+    out.push({
+      sev: 'warn', title, detail: `${found.slice(0, 3).map((f) => `Slide ${slideNo(f.s.id)}: ${blockDisplayName(f.b)}`).join(', ')}${found.length > 3 ? ` and ${found.length - 3} more` : ''}. ${detail}`,
+      fix: { label: 'Go to object', slideId: found[0].s.id, blockId: found[0].b.id },
+      items: found.map((f) => ({ slideId: f.s.id, blockId: f.b.id, label: blockDisplayName(f.b) }))
+    });
+  };
+  const objects = project.slides.filter((s) => !s.master).flatMap((s) => slideBlocks(s).map((b) => ({ s, b })));
+  const noFile = objects.filter(({ b }) => NEEDS_FILE[b.type] && !(b.props as { src?: string }).src);
+  listed(noFile.length === 1 ? `A ${NEEDS_FILE[noFile[0].b.type]} has no file` : `${noFile.length} pictures, videos or sounds have no file`, 'Learners see nothing there. Add the file, or delete the object.', noFile);
+  const sample = objects.filter(({ b }) => hasSampleWords(b));
+  listed(sample.length === 1 ? 'An object still has its sample words' : `${sample.length} objects still have their sample words`, 'Learners would read them as they are.', sample);
+
+  // 1e. A button nothing is wired to. Quiet about anything that could be on
+  // purpose: check boxes, button sets, a selected look, a group with the
+  // trigger, quiz answers, and buttons that author code finds by itself.
+  const idle: { s: Slide; b: Block }[] = [];
+  for (const s of project.slides) {
+    if (s.master) continue;
+    const wired = JSON.stringify([s.triggers, s.question ?? null]);
+    if (wired.includes('"type":"executeJs"') || slideBlocks(s).some((b) => b.type === 'code')) continue;
+    const look = (blocks: Block[], inWired: boolean) => blocks.forEach((b) => {
+      const on = inWired || wired.includes(`"${b.id}"`);
+      if (b.type === 'button' && !on && !b.buttonSet && !(b.props as { control?: unknown }).control && !b.stateStyles?.selected) idle.push({ s, b });
+      const kids = b.type === 'group' ? (b.props as { blocks: Block[] }).blocks : [];
+      look(kids, on);
+    });
+    s.layers.forEach((l) => look(l.blocks, false));
+  }
+  listed(idle.length === 1 ? 'A button does nothing' : `${idle.length} buttons do nothing`, 'Give it a trigger, so something happens when a learner clicks it.', idle);
+
   // 2. Images with no alt text. A picture with no words is treated as
   // decorative: the player hides it from screen readers and Storyline gets
   // acc="false", so nothing is flagged. Authors add alt text where it matters.
@@ -278,7 +336,7 @@ export function runChecks(open: Project, target: string): Check[] {
   let described = 0;
   for (const s of project.slides) {
     for (const b of slideBlocks(s)) {
-      if (b.type !== 'image') continue;
+      if (b.type !== 'image' || !(b.props as { src?: string }).src) continue;
       if (accessibilityFor(b).hidden) decorative++;
       else described++;
     }
@@ -534,7 +592,7 @@ export function runChecks(open: Project, target: string): Check[] {
       fix: { label: 'Go to slide', slideId: lost[0].id }
     });
   } else {
-    out.push({ sev: 'pass', title: `All ${project.slides.length} slides reachable from slide 1` });
+    out.push({ sev: 'pass', title: project.slides.length === 1 ? 'The slide can be reached' : `All ${project.slides.length} slides reachable from slide 1` });
   }
   // Phones: say how many slides stay as a scaled 16:9 stage instead of reflowing.
   const fit = project.slides.filter((s) => !s.lightbox).map((s, i) => ({ s, i, d: phoneLayoutFor(s) })).filter((x) => x.d.mode === 'fit');

@@ -1,6 +1,6 @@
 // Custom shape tool, SVG import, real slide thumbnails, the accent colouring
 // the editor, and the ribbon layout (no clipped labels, same height per tab).
-import { check, eq, finish, launch, editorPage } from './harness.mjs';
+import { check, eq, finish, launch, editorPage, expectFailure, noticeText } from './harness.mjs';
 
 const browser = await launch();
 const page = await editorPage(browser);
@@ -59,10 +59,9 @@ const blocksOnSlide = () => page.locator('.stage-block').count();
   // Selecting a shape opens its Format tab; the import button is on Insert.
   await page.locator('.ribbon-tab', { hasText: 'Insert' }).click();
   const before = await blocksOnSlide();
-  let msg = '';
-  page.once('dialog', async (d) => { msg = d.message(); await d.dismiss(); });
+  expectFailure(page);
   await page.locator('input[aria-label="Import an SVG file as shapes"]').setInputFiles({ name: 'bad.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg><oops') });
-  await page.waitForTimeout(400);
+  const msg = await noticeText(page);
   eq('a broken SVG inserts nothing', await blocksOnSlide(), before);
   check('and says why', /not a valid SVG/i.test(msg), msg);
 }

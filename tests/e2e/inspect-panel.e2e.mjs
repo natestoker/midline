@@ -56,7 +56,7 @@ await ed.waitForTimeout(300);
 const cards = await ed.locator('.insp-card-title').allInnerTexts();
 check('course cards are listed', cards.includes('Completion and reporting') && cards.includes('Player'), JSON.stringify(cards));
 check('unset completion is flagged', /Not set up/.test(await ed.locator('[data-card="completion"]').innerText()));
-eq('the foot counts the course', await ed.locator('.insp-foot').innerText().then((t) => t.replace(/\s+/g, ' ')), '2 slides 1 objects 0 interactions 0 media');
+eq('the foot counts the course', await ed.locator('.insp-foot').innerText().then((t) => t.replace(/\s+/g, ' ')), '2 slides 1 object 0 triggers 0 media');
 eq('axe: inspector, course cards', await axeViolations(ed, '.sidebar-right'), []);
 if (process.env.SHOT) await ed.locator('.sidebar-right').screenshot({ path: process.env.SHOT });
 

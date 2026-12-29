@@ -292,7 +292,7 @@ function SavedTextStyles({ blockId, currentTag }: { blockId: string; currentTag:
           <button className="btn btn-ghost btn-icon btn-danger" title="Delete style" onClick={() => deleteTextStyle(s.id)}>x</button>
         </div>
       ))}
-      <button className="btn btn-accent" style={{ marginTop: 6, width: '100%' }} onClick={save}>+ Save this look as a style</button>
+      <button className="btn" style={{ marginTop: 6, width: '100%' }} onClick={save}>+ Save this look as a style</button>
     </div>
   );
 }

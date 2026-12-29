@@ -8,6 +8,7 @@ import type { StoryExportResult } from '../publish/storyExport';
 import { findOriginal, isOriginal, rememberOriginal } from '../state/storyOriginals';
 import { inLanguage } from '../engine/languages';
 import { useUiStore } from '../state/uiStore';
+import { notifyFailure } from './notify';
 
 export async function saveAsStory(shown: Project, picked?: File): Promise<void> {
   // Storyline's own form for a second language is not known, so the file gets
@@ -19,7 +20,7 @@ export async function saveAsStory(shown: Project, picked?: File): Promise<void> 
     const src = project.storySource;
     if (picked && src) {
       if (!(await isOriginal(picked, src.hash))) {
-        alert(`${picked.name} is not the file this course was opened from (${src.fileName}), or it has been saved again since. Pick the copy that was opened.`);
+        notifyFailure('That is a different file', `${picked.name} is not the file this course was opened from (${src.fileName}), or it has been saved again since. Pick the copy that was opened.`);
         return;
       }
       void rememberOriginal(src.hash, picked);
@@ -52,6 +53,6 @@ export async function saveAsStory(shown: Project, picked?: File): Promise<void> 
       ...(result.original ? { original: result.original } : {}), ...(needsOriginal ? { needsOriginal: src!.fileName } : {})
     });
   } catch (err) {
-    alert(err instanceof Error ? err.message : 'Could not save a Storyline file.');
+    notifyFailure('The Storyline file could not be saved', err instanceof Error ? err.message : 'Try again. If it keeps happening, save the project from the File menu so nothing is lost.');
   }
 }

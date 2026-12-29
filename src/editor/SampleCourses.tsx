@@ -4,7 +4,7 @@ import { resetFileHandle } from '../state/persistence';
 
 // Opens a sample in place of the current course. Asks first. Says whether it did.
 export function openSample(s: Sample): boolean {
-  if (!confirm(`Open the sample course "${s.title}"? This replaces the current project.`)) return false;
+  if (!confirm(`Open the sample course "${s.title}"? The course open now is kept, under File, Go back.`)) return false;
   resetFileHandle();
   useProjectStore.getState().setProject(s.make());
   return true;

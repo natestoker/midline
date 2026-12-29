@@ -6,14 +6,19 @@ import { Modal } from './Modal';
 // two in step.
 const GROUPS: { title: string; keys: [string, string][] }[] = [
   { title: 'File and search', keys: [
-    ['Ctrl+S', 'Save the project file'], ['Ctrl+Shift+S', 'Save as a new file'],
+    ['Ctrl+S', 'Save the project file'], ['Ctrl+Shift+S', 'Save as a new file'], ['Ctrl+Enter', 'Preview from this slide'],
     ['Ctrl+K', 'Search commands'], ['Ctrl+H', 'Find and replace text'], ['F7', 'Spelling'], ['F1', 'Tutorials; during one, go to its bar and back'], ['Shift+?', 'Show this list']
   ] },
   { title: 'Edit', keys: [
-    ['Ctrl+Z', 'Undo'], ['Ctrl+Shift+Z', 'Redo'],
+    ['Ctrl+Z', 'Undo'], ['Ctrl+Y', 'Redo (Ctrl+Shift+Z too)'],
     ['Ctrl+C', 'Copy'], ['Ctrl+X', 'Cut'], ['Ctrl+V', 'Paste onto the selected layer'], ['Ctrl+D', 'Duplicate'],
     ['Ctrl+Shift+C', 'Copy the look of an object'], ['Ctrl+Shift+V', 'Paste that look onto the selection'],
+    ['Ctrl+A', 'Select everything on the layer'], ['Enter', 'Type in the selected text'], ['Esc', 'Finish typing, then let go of the selection'],
     ['Delete', 'Delete the selection']
+  ] },
+  { title: 'Slides', keys: [
+    ['Ctrl+M', 'New slide after this one'], ['Page Up, Page Down', 'Slide before or after'],
+    ['Alt+Up, Alt+Down', 'Move the slide, with the Slides panel in use'], ['Tab', 'Next object, with the slide in use']
   ] },
   { title: 'Arrange', keys: [
     ['Arrow keys', 'Nudge by 1 pixel'], ['Shift+Arrow keys', 'Nudge by 16 pixels'],
@@ -33,7 +38,7 @@ export function ShortcutsDialog() {
   const show = (k: string) => (mac ? k.replace(/Ctrl\+/g, 'Cmd+').replace(/Alt\+/g, 'Option+') : k);
   return (
     <Modal title="Keyboard shortcuts" onClose={close} width="640px">
-      <div className="ks">
+      <div className="ks" tabIndex={0} role="group" aria-label="Shortcuts, scroll for more">
         {GROUPS.map((g) => (
           <section key={g.title} className="ks-group">
             <h3 className="ks-title">{g.title}</h3>

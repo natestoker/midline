@@ -67,6 +67,16 @@ function buildCommands(): Command[] {
   add('Edit', 'Spelling', () => ui.setTool('spelling'), { keys: 'F7', hint: 'Check spelling and repeated words across the course' });
   add('Edit', 'Replace fonts', () => ui.setTool('fonts'), { words: 'font typeface swap' });
   add('Edit', 'Question settings', () => ui.setTool('questions'), { hint: 'Attempts, points, shuffle and feedback on many questions at once', words: 'quiz bulk all questions attempts tries points shuffle feedback' });
+  // What people call these is rarely what the control says.
+  const inspect = () => { if (ui.collapsed.right) ui.toggleCollapsed('right'); ui.setRightTab('inspect'); };
+  const selected = ps.selection.blockId;
+  if (selected) {
+    add('Edit', 'Text size, font and color', () => ui.setRibbonTab('format'), { hint: 'Format tab, for the selected object', words: 'bigger smaller larger increase decrease text letters words bold italic underline highlight center font colour style' });
+    add('Edit', 'Fill, outline and shadow', () => ui.setRibbonTab('format'), { hint: 'Format tab, for the selected object', words: 'color colour background border line shape opacity transparent round corners effects' });
+    add('Edit', 'Rename or resize the selected object', inspect, { words: 'name size width height position move alt text rotate' });
+    add('Edit', 'Animate the selected object', () => ui.setRibbonTab('animate'), { words: 'animation entrance exit fade fly in motion path effect appear' });
+  }
+  add('Edit', 'Slide background, size and transition', () => { ps.select({ blockId: null, blockIds: [] }); inspect(); ui.setInspectScope('slide'); }, { words: 'color colour image picture gradient width height aspect ratio notes' });
   add('Edit', 'Copy selected blocks', () => ps.copyBlocks());
   add('Edit', 'Paste blocks', () => ps.pasteBlocks());
   add('Edit', 'Duplicate selected blocks', () => ps.duplicateBlocks());
@@ -142,10 +152,19 @@ function buildCommands(): Command[] {
   return out;
 }
 
+// Words people type around the one that matters ("make the text bigger").
+const FILLER = new Set(['a', 'an', 'the', 'my', 'this', 'that', 'to', 'of', 'in', 'on', 'for', 'with', 'i', 'how', 'do', 'can', 'want', 'make', 'some', 'is']);
+function searchWords(q: string): string[] {
+  const all = q.toLowerCase().split(/[\s?.,]+/).filter(Boolean);
+  const kept = all.filter((w) => !FILLER.has(w));
+  return kept.length ? kept : all;
+}
+
 // Every word typed must appear; matches at the start of a word rank first.
+// For one word, adding something is wanted more often than the rest.
 function score(cmd: Command, words: string[]): number {
-  const hay = `${cmd.label} ${cmd.group} ${cmd.hint ?? ''} ${cmd.words ?? ''}`.toLowerCase();
-  let s = 0;
+  const hay = `${cmd.label} ${cmd.group} ${cmd.hint ?? ''} ${cmd.words ?? ''}${cmd.group === 'Insert' ? ' add put new' : ''}`.toLowerCase();
+  let s = cmd.group === 'Insert' && words.length === 1 ? 1.5 : 0;
   for (const w of words) {
     const i = hay.indexOf(w);
     if (i < 0) return -1;
@@ -172,7 +191,7 @@ function Inner() {
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchWords(q);
     if (!words.length) return commands.filter((c) => c.group !== 'Insert' && c.group !== 'Go to slide').slice(0, 12);
     return commands.map((c) => ({ c, s: score(c, words) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 30).map((x) => x.c);
   }, [q, commands]);
@@ -208,7 +227,7 @@ function Inner() {
               <span className="cmdk-group">{c.keys ? <kbd>{c.keys}</kbd> : c.group}</span>
             </li>
           ))}
-          {!shown.length && <li className="cmdk-empty" role="option" aria-selected="false" aria-disabled="true">No command matches "{q}"</li>}
+          {!shown.length && <li className="cmdk-empty" role="option" aria-selected="false" aria-disabled="true">Nothing matches "{q}". Try one word, such as quiz, picture, font or timer.</li>}
         </ul>
       </div>
     </div>

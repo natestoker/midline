@@ -165,7 +165,7 @@ export const TUTORIALS: Tutorial[] = [
         show: () => { pickNewLayer(); ribbon('insert')(); }
       },
       {
-        text: 'Now join them. Open Triggers on the right, press "Click → show layer", and choose your new layer from the list.',
+        text: 'Now join them. Open Triggers on the right, and press "Click → show layer". Midline picks your new layer for you.',
         targets: ['trigger-show-layer', 'rtab-triggers', 'trigger-add', 'rail-right'],
         done: (now) => { const s = slideOf(now); return !!s?.triggers.some((t) => t.event === 'onClick' && t.actions.some((a) => a.type === 'showLayer' && s.layers.slice(1).some((l) => l.id === a.layerId))); },
         show: right('triggers')

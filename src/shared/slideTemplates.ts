@@ -74,7 +74,7 @@ function quiz(box: Box): Block {
 
 const BUILD: Record<string, () => Parts> = {
   title: () => {
-    const start = button('Start', [96, 520, 200, 60], { fill: PAPER, textColor: ACCENT });
+    const start = button('Start', [96, 520, 200, 60], { fill: PAPER, textColor: DARK });
     return {
       background: ACCENT,
       blocks: [

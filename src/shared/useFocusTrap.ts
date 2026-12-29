@@ -6,7 +6,8 @@ const FOCUSABLE =
 
 // Keeps keyboard focus inside a dialog while it is open and hands focus back
 // to whatever had it before when the dialog closes. On open, focus moves to
-// the first control (or the dialog itself if it has none). When nothing had
+// the control marked data-autofocus, else the first one (or the dialog itself
+// if it has none). When nothing had
 // focus before (a dialog shown on page load), `fallback` names where focus
 // goes on close, so a screen reader is not left on the page body.
 export function useFocusTrap(ref: RefObject<HTMLElement>, active = true, fallback?: () => HTMLElement | null): void {
@@ -16,7 +17,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement>, active = true, fallbac
     const previous = document.activeElement as HTMLElement | null;
     const items = () => Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === document.activeElement);
     if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1');
-    (items()[0] ?? root).focus({ preventScroll: true });
+    (root.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0] ?? root).focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;

@@ -50,6 +50,11 @@ export async function loadProject(): Promise<Project | null> {
 
 let currentFileHandle: any | null = null;
 
+// The editor hears about a finished or an odd save through these, so this
+// file (also in the player) needs nothing from the editor.
+let onSaved: (fileName: string) => void = () => {};
+export function onProjectSaved(fn: (fileName: string) => void): void { onSaved = fn; }
+
 // Desktop-style Save: the file handle persists in IndexedDB (handles are
 // structured-cloneable), so after a reload Save still overwrites the same
 // file instead of prompting again. The browser re-asks write permission on
@@ -79,6 +84,11 @@ async function idbGet<T>(key: string): Promise<T | null> {
   db.close();
   return result;
 }
+
+// The course that was open before the current one (editor/previousCourse.ts).
+const PREVIOUS_KEY = 'previous';
+export const savePreviousCourse = (project: Project): Promise<void> => idbPut(PREVIOUS_KEY, sourceView(project));
+export const readPreviousCourse = (): Promise<Project | null> => idbGet<Project>(PREVIOUS_KEY);
 
 function rememberHandle(handle: unknown | null): void {
   currentFileHandle = handle;
@@ -155,12 +165,14 @@ export async function importProjectJsonWithPicker(): Promise<Project | null> {
         }],
         multiple: false
       });
-      rememberHandle(handle);
       const file = await handle.getFile();
-      return importProjectJson(file);
+      const project = await importProjectJson(file);
+      // Only a file that opened becomes the one Save writes to.
+      rememberHandle(handle);
+      return project;
     } catch (e: any) {
-      if (e && e.name === 'AbortError') {
-        throw e; // Rethrow so the caller knows it was cancelled
+      if (e && (e.name === 'AbortError' || e instanceof NotAProject)) {
+        throw e; // Cancelled, or the wrong kind of file: the caller says so
       }
       console.warn('File System Access API failed, falling back to classic file input:', e);
     }
@@ -215,6 +227,7 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
       const writable = await currentFileHandle.createWritable();
       await writable.write(JSON.stringify(sourceView(project), null, 2));
       await writable.close();
+      onSaved(currentFileHandle.name ?? projectFileName(project));
       return;
     } catch (e: any) {
       if (e && e.name === 'AbortError') {
@@ -225,13 +238,6 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
     }
   }
 
-  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
-    alert(
-      "Your browser can't overwrite files when the editor runs from a file:// URL, so each Save becomes a new download.\n\n" +
-      "To get real Save-in-place (and the 'Set project folder' option), open the editor over http - e.g. run 'npm run dev' and use http://localhost:5173/."
-    );
-  }
-
   const blob = new Blob([JSON.stringify(sourceView(project), null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -239,7 +245,11 @@ export async function exportProjectJson(project: Project, forcePicker = false): 
   a.download = `${project.title.replace(/[^\w\- ]+/g, '').trim() || 'project'}.midline.json`;
   a.click();
   URL.revokeObjectURL(url);
+  onSaved(`${a.download} in your downloads`);
 }
+
+// A file that is not a project, in words an author can use.
+class NotAProject extends Error {}
 
 export function importProjectJson(file: File): Promise<Project> {
   return new Promise((resolve, reject) => {
@@ -248,12 +258,12 @@ export function importProjectJson(file: File): Promise<Project> {
       try {
         const p = JSON.parse(String(reader.result)) as Project;
         if (!p || !Array.isArray(p.slides) || p.slides.length === 0) {
-          throw new Error('Not a valid Midline project file.');
+          throw new NotAProject();
         }
         if (!Array.isArray(p.variables)) p.variables = [];
         resolve(p);
-      } catch (e) {
-        reject(e);
+      } catch {
+        reject(new NotAProject('This is not a Midline project. Projects are .json files made with File, Save. To open a Storyline or PowerPoint file, use Open Storyline or Import PPTX in the File menu.'));
       }
     };
     reader.onerror = () => reject(reader.error);

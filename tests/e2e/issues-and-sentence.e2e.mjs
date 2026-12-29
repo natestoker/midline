@@ -13,6 +13,7 @@ for (const theme of ['dark', 'light']) {
     window.__forgeStore.getState().mutate((p) => {
       p.slides[0].triggers.push({ id: 'tx', event: 'onClick', sourceBlockId: 'gone', conditions: [], actions: [{ type: 'showLayer', layerId: 'nope' }] });
       p.slides[0].layers[0].blocks.push({ id: 'blk_low', type: 'button', name: 'Faint button', x: 900, y: 500, w: 200, h: 60, props: { label: 'Go', textColor: '#cccccc', fill: '#ffffff', variant: 'solid' } });
+      p.slides[0].triggers.push({ id: 'tlow', event: 'onClick', sourceBlockId: 'blk_low', conditions: [], actions: [{ type: 'nextSlide' }] });
     });
   });
   await page.waitForTimeout(700);

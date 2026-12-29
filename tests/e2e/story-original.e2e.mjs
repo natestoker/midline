@@ -5,7 +5,7 @@
 // are added to its XML, standing in for the rest of Storyline.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { check, eq, finish, launch, editorPage } from './harness.mjs';
+import { check, eq, finish, launch, editorPage, expectFailure, noticeText } from './harness.mjs';
 
 const JSZip = createRequire(import.meta.url)('jszip');
 const browser = await launch();
@@ -156,10 +156,12 @@ await ed.getByRole('button', { name: /^File/ }).click();
 await Promise.all([ed.waitForEvent('download'), ed.locator('.menu-item', { hasText: 'Save as Storyline' }).click()]);
 await ed.waitForSelector('.story-report');
 check('without the original the report asks for it', /Saved without the original file/.test(await ed.locator('.story-report').innerText()));
+expectFailure(ed);
 await ed.locator('input[aria-label="Original Storyline file"]').setInputFiles({ name: 'Other.story', mimeType: 'application/octet-stream', buffer: source });
 await ed.waitForTimeout(500);
-check('a file that is not the original is refused', errors.some((e) => /is not the file this course was opened from/.test(e)), errors.join(' | '));
-const real = errors.filter((e) => !/is not the file this course was opened from/.test(e));
+const refused = await noticeText(ed);
+check('a file that is not the original is refused', /is not the file this course was opened from/.test(refused), refused);
+const real = errors;
 await ed.locator('.story-report .btn-accent').click();
 
 // The original survives a reload: it is kept in the browser, not the tab.

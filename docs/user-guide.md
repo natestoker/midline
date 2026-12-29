@@ -18,11 +18,13 @@ straight from disk. Both are the same one-file app and both work offline.
    simulation) and the solar system. **File > Sample courses** brings them
    back later.
 2. **Add a slide.** Use **Blank** or **Ready-made** under the last slide
-   in the Slides panel on the left.
+   in the Slides panel on the left. It goes in after the slide you're on.
    Right-click a slide for duplicate, delete, scenes and masters.
 3. **Put things on it.** The **Insert** tab adds text, shapes, pictures,
    video, audio, buttons, quiz questions and widgets. Drag on the slide to
-   move, the handles to resize. Double-click text to type in it.
+   move, the handles to resize. A new text box is ready to type in; press Esc
+   when you're done, and Enter or a double-click to get back in. Double-click
+   an empty picture, video or sound to choose its file.
 4. **Make it do something.** Select a button and open **Triggers** on the
    right. Click **+ Add** and read the trigger as a sentence: *When Start
    button is clicked, go to slide 2.* Pick the event, the action and its
@@ -43,13 +45,17 @@ the title says *All changes saved*. Browser storage can be cleared, so also
 use **File > Save** (Ctrl+S) to keep a `.json` project file. That file opens
 in any copy of Midline.
 
+**Opened something over your course?** Midline keeps the last course you had
+open. **File > Go back to** that course brings it back. It keeps one, so save a
+project file of anything you care about.
+
 ## The screen
 
 | Area | What it is for |
 | --- | --- |
 | Top bar | Course title, save status, **Report** (everything to fix before publishing), **Comments**, command search (Ctrl+K), undo and redo, Help, **Course** settings, **File**, **Preview**, **Publish** |
 | Ribbon | The Insert, Arrange, Animate, View and Format tabs. The arrow at its right edge collapses it |
-| Slides panel (left) | Every slide as a thumbnail, grouped into scenes. Drag to reorder |
+| Slides panel (left) | Every slide as a thumbnail, grouped into scenes. Drag to reorder; the list scrolls when you reach its edge |
 | Layers panel (left) | The slide's base layer and its extra layers. The eye hides a layer while you edit; Alt+click it to show only that layer |
 | Slide (center) | The canvas. Right-click for cut, copy, paste, order and guides |
 | Timeline (bottom) | When each object on the current layer appears and leaves, cue points, narration and Sync to narration |
@@ -193,10 +199,12 @@ the current one, **Phone: this slide** at phone size. In Preview:
 The **Report** button in the top bar and the checks list in Publish are the
 same list: things to fix (a trigger aimed at a deleted slide, a slide no one
 can reach, missing alt text, low contrast, resume data too big for SCORM 1.2)
-and things to check. **Run the autopilot** in Publish plays the course twice,
+and things to check. **Test the course** in Publish plays the course twice,
 every answer right and every answer wrong, and reports where a learner could
 get stuck, whether completion and resume work, and which slides are never
-reached.
+reached. The list also catches things that are easy to miss because the editor
+fills the gap: a picture, video or sound with no file, a question that still has
+its sample words, a button with no trigger and a trigger with no action.
 
 **One-click accessibility fixes.** The issues list, the checks in Publish and
 the Report show **Fix** where Midline can be sure of the answer, and **Fix
@@ -229,12 +237,15 @@ Other ways out: **Publish to video** (an MP4 or WebM of the course playing),
 
 ## Bringing work in
 
+You can also drop a file on the slide: pictures, video and sound go on it, and a
+Storyline, PowerPoint or Midline project file opens.
+
 - **File > Import PPTX:** slides, text with its fonts and colors, pictures,
   shapes, animations and links.
 - **File > Open Storyline (.story, .quiz):** slides, layers, states, triggers,
   variables, timing, masters and quizzes. A report lists anything that did
   not convert. See [storyline-import.md](storyline-import.md).
-- **File > Import questions:** Excel or CSV. See
+- **File > Import questions (Excel, CSV).** See
   [question-import.md](question-import.md).
 - **File > Languages and translation:** add languages to the course, then
   export the text as Word, CSV or XLIFF 1.2, translate it, and import it into
@@ -258,10 +269,16 @@ Other ways out: **Publish to video** (an MP4 or WebM of the course playing),
 | Keys | Does |
 | --- | --- |
 | Ctrl+S / Ctrl+Shift+S | Save / save as |
-| Ctrl+K | Search commands |
+| Ctrl+Enter | Preview from this slide |
+| Ctrl+K | Search commands, in everyday words ("make the text bigger") |
 | Ctrl+H | Find and replace |
 | F7 | Spelling |
-| Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
+| Ctrl+Z / Ctrl+Y | Undo / redo (Ctrl+Shift+Z too) |
+| Ctrl+A | Select everything on the layer |
+| Ctrl+M | New slide after this one |
+| Page Up / Page Down | Slide before / after |
+| Tab | Next object, with the slide in use |
+| Enter / Esc | Type in the selected text / finish typing |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste onto the selected layer |
 | Ctrl+D | Duplicate |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste an object's look |

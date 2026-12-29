@@ -2,7 +2,7 @@
 // numbers, Storyline-style starred answers in "Answer 1.." columns, and a
 // broken file.
 import { createRequire } from 'node:module';
-import { check, eq, finish, launch, editorPage } from './harness.mjs';
+import { check, eq, finish, launch, editorPage, expectFailure, noticeText } from './harness.mjs';
 
 const JSZip = createRequire(import.meta.url)('jszip');
 const browser = await launch();
@@ -44,11 +44,10 @@ eq('several stars make a pick-many question', [mr.allowMultiple, mr.correctChoic
 eq('a number cell answers the numeric question', [blocks[2].type, blocks[2].props.numeric], ['fillBlank', { op: 'eq', a: 8 }]);
 
 // A file that isn't a workbook.
-let alertText = '';
-ed.once('dialog', async (d) => { alertText = d.message(); await d.dismiss(); });
+expectFailure(ed);
 await input.setInputFiles({ name: 'broken.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip') });
-await ed.waitForTimeout(600);
-check('a broken workbook says it could not be read', /broken\.xlsx could not be read/.test(alertText), alertText);
+const alertText = await noticeText(ed);
+check('a broken workbook says it could not be read', /broken\.xlsx could not be opened/.test(alertText), alertText);
 eq('and adds nothing', (await state()).slides.length - before, 3);
 
 await browser.close();

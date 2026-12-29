@@ -28,7 +28,7 @@ export function Welcome() {
   const [firstVisit] = useState(() => { try { return !localStorage.getItem(WELCOME_SEEN_KEY); } catch { return false; } });
   const untouched = () => firstVisit && !savedWork.found && useProjectStore.getState().past.length === 0;
   const startBlank = () => {
-    if (!untouched() && !confirm('Start a blank course? This replaces the current project.')) return;
+    if (!untouched() && !confirm('Start a blank course? The course open now is kept, under File, Go back.')) return;
     resetFileHandle();
     setProject(createProject());
     close();

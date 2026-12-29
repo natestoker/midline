@@ -7,11 +7,11 @@ import type { Layer, LayerTransition } from '../schema/types';
 import { LAYER_SECONDS } from '../shared/transitions';
 import { feedbackMasters } from '../engine/masters';
 
-// Storyline's layer properties, as small switches beside "default" and "modal".
+// Storyline's layer properties, as small switches under "Shown at the start" and "Dim the slide behind".
 const LAYER_OPTIONS: { key: 'hideOthers' | 'hideBase' | 'blockBase'; label: string; title: string }[] = [
-  { key: 'hideOthers', label: 'hide others', title: 'Hide other slide layers when this one is shown' },
-  { key: 'hideBase', label: 'hide base', title: 'Hide the objects on the base layer while this layer shows' },
-  { key: 'blockBase', label: 'block base', title: 'Stop clicks reaching the layers under this one, without dimming them (modal dims as well)' }
+  { key: 'hideOthers', label: 'Hide other layers', title: 'Hide other slide layers when this one is shown' },
+  { key: 'hideBase', label: 'Hide the base layer', title: 'Hide the objects on the base layer while this layer shows' },
+  { key: 'blockBase', label: 'Block clicks underneath', title: 'Stop clicks reaching the layers under this one, without dimming them (modal dims as well)' }
 ];
 
 export function LayersPanel() {
@@ -205,51 +205,34 @@ export function LayersPanel() {
                 </span>
               )}
               <span className="layer-sub">{layer.blocks.length}</span>
-              <div className="layer-actions" onClick={(e) => e.stopPropagation()}>
-                <button
-                  className="btn btn-ghost btn-icon"
-                  title="Rename layer"
-                  aria-label="Rename layer"
-                  onClick={() => { setRenamingId(layer.id); setDraft(layer.name); }}
-                >
-                  <Lucide name="pencil" size={14} />
-                </button>
-              </div>
               {isBase ? (
-                <span className="layer-tag" title="Always visible on slide load">base</span>
+                <>
+                  <div className="layer-actions" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      className="btn btn-ghost btn-icon"
+                      title="Rename layer"
+                      aria-label="Rename layer"
+                      onClick={() => { setRenamingId(layer.id); setDraft(layer.name); }}
+                    >
+                      <Lucide name="pencil" size={14} />
+                    </button>
+                  </div>
+                  <span className="layer-tag" title="Always visible on slide load">base</span>
+                </>
               ) : (
                 <div className="layer-actions" onClick={(e) => e.stopPropagation()}>
-                  <label className="checkbox tiny" title="Visible when the slide loads">
-                    <input
-                      type="checkbox"
-                      checked={layer.visibleByDefault}
-                      onChange={(e) =>
-                        mutate((p) => {
-                          const s = p.slides.find((sl) => sl.id === slide.id);
-                          const l = s?.layers.find((ly) => ly.id === layer.id);
-                          if (l) l.visibleByDefault = e.target.checked;
-                        })
-                      }
-                    />
-                    <span>default</span>
-                  </label>
-                  <label className="checkbox tiny" title="Modal: dim the slide behind this layer and stop clicks reaching it, like a lightbox">
-                    <input
-                      type="checkbox"
-                      checked={!!layer.modal}
-                      onChange={(e) =>
-                        mutate((p) => {
-                          const s = p.slides.find((sl) => sl.id === slide.id);
-                          const l = s?.layers.find((ly) => ly.id === layer.id);
-                          if (l) l.modal = e.target.checked || undefined;
-                        })
-                      }
-                    />
-                    <span>modal</span>
-                  </label>
+                  <button
+                    className="btn btn-ghost btn-icon"
+                    title="Rename layer"
+                    aria-label="Rename layer"
+                    onClick={() => { setRenamingId(layer.id); setDraft(layer.name); }}
+                  >
+                    <Lucide name="pencil" size={14} />
+                  </button>
                   <button
                     className="btn btn-ghost btn-icon"
                     style={layer.timeline ? { color: 'var(--accent)' } : undefined}
+                    aria-label={layer.timeline ? 'Remove the layer timeline' : 'Give the layer its own timeline'}
                     title={layer.timeline
                       ? 'This layer has its own timeline (starts when the layer is shown). Click to remove it.'
                       : 'Give this layer its own timeline - it starts when the layer is shown, and the seekbar follows it'}
@@ -287,6 +270,34 @@ export function LayersPanel() {
               )}
               {!isBase && (
                 <div className="layer-opts" onClick={(e) => e.stopPropagation()}>
+                  <label className="checkbox tiny" title="Visible when the slide loads">
+                    <input
+                      type="checkbox"
+                      checked={layer.visibleByDefault}
+                      onChange={(e) =>
+                        mutate((p) => {
+                          const s = p.slides.find((sl) => sl.id === slide.id);
+                          const l = s?.layers.find((ly) => ly.id === layer.id);
+                          if (l) l.visibleByDefault = e.target.checked;
+                        })
+                      }
+                    />
+                    <span>Shown at the start</span>
+                  </label>
+                  <label className="checkbox tiny" title="Modal: dim the slide behind this layer and stop clicks reaching it, like a lightbox">
+                    <input
+                      type="checkbox"
+                      checked={!!layer.modal}
+                      onChange={(e) =>
+                        mutate((p) => {
+                          const s = p.slides.find((sl) => sl.id === slide.id);
+                          const l = s?.layers.find((ly) => ly.id === layer.id);
+                          if (l) l.modal = e.target.checked || undefined;
+                        })
+                      }
+                    />
+                    <span>Dim the slide behind</span>
+                  </label>
                   {LAYER_OPTIONS.map((o) => (
                       <label key={o.key} className="checkbox tiny" title={o.title}>
                         <input
@@ -304,7 +315,7 @@ export function LayersPanel() {
                       </label>
                     ))}
                   <label className="layer-master" title="How this layer comes in when it is shown">
-                    <span>transition</span>
+                    <span>Transition</span>
                     <select
                       className="input"
                       aria-label={`Transition for ${layer.name}`}
@@ -328,7 +339,7 @@ export function LayersPanel() {
                   </label>
                   {fbMasters.length > 0 && (
                     <label className="layer-master" title="Show a feedback master's objects under this layer's own">
-                      <span>feedback master</span>
+                      <span>Feedback master</span>
                       <select
                         className="input"
                         aria-label={`Feedback master for ${layer.name}`}
@@ -348,7 +359,7 @@ export function LayersPanel() {
                           checked={layer.revisit === 'resume'}
                           onChange={(e) => setLayerProp(layer.id, (l) => { l.revisit = e.target.checked ? 'resume' : undefined; })}
                         />
-                        <span>resume</span>
+                        <span>Resume where it stopped</span>
                       </label>
                       <label className="checkbox tiny" title="Let learners drag the seekbar while this layer's timeline is playing">
                         <input
@@ -356,7 +367,7 @@ export function LayersPanel() {
                           checked={layer.allowSeek !== false}
                           onChange={(e) => setLayerProp(layer.id, (l) => { l.allowSeek = e.target.checked ? undefined : false; })}
                         />
-                        <span>allow seeking</span>
+                        <span>Allow seeking</span>
                       </label>
                     </>
                   )}

@@ -86,3 +86,15 @@ function deriveLightAccent(base: [number, number, number]): AccentVars {
     '--c-accent-text': toHex(...c)
   };
 }
+
+// The accent as learners get it, whatever theme the editor is in. Cached:
+// every object on the canvas asks.
+// --course-accent is the color as chosen, for the parts that draw it unchanged.
+type LearnerVars = AccentVars & { '--course-accent': string };
+const learner = new Map<string, LearnerVars>();
+export function learnerAccent(hex: string | undefined): LearnerVars {
+  const key = hex ?? '';
+  let v = learner.get(key);
+  if (!v) { if (learner.size > 50) learner.clear(); v = { ...deriveAccent(hex), '--course-accent': hex ?? DEFAULT_ACCENT }; learner.set(key, v); }
+  return v;
+}
