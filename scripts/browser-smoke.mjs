@@ -38,13 +38,13 @@ check(`${which}: editor opens from disk`, true);
 await page.keyboard.press('Escape');
 
 // Preview: walk every slide with the player's Next button.
-await page.getByRole('button', { name: /Preview/ }).first().click();
-await page.locator('.menu-item', { hasText: 'Preview project' }).click();
+await page.getByRole('button', { name: 'Preview options' }).click();
+await page.locator('.menu-item', { hasText: 'Preview from the start' }).click();
 const next = page.getByRole('button', { name: 'Next', exact: true }).last();
 await next.waitFor();
 const seen = [];
 for (let i = 0; i < 8; i++) {
-  const label = (await page.locator('main[aria-label]').first().getAttribute('aria-label').catch(() => '')) ?? '';
+  const label = (await page.locator('main[aria-label*=" of "]').first().getAttribute('aria-label').catch(() => '')) ?? '';
   if (!seen.includes(label)) seen.push(label);
   if (!(await next.isEnabled().catch(() => false))) break;
   await next.click();
