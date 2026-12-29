@@ -1,3 +1,4 @@
+import { tut } from './tutorials/targets';
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { Lucide } from './lucide';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
@@ -107,7 +108,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
   if (!activeTl) {
     return (
       <div className="timeline-panel empty" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
-        <div className="timeline-head">
+        <div {...tut('timeline')} className="timeline-head">
           <span className="timeline-title">Timeline</span>
           <button
             className="btn"
@@ -667,7 +668,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
 
   return (
     <div className="timeline-panel" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
-      <div className="timeline-head">
+      <div {...tut('timeline')} className="timeline-head">
         <span className="timeline-title">
           {layerMode ? <>Timeline <span className="tl-layer-chip" title="Editing this layer's own timeline. It starts when the layer is shown. Select the base layer to edit the slide timeline.">\u23f1 {selLayer!.name}</span></> : 'Timeline'}
         </span>

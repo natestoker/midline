@@ -37,7 +37,7 @@ const THEME_KEY = 'midline.theme';
 
 // Dialogs opened from the keyboard or the command search: find and replace
 // (Ctrl+H), translate, and the command search itself (Ctrl+K).
-export type Tool = 'find' | 'newSlide' | 'changeDesign' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'aiPicture' | 'aiSound' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'simulation' | 'publishVideo' | 'character' | 'characterEdit';
+export type Tool = 'find' | 'newSlide' | 'changeDesign' | 'translate' | 'palette' | 'report' | 'fonts' | 'questions' | 'shortcuts' | 'tutorials' | 'spelling' | 'comments' | 'aiAlt' | 'aiQuiz' | 'aiPicture' | 'aiSound' | 'syncNarration' | 'audioEdit' | 'audioEditNarration' | 'mediaLibrary' | 'videoEdit' | 'screenRecord' | 'simulation' | 'publishVideo' | 'character' | 'characterEdit';
 
 // What the pen editor draws: a custom shape, a picture's clip, or a
 // hotspot's click area.
@@ -121,6 +121,8 @@ interface UiStore {
   penEditor: { blockId: string; mode: PenMode } | null;
   openPenEditor: (blockId: string, mode: PenMode) => void;
   closePenEditor: () => void;
+  publishOpen: boolean;
+  setPublishOpen: (open: boolean) => void;
   previewOpen: boolean;
   previewPhone: boolean;
   setPreviewPhone: (v: boolean) => void;
@@ -201,6 +203,8 @@ export const useUiStore = create<UiStore>((set) => ({
     try { return { left: 240, right: 320, timeline, ...JSON.parse(localStorage.getItem('elearnforge.panels') ?? '{}') }; }
     catch { return { left: 240, right: 320, timeline }; }
   })(),
+  publishOpen: false,
+  setPublishOpen: (open) => set({ publishOpen: open }),
   previewOpen: false,
   previewPhone: false,
   setPreviewPhone: (v) => set({ previewPhone: v }),

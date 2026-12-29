@@ -16,6 +16,8 @@ import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from './lucide';
 import { useCharacterLibrary } from './characters/library';
 import { insertSavedCharacter } from './CharacterDialog';
+import { TUTORIALS } from './tutorials/tutorials';
+import { useTutorials } from './tutorials/tutorialStore';
 
 // Ctrl+K: type what you want to do. Lists the editor's commands by name so
 // nobody has to know which tab something lives on.
@@ -115,6 +117,8 @@ function buildCommands(): Command[] {
   add('Insert', 'Make a picture with AI', () => ui.setTool('aiPicture'), { hint: 'With your own OpenAI, Gemini or OpenRouter account', words: 'image generate illustration photo dall-e gpt' });
   add('Insert', 'Make a sound effect with AI', () => ui.setTool('aiSound'), { hint: 'With your own ElevenLabs account', words: 'audio generate noise sfx' });
   add('Course', 'Write questions with AI', () => ui.setTool('aiQuiz'), { hint: 'Questions from the course\'s own text, for you to check', words: 'quiz question generate ai assessment knowledge check' });
+  add('Help', 'Tutorials', () => ui.setTool('tutorials'), { keys: 'F1', words: 'learn how to lesson guide tour getting started help' });
+  TUTORIALS.forEach((t) => add('Help', `Tutorial: ${t.title}`, () => useTutorials.getState().begin(t.id), { hint: t.about, words: 'learn how to lesson guide tour help' }));
   add('Help', 'Keyboard shortcuts', () => ui.setTool('shortcuts'), { keys: 'Shift+?', words: 'keys hotkeys help' });
   add('Edit', 'Format painter', () => armPainter(), { hint: 'Copy the selected object\'s look, then click another object', words: 'copy style format look paint' });
   add('Edit', 'Copy style', () => copySelectedStyle(), { keys: 'Ctrl+Shift+C', words: 'format painter look' });
@@ -135,7 +139,7 @@ function buildCommands(): Command[] {
   add('Show', 'AI Assistant', () => { if (ui.collapsed.right) ui.toggleCollapsed('right'); ui.setRightTab('assistant'); }, { hint: 'Ask Claude to change the course for you', words: 'ai claude chat assistant generate write build copilot' });
   add('Show', ui.showGrid ? 'Hide the layout grid' : 'Show the layout grid', () => ui.toggleShowGrid());
   add('Show', ui.snapEnabled ? 'Turn off snap to grid' : 'Turn on snap to grid', () => ui.setSnapEnabled(!ui.snapEnabled));
-  add('Show', 'Welcome and quick tour', () => ui.setWelcomeOpen(true));
+  add('Show', 'Welcome window', () => ui.setWelcomeOpen(true));
   ([['system', 'Editor theme: follow the system'], ['light', 'Editor theme: light'], ['dark', 'Editor theme: dark']] as [ThemeChoice, string][])
     .forEach(([t, label]) => add('Show', label, () => ui.setTheme(t)));
   return out;
@@ -151,6 +155,8 @@ function score(cmd: Command, words: string[]): number {
     s += i === 0 ? 3 : hay[i - 1] === ' ' ? 2 : 1;
     if (cmd.label.toLowerCase().includes(w)) s += 1;
   }
+  // A lesson about a thing comes after the thing itself.
+  if (cmd.label.startsWith('Tutorial: ')) s = Math.max(0, s - words.length - 0.5);
   return s;
 }
 
