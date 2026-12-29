@@ -3,6 +3,7 @@ import { useContext } from 'react';
 import { StoryPage } from '../../shared/storyPage';
 import { RuntimeRendererProps } from '../blockApi';
 import { BLOCKS } from '../registry';
+import { objectInk } from '../../shared/background';
 import { shadowStyle } from '../../shared/shadow';
 import { accessibilityFor, takesKeyboard } from '../../runtime/accessibility';
 import { blockDisplayName } from '../../shared/blockName';
@@ -61,6 +62,7 @@ export function GroupRuntime({ block, runtime }: RuntimeRendererProps) {
           transform: asStoryline ? `translate(${child.x}px, ${child.y}px)` : undefined,
           width: child.w,
           height: child.h,
+          ...objectInk(child, props.blocks),
           opacity: isVisible ? 1 : 0,
           pointerEvents: isVisible ? 'auto' : 'none',
           cursor: clickable ? 'pointer' : undefined,

@@ -33,7 +33,7 @@ import { BLOCKS } from '../blocks/registry';
 import { blockStateAt, styleFor, timelineDuration } from '../engine/timeline';
 import { ownTiming, paragraphStarts } from '../shared/paragraphs';
 import { motionEnd, motionOffsetAt, motionRunTime } from '../engine/motionPath';
-import { slideBackgroundStyle } from '../shared/background';
+import { objectInk, slideBackgroundStyle } from '../shared/background';
 import { TimelineClock, playbackPrefs } from './TimelineClock';
 import { TimedMedia } from './TimedMedia';
 import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
@@ -1439,6 +1439,9 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
           const layerDur = ownTl
             ? Math.max(layer.id === activeTlLayerId ? layerDuration : 0, ownTl.duration || 1)
             : duration;
+          // Everything on screen up to this layer, for words that take their
+          // color from what is under them.
+          const drawn = slide.layers.slice(0, layerIndex + 1).filter((l, i) => i === layerIndex || (!(i === 0 && baseHidden) && runtime.isLayerVisible(l.id))).flatMap((l) => l.blocks);
           return layerVisible ? (
             <div
               key={layer.id}
@@ -1512,6 +1515,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
                       left: place.x, top: place.y, width: block.w, height: block.h,
+                      ...objectInk(block, drawn),
                       ...(stackAt !== undefined ? { zIndex: kbDrag?.id === block.id ? 999 : stackAt } : {}),
                       ...(draggable ? { touchAction: 'none' as const } : {}),
                       ...timedStyle,
