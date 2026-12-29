@@ -27,6 +27,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
     ['Shift+click', 'Add to or take from the selection'], ['Double-click a group', 'Select an object inside it']
   ] },
   { title: 'Panels', keys: [
+    ['F6, Shift+F6', 'Next or previous part of the editor: top bar, ribbon, slides, slide, timeline, settings, status bar'],
     ['Alt+click a layer eye', 'Show only that layer'], ['Esc', 'Close Preview, Story view or a dialog; put the format painter down']
   ] }
 ];

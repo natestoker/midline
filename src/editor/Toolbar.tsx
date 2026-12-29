@@ -200,7 +200,7 @@ export function Toolbar({ saveState }: { saveState: SaveState }) {
   };
 
   return (
-    <header className="toolbar">
+    <header className="toolbar" aria-label="Top bar" data-part="top">
       <div className="brand">
         <BrandMark />
         <span className="brand-name">Midline</span>

@@ -6167,3 +6167,10 @@ input.char-saved-name { text-align: left; }
    and sit above the objects drawn after the text. */
 .rte-math { transform: scale(var(--unscale, 1)); transform-origin: top left; }
 .stage-block:has(.rte-math) { z-index: 60 !important; }
+
+/* Speaker notes in the space under a slide with no timeline. */
+.timeline-notes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); color: var(--text-soft); font-size: var(--fs-sm); }
+.timeline-notes .textarea { flex: 1; min-height: 0; resize: none; }
+/* F6 puts the focus on a whole part of the editor. */
+[data-part]:focus { outline: none; }
+[data-part]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

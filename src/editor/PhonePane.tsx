@@ -109,7 +109,7 @@ export function PhonePane() {
   };
 
   return (
-    <aside className="phone-pane" aria-label="Phone view">
+    <aside className="phone-pane" aria-label="Phone view" data-part="phone">
       <div className="phone-pane-head">
         <b>Phone</b>
         <button type="button" className="btn btn-ghost" title="Play this slide at phone size" onClick={() => { const ui = useUiStore.getState(); ui.setPreviewPhone(true); ui.setPreviewOpen(true, slide.id); }}><Lucide name="play" size={13} />Try it</button>

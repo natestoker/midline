@@ -1,6 +1,7 @@
 import { tut } from './tutorials/targets';
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { Lucide } from './lucide';
+import { SlideNotes } from './SlideNotes';
 import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { timelineDuration } from '../engine/timeline';
@@ -108,7 +109,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
 
   if (!activeTl) {
     return (
-      <div className="timeline-panel empty" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
+      <section aria-label="Timeline" data-part="timeline" className="timeline-panel empty" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
         <div {...tut('timeline')} className="timeline-head">
           <span className="timeline-title">Timeline</span>
           <button
@@ -124,7 +125,8 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
           </button>
           <span className="hint">Gives this slide a clock, animation timing, and narration.</span>
         </div>
-      </div>
+        {maxHeight && <SlideNotes />}
+      </section>
     );
   }
 
@@ -671,7 +673,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
   };
 
   return (
-    <div className="timeline-panel" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
+    <section aria-label="Timeline" data-part="timeline" className="timeline-panel" style={maxHeight ? { maxHeight, height: maxHeight } : undefined}>
       <div {...tut('timeline')} className="timeline-head">
         <span className="timeline-title">
           {layerMode ? <>Timeline <span className="tl-layer-chip" title="Editing this layer's own timeline. It starts when the layer is shown. Select the base layer to edit the slide timeline.">\u23f1 {selLayer!.name}</span></> : 'Timeline'}
@@ -897,7 +899,7 @@ export function TimelinePanel({ maxHeight, onCollapse, onPopOut, onDock }: { max
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

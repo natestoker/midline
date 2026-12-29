@@ -69,7 +69,7 @@ project file of anything you care about.
 | Slides panel (left) | Every slide as a thumbnail, grouped into scenes. Drag to reorder; the list scrolls when you reach its edge |
 | Layers panel (left) | The slide's base layer and its extra layers. The eye hides a layer while you edit; Alt+click it to show only that layer |
 | Slide (center) | The canvas. Right-click for cut, copy, paste, order and guides |
-| Timeline (bottom) | When each object on the current layer appears and leaves, cue points, narration and Sync to narration |
+| Timeline (bottom) | When each object on the current layer appears and leaves, cue points, narration and Sync to narration. A slide with no timeline shows its speaker notes here |
 | Right panel | **Inspect**, **Triggers**, **Variables** and **AI** |
 | Status bar | Slide number, project name, version, selection, slide size and zoom |
 
@@ -309,6 +309,7 @@ Storyline, PowerPoint or Midline project file opens.
 | Ctrl+A | Select everything on the layer |
 | Ctrl+M | New slide after this one |
 | Page Up / Page Down | Slide before / after |
+| F6 / Shift+F6 | Next / previous part of the editor (top bar, ribbon, slides, slide, timeline, settings, status bar) |
 | Tab | Next object, with the slide in use |
 | Enter / Esc | Type in the selected text / finish typing |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste onto the selected layer |

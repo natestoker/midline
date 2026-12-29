@@ -8,6 +8,7 @@ import { type SaveState, useUiStore } from '../state/uiStore';
 import { rememberLayout } from '../engine/resumeKeys';
 import { loadProject, restoreFileHandle, saveProject, onProjectSaved, exportProjectJson, exportProjectJsonAs } from '../state/persistence';
 import { Ribbon } from './Ribbon';
+import { goToPart } from './parts';
 import { SlidesPanel } from './SlidesPanel';
 import { LayersPanel } from './LayersPanel';
 import { useInspectFollowsSelection } from './InspectPanel';
@@ -194,6 +195,14 @@ export function App() {
         ui.setTool(ui.tool === 'spelling' ? null : 'spelling');
         return;
       }
+      // F6: the next part of the editor; Shift+F6 the one before.
+      if (e.key === 'F6' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const ui = useUiStore.getState();
+        if (ui.tool || ui.previewOpen || ui.storyViewOpen || ui.welcomeOpen || document.querySelector('[aria-modal="true"]')) return;
+        e.preventDefault();
+        goToPart(e.shiftKey ? -1 : 1);
+        return;
+      }
       // F1: the tutorials, or to and from the one that is running.
       if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
@@ -261,7 +270,7 @@ export function App() {
           </button>
         ) : (
           <>
-            <aside aria-label="Slides and layers" className="sidebar-left bg-surface-container-low border-r border-outline-variant" style={{ width: panelSizes.left }}>
+            <aside aria-label="Slides and layers" data-part="slides" className="sidebar-left bg-surface-container-low border-r border-outline-variant" style={{ width: panelSizes.left }}>
               <button className="panel-collapse-btn" onClick={() => toggleCollapsed('left')} title="Hide this panel">{'\u2039'}</button>
               <SlidesPanel />
               <LayersPanel />
@@ -269,7 +278,7 @@ export function App() {
             <Splitter target="left" />
           </>
         )}
-        <main className="center flex-1 bg-surface flex flex-col relative overflow-hidden technical-grid">
+        <main aria-label="Slide" data-part="slide" className="center flex-1 bg-surface flex flex-col relative overflow-hidden technical-grid">
           <LanguageStrip />
           <EditorCanvas />
           {!collapsed.timeline && !timelinePopped && courseHasTimeline && <Splitter target="timeline" />}
@@ -303,7 +312,7 @@ export function App() {
         ) : (
           <>
             <Splitter target="right" />
-            <aside aria-label="Settings" className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
+            <aside aria-label="Settings" data-part="settings" className="sidebar-right bg-surface-container-low border-l border-outline-variant" style={{ width: panelSizes.right }}>
               <RightPanels onHide={() => toggleCollapsed('right')} />
             </aside>
           </>
@@ -363,7 +372,7 @@ function StatusBar({ saveState }: { saveState: SaveState }) {
   const setZoom = useUiStore((s) => s.setZoom);
   const phoneView = useUiStore((s) => s.phoneView);
   return (
-    <footer className="statusbar">
+    <footer className="statusbar" aria-label="Status bar" data-part="status">
       <div className="statusbar-side">
         <span>{slide?.master ? `Master · ${slide.name}` : `Slide ${slideIdx + 1} of ${realSlides(project).length}`}</span>
         <span>Project · {project.title}</span>

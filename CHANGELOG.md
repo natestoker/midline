@@ -5314,3 +5314,9 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 - Removing a layer's timeline or a cue point no longer asks first. It happens, and the message has an *Undo* button.
 - The timeline no longer jumps down when you click its ruler. That jump also kept a double-click on a cue point from working.
 - The equation field keeps its size when the slide is zoomed out, and no longer hides behind other objects.
+
+# 0.2.244-alpha
+
+- A slide with no timeline shows its speaker notes in the space under it, so you can write what to say while you look at the slide. They are the same notes as in the Slide settings.
+- F6 and Shift+F6 move between the parts of the editor: top bar, ribbon, slides, slide, timeline, phone view, settings and status bar.
+- Each of those parts has a name, so a screen reader can list them and jump to one.
