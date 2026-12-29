@@ -5269,3 +5269,10 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 - Drag the group, move it with Alt and the arrow keys, copy it, delete it or make it a scene. Each is one step to undo.
 - Slides copied together link to each other's copies, not back to the originals.
 - **Change them all in Inspect:** look, entrances, background, master, transition, revisiting, size, scene, phone layout and player buttons. A setting they don't share reads *Different on each*.
+
+# 0.2.240-alpha
+
+**Words that could not be read on a dark slide**
+- Tabs, accordions, sliders, surveys, checklists, progress labels, and the question on drag and drop, sequence and fill in the blank were dark on every slide. They now turn light on a dark slide, and go by the panel under them when there is one. **Republish a course that has any of these on a dark slide.**
+- A step marked right or wrong in a sequence, and a ticked checklist row, keep their white card on a dark slide.
+- *Continue* on a statement has more contrast.

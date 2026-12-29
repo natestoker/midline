@@ -1,6 +1,7 @@
 import { GroupProps } from '../../schema/types';
 import { CanvasRendererProps } from '../blockApi';
 import { BLOCKS } from '../registry';
+import { objectInk } from '../../shared/background';
 import { contentHeight } from './Runtime';
 
 export function GroupCanvas({ block, selected }: CanvasRendererProps) {
@@ -19,6 +20,7 @@ export function GroupCanvas({ block, selected }: CanvasRendererProps) {
           top: child.y,
           width: child.w,
           height: child.h,
+          ...objectInk(child, props.blocks),
           pointerEvents: 'none'
         }}
       >

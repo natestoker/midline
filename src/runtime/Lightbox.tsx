@@ -9,7 +9,7 @@ import { ownTiming } from '../shared/paragraphs';
 import { motionReduced } from '../blocks/emphasis';
 import { accessibilityFor, takesKeyboard } from './accessibility';
 import { blockDisplayName } from '../shared/blockName';
-import { slideBackgroundStyle } from '../shared/background';
+import { objectInk, slideBackgroundStyle } from '../shared/background';
 import { shadowStyle } from '../shared/shadow';
 import { useFocusTrap } from '../shared/useFocusTrap';
 import { Lucide } from '../editor/lucide';
@@ -101,6 +101,7 @@ export function Lightbox({ runtime, slide, stageW, stageH, stageScale = 1 }: { r
                     className={`player-block ${clickable ? 'clickable' : ''}`}
                     style={{
                       left: block.x, top: block.y, width: block.w, height: block.h,
+                      ...objectInk(block, layer === slide.layers[0] ? layer.blocks : [...slide.layers[0].blocks, ...layer.blocks]),
                       ...timed,
                       ...(block.rotation ? { transform: `${timed.transform ?? ''} rotate(${block.rotation}deg)`.trim() } : {}),
                       ...(stateStyle?.opacity !== undefined ? { opacity: stateStyle.opacity } : {})

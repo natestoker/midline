@@ -3,7 +3,7 @@ import { learnerAccent } from '../shared/accent';
 import { Scaled } from '../shared/Scaled';
 import type { Block, Slide } from '../schema/types';
 import { BLOCKS } from '../blocks/registry';
-import { slideBackgroundStyle } from '../shared/background';
+import { objectInk, slideBackgroundStyle } from '../shared/background';
 import { usePreviewProject } from '../state/previewProject';
 import { composeSlide } from '../engine/masters';
 import { resolveThemeRefs } from '../shared/theme';
@@ -25,7 +25,7 @@ function fingerprint(slide: Slide): string {
   );
 }
 
-export function PreviewBlock({ block: raw }: { block: Block }) {
+export function PreviewBlock({ block: raw, drawn }: { block: Block; drawn?: Block[] }) {
   const theme = usePreviewProject((p) => p.theme);
   const block = resolveThemeRefs(raw, theme);
   if (block.editorHidden) return null;
@@ -39,6 +39,7 @@ export function PreviewBlock({ block: raw }: { block: Block }) {
         top: block.y,
         width: block.w,
         height: block.h,
+        ...(drawn && objectInk(block, drawn)),
         transform: block.rotation ? `rotate(${block.rotation}deg)` : undefined,
         pointerEvents: 'none'
       }}
@@ -102,7 +103,7 @@ export function SlidePreview({ slide: own }: { slide: Slide }) {
           className="slide-preview-stage canvas-content dark-scope"
           style={{ width: shown.width, height: shown.height, transform: `scale(${scale})`, ...(learnerAccent(accent) as unknown as CSSProperties), ...slideBackgroundStyle(shown.background) }}
         >
-          {layers.flatMap((l) => l.blocks).map((b) => <PreviewBlock key={b.id} block={b} />)}
+          {layers.flatMap((l) => l.blocks).map((b, _i, all) => <PreviewBlock key={b.id} block={b} drawn={all} />)}
         </div>
       )}
     </div>

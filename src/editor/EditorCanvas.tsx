@@ -11,7 +11,7 @@ import { selectedIds, useCurrentSlide, useProjectStore, walkBlocks } from '../st
 import { useUiStore } from '../state/uiStore';
 import { deleteHotspot } from '../blocks/model3d/edit';
 import { BLOCKS } from '../blocks/registry';
-import { slideBackgroundStyle } from '../shared/background';
+import { objectInk, slideBackgroundStyle } from '../shared/background';
 import { resolveThemeRefs } from '../shared/theme';
 import { feedbackBlocksFor, feedbackMasterOf, masterOf } from '../engine/masters';
 import { PreviewBlock } from './SlidePreview';
@@ -1063,6 +1063,8 @@ export function EditorCanvas() {
         {slide.layers.map((layer, layerIndex) => {
           if (hiddenLayerIds[layer.id]) return null;
           const dimmed = selectedLayerIndex > 0 && layerIndex !== selectedLayerIndex;
+          // What each object sits on, for words with no color of their own.
+          const drawn = resolveThemeRefs([...(master?.layers[0]?.blocks ?? []), ...(layerIndex ? slide.layers[0].blocks : []), ...layer.blocks], theme);
           return (
             <div key={layer.id} className={`stage-layer ${dimmed ? 'dimmed' : ''}`}>
               {layer.blocks.map((block) => (
@@ -1078,7 +1080,7 @@ export function EditorCanvas() {
                   startMotion={startMotion}
                   startMarquee={startMarquee}
                   onBlockMenu={(x, y, b) => setBlockMenu({ x, y, block: b })}
-                  previewStyle={previewFor(block)}
+                  previewStyle={((ink) => (ink ? { ...ink, ...previewFor(block) } : previewFor(block)))(objectInk(block, drawn))}
                 />
               ))}
             </div>
