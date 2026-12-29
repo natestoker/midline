@@ -2,6 +2,7 @@ import type {
   FillBlankProps, MultipleChoiceProps, SliderProps,
   AnimType, Block, BlockProps, BlockType, Condition, Layer, PlayerSettings, Project, Slide, Trigger, Variable
 } from './types';
+import { HOOKED_EMAIL } from './demos/icons';
 
 // While a seed is set, ids come out as seed + a counter, so the same work done
 // twice gives the same ids. Opening a Storyline file uses it: the file can be
@@ -461,7 +462,7 @@ export function createProject(title = 'Untitled course'): Project {
 // and course completion - so every panel has real content to show.
 export function createDemoProject(): Project {
   const project = createProject('Phishing Awareness');
-  // The shield floats for as long as the slide is open, so learners get the
+  // The email floats for as long as the slide is open, so learners get the
   // button with Reduce motion in it.
   project.player = { ...defaultPlayerSettings(), ...project.player, accessibilityMenu: true };
 
@@ -485,30 +486,27 @@ export function createDemoProject(): Project {
 
   const s1Sub = blk('text', 'Subtitle', 80, 280, 640, 90);
   s1Sub.props = {
-    html: 'Learn to spot deceptive emails and social-engineering tactics — six short slides, two quick checks.',
+    html: 'How to spot a fake email before you click. Six short slides and two quick checks.',
     fontSize: 20, align: 'left', color: '#5c6a60'
   };
   anim(s1Sub, 'fade', 0.9);
 
-  const s1Orb = blk('shape', 'Mint orb', 950, 110, 200, 200);
-  s1Orb.props = { kind: 'ellipse', fill: '#d9f6ea', borderColor: '#3ddc97', borderWidth: 2, cornerRadius: 8 };
-  anim(s1Orb, 'zoom', 1.2, 0.7, 'back.out(1.6)');
-  s1Orb.motion = { preset: 'arc', vector: { x: -120, y: 140 }, start: 2, duration: 8, ease: 'power1.inOut', loop: true };
-
-  const s1Shield = blk('shape', 'Shield', 1000, 420, 150, 150);
-  s1Shield.props = { kind: 'hexagon', fill: '#3ddc97', borderColor: '#1fa871', borderWidth: 2, cornerRadius: 8 };
-  s1Shield.emphasis = 'float';
-  anim(s1Shield, 'drop', 1.5, 0.8, 'bounce.out');
+  // An email on a hook: the whole course in one picture. It starts below the
+  // title's top edge, so a phone shows the title first.
+  const s1Email = blk('image', 'Email on a hook', 810, 155, 370, 407);
+  s1Email.props = { src: HOOKED_EMAIL, fit: 'contain', alt: 'An email on a fishhook', credit: 'Fluent Emoji by Microsoft, MIT License' };
+  anim(s1Email, 'drop', 1.2, 0.8, 'power2.out');
+  s1Email.emphasis = 'float';
 
   const s1Start = blk('button', 'Start button', 80, 420, 240, 58);
-  s1Start.props = { label: 'Start the course →', variant: 'solid', fontSize: 18 };
+  s1Start.props = { label: 'Start the course', variant: 'solid', fontSize: 18 };
   anim(s1Start, 'slide', 1.8, 0.6);
-  s1.layers[0].blocks.push(s1Title, s1Sub, s1Orb, s1Shield, s1Start);
+  s1.layers[0].blocks.push(s1Title, s1Sub, s1Email, s1Start);
 
   // ---- Slide 2 · Spot the red flags (hotspots, layers, variables) ----
   const s2 = createSlide('Spot the red flags');
   const s2Title = blk('text', 'Title', 80, 40, 900, 60);
-  s2Title.props = { html: '<b>Spot the three red flags</b> — click anything suspicious.', fontSize: 28, align: 'left' };
+  s2Title.props = { html: '<b>Spot the three red flags.</b> Click anything suspicious.', fontSize: 28, align: 'left' };
 
   const card = blk('shape', 'Email card', 80, 120, 700, 500);
   card.props = { kind: 'roundedRectangle', fill: '#ffffff', borderColor: '#c9d2ca', borderWidth: 1, cornerRadius: 12 };
@@ -555,7 +553,7 @@ export function createDemoProject(): Project {
   const s2DoneNote = blk('statement', 'All found', 400, 250, 480, 200);
   s2DoneNote.props = { heading: 'All three flags found', body: 'Sender, urgency, link - the classic trio. On to the anatomy of a bad URL.' };
   const s2Next = blk('button', 'Continue button', 400, 470, 200, 52);
-  s2Next.props = { label: 'Continue →', variant: 'solid', fontSize: 18 };
+  s2Next.props = { label: 'Continue', variant: 'solid', fontSize: 18 };
   s2Done.blocks.push(s2DoneNote, s2Next);
   s2.layers.push(s2Done);
   s2.triggers.push({
@@ -592,13 +590,13 @@ export function createDemoProject(): Project {
   const s3Progress = blk('progress', 'Course progress', 80, 620, 400, 36);
   s3Progress.props = { source: 'course', showLabel: true, shape: 'bar' };
   const s3Next = blk('button', 'Continue button', 1020, 610, 180, 52);
-  s3Next.props = { label: 'Continue →', variant: 'outline', fontSize: 17 };
+  s3Next.props = { label: 'Continue', variant: 'outline', fontSize: 17 };
   s3.layers[0].blocks.push(s3Title, s3Url, s3Tabs, s3Progress, s3Next);
 
   // ---- Slide 4 · Knowledge check (quiz, variable, success layer) ----
   const s4 = createSlide('Knowledge check');
   const s4Title = blk('text', 'Title', 80, 40, 1000, 60);
-  s4Title.props = { html: '<b>Knowledge check</b> — answer it to see a trigger at work.', fontSize: 28, align: 'left' };
+  s4Title.props = { html: '<b>Knowledge check.</b> Answer it to see a trigger at work.', fontSize: 28, align: 'left' };
 
   const mc = blk('multipleChoice', 'Quiz', 80, 130, 560, 440);
   const c1 = uid('ch'); const c2 = uid('ch'); const c3 = uid('ch');
@@ -626,7 +624,7 @@ export function createDemoProject(): Project {
     body: 'A trigger watched the quiz variable and revealed this layer the moment it went true - the same loop you saw on the red-flags slide.'
   };
   const s4Next = blk('button', 'Continue button', 700, 480, 200, 52);
-  s4Next.props = { label: 'Continue →', variant: 'solid', fontSize: 18 };
+  s4Next.props = { label: 'Continue', variant: 'solid', fontSize: 18 };
   s4Done.blocks.push(s4Note, s4Next);
   s4.layers.push(s4Done);
   s4.triggers.push({
@@ -638,7 +636,7 @@ export function createDemoProject(): Project {
   // ---- Slide 5 · Sort the inbox (drag & drop, variable, layer) ----
   const s5 = createSlide('Sort the inbox');
   const s5Title = blk('text', 'Title', 80, 40, 1000, 60);
-  s5Title.props = { html: '<b>Sort the inbox</b> — drag each subject line to the right pile.', fontSize: 28, align: 'left' };
+  s5Title.props = { html: '<b>Sort the inbox.</b> Drag each subject line to the right pile.', fontSize: 28, align: 'left' };
 
   const dd = blk('dragDrop', 'Inbox sort', 80, 130, 760, 480);
   const tPhish = uid('tgt'); const tSafe = uid('tgt');
@@ -663,7 +661,7 @@ export function createDemoProject(): Project {
   const s5Note = blk('statement', 'Sorted note', 880, 180, 320, 240);
   s5Note.props = { heading: 'Inbox secured', body: 'Urgency and too-good-to-be-true offers are the tell. One slide to go.' };
   const s5Next = blk('button', 'Continue button', 880, 440, 200, 52);
-  s5Next.props = { label: 'Continue →', variant: 'solid', fontSize: 18 };
+  s5Next.props = { label: 'Continue', variant: 'solid', fontSize: 18 };
   s5Done.blocks.push(s5Note, s5Next);
   s5.layers.push(s5Done);
   s5.triggers.push({
@@ -695,7 +693,7 @@ export function createDemoProject(): Project {
   anim(s6Score, 'popRotate', 1.5, 0.7, 'back.out(1.6)');
 
   const s6Finish = blk('button', 'Finish button', 80, 530, 240, 58);
-  s6Finish.props = { label: 'Finish course ✓', variant: 'solid', fontSize: 18 };
+  s6Finish.props = { label: 'Finish course', variant: 'solid', fontSize: 18 };
   s6Finish.emphasis = 'pulse';
   anim(s6Finish, 'slide', 1.6, 0.6);
   s6.layers[0].blocks.push(s6Title, s6Recap, s6Ring, s6Score, s6Finish);

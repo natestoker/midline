@@ -16,9 +16,9 @@ for (const theme of ['dark', 'light']) {
   await page.evaluate((src) => window.__forgeStore.getState().mutate((p) => {
     const s = p.slides[0];
     const base = s.layers[0].blocks;
-    const t = (id, name, y, html, props) => base.push({ id, name, type: 'text', x: 640, y, w: 480, h: 50, props: { html, fontSize: 20, align: 'left', ...props } });
-    t('faint1', 'Faint one', 300, '<p>Hard to see</p>', { color: '#cccccc' });
-    t('faint2', 'Faint two', 360, '<p>Hard to see too</p>', { color: '#dddddd' });
+    const t = (id, name, y, html, props, x = 640) => base.push({ id, name, type: 'text', x, y, w: 480, h: 50, props: { html, fontSize: 20, align: 'left', ...props } });
+    t('faint1', 'Faint one', 300, '<p>Hard to see</p>', { color: '#cccccc' }, 320);
+    t('faint2', 'Faint two', 360, '<p>Hard to see too</p>', { color: '#dddddd' }, 320);
     t('byColor', 'Color words', 600, '<p>Click the green button to go on.</p>', {});
     t('term', 'Term', 660, '<p>Phishing</p>', {});
     s.layers.push({ id: 'tip', name: 'Tip', visibleByDefault: false, blocks: [{ id: 'tipText', name: 'Tip text', type: 'text', x: 100, y: 600, w: 400, h: 50, props: { html: '<p>A fake message</p>', fontSize: 20, align: 'left' } }] });

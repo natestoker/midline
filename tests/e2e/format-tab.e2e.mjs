@@ -5,6 +5,8 @@ import { axeViolations, check, eq, finish, launch, editorPage } from './harness.
 const browser = await launch();
 const ed = await editorPage(browser);
 const project = async () => ed.evaluate(() => window.__forgeStore.getState().project);
+// The sample course's title slide has no shapes of its own.
+await ed.evaluate(() => window.__forgeStore.getState().mutate((p) => { for (const [id, x] of [['box', 80], ['box2', 280]]) p.slides[0].layers[0].blocks.push({ id, name: id, type: 'shape', x, y: 540, w: 160, h: 100, props: { kind: 'hexagon', fill: '#3ddc97', borderColor: '#1fa871', borderWidth: 2, cornerRadius: 8 } }); }));
 const slideId = (await project()).slides[0].id;
 const baseId = (await project()).slides[0].layers[0].id;
 const first = (await project()).slides[0].layers[0].blocks;

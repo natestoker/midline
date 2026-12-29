@@ -5202,3 +5202,11 @@ Nathan asked for tutorials on the start-up screen, with a place to come back to 
 - **Where to find them:** the Welcome window, the new Help menu at the top right (it replaces the question mark), F1, and Ctrl+K. Help also has the keyboard shortcuts and the Welcome window.
 - **Keyboard and screen reader.** F1 jumps between the tutorial and what you were doing, also while you are typing in a text box, and each step is read out.
 - Save as Storyline: the report counted each link that leads nowhere twice. It counts them once again.
+
+# 0.2.236-alpha
+
+- **The phishing demo lost the circle and the hexagon on its title slide.** They were decoration that meant nothing. An email on a fishhook is there now, and the dashes and arrows are gone from its text.
+- **Four new sample courses.** Fire Extinguisher Basics has a 3D model with pins and camera views. The Overbooked Hotel is a branching story with three endings. Allergies on the Menu draws three quiz questions out of six. Your First Expense Report is software training you watch, try and then do alone. Each uses a different look from Change design.
+- **Picture cards for all six samples on the Welcome window.** File > Sample courses opens the same window, and Ctrl+K finds each course by name.
+- Screen simulation: the box learners type in now has a name for screen readers.
+- The issues list no longer says a 3D model's "all pins opened" variable never changes.

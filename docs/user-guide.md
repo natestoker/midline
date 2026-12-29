@@ -11,10 +11,12 @@ straight from disk. Both are the same one-file app and both work offline.
 
 ## Getting started
 
-1. **Open Midline.** The Welcome dialog offers two ways in. *Explore the demo
-   course* opens a six-slide phishing course that uses most features (layers,
-   a quiz, drag and drop, triggers and variables). *Start a blank course*
-   gives you an empty slide.
+1. **Open Midline.** The Welcome dialog offers two ways in. *Start a blank
+   course* gives you an empty slide. Above it are six sample courses you can
+   open and take apart: phishing, fire extinguishers (a 3D model), a branching
+   hotel story, food allergies (a question bank), an expense report (screen
+   simulation) and the solar system. **File > Sample courses** brings them
+   back later.
 2. **Add a slide.** Use **Blank** or **Ready-made** under the last slide
    in the Slides panel on the left.
    Right-click a slide for duplicate, delete, scenes and masters.
