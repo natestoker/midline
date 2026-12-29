@@ -37,7 +37,7 @@ for (const name of Object.keys(zip.files).filter((n) => /^story\/slides\/slide\d
   if (x.includes('Mono top')) xml = x;
 }
 const got = await ed.evaluate((xml) => {
-  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const doc = new DOMParser().parseFromString(xml.replace(/^\uFEFF/, ''), 'text/xml');
   const kid = (el, n) => [...(el?.children ?? [])].find((c) => c.localName === n);
   const look = (el) => {
     const bG = kid(el, 'bG'), fill = kid(bG, 'solidFill'), line = kid(bG, 'solidLine'), loc = kid(el, 'loc');
@@ -63,6 +63,7 @@ const got = await ed.evaluate((xml) => {
 }, xml);
 const say = (x) => JSON.stringify(x);
 
+check('the slide is found and read', Object.keys(got).length >= 8, say(Object.keys(got)));
 const back = got.Back;
 check('an outlined button has a see-through inside', back?.alpha === '0', say(back));
 check('its color is the outline', back?.line === '14110F' && back.width === '2', say(back));
