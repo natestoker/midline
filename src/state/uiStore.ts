@@ -1,3 +1,4 @@
+import type { Asking } from '../editor/ask';
 import type { StyleClip } from '../editor/formatPainter';
 import { create } from 'zustand';
 import type { StoryOriginalReport } from '../publish/storyExport';
@@ -107,6 +108,9 @@ interface UiStore {
   setSymbolReturn: (r: { slideId: string; layerId: string; blockId: string | null } | null) => void;
   // A message that must be read (editor/notify.ts).
   notice: { title: string; message: string; lines?: string[] } | null;
+  // A question waiting for an answer (editor/ask.ts).
+  asking: Asking | null;
+  setAsking: (q: Asking | null) => void;
   setNotice: (n: { title: string; message: string; lines?: string[] } | null) => void;
   // Title of the course that was open before this one (editor/courseLibrary.ts).
   previousCourse: string | null;
@@ -299,6 +303,8 @@ export const useUiStore = create<UiStore>((set) => ({
   symbolReturn: null,
   setSymbolReturn: (r) => set({ symbolReturn: r }),
   notice: null,
+  asking: null,
+  setAsking: (q) => set({ asking: q }),
   setNotice: (n) => set({ notice: n }),
   previousCourse: null,
   historyCourse: null,

@@ -119,7 +119,7 @@ eq('and its own terms join them', [...(await partsOf(await save()))[PLAYER].matc
 // ---- in Course settings ----
 await open(first);
 await ed.evaluate(() => window.__forgeStore.getState());
-await ed.locator('.toolbar-course').click();
+await ed.getByRole('button', { name: 'Course', exact: true }).click();
 await ed.locator('.cs-nav button, .cs-side button, [role=tab]').filter({ hasText: 'Glossary' }).first().click();
 await ed.getByLabel('Show the Glossary button to learners').uncheck();
 eq('the Glossary button is a setting', (await project()).player.glossaryTab, false);

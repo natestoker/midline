@@ -5,7 +5,7 @@ import { fontsInCourse, replaceFont } from '../publish/fonts';
 import { GOOGLE_FONTS, SYSTEM_FONTS, ensureFont } from '../shared/fonts';
 import { Modal } from './Modal';
 
-// File > Replace fonts: every font the course uses, each with a picker to
+// The arrow beside Course > Replace fonts: every font the course uses, each with a picker to
 // swap it for another everywhere at once (Storyline's Replace Fonts).
 // One undo step per replacement.
 export function ReplaceFontsDialog() {

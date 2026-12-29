@@ -42,7 +42,7 @@ async function open(bytes) {
   await ed.locator('.story-report .btn-accent').click();
   return get();
 }
-const dialog = async () => { await ed.getByRole('button', { name: /^File/ }).click(); await ed.locator('.menu-item', { hasText: 'Question settings' }).click(); await ed.waitForSelector('.qs'); };
+const dialog = async () => { await ed.getByRole('button', { name: 'Change the whole course' }).click(); await ed.locator('.menu-item', { hasText: 'Question settings' }).click(); await ed.waitForSelector('.qs'); };
 const field = (label) => ed.locator('.qs-grid').getByLabel(label);
 const go = ed.locator('.qs .btn-accent');
 const status = () => ed.locator('.qs [role=status]').innerText();

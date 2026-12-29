@@ -132,8 +132,8 @@ eq('Export names the file', dl.suggestedFilename(), 'midline-characters.json');
 const file = JSON.parse(readFileSync(await dl.path(), 'utf8'));
 eq('the file holds both characters', [file.format, file.characters.map((c) => c.name)], ['midline-characters', ['Kim at work', 'Kim, red hair']]);
 
-ed.once('dialog', (d) => d.accept());
 await dialog.getByRole('button', { name: 'Delete Kim, red hair' }).click();
+await ed.getByRole('dialog', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
 await ed.waitForTimeout(150);
 eq('delete asks, then removes it', (await stored(ed)).map((c) => c.name), ['Kim at work']);
 eq('pictures already on slides stay', (await blocksOn(ed, 0)).length, 1);

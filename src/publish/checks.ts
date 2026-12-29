@@ -703,7 +703,7 @@ export function runChecks(open: Project, target: string): Check[] {
       changed.length ? `${texts(changed.length)} changed after ${changed.length === 1 ? 'it was' : 'they were'} translated` : ''
     ].filter(Boolean);
     const at = (missing[0] ?? changed[0]).slideId;
-    out.push({ sev: 'warn', title: `${name} is not finished`, detail: `${parts.join('. ')}. Translate the rest from File > Languages and translation.`, ...(at ? { fix: { label: 'Go to slide', slideId: at } } : {}) });
+    out.push({ sev: 'warn', title: `${name} is not finished`, detail: `${parts.join('. ')}. Translate the rest from the arrow beside Course, Languages and translation.`, ...(at ? { fix: { label: 'Go to slide', slideId: at } } : {}) });
   }
 
   const order: Record<Severity, number> = { error: 0, warn: 1, pass: 2 };

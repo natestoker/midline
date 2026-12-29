@@ -1,3 +1,4 @@
+import { askName } from './ask';
 import { tut } from './tutorials/targets';
 import { useEffect, useRef, useState } from 'react';
 import { pickedSlides, useProjectStore } from '../state/projectStore';
@@ -40,9 +41,9 @@ export function SlidesPanel() {
   const mutate = useProjectStore((s) => s.mutate);
   const record = useProjectStore((s) => s.record);
 
-  const saveTemplate = (slideId: string, fallback: string) => {
-    const name = window.prompt('Template name', fallback);
-    if (name !== null) saveSlideAsTemplate(slideId, name.trim() || fallback);
+  const saveTemplate = async (slideId: string, fallback: string) => {
+    const name = await askName('Save as a template', 'Name', fallback);
+    if (name !== null) saveSlideAsTemplate(slideId, name);
   };
 
   const [renamingId, setRenamingId] = useState<string | null>(null);

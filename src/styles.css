@@ -6151,3 +6151,19 @@ input.char-saved-name { text-align: left; }
 .statusbar button[aria-pressed="true"] { background: var(--accent-dim); color: var(--accent); }
 .pd-ask { border-color: var(--pd-accent); }
 .pd-ask-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.menu-head { padding: var(--sp-2) var(--sp-2) 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+.menu-head:not(:first-child) { margin-top: var(--sp-1); border-top: 1px solid var(--border); }
+.ask-field { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-3); font-size: var(--fs-sm); color: var(--text-soft); }
+.notice-foot { gap: var(--sp-2); }
+.rte-link label { display: flex; flex-direction: column; gap: var(--sp-1); }
+.rte-link p { margin: 0; color: var(--danger); }
+.rte-link-row { display: flex; justify-content: flex-end; gap: var(--sp-1); }
+.timeline-cue-name { position: absolute; top: 0; z-index: 9; width: 120px; height: 20px; padding: 0 var(--sp-1); font-size: var(--fs-xs); }
+/* It comes and goes with the playhead: in one line, so the timeline under a
+   click does not jump (which broke double-clicking a cue). */
+.timeline-head .tl-playhead-chip { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; }
+/* The link and equation fields keep their size at any zoom, like the toolbar,
+   and sit above the objects drawn after the text. */
+.rte-math { transform: scale(var(--unscale, 1)); transform-origin: top left; }
+.stage-block:has(.rte-math) { z-index: 60 !important; }

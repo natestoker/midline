@@ -1,6 +1,7 @@
 // The author's saved characters: the Save to library form (builder and
 // inspector) and the Saved tab of the Character builder, with use, rename,
 // delete, Export and Import. The library itself is characters/library.ts.
+import { askFirst } from './ask';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUiStore } from '../state/uiStore';
 import { useProjectStore } from '../state/projectStore';
@@ -77,7 +78,7 @@ function SavedCard({ current, saved, onUse }: { current: CharacterGenerator; sav
       <div className="char-saved-actions">
         <button type="button" className="btn char-mini" aria-label={`Rename ${saved.name}`} onClick={() => { setDraft(saved.name); setEditing(true); }}>Rename</button>
         <button type="button" className="btn char-mini" aria-label={`Delete ${saved.name}`}
-          onClick={() => { if (confirm(`Delete "${saved.name}" from your character library? Pictures already on slides stay.`)) lib().remove(saved.id); }}>Delete</button>
+          onClick={async () => { if (await askFirst(`Delete "${saved.name}"?`, 'It leaves your character library for good. Pictures of it already on slides stay.', 'Delete')) lib().remove(saved.id); }}>Delete</button>
       </div>
     </li>
   );

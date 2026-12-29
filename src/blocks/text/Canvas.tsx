@@ -148,6 +148,7 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
   }, [byParagraph, scrubT, block]);
   // Equation popover: LaTeX in, MathML out (editor only, see mathHook).
   const mathRender = getMathRenderer();
+  const [link, setLink] = useState<{ to: string; had: boolean; bad: boolean } | null>(null);
   const [math, setMath] = useState<{ latex: string; display: boolean; target: HTMLElement | null } | null>(null);
   const insertMath = () => {
     if (!math || !mathRender || !math.latex.trim()) { setMath(null); return; }
@@ -227,6 +228,17 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
     saveRange();
   };
 
+  // Empty takes the link away.
+  const applyLink = (typed: string) => {
+    const to = linkAddress(typed);
+    if (typed.trim() && !to) { setLink((l) => l && { ...l, bad: true }); return; }
+    setLink(null);
+    ref.current?.focus();
+    restoreRange();
+    if (to) exec('createLink', to); else exec('unlink');
+    saveRange();
+  };
+
   const commit = () => {
     const html = toSemanticHtml(ref.current?.innerHTML ?? props.html);
     onUpdateProps((p: TextProps) => { p.html = html; });
@@ -235,10 +247,10 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
 
   if (editing) {
     return (
-      <div className="text-edit-wrap" style={{ width: '100%', height: '100%' }}>
+      <div className="text-edit-wrap" style={{ width: '100%', height: '100%', '--unscale': 1 / canvasScale } as CSSProperties}>
         {/* Toolbar uses onMouseDown+preventDefault so the selection in the
             editable is not lost when a button is pressed. */}
-        <div ref={barRef} className="rte-toolbar" style={{ '--unscale': 1 / canvasScale } as CSSProperties} onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}>
+        <div ref={barRef} className="rte-toolbar" onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()}>
           {/* Block-level semantic tag. The <select> takes focus (unlike the
               mousedown-prevented buttons), so onBlur below is guarded to not
               commit when focus lands on the toolbar. */}
@@ -274,14 +286,13 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
             onClick={() => {
               const at = window.getSelection()?.anchorNode;
               const link = (at instanceof Element ? at : at?.parentElement)?.closest('a');
-              const asked = window.prompt('Link to a web page or an email address. Leave it empty to remove the link.', slideLink(link?.getAttribute('href')) ? '' : link?.getAttribute('href') ?? '');
-              if (asked === null) return;
+              const inside = !!link && !!ref.current?.contains(link);
               // The whole link is changed, not only the part that is selected.
-              if (link && ref.current?.contains(link)) window.getSelection()?.selectAllChildren(link);
-              const to = linkAddress(asked);
-              if (!asked.trim()) exec('unlink');
-              else if (to) exec('createLink', to);
-              else useUiStore.getState().setToast({ message: `"${asked.trim()}" is not a web or email address, so no link was added.` });
+              if (inside) window.getSelection()?.selectAllChildren(link!);
+              saveRange();
+              const href = inside ? link!.getAttribute('href') : null;
+              setMath(null);
+              setLink({ to: slideLink(href) ? '' : (href ?? '').replace(/^mailto:/, ''), had: inside, bad: false });
             }}
             title="Link"
             aria-label="Link"
@@ -307,6 +318,30 @@ export function TextCanvas({ block, preview, onUpdateProps, onHeight }: CanvasRe
             </>
           )}
         </div>
+        {link && (
+          <div className="rte-math rte-link" role="group" aria-label="Link" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
+            onBlur={(e) => {
+              const wrap = e.currentTarget.closest('.text-edit-wrap');
+              if (wrap && e.relatedTarget && wrap.contains(e.relatedTarget as Node)) return;
+              setLink(null);
+              commit();
+            }}>
+            <label>Web page or email address
+              <input className="input" autoFocus spellCheck={false} placeholder="https://example.com" value={link.to} aria-invalid={link.bad} aria-describedby={link.bad ? 'rte-link-bad' : undefined}
+                onChange={(e) => setLink({ ...link, to: e.target.value, bad: false })}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === 'Enter') { e.preventDefault(); applyLink(link.to); }
+                  if (e.key === 'Escape') { e.preventDefault(); setLink(null); ref.current?.focus(); restoreRange(); }
+                }} />
+            </label>
+            {link.bad && <p id="rte-link-bad" role="alert">That is not a web or email address.</p>}
+            <div className="rte-link-row">
+              {link.had && <button type="button" className="btn btn-sm" onClick={() => applyLink('')}>Remove link</button>}
+              <button type="button" className="btn btn-sm btn-accent" onClick={() => applyLink(link.to)}>{link.had ? 'Update' : 'Add link'}</button>
+            </div>
+          </div>
+        )}
         {math && (
           <div className="rte-math" role="group" aria-label="Equation" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
             <textarea

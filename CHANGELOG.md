@@ -5300,3 +5300,17 @@ Courses and versions are stored in this browser on this computer. Keep saving a 
 
 **Also changed**
 - Phone in the status bar shows when it is on.
+
+# 0.2.243-alpha
+
+**A shorter File menu**
+- File is in four labeled parts: *Courses*, *Save*, *Open or import* and *Take it elsewhere*.
+- Find and replace, Spelling, Replace fonts, Question settings, and Languages and translation moved to the arrow beside **Course**, because they change the whole course. Their shortcuts and command search work as before.
+
+**No more browser boxes**
+- Names for symbols, templates and text styles are asked for in Midline's own window.
+- A link's address is typed in a field under the text toolbar, so you can see the words you are linking. A bad address is explained there.
+- Cue points are named right on the timeline, also when it is in its own window.
+- Removing a layer's timeline or a cue point no longer asks first. It happens, and the message has an *Undo* button.
+- The timeline no longer jumps down when you click its ruler. That jump also kept a double-click on a cue point from working.
+- The equation field keeps its size when the slide is zoomed out, and no longer hides behind other objects.

@@ -21,6 +21,9 @@ export function useFocusTrap(ref: RefObject<HTMLElement>, active = true, fallbac
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
+      // A dialog opened on top of this one keeps its own focus.
+      const over = document.activeElement?.closest('[role="dialog"]');
+      if (over && over !== root && !root.contains(over) && !over.contains(root)) return;
       const list = items();
       if (!list.length) { e.preventDefault(); root.focus(); return; }
       const first = list[0];

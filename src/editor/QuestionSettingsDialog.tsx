@@ -10,7 +10,7 @@ const ATTEMPTS = [AS_IS, { value: 'course', label: 'Course setting' }, { value: 
 const SHUFFLE = [AS_IS, { value: 'on', label: 'Shuffle' }, { value: 'off', label: 'Keep in order' }];
 const FEEDBACK = [AS_IS, { value: 'on', label: 'Show feedback' }, { value: 'off', label: 'No feedback' }];
 
-// File > Question settings: pick questions, pick settings, change them all.
+// The arrow beside Course > Question settings: pick questions, pick settings, change them all.
 // One undo step.
 export function QuestionSettingsDialog() {
   const open = useUiStore((s) => s.tool === 'questions');

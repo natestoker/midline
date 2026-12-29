@@ -14,6 +14,7 @@ import { useInspectFollowsSelection } from './InspectPanel';
 import { APP_VERSION, versionLabel } from '../version';
 import { StoryView } from './StoryView';
 import { StoryImportReport } from './StoryImportReport';
+import { AskDialog } from './AskDialog';
 import { NoticeDialog } from './NoticeDialog';
 import { startLibrary } from './courseLibrary';
 import { CoursesDialog } from './CoursesDialog';
@@ -344,6 +345,7 @@ export function App() {
       <CoursesDialog />
       <HistoryDialog />
       <NoticeDialog />
+      <AskDialog />
       <Toast />
       <DesktopGate />
     </div>

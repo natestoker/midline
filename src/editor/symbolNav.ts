@@ -1,3 +1,4 @@
+import { askName } from './ask';
 import { useProjectStore } from '../state/projectStore';
 import { useUiStore } from '../state/uiStore';
 import { realSlides } from '../engine/masters';
@@ -30,8 +31,8 @@ export function leaveSymbol(): void {
 }
 
 // Turn the selection into a symbol, asking for its name.
-export function saveSelectionAsSymbol(): void {
-  const name = window.prompt('Symbol name', 'Symbol');
+export async function saveSelectionAsSymbol(): Promise<void> {
+  const name = await askName('Save as a symbol', 'Name', 'Symbol');
   if (name === null) return;
   const id = useProjectStore.getState().saveAsSymbol(name);
   if (id) useUiStore.getState().setToast({ message: `Saved as symbol "${name.trim() || 'Symbol'}". Place copies from Insert, Symbol.` });
