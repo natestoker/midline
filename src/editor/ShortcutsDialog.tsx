@@ -18,7 +18,8 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
   ] },
   { title: 'Slides', keys: [
     ['Ctrl+M', 'New slide after this one'], ['Page Up, Page Down', 'Slide before or after'],
-    ['Alt+Up, Alt+Down', 'Move the slide, with the Slides panel in use'], ['Tab', 'Next object, with the slide in use']
+    ['Alt+Up, Alt+Down', 'Move the slide or slides, with the Slides panel in use'],
+    ['Ctrl+click, Shift+click', 'Select several slides, in the Slides panel or Story view'], ['Shift+Up, Shift+Down', 'Select more slides, with the Slides panel in use'], ['Ctrl+A', 'Select every slide, with the Slides panel in use'], ['Tab', 'Next object, with the slide in use']
   ] },
   { title: 'Arrange', keys: [
     ['Arrow keys', 'Nudge by 1 pixel'], ['Shift+Arrow keys', 'Nudge by 16 pixels'],

@@ -1,6 +1,8 @@
 import { tut } from './tutorials/targets';
 import { useEffect, useRef, useState } from 'react';
-import { useProjectStore } from '../state/projectStore';
+import { pickedSlides, useProjectStore } from '../state/projectStore';
+import { countText, deletePicked, duplicatePicked, letGo, pickAllSlides, pickSlide, pickedToScene, placePicked, setPicked, showPickedSettings, stepPicked } from './manySlides';
+import { SlidePickBar } from './SlidePickBar';
 import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
@@ -8,7 +10,7 @@ import { Lucide } from './lucide';
 import { isFeedbackMaster, masterSlides, masterUsers, realSlides } from '../engine/masters';
 import { isSymbolSlide, symbolInstances, symbolSlides } from '../engine/symbols';
 import { openSymbol } from './symbolNav';
-import { addScene, adoptNeighbourScene, pinScenes, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
+import { addScene, pruneScenes, removeScene, sceneGroups } from '../engine/scenes';
 
 // Thumbnail: a scaled-down render of the real slide (see SlidePreview).
 function SlideThumb({ slide, index, label }: { slide: Slide; index: number; label?: string }) {
@@ -64,8 +66,13 @@ export function SlidesPanel() {
     setRenamingScene(null);
   };
 
+  // A click ends every drag, and it must not let the picked slides go.
+  const dragged = useRef(false);
   const startSlideDrag = (e: React.PointerEvent, id: string, startIdx: number) => {
-    if (e.button !== 0) return;
+    dragged.current = false;
+    // With Shift or Ctrl the click picks slides.
+    if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return;
+    const group = picked.has(id) ? pickedSlides(useProjectStore.getState()).map((s) => s.id) : [id];
     e.stopPropagation();
     e.preventDefault();
     const card = e.currentTarget as HTMLElement;
@@ -96,14 +103,9 @@ export function SlidesPanel() {
       if (target === cur) return;
       if (!recorded) { record(); recorded = true; }
       cur = target;
-      mutate((p) => {
-        const idx = p.slides.findIndex(s => s.id === id);
-        if (idx === -1) return;
-        pinScenes(p);
-        const [s] = p.slides.splice(idx, 1);
-        p.slides.splice(target, 0, s);
-        adoptNeighbourScene(p, id);
-      }, false);
+      dragged.current = true;
+      // The slide under the pointer lands at the target, the others with it.
+      placePicked(group, target - group.indexOf(id), false);
     };
     const onUp = () => {
       window.clearInterval(scroller);
@@ -127,17 +129,27 @@ export function SlidesPanel() {
     if (e.target !== e.currentTarget) return;
     const st = useProjectStore.getState();
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (step && e.altKey && !slide.master) {
+    const many = picked.size > 1;
+    if (step && e.altKey && !slide.master) stepPicked(step as 1 | -1);
+    else if (step && e.shiftKey && !slide.master) {
+      // The open slide stays, and the other end of the run moves.
       const list = realSlides(st.project);
-      const to = list.findIndex((s) => s.id === slide.id) + step;
-      if (to >= 0 && to < list.length) st.moveSlide(slide.id, step as 1 | -1);
-    } else if (step && !e.altKey) {
+      const open = list.findIndex((s) => s.id === selection.slideId);
+      const at = list.flatMap((s, i) => (picked.has(s.id) ? [i] : []));
+      const end = at.length < 2 ? open : at[0] === open ? at[at.length - 1] : at[0];
+      const to = Math.max(0, Math.min(list.length - 1, end + step));
+      setPicked(list.slice(Math.min(open, to), Math.max(open, to) + 1).map((s) => s.id), list[open]);
+      requestAnimationFrame(() => listRef.current?.querySelector(`[data-slide="${list[to].id}"]`)?.scrollIntoView({ block: 'nearest' }));
+    } else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey) && !slide.master) pickAllSlides();
+    else if (e.key === 'Escape' && many) { if (!menu) letGo(); } // Esc on the menu only closes it
+    else if (step && !e.altKey) {
       const rows = [...(listRef.current?.querySelectorAll<HTMLElement>('.slide-item') ?? [])];
       const row = rows[rows.indexOf(e.currentTarget as HTMLElement) + step];
       row?.focus();
       row?.click();
     } else if (e.key === 'Enter' || e.key === ' ') (e.currentTarget as HTMLElement).click();
     else if (e.key === 'F2') { setRenamingId(slide.id); setDraft(slide.name); }
+    else if (e.key === 'Delete' && many) deletePicked();
     else if (e.key === 'Delete' && slide.id === selection.slideId) removeSlide(slide);
     else return;
     e.preventDefault();
@@ -181,27 +193,30 @@ export function SlidesPanel() {
     try { localStorage.setItem('midline.mastersOpen', v ? '1' : '0'); } catch { /* ignore */ }
     if (!v && editingMaster) { const first = realSlides(project)[0]; if (first) useProjectStore.getState().select({ slideId: first.id, layerId: first.layers[0].id, blockId: null, blockIds: [] }); }
   };
+  const picked = new Set(selection.slideIds && selection.slideIds.length > 1 ? selection.slideIds : []);
   const item = (slide: Slide) => {
+          const isPicked = picked.has(slide.id);
           const i = slides.indexOf(slide);
           const active = slide.id === selection.slideId;
           return (
             <div
               key={slide.id}
-              className={`slide-item ${active ? 'active' : ''}${slide.master ? ' is-master' : ''}`}
+              className={`slide-item ${active ? 'active' : ''}${slide.master ? ' is-master' : ''}${isPicked ? ' picked' : ''}`}
+              data-slide={slide.id}
               data-master={slide.master ? '' : undefined}
               tabIndex={active ? 0 : -1}
               role="group"
-              aria-label={`${isSymbolSlide(slide) ? 'Symbol' : slide.master ? 'Master' : `Slide ${i + 1}`}: ${slide.name}`}
+              aria-label={`${isSymbolSlide(slide) ? 'Symbol' : slide.master ? 'Master' : `Slide ${i + 1}`}: ${slide.name}${isPicked ? ', selected' : ''}`}
               aria-current={active ? 'true' : undefined}
               onKeyDown={(e) => onSlideKey(e, slide)}
               onContextMenu={(e) => {
                 if (slide.master) return;
                 e.preventDefault();
-                if (!active) select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
+                if (!active && !isPicked) select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null });
                 setMenu({ x: e.clientX, y: e.clientY, slide });
               }}
-              onClick={() =>
-                isSymbolSlide(slide) ? openSymbol(slide.id) : select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null })
+              onClick={(e) =>
+                dragged.current ? (dragged.current = false) : pickSlide(slide, e) ? undefined : isSymbolSlide(slide) ? openSymbol(slide.id) : select({ slideId: slide.id, layerId: slide.layers[0].id, blockId: null })
               }
               onDoubleClick={() => { setRenamingId(slide.id); setDraft(slide.name); }}
               onPointerDown={(e) => {
@@ -227,7 +242,7 @@ export function SlidesPanel() {
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
                   />
                 ) : (
-                  <span className="slide-name" title={slide.master ? 'Double-click to rename' : 'Double-click to rename; drag to reorder'}>{slide.name}</span>
+                  <span className="slide-name" title={slide.master ? 'Double-click to rename' : 'Double-click to rename; drag to reorder; Ctrl or Shift and click to select more'}>{slide.name}</span>
                 )}
                 {(() => {
                   const from = slide.drawAgain && banks?.find((b) => b.id === slide.drawAgain!.bankId);
@@ -247,7 +262,7 @@ export function SlidesPanel() {
                   const where = users.map((x) => `${real.indexOf(x) + 1}. ${x.name}`).join(', ');
                   return <span className="template-usage" title={n ? `Used by ${where}` : (isFeedbackMaster(slide) ? 'No layer uses this feedback master yet. Pick it in a layer\'s options.' : 'No slide uses this master yet. Pick it under Slide, Master.')}>{n ? `${n} slide${n === 1 ? '' : 's'}` : 'unused'}</span>;
                 })()}
-                {active && (
+                {active && !isPicked && (
                   <div className="slide-actions" onClick={(e) => e.stopPropagation()}>
                     <button className="btn btn-ghost btn-icon" title={isSymbolSlide(slide) ? 'Duplicate this symbol' : slide.master ? 'Duplicate this master' : 'Duplicate this slide'} aria-label={isSymbolSlide(slide) ? 'Duplicate this symbol' : slide.master ? 'Duplicate this master' : 'Duplicate this slide'}
                       onClick={() => duplicateSlide(slide.id)}><Lucide name="copy" size={14} /></button>
@@ -275,6 +290,7 @@ export function SlidesPanel() {
           <button className="btn btn-ghost btn-icon" {...tut('slides-ready-icon')} title="Add a ready-made slide" aria-label="Add a ready-made slide" onClick={() => useUiStore.getState().setTool('newSlide')}><Lucide name="panels-top-left" size={14} /></button>
         </span>
       </div>
+      <SlidePickBar />
       <div className="panel-body slides-list" ref={listRef}>
         {sceneGroups(project).map((g) => {
           const sc = g.scene;
@@ -339,12 +355,25 @@ export function SlidesPanel() {
       {menu && (() => {
         const at = real.findIndex((s) => s.id === menu.slide.id);
         const st = useProjectStore.getState();
+        const group = picked.has(menu.slide.id) ? picked.size : 1;
         const row = (label: string, keys: string, fn: () => void, off = false, danger = false) => (
           <button type="button" role="menuitem" disabled={off} className={danger ? 'danger' : undefined} onClick={() => { setMenu(null); fn(); }}><span>{label}</span><kbd>{keys}</kbd></button>
         );
         return (
           <div className="ctx-menu slide-menu" role="menu" aria-label="Slide actions" onPointerDown={(e) => e.stopPropagation()}
             style={{ left: Math.min(menu.x, window.innerWidth - 230), top: Math.min(menu.y, window.innerHeight - 370) }}>
+            {group > 1 ? (
+              <>
+                {row(`Duplicate ${countText(group)}`, '', duplicatePicked)}
+                {row('Look, background and more…', '', () => showPickedSettings())}
+                <hr />
+                {row('Move up', 'Alt+Up', () => stepPicked(-1))}
+                {row('Move down', 'Alt+Down', () => stepPicked(1))}
+                {row('New scene of these slides', '', () => pickedToScene(null))}
+                <hr />
+                {row(`Delete ${countText(group)}`, 'Del', deletePicked, group >= real.length, true)}
+              </>
+            ) : (<>
             {row('New slide after this', 'Ctrl+M', addSlide)}
             {row('Ready-made slide…', '', () => useUiStore.getState().setTool('newSlide'))}
             {row('Duplicate', '', () => duplicateSlide(menu.slide.id))}
@@ -357,6 +386,7 @@ export function SlidesPanel() {
             {row('Preview from here', 'Ctrl+Enter', () => useUiStore.getState().setPreviewOpen(true, menu.slide.id))}
             <hr />
             {row('Delete', 'Del', () => removeSlide(menu.slide), real.length <= 1, true)}
+            </>)}
           </div>
         );
       })()}

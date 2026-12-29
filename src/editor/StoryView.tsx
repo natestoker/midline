@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useProjectStore } from '../state/projectStore';
+import { pickSlide } from './manySlides';
+import { SlidePickBar } from './SlidePickBar';
 import { useUiStore } from '../state/uiStore';
 import type { Slide } from '../schema/types';
 import { SlidePreview } from './SlidePreview';
@@ -165,6 +167,7 @@ export function StoryView() {
           <span className="storyview-count">{slides.length} {slides.length === 1 ? 'slide' : 'slides'}</span>
           <button className="btn btn-ghost btn-icon" title="Close (Esc)" aria-label="Close" onClick={() => setOpen(false)}><Lucide name="x" size={14} /></button>
         </div>
+        <SlidePickBar onSettings={() => setOpen(false)} />
         <div className="storyview-scroll" ref={scroller}>
           <div className="storyview-canvas" style={{ width: graph.width, height: graph.height }}>
             <svg width={graph.width} height={graph.height} className="storyview-edges">
@@ -190,11 +193,11 @@ export function StoryView() {
             {[...graph.pos.values()].map(({ slide, index, x, y }) => (
               <button
                 key={slide.id}
-                className={`storyview-node ${slide.id === selection.slideId ? 'active' : ''}`}
+                className={`storyview-node ${slide.id === selection.slideId ? 'active' : ''}${selection.slideIds?.includes(slide.id) ? ' picked' : ''}`}
                 style={{ left: x, top: y, width: graph.nodeW, height: graph.nodeH }}
-                onClick={() => jump(slide)}
-                onDoubleClick={() => jump(slide)}
-                title={`Go to "${slide.name}"`}
+                aria-label={`Slide ${index + 1}: ${slide.name}${selection.slideIds?.includes(slide.id) ? ', selected' : ''}`}
+                onClick={(e) => { if (!pickSlide(slide, e)) jump(slide); }}
+                title={`Go to "${slide.name}". Ctrl or Shift and click to select several.`}
               >
                 <span className="sv-thumb" style={{ aspectRatio: `${slide.width} / ${slide.height}` }}>
                   <SlidePreview slide={slide} />

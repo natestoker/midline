@@ -6109,3 +6109,12 @@ input.char-saved-name { text-align: left; }
 .vhist-slides .differs .vhist-pic { border-color: var(--warning); }
 .vhist-slides em { font-style: normal; color: var(--warning); }
 @media (max-width: 760px) { .vhist { grid-template-columns: 1fr; height: auto; } .vhist-list { max-height: 30vh; } }
+
+/* ---------- Several slides at once ---------- */
+.slide-item.picked { background: var(--accent-dim); }
+.slide-item.picked .slide-thumb { border-color: var(--accent); }
+.slide-item.picked.active .slide-thumb { box-shadow: 0 0 0 2px var(--accent); }
+.pick-bar { display: flex; align-items: center; gap: 2px; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--border); background: var(--accent-dim); color: var(--text); font-size: var(--fs-md); }
+.pick-bar b { flex: 1; min-width: 0; white-space: nowrap; }
+.storyview .pick-bar b { flex: none; margin-right: var(--sp-3); }
+.storyview-node.picked { border-color: var(--accent); background: var(--accent-dim); }

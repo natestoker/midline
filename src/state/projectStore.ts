@@ -8,6 +8,7 @@ import {
   blockResultVariable, cloneSlideFresh, createBlock, createDemoProject, createLayer, createSlide,
   outerTagOf, reassignBlockIds, setOuterTag, uid
 } from '../schema/factory';
+import { relink } from '../engine/manySlides';
 import { adoptNeighbourScene, pinScenes, pruneScenes } from '../engine/scenes';
 import { FEEDBACK_SLOT_NAME, feedbackMasters, keepMastersLast, realSlides, slideMasters } from '../engine/masters';
 import { carryBlock, carrySlide, enterLanguage, leaveLanguage, shiftBlock, sourceView } from '../engine/languages';
@@ -71,6 +72,9 @@ export interface Selection {
   // Additional blocks selected (Shift-click) for alignment/distribution.
   // blockId stays the "primary" (anchor) for align-to-selection.
   blockIds?: string[];
+  // Slides picked together in the slide list or Story view, slideId among
+  // them. Going to a slide any other way lets them go.
+  slideIds?: string[];
 }
 
 interface ProjectStore {
@@ -111,6 +115,8 @@ interface ProjectStore {
   deleteTemplate: (templateId: string) => void;
   deleteSlide: (slideId: string) => void;
   moveSlide: (slideId: string, dir: -1 | 1) => void;
+  duplicateSlides: (ids: string[]) => void;
+  deleteSlides: (ids: string[]) => void;
   addLayer: (slideId: string) => void;
   moveLayer: (layerId: string, dir: 1 | -1) => void;
   moveBlockZ: (blockId: string, dir: 'forward' | 'backward' | 'front' | 'back') => void;
@@ -219,7 +225,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     }));
   },
 
-  select: (sel) => set((s) => ({ selection: { ...s.selection, ...sel } })),
+  select: (sel) => set((s) => ({ selection: { ...s.selection, ...(sel.slideId ? { slideIds: undefined } : {}), ...sel } })),
 
   record: () => {
     if (gestureActive) return;
@@ -514,6 +520,46 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       adoptNeighbourScene(p, slideId);
       pruneScenes(p);
     });
+  },
+
+  duplicateSlides: (ids) => {
+    const { project } = get();
+    const from = realSlides(project).filter((s) => ids.includes(s.id));
+    if (!from.length) return;
+    if (from.length === 1) { get().duplicateSlide(from[0].id); return; }
+    const made = from.map((s) => cloneSlideFresh(s, project.variables));
+    const pairs = new Map(from.map((s, i) => [s.id, made[i].slide.id]));
+    const slides = made.map((m, i) => ({ ...relink(m.slide, pairs), name: `${from[i].name} copy` }));
+    get().mutate((p) => {
+      pinScenes(p);
+      const last = p.slides.findIndex((s) => s.id === from[from.length - 1].id);
+      // Together after the last one, so in its scene.
+      const scene = p.slides[last].sceneId;
+      p.slides.splice(last + 1, 0, ...slides.map((s) => (scene ? { ...s, sceneId: scene } : s)));
+      slides.forEach((s, i) => carrySlide(p, from[i], s));
+      const have = new Set(p.variables.map((v) => v.name));
+      for (const v of made.flatMap((m) => m.newVariables)) if (!have.has(v.name)) { have.add(v.name); p.variables.push(v); }
+    });
+    get().select({ slideId: slides[0].id, layerId: slides[0].layers[0].id, blockId: null, blockIds: [], slideIds: slides.map((s) => s.id) });
+  },
+
+  deleteSlides: (ids) => {
+    const { project } = get();
+    const real = realSlides(project);
+    const gone = real.filter((s) => ids.includes(s.id));
+    // The course keeps at least one slide.
+    if (!gone.length || gone.length >= real.length) return;
+    if (gone.length === 1) { get().deleteSlide(gone[0].id); return; }
+    const out = new Set(gone.map((s) => s.id));
+    const at = real.indexOf(gone[0]);
+    get().mutate((p) => {
+      pinScenes(p);
+      p.slides = p.slides.filter((s) => !out.has(s.id));
+      pruneScenes(p);
+    });
+    const left = realSlides(get().project);
+    const next = left[Math.min(at, left.length - 1)];
+    get().select({ slideId: next.id, layerId: next.layers[0].id, blockId: null, blockIds: [] });
   },
 
   addLayer: (slideId) => {
@@ -917,11 +963,20 @@ export function reconcileSelection(sel: Selection, p: Project): Selection {
   const slide = p.slides.find((s) => s.id === sel.slideId) ?? p.slides[0];
   const layer = slide.layers.find((l) => l.id === sel.layerId) ?? slide.layers[0];
   const blockExists = slide.layers.some((l) => walkBlocks(l.blocks).some((b) => b.id === sel.blockId));
-  return { slideId: slide.id, layerId: layer.id, blockId: blockExists ? sel.blockId : null };
+  const slideIds = sel.slideIds?.filter((id) => p.slides.some((s) => s.id === id));
+  return { slideId: slide.id, layerId: layer.id, blockId: blockExists ? sel.blockId : null, ...(slideIds && slideIds.length > 1 && slideIds.includes(slide.id) ? { slideIds } : {}) };
 }
 
 // Initialize selection once the store exists.
 useProjectStore.setState((s) => ({ selection: initialSelection(s.project) }));
+
+// The slides a command on "the selected slides" works on: the ones picked
+// together, in course order, or the one that is open.
+export function pickedSlides(s: { project: Project; selection: Selection }): Slide[] {
+  const ids = s.selection.slideIds;
+  const many = ids && ids.length > 1 ? realSlides(s.project).filter((x) => ids.includes(x.id)) : [];
+  return many.length > 1 ? many : s.project.slides.filter((x) => x.id === s.selection.slideId);
+}
 
 export function useCurrentSlide() {
   return useProjectStore((s) =>
