@@ -214,7 +214,12 @@ layer at the same time.
 ## Preview
 
 **Preview project** plays from the first slide, **Preview this slide** from
-the current one, **Phone: this slide** at phone size. In Preview:
+the current one, **Phone: this slide** at phone size.
+
+To see the phone layout while you work, press **Phone** in the status bar. It
+opens beside the slide and changes as you edit. Click an object in it, then use
+the arrows to move it up or down on phones, or the crossed-out eye to leave it
+out. None of that changes the slide itself. In Preview:
 
 - **Live values** shows every variable as it changes.
 - **Why?** lists each trigger that ran, was off, or failed a condition (and

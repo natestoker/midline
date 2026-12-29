@@ -5,7 +5,7 @@ import { resolveMasters } from '../engine/masters';
 import { drawsAgain, expandDraws, redrawBank, redrawMembers } from '../engine/redraws';
 import { bankWant } from '../engine/banks';
 import { sceneGroups } from '../engine/scenes';
-import type { Block, MarkerProps, Project, Slide } from '../schema/types';
+import type { Block, GroupProps, MarkerProps, Project, Slide } from '../schema/types';
 import { GRADED_BLOCK_TYPES, blendParts, gradedBlockIds, completionNeedsPass, isBlended, passingScoreOf, quizSlideIds } from '../engine/scoring';
 import { projectTriggerIssues } from '../engine/validate';
 import { logicFindings } from '../engine/logicGuard';
@@ -26,6 +26,13 @@ import { hasPosition } from '../blocks/model3d/shared';
 
 // Pre-publish checks and a size estimate, shown in the Publish dialog.
 // Errors block publishing (the course would be broken); warnings do not.
+
+// A question, or something with a click trigger; a group counts for what is in it.
+function usedByLearner(b: Block, s: Slide): boolean {
+  if ((GRADED_BLOCK_TYPES as readonly string[]).includes(b.type) || b.type === 'textEntry' || b.type === 'hotspot') return true;
+  if (s.triggers.some((t) => t.sourceBlockId === b.id && t.event === 'onClick')) return true;
+  return b.type === 'group' && (b.props as GroupProps).blocks.some((x) => usedByLearner(x, s));
+}
 
 export type Severity = 'error' | 'warn' | 'pass';
 
@@ -605,6 +612,18 @@ export function runChecks(open: Project, target: string): Check[] {
     });
   } else {
     out.push({ sev: 'pass', title: 'Every slide reflows into one column on phones' });
+  }
+  // Left out of the column by the author, yet a learner has to use it.
+  const missed = project.slides.filter((s) => phoneLayoutFor(s).mode === 'reflow').flatMap((s) => s.layers.flatMap((l) => l.blocks)
+    .filter((b) => s.phoneHidden?.includes(b.id) && usedByLearner(b, s))
+    .map((b) => ({ s, b })));
+  if (missed.length) {
+    out.push({
+      sev: 'warn',
+      title: `${missed.length} thing${missed.length === 1 ? '' : 's'} learners use ${missed.length === 1 ? 'is' : 'are'} left out on phones`,
+      detail: missed.slice(0, 3).map(({ s, b }) => `${slideNo(s.id)}. ${blockDisplayName(b)}`).join(', ') + '. Someone on a phone could miss it or get stuck. Press Phone in the status bar to show it again.',
+      fix: { label: 'Go to slide', slideId: missed[0].s.id }
+    });
   }
   const fonts = (project.fonts?.length ?? 0) + new Set((project.embeddedFonts ?? []).map((f) => f.family)).size;
   if (fonts > 0) out.push({ sev: 'pass', title: `${fonts} font ${fonts === 1 ? 'family' : 'families'} included` });

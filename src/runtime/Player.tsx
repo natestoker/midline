@@ -8,7 +8,7 @@ import { authoredSlideId, authoredTriggerId, expandDraws } from '../engine/redra
 import { MORPH_EASE, moveFrames, planLayerMorph, planMorph, type MorphPlan } from '../engine/morph';
 import { LAYER_SECONDS, transitionPace } from '../shared/transitions';
 import { printHtml, questionLabel, resultsPrintHtml } from './printResults';
-import { contrast, deriveAccent, parseHex } from '../shared/accent';
+import { deriveAccent } from '../shared/accent';
 import { liveModels } from '../blocks/model3d/shared';
 import { Scaled } from '../shared/Scaled';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -40,7 +40,7 @@ import { PlayerNavButtons, PlayerSideNav } from './PlayerChrome';
 import { accessibilityFor, takesKeyboard } from './accessibility';
 import { comboOf } from '../shared/keyCombo';
 import { NO_ZOOM, cameraAt } from '../engine/zoomRegion';
-import { isBackdrop, isDecorative, isPlainNextButton, phoneLayoutFor, reflowFontScale, reflowOrder, reflowPanel } from './phoneLayout';
+import { phoneBlockStyle, phoneColumn, phoneLayoutFor, reflowBackdrop } from './phoneLayout';
 import { blockAccessibleName, blockDisplayName } from '../shared/blockName';
 import { motionReduced, runEmphasis, setReducedMotion } from '../blocks/emphasis';
 import type { Emphasis } from '../blocks/emphasis';
@@ -1451,7 +1451,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
               {...(layerIndex < modalIndex || baseHidden || runtime.getLightbox() ? ({ inert: '', 'aria-hidden': true } as Record<string, unknown>) : {})}
             >
               {layerIndex === modalIndex && dims && <div className="player-modal-backdrop" />}
-              {(reflow ? reflowOrder(layer.blocks).filter((b) => !isDecorative(b, slide) && !(settings.next.show && isPlainNextButton(b, slide, runtime.neighborSlideId(slide.id, 1)))) : focusSorted(layer.blocks, slide.focusOrder)).map((block) => {
+              {(reflow ? phoneColumn(layer.blocks, slide, settings.next.show ? runtime.neighborSlideId(slide.id, 1) : undefined) : focusSorted(layer.blocks, slide.focusOrder)).map((block) => {
                 if (!runtime.isBlockVisible(block.id)) return null;
                 // A zoom region only moves the camera; it draws nothing.
                 if (block.type === 'zoomRegion') return null;
@@ -1508,10 +1508,7 @@ function CoursePlayer({ project: authored, adapter, startSlideId: startAt, debug
                       // in on schedule without shifting the layout.
                       ...(tState ? { ...(entrance ? {} : { opacity: tState.present ? tState.opacity : 0 }), pointerEvents: tState.present ? undefined : 'none' as const, visibility: tState.present ? undefined : 'hidden' as const } : {}),
                       ...(entrance && revealed ? { transitionDelay: `${seen.get(block.id) ?? 0}ms` } : {}),
-                      ...(block.type === 'image' || block.type === 'video' ? { aspectRatio: `${block.w} / ${block.h}` } : {}),
-                      ...(textPropsOf(block) ? { zoom: reflowFontScale(textPropsOf(block)!.fontSize ?? 16) } : {}),
-                      ...((panel) => (panel ? { background: panel, padding: 12, borderRadius: 8 } : {}))(reflowPanel(block, slide, inkOn)),
-                      ...(block.type === 'button' ? { minHeight: 48 } : {}),
+                      ...phoneBlockStyle(block, slide),
                       ...(disabled ? { cursor: 'default' } : {})
                     } : {
                       left: place.x, top: place.y, width: block.w, height: block.h,
@@ -1896,17 +1893,3 @@ function QuizClock({ runtime, labels, format }: { runtime: Runtime; labels: Labe
   );
 }
 
-const inkOn = (ink: string, on: string): number => {
-  const a = parseHex(ink), b = parseHex(on);
-  return a && b ? contrast(a, b) : 21;
-};
-
-/* Phone column: a picture that covers the whole slide is left out of the
-   column, so paint it behind the column instead. Keeps white text readable. */
-function reflowBackdrop(slide: Slide): React.CSSProperties {
-  const base = slide.layers[0];
-  const pic = base?.blocks.find((b) => b.type === 'image' && isBackdrop(b, slide));
-  const src = pic ? (pic.props as { src?: string }).src : undefined;
-  if (!src) return {};
-  return { backgroundImage: `url("${src.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' };
-}

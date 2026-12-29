@@ -53,6 +53,8 @@ export function shuffleSlide(slide: Slide, random: Random = Math.random): Slide 
   };
   if (out.layers[0]) walk(out.layers[0].blocks);
   if (out.focusOrder) out.focusOrder = out.focusOrder.map((id) => renamed.get(id) ?? id);
+  if (out.phoneOrder) out.phoneOrder = out.phoneOrder.map((id) => renamed.get(id) ?? id);
+  if (out.phoneHidden) out.phoneHidden = out.phoneHidden.map((id) => renamed.get(id) ?? id);
   // Items that come up one at a time come up in a random order.
   if (out.question?.kind === 'dragDrop' && out.question.drag?.oneAtATime) out.question.choices = mixed(out.question.choices, random);
   return out;

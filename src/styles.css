@@ -4878,7 +4878,9 @@ label.cs-line { cursor: default; }
 /* A column has room for a line, so sideways words lie flat in it. */
 .player-stage.reflow .player-block .shape-words .text-block { writing-mode: horizontal-tb !important; transform: none !important; }
 .player-stage.reflow .pw-ring-wrap { max-width: 160px; aspect-ratio: 1; margin: 0 auto; }
+.player-stage.reflow .btn-face { min-height: 48px; }
 .player-stage.reflow .dd-target-items { min-height: 96px; }
+.player-stage.reflow :is(.m3d-block, .pano-block) { height: auto !important; aspect-ratio: var(--box-ratio); max-height: 440px; }
 .player-stage.reflow .player-modal-backdrop { display: none; }
 /* Real sizes: 16px text and 44px targets inside the blocks. */
 .player-stage.reflow :is(.mc-block, .dd-block, .seq-block, .cl-block, .fb-block, .match-block, .sc-block, .tabs-block, .statement-block, .slider-block) { font-size: 16px; }
@@ -6120,3 +6122,23 @@ input.char-saved-name { text-align: left; }
 .pick-bar b { flex: 1; min-width: 0; white-space: nowrap; }
 .storyview .pick-bar b { flex: none; margin-right: var(--sp-3); }
 .storyview-node.picked { border-color: var(--accent); background: var(--accent-dim); }
+
+/* ---------- Phone view beside the slide ---------- */
+.phone-pane { width: 290px; flex: none; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3); border-left: 1px solid var(--border); background: var(--panel); min-height: 0; }
+.phone-pane-head { display: flex; align-items: center; gap: var(--sp-1); }
+.phone-pane-head b { flex: 1; font-size: var(--fs-md); }
+.phone-pane-head .btn { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.phone-pane-set { display: flex; flex-direction: column; gap: var(--sp-1); }
+.phone-pane-tools { display: flex; align-items: center; gap: 2px; font-size: var(--fs-sm); color: var(--text-soft); }
+.phone-pane-tools span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-pane-frame { flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--bg-deep); }
+.phone-pane-scroll { position: relative; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.phone-pane-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.phone-pane-player.player { height: auto; min-height: 0; }
+.phone-pane-catch { position: absolute; top: 0; right: 0; left: 0; bottom: 0; cursor: pointer; }
+.phone-pane .phone-picked { outline: 3px solid var(--accent); outline-offset: 3px; }
+.phone-pane-wide { height: 100%; display: grid; align-items: center; }
+.phone-pane-wide > div { position: relative; }
+.phone-pane-hidden { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); max-height: 110px; overflow-y: auto; }
+.phone-pane-hidden li { display: flex; align-items: center; gap: var(--sp-2); }
+.phone-pane-hidden span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
